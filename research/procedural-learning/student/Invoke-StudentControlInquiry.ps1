@@ -22,6 +22,10 @@ $trials = [ordered]@{
     'interaction-carries' = Read-StudentControlTrials "$at/overlap.csv" 'The interaction of one sentence lowers what is left in others.' { "$($_.C)$($_.V) in $($_.Line)" } { $_.Line } { $_.WithInteraction } { $_.Sum }
     'pushes-carry' = Read-StudentControlTrials "$at/pushes.csv" 'Pushes on the symbol states carry to other sentences to under half.' { "$($_.C)$($_.V) in $($_.Line)" } { $_.Line } { $_.Left } { .25 * $_.Moved }
     'words-from-pushes' = Read-StudentControlTrials "$at/words.csv" 'Three pushes build a word to under half of the move, in other sentences.' { "$($_.Word) in $($_.Line)" } { $_.Line } { $_.Left } { .25 * $_.Moved } -PushPath "$at/pushes.bin"
+    'consonants-made-from-symbols' = Read-StudentControlTrials "$at/articulate-words.csv" 'Two consonants made at the symbol input, through voicing and place, give an unseen word to under half of the move.' { "$($_.Word) in $($_.Line)" } { $_.Line } { $_.Left } { .25 * $_.Moved }
+    'made-word-is-nearest' = Read-StudentControlTrials "$at/articulate-words.csv" 'That word is nearer to the right one than to any word with another consonant.' { "$($_.Word) as $($_.Nearest) in $($_.Line)" } { $_.Line } { $_.Right -eq 'True' ? 0 : 1 } { .5 }
+    'one-consonant-from-symbols' = Read-StudentControlTrials "$at/articulate-home.csv" 'One consonant made at the symbol input inside its manner is under half as far from the real one as the closest other consonant.' { "$($_.Hidden)$($_.Tail)" } { 'Please say b_t again.' } { $_.Left } { .25 * $_.Closest } { $_.Level -eq 'symbol' -and $_.Rule -eq 'manner kept' }
+    'one-consonant-from-states' = Read-StudentControlTrials "$at/articulate-home.csv" 'The same sums on the encoder output do as well.' { "$($_.Hidden)$($_.Tail)" } { 'Please say b_t again.' } { $_.Left } { .25 * $_.Closest } { $_.Level -eq 'state' -and $_.Rule -eq 'manner kept' }
 }
 foreach ($key in @($trials.Keys)) { if (!$field.Register($trials[$key], "controls/$key", $trials[$key].Checksum)) { throw "Providence refused $key" } }
 $type = { param($name) $trials[0].GetType().Assembly.GetType($name, $true) }
