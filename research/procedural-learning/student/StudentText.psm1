@@ -56,14 +56,56 @@ function Open-StudentTextOriginal {
     [StudentTextModel]@{ Symbols = $Symbols; Table = $table; Gain = [single[]]$Engine.Gamma.Clone(); Shift = [single[]]$Engine.Beta.Clone(); Parts = @($windows[1], $windows[2], $gates[0], $gates[1]); Origin = $Origin }
 }
 
+# The second window done in two shares (StudentBentOperation). Its inputs are a fifth of their unbent value, which table rows
+# give, plus four fifths of it where it is above zero. The relation is exact for the matrix and for any reduction of it.
+class StudentTextSplit {
+    # Outputs of the two shares: 512, or the part's rank.
+    [int] $Width
+    # What one symbol adds through each place the window reads (5), from each place around that one (5).
+    [single[]] $Table
+    [single[]] $Steady
+    [single[]] $Bias
+    # The same matrix, in blocks of outputs.
+    [single[]] $Weights
+    # Width numbers to 512, in blocks too, when the part is reduced.
+    [single[]] $Expand
+    [single[]] $Last
+}
+function Split-StudentTextWindow {
+    param([Parameter(Mandatory)][StudentTextModel] $Model, [Parameter(Mandatory)][type] $Operation)
+    $part = $Model.Parts[0]; $width = $part.Rank ? $part.Rank : 512; $block = 8 * [Numerics.Vector[single]]::Count; if ($width % $block) { throw "A width of $width does not divide into blocks of $block." }
+    $count = $Model.Symbols.Length; $split = [StudentTextSplit]@{ Width = $width; Table = [single[]]::new(25 * $count * $width); Steady = [single[]]::new(5 * $width); Weights = [single[]]::new($width * 2560) }
+    if ($part.Rank) { $split.Bias = [single[]]::new($width); $split.Last = $part.Bias; $split.Expand = [single[]]::new(512 * $width); for ($row = 0; $row -lt 512; $row++) { for ($c = 0; $c -lt $width; $c++) { $split.Expand[$width * ($row - $row % $block) + $block * $c + $row % $block] = $part.Weights[$width * (2560 + $row) + $c] } } } else { $split.Bias = $part.Bias }
+    for ($row = 0; $row -lt $width; $row++) { $from = 2560 * $row; $to = 2560 * ($row - $row % $block) + $row % $block; for ($c = 0; $c -lt 2560; $c++) { $split.Weights[$to + $block * $c] = $part.Weights[$from + $c] } }
+    $column = [single[]]::new(2560)
+    for ($k = 0; $k -lt 5; $k++) {
+        [Array]::Clear($column); for ($c = 0; $c -lt 512; $c++) { $column[512 * $k + $c] = 0.2 * $Model.Shift[$c] }; $Operation::Project($part.Weights, 0, $width, 2560, $column, 0, $split.Steady, $width * $k)
+        for ($j = 0; $j -lt 5; $j++) { for ($s = 0; $s -lt $count; $s++) {
+            # Taking each row's own mean off here takes the mean of their sum off.
+            $from = 512 * ($j * $count + $s); $mean = 0.0; for ($c = 0; $c -lt 512; $c++) { $mean += $Model.Table[$from + $c] }; $mean /= 512
+            for ($c = 0; $c -lt 512; $c++) { $column[512 * $k + $c] = 0.2 * $Model.Gain[$c] * ($Model.Table[$from + $c] - $mean) }
+            $Operation::Project($part.Weights, 0, $width, 2560, $column, 0, $split.Table, $width * ((5 * $k + $j) * $count + $s))
+        } }
+    }
+    $split
+}
+# From the first window's sums to the second window's, padded as the next step reads them.
+function Get-StudentTextSplit {
+    param([Parameter(Mandatory)][StudentTextModel] $Model, [Parameter(Mandatory)][StudentTextSplit] $Split, [Parameter(Mandatory)][int[]] $Rows, [Parameter(Mandatory)][single[]] $Sums, [Parameter(Mandatory)][type] $Bent)
+    $count = $Rows.Length; $scales = [single[]]::new($count); $held = [int[]]::new($count); $columns = [int[]]::new(512 * $count); $above = [single[]]::new(512 * $count); $short = [single[]]::new($Split.Width * $count); $sums2 = [single[]]::new(512 * ($count + 4))
+    $Bent::Bend($Sums, $count, $Model.Gain, $Model.Shift, $scales, $columns, $above, $held); $Bent::Straight($Split.Table, $Split.Steady, $Split.Bias, $Rows, $Model.Symbols.Length, $Split.Width, $scales, $short); $Bent::Press($Split.Weights, $Split.Width, 5, 512, $count, $columns, $above, $held, $short, 0)
+    if ($Split.Expand) { for ($t = 0; $t -lt $count; $t++) { $held[$t] = $Split.Width; [Array]::Copy($Split.Last, 0, $sums2, 512 * ($t + 2), 512) }; $Bent::Press($Split.Expand, 512, 1, $Split.Width, $count, $Bent::Every($Split.Width, $count), $short, $held, $sums2, 1024) } else { [Array]::Copy($short, 0, $sums2, 1024, $short.Length) }
+    , $sums2
+}
+
 # The numbers for one phone string, 512 for each token. Observe receives each stage by name.
 function Get-StudentText {
-    param([Parameter(Mandatory)][StudentTextModel] $Model, [Parameter(Mandatory)][int[]] $Tokens, [Parameter(Mandatory)][type] $Operation, [scriptblock] $Observe)
+    param([Parameter(Mandatory)][StudentTextModel] $Model, [Parameter(Mandatory)][int[]] $Tokens, [Parameter(Mandatory)][type] $Operation, [scriptblock] $Observe, [StudentTextSplit] $Split, [type] $Bent)
     $count = $Tokens.Length; $rows = [int[]]::new($count); $none = [single[]]::new(0)
     for ($i = 0; $i -lt $count; $i++) { $rows[$i] = [Array]::IndexOf($Model.Symbols, $Tokens[$i]); if ($rows[$i] -lt 0) { throw "INSUFFICIENT_EVIDENCE: symbol $($Tokens[$i]) at $i was never observed." } }
-    $x = $Operation::Look($rows, $Model.Table, $Model.Symbols.Length); $Operation::Normalize($x, $count, $Model.Gain, $Model.Shift, 0)
+    $x = $Operation::Look($rows, $Model.Table, $Model.Symbols.Length); if (!$Split) { $Operation::Normalize($x, $count, $Model.Gain, $Model.Shift, 0) }
     foreach ($layer in 1, 2) {
-        $part = $Model.Parts[$layer - 1]; $x = $Operation::Window($x, $count, $part.Weights, $part.Rank, $part.Bias, 0)
+        $part = $Model.Parts[$layer - 1]; $x = $Split -and $layer -eq 1 ? (Get-StudentTextSplit $Model $Split $rows $x $Bent) : $Operation::Window($x, $count, $part.Weights, $part.Rank, $part.Bias, 0)
         if ($Observe) { & $Observe ($layer - 1) 'products' $x $count }; $Operation::Normalize($x, $count, $Model.Gain, $Model.Shift, $layer); if ($Observe) { & $Observe ($layer - 1) 'bent' $x $count }
     }
     $text = [single[]]::new(512 * $count)
@@ -152,4 +194,4 @@ function Read-StudentTextModel([string] $Path, [type] $Operation) {
     $model
 }
 
-Export-ModuleMember -Function Open-StudentTextOriginal, Get-StudentText, Measure-StudentText, New-StudentTextModel, Write-StudentTextModel, Read-StudentTextModel
+Export-ModuleMember -Function Open-StudentTextOriginal, Split-StudentTextWindow, Get-StudentTextSplit, Get-StudentText, Measure-StudentText, New-StudentTextModel, Write-StudentTextModel, Read-StudentTextModel

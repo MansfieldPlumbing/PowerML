@@ -57,6 +57,8 @@ The first run of this test was stopped after two sentences with 0 of 24. The scr
 
 "Soup", "van", "goose" and "cat" were made from other consonants in "He took the _ to the island". whisper base.en wrote all four correctly from the original decoder. In the Student, with the same recipe applied to its own channels and names, it wrote "zoo" for "soup" and the other three correctly. It is a guard and not a listening result.
 
+**Listening, 20:13 UTC.** Astra found the made words in the original decoder remarkably close to the originals. In the Student the first word sounded like "zoob", so the Student's "soup" is wrong at both ends.
+
 ## Why it works at the input
 
 The symbol rows themselves do not look like this. A made row is as far from the real one as the closest other consonant is (98 to 114%), and the voicing movements of seven pairs point in only loosely similar directions (cosine 0.08 to 0.46). Yet after the encoder and decoder the made sound is mostly right. So most of what separates two rows is ignored by the machinery, and the part it uses is close to voicing, place and manner.

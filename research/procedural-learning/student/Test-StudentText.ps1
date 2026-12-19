@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module "$PSScriptRoot/Providence.Field.psm1", "$PSScriptRoot/Providence.Realization.psm1", "$PSScriptRoot/StudentText.psm1"
 $work = [IO.Directory]::CreateTempSubdirectory('student-text-').FullName
 $field = New-ProvidenceField; $null = $field.Suppliers.Add((Get-FileHash -LiteralPath $PscPath).Hash)
-$operation, $directions = foreach ($name in 'StudentTextOperation', 'StudentDirectionOperation') { (Add-ProvidenceRealization $field "$PSScriptRoot/$name.ps1" $PscPath $PscRuntime "$work/units" | Where-Object Name -CEQ $name).Type }
+$operation, $directions, $bent = foreach ($name in 'StudentTextOperation', 'StudentDirectionOperation', 'StudentBentOperation') { (Add-ProvidenceRealization $field "$PSScriptRoot/$name.ps1" $PscPath $PscRuntime "$work/units" | Where-Object Name -CEQ $name).Type }
 $script:fails = 0
 function Check([string] $Name, [bool] $Pass) { if (!$Pass) { $script:fails++ }; "$($Pass ? 'PASS' : 'FAIL') $Name" }
 $random = [Random]::new(11)
@@ -39,6 +39,7 @@ try {
     Check "every direction kept gives the original ($('{0:e1}' -f $gap))" ($gap -lt 0.01)
     $small = New-StudentTextModel $original $measured @(64, 64, 96, 96) $operation $directions; $some = New-StudentTextModel $original $measured @(8, 8, 8, 8) $operation $directions; $text = Get-StudentText $small $tokens $operation
     Check 'fewer directions are further away' ((Get-Gap $whole $text) -lt (Get-Gap $whole (Get-StudentText $some $tokens $operation)))
+    foreach ($case in @('the whole second window', $original, 1e-4), @('a reduced second window', $small, 1e-4)) { $split = Split-StudentTextWindow $case[1] $operation; $gap = Get-Gap (Get-StudentText $case[1] $tokens $operation) (Get-StudentText $case[1] $tokens $operation -Split $split -Bent $bent); Check "two shares give $($case[0]) ($('{0:e1}' -f $gap))" ($gap -lt $case[2]) }
     Write-StudentTextModel "$work/made.bin" $small; $back = Read-StudentTextModel "$work/made.bin" $operation
     Check 'half precision on disk, and the same size' ((Get-Gap $text (Get-StudentText $back $tokens $operation)) -lt 0.005 -and $back.Count() -eq $small.Count())
     $stopped = $false; try { $null = Get-StudentText $small ([int[]](0, 5, 0)) $operation } catch { $stopped = "$_" -like 'INSUFFICIENT_EVIDENCE*' }; Check 'a symbol that was never observed stops' $stopped

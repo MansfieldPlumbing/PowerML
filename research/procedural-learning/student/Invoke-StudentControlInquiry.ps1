@@ -26,6 +26,10 @@ $trials = [ordered]@{
     'made-word-is-nearest' = Read-StudentControlTrials "$at/articulate-words.csv" 'That word is nearer to the right one than to any word with another consonant.' { "$($_.Word) as $($_.Nearest) in $($_.Line)" } { $_.Line } { $_.Right -eq 'True' ? 0 : 1 } { .5 }
     'one-consonant-from-symbols' = Read-StudentControlTrials "$at/articulate-home.csv" 'One consonant made at the symbol input inside its manner is under half as far from the real one as the closest other consonant.' { "$($_.Hidden)$($_.Tail)" } { 'Please say b_t again.' } { $_.Left } { .25 * $_.Closest } { $_.Level -eq 'symbol' -and $_.Rule -eq 'manner kept' }
     'one-consonant-from-states' = Read-StudentControlTrials "$at/articulate-home.csv" 'The same sums on the encoder output do as well.' { "$($_.Hidden)$($_.Tail)" } { 'Please say b_t again.' } { $_.Left } { .25 * $_.Closest } { $_.Level -eq 'state' -and $_.Rule -eq 'manner kept' }
+    'bent-window-is-two-shares' = Read-StudentControlTrials "$at/bent.csv" 'Table rows for a fifth of the unbent input, plus the columns above zero, give the second window to 0.00001.' { $_.Text } { $_.Text } { $_.Gap2 } { 1e-5 }
+    'two-shares-fit-a-reduction' = Read-StudentControlTrials "$at/bent.csv" 'The same two shares give the window kept on 64 directions to 0.00001.' { $_.Text } { $_.Text } { $_.Gap5 } { 1e-5 }
+    'few-columns-are-read' = Read-StudentControlTrials "$at/bent.csv" 'Under 31 percent of the columns of the second window need a multiplication.' { $_.Text } { $_.Text } { $_.Active / 512 / $_.Places } { .31 }
+    'two-shares-sound-the-same' = Read-StudentControlTrials "$at/bent-audio.csv" 'Speech from the two shares differs from speech from the whole product by under a millionth of its power.' { "sentence $($_.Sentence) $($_.Form)" } { $_.Sentence } { $_.Error } { 1e-6 * $_.Energy } { $_.Form -like '*-split' }
 }
 foreach ($key in @($trials.Keys)) { if (!$field.Register($trials[$key], "controls/$key", $trials[$key].Checksum)) { throw "Providence refused $key" } }
 $type = { param($name) $trials[0].GetType().Assembly.GetType($name, $true) }
