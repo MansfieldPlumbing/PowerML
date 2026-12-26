@@ -100,7 +100,7 @@ $folder="$Out/$Load-$Test-$(Get-Date -Format HHmmss)"; $null=New-Item -ItemType 
 [byte[]]$acts=[byte[]]::new($layout.InputBytes); for([int]$n=0;$n -lt 4096;$n++){ $acts[$n]=1; $acts[4096+$n]=($n -band 31)+1 }; [IO.File]::WriteAllBytes("$folder/activations.bin",$acts)
 # A column table a plane: 32 scales, half precision, that keep bits 0, 8 or 16 and up, then 32 offsets of 0
 [byte[]]$tables=[byte[]]::new($layout.ParameterBytes); foreach($p in 0..($planes-1)){ for([int]$c=0;$c -lt 32;$c++){ [BitConverter]::GetBytes([uint32]((24-8*$p) -shl 10)).CopyTo($tables,256*$p+4*$c) } }; [IO.File]::WriteAllBytes("$folder/tables.bin",$tables)
-[IO.File]::WriteAllText("$folder/runner-layout.json",($layout|ConvertTo-Json))
+[pscustomobject]$layout|Export-Clixml -LiteralPath "$folder/runner-layout.clixml"
 "Library $((Get-FileHash "$folder/libkokoro_generator_tail_skel.so").Hash), $($library.Length) bytes, words changed from the weight.n build: $changed, $($tasks.Count) tasks. PSC $((Get-FileHash $script:Psc.Path).Hash.Substring(0,16)) $($script:Psc.Commit)"; $folder
 if($BuildOnly){ return }
 

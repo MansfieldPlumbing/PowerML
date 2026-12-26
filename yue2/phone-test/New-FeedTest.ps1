@@ -93,7 +93,7 @@ $kept=@{}; $rows=for([int]$n=0;$n -lt $tasks.Count;$n++){ $task=$tasks[$n]; [int
     [double]$ticks=[BitConverter]::ToInt64($got,$r+8); [double]$cycles=[BitConverter]::ToInt64($got,$r+16); [double]$many=[double]$task.Tiles*$task.Passes*$task.Blocks; [double]$seconds=$ticks/19.2e6
     [pscustomobject]@{Key="$($task.Passes) $($task.Size) $($task.Stream)";Right=[BitConverter]::ToInt32($got,$r) -eq 1 -and [BitConverter]::ToInt32($got,$r+36) -eq $task.Blocks -and [BitConverter]::ToUInt32($got,$r+32) -eq $kept[$same];Blocks=$task.Blocks
         Rate=$many/$seconds/1e6;Cycles=$cycles/$many;Waited=100*[BitConverter]::ToInt64($got,$r+24)/$cycles;Read=$task.Stream*[double]$task.Blocks*$block/$seconds/1e9;Clock=$cycles/$seconds/1e6;Ms=1000*$seconds} }
-$rows|ConvertTo-Json|Set-Content "$folder/rows.json"
+$rows|Export-Csv -LiteralPath "$folder/rows.csv"
 "Tasks right: $(@($rows|Where-Object Right).Count) of $($rows.Count), $(($rows|Measure-Object Blocks -Sum).Sum) blocks, every block's sum in order. $Rounds rounds; a task took $([int]($rows|Measure-Object Ms -Minimum).Minimum) to $([int]($rows|Measure-Object Ms -Maximum).Maximum) ms"
 '{0,-12} {1,5}  {2,-12} {3,-24} {4,7}  {5,-20} {6,5}  {7}' -f 'load','rows','weights from','million multiplies/s','cycles','waited, % of time','GB/s','MHz'
 $middle={ param([double[]]$v) $v=$v|Sort-Object; $v[[int][Math]::Floor($v.Length/2)] }

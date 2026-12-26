@@ -1,13 +1,13 @@
 #requires -Version 7.4
 # YuE2's token writer as one job for the phone runner in PowerML: the lists of steps that New-WriterProgram.ps1 worked out, with PSC's row kernels.
-#   -Data holds program.json and weights.bin. One thread copies weights into fast memory; four vector threads each go through a list of their own and wait where a step needs another thread's result.
+#   -Data holds program.clixml and weights.bin. One thread copies weights into fast memory; four vector threads each go through a list of their own and wait where a step needs another thread's result.
 #   -Queue keeps two copies on their way at once; without it each copy is waited for before the next.
 #   -Emulate writes the same job for QEMU: Linux threads in place of QuRT's, and plain copies in place of the phone's DMA.
 param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$Data,[Parameter(Mandatory)][string]$PowerML,[Parameter(Mandatory)][string]$PscKernels,[switch]$Queue,[int]$Kept,[int]$Stop,[switch]$Emulate,[switch]$KeepWeights)
 $ErrorActionPreference='Stop'
 . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/Kokoro.ResBlockRun.ps1"; . "$PowerML/src/jobs/Kokoro.ResidentPayload.ps1"
 foreach($part in 'Kernels','Rows'){ . "$PscKernels/$part.ps1" }
-$program=[IO.File]::ReadAllText("$Data/program.json")|ConvertFrom-Json; [int]$threads=$program.Lists.Count; [int]$turns=$Kept ? $Kept : ($Stop ? $Stop : $program.Turns); if($Kept){ $program.Once.Steps=$program.KeptSteps }
+$program=Import-Clixml -LiteralPath "$Data/program.clixml"; [int]$threads=$program.Lists.Count; [int]$turns=$Kept ? $Kept : ($Stop ? $Stop : $program.Turns); if($Kept){ $program.Once.Steps=$program.KeptSteps }
 function Get-Kernel([string]$Name){
     [hashtable[]]$steps=switch($Name){
         'rowbytes'{ [RowKernels]::RowBytes($Name,$false) } 'rownorm'{ [RowKernels]::RowBytes($Name,$true) } 'query'{ [RowKernels]::HeadBytes($Name,$true,$false) } 'key'{ [RowKernels]::HeadBytes($Name,$true,$true) } 'value'{ [RowKernels]::HeadBytes($Name,$false,$true) }
@@ -114,5 +114,5 @@ foreach($l in @($program.Once)+@($program.Lists)){ $steps=[uint32[]]::new(8*$l.S
 [IO.File]::WriteAllBytes("$Out/front.bin",$bytes)
 if($Emulate){ $image=[byte[]]::new($code.Size); [HexagonEncoder]::Encode([HexagonEncoder]::Create($script:Hexagon),$all.ToArray(),$code,0L,[Collections.Generic.Dictionary[string,long]]::new(),$image,0); for([int]$i=0;$i -lt $image.Length;$i+=4){ [long]$u=[BitConverter]::ToUInt32($image,$i); if(($u -band 0xFFFFFFE0L) -eq 0x681EC000L){ [BitConverter]::GetBytes([uint32]($u-0xA0000L)).CopyTo($image,$i) } }; [IO.File]::WriteAllBytes("$Out/job.packed.bin",$image) }
 else{ $made=[HexagonLibrary]::Create($script:Hexagon,[HexagonTarget]::V73(),'libkokoro_generator_tail_skel.so','kokoro_generator_tail_skel_handle_invoke',$all.ToArray()); [IO.File]::WriteAllBytes("$Out/libkokoro_generator_tail_skel.so",$made.Bytes); "imports: $($made.Layout.Imports -join ', ')" }
-[IO.File]::WriteAllText("$Out/runner-layout.json",($layout|ConvertTo-Json)); [IO.File]::WriteAllText("$Out/test.json",([ordered]@{Threads=$threads;Turns=$turns;Ticks=$ticks;Row=$row;Head=$head;Marks=$program.Marks;Prompt=$program.Prompt;From=$($Kept ? $program.KeptFrom : 0);Queue=[bool]$Queue}|ConvertTo-Json))
-"$($layout|ConvertTo-Json -Compress)"
+[pscustomobject]$layout|Export-Clixml -LiteralPath "$Out/runner-layout.clixml"; [pscustomobject][ordered]@{Threads=$threads;Turns=$turns;Ticks=$ticks;Row=$row;Head=$head;Marks=$program.Marks;Prompt=$program.Prompt;From=$($Kept ? $program.KeptFrom : 0);Queue=[bool]$Queue}|Export-Clixml -LiteralPath "$Out/test.clixml"
+($layout.GetEnumerator()|ForEach-Object{ "$($_.Key)=$($_.Value)" }) -join ' '

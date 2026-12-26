@@ -7,10 +7,10 @@ This builds and runs `YuE2-phone-test-3`: how fast the Hexagon V73 of a Snapdrag
 | `Test-OnPhone.ps1` | The one command on the PC: runs both parts through `tools/Invoke-GeneratorTailProbe.ps1` and writes `phone-result.txt` |
 | `New-MemoryProbe.ps1` | The probe as one Hexagon program, six threads: copies, four vector threads with PSC's `NibbleRow`, the matrix unit. `-Emulate` makes the same program for QEMU |
 | `New-ProbeLibrary.ps1` | The probe's four folders: the library and its lists of measurements |
-| `New-WriterProgram.ps1` | The writer's lists of steps for one copying thread and four vector threads, `program.json`, and `weights.bin` with `pieces.json`: which byte ranges of the published 4-bit file make up the weights |
-| `New-WriterTest.ps1` | The writer's job for the phone runner from those: `front.bin`, `test.json`, `runner-layout.json`. `-Kept 4992` makes the stretch with 4,992 kept tokens, `-Emulate` the same job for QEMU |
+| `New-WriterProgram.ps1` | The writer's lists of steps for one copying thread and four vector threads, `program.clixml`, and `weights.bin` with `pieces.clixml`: which byte ranges of the published 4-bit file make up the weights |
+| `New-WriterTest.ps1` | The writer's job for the phone runner from those: `front.bin`, `test.clixml`, `runner-layout.clixml`. `-Kept 4992` makes the stretch with 4,992 kept tokens, `-Emulate` the same job for QEMU |
 | `New-LowBitProbe.ps1`, `New-LowBitCheck.ps1`, `New-FeedTest.ps1` | Weights of 2 bits and 1 bit straight into the matrix unit: what the loads do, whether they are exact, and how long the unit waits for weights. Results in `low-bit/` |
-| `reference.json` | The reference song the test checks against: its prompt and its 750 music codes, written on a PC with the original weights (sampling seed 831001), and for each layer 4 times the largest kept value. Token numbers only, no weights |
+| `reference.psd1` | The reference song the test checks against: its prompt and its 750 music codes, written on a PC with the original weights (sampling seed 831001), and for each layer 4 times the largest kept value. Token numbers only, no weights |
 
 Build the probe, with PSC beside this checkout:
 
@@ -23,11 +23,11 @@ It makes the libraries of the zip byte for byte (PSC `claude/row-kernels` 5fbc75
 Build the writer's part from the published 4-bit file (about 2 GB, see below), 836 turns:
 
 ```powershell
-./New-WriterProgram.ps1 -Out <work> -Gguf yue2-3b-q4_0.gguf -Reference reference.json -PscKernels ../../../PSC/transfer/hexagon-kernels -Turns 836
+./New-WriterProgram.ps1 -Out <work> -Gguf yue2-3b-q4_0.gguf -Reference reference.psd1 -PscKernels ../../../PSC/transfer/hexagon-kernels -Turns 836
 ./New-WriterTest.ps1 -Out <zip>/library/song -Data <work> -PowerML ../.. -PscKernels ../../../PSC/transfer/hexagon-kernels -Queue
 ```
 
-The first makes `weights.bin`, `program.json` and `pieces.json` byte for byte as the zip was built (about 30 seconds); the second makes the song job's `front.bin`, `test.json` and `runner-layout.json` byte for byte. `weights.bin` stays out of the repository and the zip: the phone fetches the same bytes from the published file by the ranges in `pieces.json`.
+The first makes `weights.bin` byte for byte as the zip was built (about 30 seconds), the second the song job's `front.bin`. The zip has the lists beside them as JSON; here they are the same lists as `.clixml`, which the phone runner reads too. `weights.bin` stays out of the repository and the zip: the phone fetches the same bytes from the published file by the ranges in `pieces.clixml`.
 
 ## Not here yet
 

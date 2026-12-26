@@ -31,7 +31,7 @@ function Save-LowBitLibrary([hashtable[]]$Job,[Collections.IDictionary]$Layout,[
     # The third loop's weight word, { activation; weight.n = mxmem(r12,r13) }, stands twice in the program, the weight.n loop's before the third's: only the second is replaced
     [uint32]$known=0x920CEDE1L; [int[]]$where=for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -eq $known){ $i } }; if($where.Count -ne 2){ throw "The weight.n word stands $($where.Count) times, not 2." }
     $library[$where[1]]=$loads[$Load]; [int]$changed=0; for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -ne [BitConverter]::ToUInt32($before,$i)){ $changed++ } }; if($changed -ne 1){ throw "$changed words changed, not 1." }
-    [IO.File]::WriteAllBytes("$Folder/libkokoro_generator_tail_skel.so",$library); [IO.File]::WriteAllText("$Folder/runner-layout.json",($Layout|ConvertTo-Json))
+    [IO.File]::WriteAllBytes("$Folder/libkokoro_generator_tail_skel.so",$library); [pscustomobject]$Layout|Export-Clixml -LiteralPath "$Folder/runner-layout.clixml"
     "Library $((Get-FileHash "$Folder/libkokoro_generator_tail_skel.so").Hash), $($library.Length) bytes, one word changed. PSC $($script:Psc.Commit)" }
 
 function Invoke-LowBitRun([string]$Folder,[string]$PowerML,[string]$Adb,[int]$Seconds=60){
