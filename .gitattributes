@@ -22,9 +22,10 @@
 /student/passage-clues.txt -text
 /student/reading-rules.txt -text
 /student/word-pieces.csv -text
-/student/word-stress.txt -text
 /student/short-forms.csv -text
-/student/word-corrections.csv -text
+/student/lexicon.tsv -text
+/student/reader.tsv -text
+/student/sound-rules.tsv -text
 /student/gestures/*.f32 binary
 /student/gestures/*.wav binary
 /student/gestures/hesitations*.psd1 -text

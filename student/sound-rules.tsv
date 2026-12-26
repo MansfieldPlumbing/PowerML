@@ -1,0 +1,22 @@
+# How English sounds behave next to each other, and how this voice writes them. One row: the relation, the words it is about (empty is every word),
+# the sound it looks for, what that becomes, and where the fact comes from. A part of the word pattern named word has to be a word itself.
+one piece	^[A-Za-z]+$	 		notation
+ch and j are one sound each: ch	^(?!.*tsh)	tʃ	ʧ	notation
+ch and j are one sound each: j	^(?!.*dzh)	dʒ	ʤ	notation
+oy is one sound		Oj(?=[^AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻˈˌ]|$)	Y	notation
+one mark on a vowel		ˌˈ|ˈˌ	ˈ	notation
+or, not oh-r		O(ˈ|ˌ)?ɹ	ɔ$1ɹ	notation
+ur before a consonant		ʌɹ(?=[^AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ]|$)	ɜɹ	notation
+no ee before ng		iŋ	ɪŋ	notation
+air before a vowel: Carroll, embarrass		æɹ(?=[AIOWYiəɪᵻɑɔɛu])	ɛɹ	American, heard by ear
+an ending takes the voice of what it follows: -ings	ings$	ŋs$	ŋz	textbook
+two of one sound are said once unless a stressed syllable ends in the first: evilly, solely		ll(?!i$|əs$)|(?<=[əɪ])ll(?=i$)	l	textbook
+-ate is weak in a noun or adjective: graduate, separate	ates?$	(?<=ˈ.*[AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ].*)ˌɪ(?=ts?$)	ə	textbook
+en- and em- are weak before the stress: embroidered	^[Ee][mn](?!.*ing$)	^ɛ(?=[mn][^ˈˌ]*ˈ)	ɪ	textbook
+un- keeps its vowel before a word	^[Uu]n(?!less$|til$)(?<word>[a-z]{2,})$	^ən	ʌn	textbook
+a weak i before -y, -ive and -able opens: charity, irritably	it(y|ies|ive|ively|able|ably|ability|abilities)$(?<!(ev|vis)itable)	(?<![ˈˌ])ɪ([ɾt])(?=(i(z)?|ɪv(li)?|ə(bəl|bli))$|əbˈɪl)	ə$1	heard by ear
+a name keeps th and r apart: Kath-er-in	^[A-Z].*th[ae]?r	(ˈ[æɛɪɑʌ]θ)(ɹ[ɪəi]n)	$1ə$2	heard by ear
+a glide opens before the last l: my-elz	^(?![Ww]hile$)	(?<=ˈ)([IWY])(?=l[zd]?$)	$1ə	heard by ear
+a d stays a d	^[^tT]+$	ɾ	d	voice dictionary
+a t is a t until its neighbours soften it		ɾ	t	voice dictionary
+a t softens after a vowel or r and before a weak vowel, and stays hard before -en: water, party, button		(?<=[AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻɹ])t(?=[iO]|[əɪᵻ](?!n))	ɾ	voice dictionary, 98 in 100

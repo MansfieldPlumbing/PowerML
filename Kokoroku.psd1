@@ -22,7 +22,7 @@
             Readings = @{ Status = 'Candidate'; Needs = @('Package')
                 About = 'Retained readings and 237 corrected words over Shipping. Better on every set measured, with named regressions. student/HeartPronunciationCandidate.md'
                 Open = 'Not the default until chosen' }
-            Objects = @{ Status = 'Candidate'; Needs = @('Package', 'WordPartsKernel', 'NameBook', 'PassageClues', 'WordPieces', 'WordStress', 'ShortForms', 'LearnerKernel', 'ReadingRules', 'WordCorrections', 'WordFrames')
+            Objects = @{ Status = 'Candidate'; Needs = @('Package', 'WordPartsKernel', 'NameBook', 'PassageClues', 'WordPieces', 'ShortForms', 'LearnerKernel', 'ReadingRules', 'Dictionary', 'Reader', 'SoundRules')
                 About = 'Readings with corrected words, then names, words as objects, words from their parts or by learned rules, and numbers by their role. student/WordParts.md, student/Learning.md'
                 Open = 'The layers were each checked alone, not together on a sealed set. Slower: plain PowerShell' }
         }
@@ -230,21 +230,19 @@
             Source = 'Pitch measured in questions of LibriTTS-R, CC BY 4.0, weighed with student/heard.tsv. student/ContextTypes.md' }
         VoiceRules = @{ Pack = $true; In = 'Repository'; File = 'student/voice-rules.txt'; Kind = 'Relationship'; SHA256 = 'FAF3AA10A547089138890B405ECEE99B990A5111ED63D57994EC3951B11CEE3E'
             Source = 'What StudentDiscovery found in the original Heart reading stretches of 14 novels. See student/ContextTypes.md' }
-        PassageClues = @{ Pack = $true; In = 'Repository'; File = 'student/passage-clues.txt'; Kind = 'Relationship'; SHA256 = 'CFCA0192E7578034997DE0E9394F43ADA1DBA22EE8234DCD9B6AA464D57F851A'
+        PassageClues = @{ Pack = $true; In = 'Repository'; File = 'student/passage-clues.txt'; Kind = 'Relationship'; SHA256 = 'E3AA6052C57043C179DB0D74BD8370A1F50C7ADD47DDC27E2C440727CE2065DA'
             Source = 'Words that point to one meaning of bass, bow and lead'
             Producer = 'student/Learn-PassageClues.ps1' }
         WordPieces = @{ Pack = $true; In = 'Repository'; File = 'student/word-pieces.csv'; Kind = 'Relationship'; SHA256 = '900844F0730712E716B5EA991325DB28B1CC44A79A50D2396B1716A2CFF5423E'
             Source = 'Beginnings and endings and how they change a word'
             Producer = 'Written by hand, see student/WordParts.md' }
-        WordStress = @{ Pack = $true; In = 'Repository'; File = 'student/word-stress.txt'; Kind = 'Relationship'; SHA256 = 'C35B99A88A2E830857AAB8C27E59B85132DEEB7146644B8CDABD7AF93FAB53B4'
-            Source = 'Stress rules by ending, and the words they miss, from Webster 1913 and Moby'
-            Producer = 'student/Read-WordSources.ps1' }
-        WordFrames = @{ Pack = $true; In = 'Repository'; File = 'student/word-frames.txt'; Kind = 'Relationship'; SHA256 = 'FB02A8DF10003494D738C0E56E6FE12AD892CEA76487BE90D39CB4F486759078'
-            Source = 'The words that stand around bow and lead, by their sound'
-            Producer = 'Written by hand, see student/WordParts.md' }
-        WordCorrections = @{ Pack = $true; In = 'Repository'; File = 'student/word-corrections.csv'; Kind = 'Relationship'; SHA256 = 'E924CBC52381A9FB4297E062C5D6B428EB4E96F9D139C1B6E55CBAB1500F0DF8'
-            About = 'Words the front end said wrong, with the reading the stock Kokoro dictionary gives and Wiktionary confirms'
-            Producer = 'student/Learning.md' }
+        SoundRules = @{ Pack = $true; In = 'Repository'; File = 'student/sound-rules.tsv'; Kind = 'Relationship'; SHA256 = '8B52ADC15D14E11051702E7E3D8BE6CEE90EEAD59E059AFF49C2D7382AF75F92' }
+        Reader = @{ Pack = $true; In = 'Repository'; File = 'student/reader.tsv'; Kind = 'Relationship'; SHA256 = '29460004D16AD26DC8D01348A685B563EF4067CC1C5EB600ADA9F573A21AF63E'
+            About = 'What each clue in a sentence says about which reading a word has, learned from labelled and story sentences'
+            Producer = 'Learned outside this repository' }
+        Dictionary = @{ Pack = $true; In = 'Repository'; File = 'student/lexicon.tsv'; Kind = 'Relationship'; SHA256 = '5C155572ABA36D01F1DECD1357D389707A9CE57A03F265253E8DC58EED0CA4DC'
+            About = 'How 183,719 words sound, from Misaki (the dictionary of the voice) and Moby, with the kinds of word from Open English WordNet'
+            Producer = 'Built outside this repository' }
         ReadingRules = @{ Pack = $true; In = 'Repository'; File = 'student/reading-rules.txt'; Kind = 'Relationship'; SHA256 = '521A5841CD12D47D01E4CE51EFD4EFA4705570B77BBA64B8176AEB7F82B5AD50'
             Source = 'Letter rules and their exceptions, learned from the readings in the released lexicon'
             Producer = 'student/Learn-ReadingRules.ps1' }
