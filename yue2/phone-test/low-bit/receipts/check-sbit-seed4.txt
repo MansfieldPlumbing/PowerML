@@ -1,0 +1,19 @@
+Job=kokoro-generator-tail
+Tiles=1 Runs=1 Samples=827392
+LibrarySHA256=4030B42504A7C0C868457F8988C22F8E526D2C8160E1623484D80814C8DDD4CE
+UnsignedPdRc=0
+OpenRc=0
+ResidentPayloads=True MappingMs=102.755 WeightsBytes=542720 TablesBytes=4096 Allocation=RpcmemSystemUncached Mapping=RemoteMemMapStatic OncePerSession=True
+SharedWorkspaceBytes=1654784 PcmBytes=1654784 HeaderBytes=1024
+Run=0 SkelEntryTicks=471307785352 RegionStartTicks=471307815011 RegionEndTicks=471307953649 SkelReturnTicks=471307956508 EntryToRegionMs=1.545 RegionToReturnMs=0.149
+FirstCallIncludingMappingMs=143.085
+CapturePcmSHA256=E571A8CA5D977578FFC212110DA76BAB8A8B0417C9E1EA06FC7F10049667B685
+Run=0 SetupEntryTicks=747969 InvokeEntryTicks=29735677 InvokeExitTicks=41105208 OutputExitTicks=78899635 StopwatchFrequency=1000000000 SetupMs=28.988 OutputMs=37.794
+Run=0 Buffer=0 Bytes=20 Allocation=PinnedManagedArray
+Run=0 Buffer=1 Bytes=1050624 Allocation=PinnedManagedArray
+Run=0 Buffer=2 Bytes=1654784 Allocation=RpcmemSystemUncached
+Run=0 InvokeRc=0 Stage=7 Done=1 RegionTicks=138638 Timer48=0 Timer56=0 Timer64=471307785352 Timer72=471307956508 InvokeMs=11.343 PcmSHA256=E571A8CA5D977578FFC212110DA76BAB8A8B0417C9E1EA06FC7F10049667B685
+MedianRegionTicks=138638 MedianRegionMs=7.221 AudioSeconds=34.475
+PayloadUnmapRc=0
+PayloadUnmapRc=0
+Passed=True
