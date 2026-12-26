@@ -5,18 +5,18 @@ Finds out what the matrix unit's small-weight loads do on a Hexagon V73, and how
 
 .DESCRIPTION
 No model: constant bytes only. One program holds three loops of one matrix multiply: weight.b, weight.n and a third one. The third is built as weight.n; for
--Load c, sc or sm the last eight bits of that one instruction word are replaced in the finished library, and the script checks that nothing else changed.
+-Load c, sc, sm, ubit or sbit the last eight bits of that one instruction word are replaced in the finished library, and the script checks that nothing else changed.
 Each multiply takes 64 rows of 32 unsigned bytes. Its 32 sums a row come back whole, as three byte planes (24 bits, signed).
 What to do is a list in weights.bin (tasks), so one library serves every question. The two known loads run first in every list, as controls.
 The matrix unit reads only the second 4 MB page of fast memory, and all it can reach there around the weights is filled.
-The instruction words are LLVM's public ones (HexagonDepInstrInfo.td); what c, sc and sm do is not documented.
+The instruction words are LLVM's public ones (HexagonDepInstrInfo.td); what c, sc, sm, ubit and sbit do is not documented.
 
 .EXAMPLE
 ./New-LowBitProbe.ps1 -Out ../../build/low-bit -PowerML ../.. -Load n -Test Values
 .EXAMPLE
 ./New-LowBitProbe.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c -Test Order -Base 0 -Other 1 -End 128
 #>
-param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('n','c','sc','sm')][string]$Load='n',
+param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('n','c','sc','sm','ubit','sbit')][string]$Load='n',
     # Values: every code alike, five lengths. First: the same with one length, if Values stopped the process. Bytes: weights of 8 bits, twelve values. Order: one code (Other) among equal ones (Base). Time: 1,000 multiplies a call.
     [ValidateSet('Values','First','Bytes','Order','Time')][string]$Test='Values',
     # The second operand of the weight load: the place of the last 128 bytes it may read.
@@ -37,7 +37,7 @@ if($Load -eq 'n' -and $Test -eq 'Values'){ foreach($v in 0..15){ & $task "weight
 elseif($Test -eq 'Bytes'){ foreach($v in 0,1,2,3,0x40,0x7F,0x80,0x81,0x82,0xC0,0xFE,0xFF){ & $task ("weight.$Load, end $End, bytes {0:X2}" -f $v) 2 $End ([long]$v*0x01010101L) } }
 elseif($Test -eq 'First'){ foreach($w in $codes){ & $task ("weight.$Load, end $End, bytes {0:X2}" -f ($w -band 255)) 2 $End $w } }
 elseif($Test -eq 'Values'){ foreach($e in 128,0,256,384,896){ foreach($w in $codes){ & $task ("weight.$Load, end $e, bytes {0:X2}" -f ($w -band 255)) 2 $e $w } } }
-if($Test -eq 'Order'){ [int]$bits=@{n=4;c=2;sc=2;sm=8}[$Load]; if([Math]::Max($Base,$Other) -ge (1 -shl $bits)){ throw "A code of weight.$Load has $bits bits." }; [long]$all=0; for([int]$b=0;$b -lt 32;$b+=$bits){ $all=$all -bor ([long]$Base -shl $b) }
+if($Test -eq 'Order'){ [int]$bits=@{n=4;c=2;sc=2;sm=8;ubit=1;sbit=1}[$Load]; if([Math]::Max($Base,$Other) -ge (1 -shl $bits)){ throw "A code of weight.$Load has $bits bits." }; [long]$all=0; for([int]$b=0;$b -lt 32;$b+=$bits){ $all=$all -bor ([long]$Base -shl $b) }
     & $task "weight.$Load, all code $Base, inputs 1..32" 2 $End $all -Act 4096
     foreach($p in @(0..15)+@(16,31,32,33,64,128,256,480,512,768,992,1023)){ [int]$bit=$p*$bits; [int]$shift=$bit%32; [long]$one=($all -band (0xFFFFFFFFL -bxor (([long](1 -shl $bits)-1) -shl $shift))) -bor ([long]$Other -shl $shift); & $task "weight.$Load, code $Other at $p" 2 $End $all -Place (4*[int][Math]::Floor($bit/32)) -Odd $one -Act 4096 } }
 if($Test -eq 'Time'){ foreach($round in 1..15){ & $task 'time weight.b' 0 896 0x01010101L 1000; & $task 'time weight.n' 1 384 0x11111111L 1000; & $task "time weight.$Load" 2 ($Load -eq 'n' ? 384 : $End) ($Load -eq 'n' ? 0x11111111L : 0x55555555L) 1000 } }
@@ -92,7 +92,7 @@ $made=[HexagonLibrary]::Create($script:Hexagon,[HexagonTarget]::V73(),'libkokoro
 
 # ---- The third loop's weight word: { activation; weight.n = mxmem(r12,r13) }. It stands twice in the program, first in the weight.n loop.
 [uint32]$known=0x920CEDE1L; [int[]]$where=for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -eq $known){ $i } }; if($where.Count -ne 2){ throw "The weight.n word stands $($where.Count) times, not 2." }
-$library[$where[1]]=@{n=0xE1;c=0xE2;sc=0xF0;sm=0xF1}[$Load]; [int]$changed=0; for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -ne [BitConverter]::ToUInt32($before,$i)){ $changed++ } }
+$library[$where[1]]=@{n=0xE1;c=0xE2;sc=0xF0;sm=0xF1;ubit=0xE3;sbit=0xE4}[$Load]; [int]$changed=0; for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -ne [BitConverter]::ToUInt32($before,$i)){ $changed++ } }
 if($changed -ne ($Load -eq 'n' ? 0 : 1)){ throw "$changed words changed." }
 
 $folder="$Out/$Load-$Test-$(Get-Date -Format HHmmss)"; $null=New-Item -ItemType Directory -Force -Path $folder; [IO.File]::WriteAllBytes("$folder/libkokoro_generator_tail_skel.so",$library)

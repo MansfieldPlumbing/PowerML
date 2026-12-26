@@ -9,6 +9,7 @@ This builds and runs `YuE2-phone-test-3`: how fast the Hexagon V73 of a Snapdrag
 | `New-ProbeLibrary.ps1` | The probe's four folders: the library and its lists of measurements |
 | `New-WriterProgram.ps1` | The writer's lists of steps for one copying thread and four vector threads, `program.json`, and `weights.bin` with `pieces.json`: which byte ranges of the published 4-bit file make up the weights |
 | `New-WriterTest.ps1` | The writer's job for the phone runner from those: `front.bin`, `test.json`, `runner-layout.json`. `-Kept 4992` makes the stretch with 4,992 kept tokens, `-Emulate` the same job for QEMU |
+| `New-LowBitProbe.ps1`, `New-LowBitCheck.ps1`, `New-FeedTest.ps1` | Weights of 2 bits and 1 bit straight into the matrix unit: what the loads do, whether they are exact, and how long the unit waits for weights. Results in `low-bit/` |
 | `reference.json` | The reference song the test checks against: its prompt and its 750 music codes, written on a PC with the original weights (sampling seed 831001), and for each layer 4 times the largest kept value. Token numbers only, no weights |
 
 Build the probe, with PSC beside this checkout:

@@ -284,3 +284,405 @@ control weight.b, bytes 01                     sums 32, a weight 1
 control weight.n, bytes 11                     sums 32, a weight 1
 control weight.b, bytes 01, inputs 1..32       sums 528, a weight 1
 control weight.n, bytes 11, inputs 1..32       sums 528, a weight 1
+
+== check-c-seed1 (receipts/check-c-seed1.txt, StartupRestored=True)
+Seed 1, clock for the larger cases: 1335 to 1456 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 5670786
+weight.c      120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1129176
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1341481
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-c-seed11 (receipts/check-c-seed11.txt, StartupRestored=True)
+Seed 11, clock for the larger cases: 1335 to 1446 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 5407156
+weight.c      120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1126279
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1356290
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-c-seed21-hot (receipts/check-c-seed21-hot.txt, StartupRestored=True)
+Seed 21, after 20 seconds of matrix work, clock for the larger cases: 1143 to 1190 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4802587
+weight.c      120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1120501
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1333021
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sbit-seed4 (receipts/check-sbit-seed4.txt, StartupRestored=True)
+Seed 4, clock for the larger cases: 1288 to 1419 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 6093693
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1406760
+weight.sbit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 68496
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sbit-seed14 (receipts/check-sbit-seed14.txt, StartupRestored=True)
+Seed 14, clock for the larger cases: 1349 to 1415 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4473759
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1373738
+weight.sbit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 67311
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sbit-seed24-hot (receipts/check-sbit-seed24-hot.txt, StartupRestored=True)
+Seed 24, after 20 seconds of matrix work, clock for the larger cases: 1285 to 1395 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4608301
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1317773
+weight.sbit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 85892
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sc-seed2 (receipts/check-sc-seed2.txt, StartupRestored=True)
+Seed 2, clock for the larger cases: 1335 to 1446 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4615120
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1352400
+weight.sc     120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 108923
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sc-seed12 (receipts/check-sc-seed12.txt, StartupRestored=True)
+Seed 12, clock for the larger cases: 1335 to 1446 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 5964844
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1361243
+weight.sc     120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 107179
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-sc-seed22-hot (receipts/check-sc-seed22-hot.txt, StartupRestored=True)
+Seed 22, after 20 seconds of matrix work, clock for the larger cases: 1143 to 1240 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4972146
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1379984
+weight.sc     120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 109302
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-ubit-seed3 (receipts/check-ubit-seed3.txt, StartupRestored=True)
+Seed 3, clock for the larger cases: 1347 to 1427 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 6101989
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1279418
+weight.ubit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1088632
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-ubit-seed13 (receipts/check-ubit-seed13.txt, StartupRestored=True)
+Seed 13, clock for the larger cases: 1349 to 1417 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4563090
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1325924
+weight.ubit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1086506
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== check-ubit-seed23-hot (receipts/check-ubit-seed23-hot.txt, StartupRestored=True)
+Seed 23, after 20 seconds of matrix work, clock for the larger cases: 1282 to 1392 MHz. Cases that ran: 160 of 160
+weight.b       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 4732433
+weight.n       16 cases, depths 1 8 64 512:   32768 outputs compared, 0 wrong, largest sum 1333462
+weight.ubit   120 cases, depths 1 2 4 8 16 32 64 128 256 512:  245760 outputs compared, 0 wrong, largest sum 1085178
+limit: weight.b, 1000 multiplies: true sum 1036320000, came back 1036320000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2072 multiplies: true sum 2147255040, came back -228608, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2073 multiplies: true sum 2148291360, came back 807712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum 4352544000, came back 57576704, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 1000 multiplies: true sum -1044480000, came back -1044480000, 0 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2056 multiplies: true sum -2147450880, came back 32768, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 2057 multiplies: true sum -2148495360, came back -1011712, 2048 of 2048 differ, 0 by something else than whole 2^31
+limit: weight.b, 4200 multiplies: true sum -4386816000, came back -91848704, 2048 of 2048 differ, 0 by something else than whole 2^31
+
+== feed-c (receipts/feed-c.txt, StartupRestored=True)
+Tasks right: 120 of 120, 115200 blocks, every block's sum in order. 5 rounds; a task took 11 to 42 ms
+load          rows  weights from million multiplies/s      cycles  waited, % of time     GB/s  MHz
+weight.b        64  fast memory  195.7 (slowest 195.6)       7.16  -                      0.0  1402 to 1402
+weight.b        64  main memory  50.0 (slowest 49.8)        28.04  71.3 (most 71.5)      51.2  1402 to 1402
+weight.n        64  fast memory  244.1 (slowest 244.1)       5.74  -                      0.0  1402 to 1402
+weight.n        64  main memory  100.1 (slowest 100.0)      14.00  53.4 (most 53.4)      51.3  1402 to 1402
+weight.c        64  fast memory  251.2 (slowest 251.1)       5.58  -                      0.0  1402 to 1402
+weight.c        64  main memory  201.1 (slowest 200.7)       6.97  13.9 (most 14.2)      51.5  1402 to 1402
+weight.b       128  fast memory  195.7 (slowest 195.7)       7.16  -                      0.0  1402 to 1402
+weight.b       128  main memory  100.3 (slowest 100.0)      13.98  45.7 (most 45.9)      51.3  1402 to 1402
+weight.n       128  fast memory  244.0 (slowest 244.0)       5.74  -                      0.0  1402 to 1402
+weight.n       128  main memory  201.0 (slowest 200.6)       6.97  9.9 (most 10.1)       51.4  1402 to 1402
+weight.c       128  fast memory  251.1 (slowest 251.1)       5.58  -                      0.0  1402 to 1402
+weight.c       128  main memory  237.7 (slowest 236.9)       5.90  2.4 (most 2.7)        30.4  1402 to 1402
+weight.b       256  fast memory  196.0 (slowest 196.0)       7.15  -                      0.0  1402 to 1402
+weight.b       256  main memory  188.6 (slowest 188.6)       7.43  2.6 (most 2.6)        48.3  1402 to 1402
+weight.n       256  fast memory  244.4 (slowest 244.3)       5.74  -                      0.0  1402 to 1402
+weight.n       256  main memory  228.5 (slowest 227.5)       6.13  2.3 (most 2.8)        29.2  1402 to 1402
+weight.c       256  fast memory  251.2 (slowest 251.2)       5.58  -                      0.0  1402 to 1402
+weight.c       256  main memory  243.9 (slowest 243.4)       5.75  1.2 (most 1.4)        15.6  1402 to 1402
+weight.b       512  fast memory  196.1 (slowest 196.0)       7.15  -                      0.0  1402 to 1402
+weight.b       512  main memory  190.7 (slowest 190.1)       7.35  1.9 (most 2.2)        24.4  1402 to 1402
+weight.n       512  fast memory  244.4 (slowest 244.4)       5.73  -                      0.0  1402 to 1402
+weight.n       512  main memory  235.9 (slowest 235.6)       5.94  1.2 (most 1.3)        15.1  1402 to 1402
+weight.c       512  fast memory  251.3 (slowest 251.3)       5.58  -                      0.0  1402 to 1402
+weight.c       512  main memory  247.3 (slowest 247.2)       5.67  0.7 (most 0.7)         7.9  1402 to 1402
+
+== feed-sbit (receipts/feed-sbit.txt, StartupRestored=True)
+Tasks right: 120 of 120, 115200 blocks, every block's sum in order. 5 rounds; a task took 11 to 67 ms
+load          rows  weights from million multiplies/s      cycles  waited, % of time     GB/s  MHz
+weight.b        64  fast memory  195.7 (slowest 195.6)       7.16  -                      0.0  1402 to 1402
+weight.b        64  main memory  49.9 (slowest 49.8)        28.08  71.4 (most 71.5)      51.1  1402 to 1402
+weight.n        64  fast memory  244.1 (slowest 244.1)       5.74  -                      0.0  1402 to 1402
+weight.n        64  main memory  100.1 (slowest 99.9)       14.00  53.4 (most 53.5)      51.2  1402 to 1402
+weight.sbit     64  fast memory  265.9 (slowest 265.9)       5.27  -                      0.0  1402 to 1402
+weight.sbit     64  main memory  249.9 (slowest 248.7)       5.61  2.2 (most 2.6)        32.0  1402 to 1402
+weight.b       128  fast memory  195.8 (slowest 195.6)       7.16  -                      0.0  1402 to 1402
+weight.b       128  main memory  100.1 (slowest 99.9)       14.00  45.8 (most 46.0)      51.3  1402 to 1402
+weight.n       128  fast memory  244.1 (slowest 244.0)       5.74  -                      0.0  1402 to 1402
+weight.n       128  main memory  200.7 (slowest 200.3)       6.98  10.1 (most 10.3)      51.4  1402 to 1402
+weight.sbit    128  fast memory  265.9 (slowest 265.9)       5.27  -                      0.0  1402 to 1402
+weight.sbit    128  main memory  256.6 (slowest 256.3)       5.46  1.3 (most 1.4)        16.4  1402 to 1402
+weight.b       256  fast memory  195.9 (slowest 195.9)       7.15  -                      0.0  1402 to 1402
+weight.b       256  main memory  188.6 (slowest 188.6)       7.43  2.6 (most 2.6)        48.3  1402 to 1402
+weight.n       256  fast memory  244.4 (slowest 244.4)       5.74  -                      0.0  1402 to 1402
+weight.n       256  main memory  228.6 (slowest 228.4)       6.13  2.3 (most 2.4)        29.3  1402 to 1402
+weight.sbit    256  fast memory  265.9 (slowest 265.9)       5.27  -                      0.0  1402 to 1402
+weight.sbit    256  main memory  261.3 (slowest 261.0)       5.36  0.6 (most 0.7)         8.4  1402 to 1402
+weight.b       512  fast memory  196.0 (slowest 196.0)       7.15  -                      0.0  1402 to 1402
+weight.b       512  main memory  190.7 (slowest 189.9)       7.35  1.9 (most 2.3)        24.4  1402 to 1402
+weight.n       512  fast memory  244.4 (slowest 244.4)       5.73  -                      0.0  1402 to 1402
+weight.n       512  main memory  236.1 (slowest 235.4)       5.94  1.1 (most 1.4)        15.1  1402 to 1402
+weight.sbit    512  fast memory  266.0 (slowest 265.9)       5.27  -                      0.0  1402 to 1402
+weight.sbit    512  main memory  263.5 (slowest 263.4)       5.32  0.4 (most 0.4)         4.2  1402 to 1402
+
+== feed-sc (receipts/feed-sc.txt, StartupRestored=True)
+Tasks right: 120 of 120, 115200 blocks, every block's sum in order. 5 rounds; a task took 11 to 42 ms
+load          rows  weights from million multiplies/s      cycles  waited, % of time     GB/s  MHz
+weight.b        64  fast memory  195.6 (slowest 195.6)       7.16  -                      0.0  1402 to 1402
+weight.b        64  main memory  50.0 (slowest 49.9)        28.05  71.3 (most 71.4)      51.2  1402 to 1402
+weight.n        64  fast memory  244.1 (slowest 244.1)       5.74  -                      0.0  1402 to 1402
+weight.n        64  main memory  100.1 (slowest 99.6)       14.01  53.4 (most 53.7)      51.2  1402 to 1402
+weight.sc       64  fast memory  251.2 (slowest 251.1)       5.58  -                      0.0  1402 to 1402
+weight.sc       64  main memory  200.8 (slowest 200.0)       6.98  14.1 (most 14.5)      51.4  1402 to 1402
+weight.b       128  fast memory  195.7 (slowest 195.6)       7.16  -                      0.0  1402 to 1402
+weight.b       128  main memory  100.1 (slowest 99.9)       14.00  45.8 (most 46.0)      51.2  1402 to 1402
+weight.n       128  fast memory  244.1 (slowest 244.0)       5.74  -                      0.0  1402 to 1402
+weight.n       128  main memory  200.7 (slowest 200.0)       6.98  10.1 (most 10.4)      51.4  1402 to 1402
+weight.sc      128  fast memory  251.1 (slowest 251.1)       5.58  -                      0.0  1402 to 1402
+weight.sc      128  main memory  237.9 (slowest 237.2)       5.89  2.3 (most 2.6)        30.5  1402 to 1402
+weight.b       256  fast memory  195.9 (slowest 195.9)       7.15  -                      0.0  1402 to 1402
+weight.b       256  main memory  188.7 (slowest 188.5)       7.43  2.6 (most 2.6)        48.3  1402 to 1402
+weight.n       256  fast memory  244.4 (slowest 244.3)       5.74  -                      0.0  1402 to 1402
+weight.n       256  main memory  228.4 (slowest 228.1)       6.14  2.3 (most 2.5)        29.2  1402 to 1402
+weight.sc      256  fast memory  251.2 (slowest 251.2)       5.58  -                      0.0  1402 to 1402
+weight.sc      256  main memory  244.1 (slowest 243.2)       5.74  1.1 (most 1.5)        15.6  1402 to 1402
+weight.b       512  fast memory  196.0 (slowest 196.0)       7.15  -                      0.0  1402 to 1402
+weight.b       512  main memory  190.5 (slowest 189.8)       7.36  2.0 (most 2.4)        24.4  1402 to 1402
+weight.n       512  fast memory  244.4 (slowest 244.4)       5.73  -                      0.0  1402 to 1402
+weight.n       512  main memory  235.7 (slowest 235.7)       5.95  1.3 (most 1.3)        15.1  1402 to 1402
+weight.sc      512  fast memory  251.3 (slowest 251.3)       5.58  -                      0.0  1402 to 1402
+weight.sc      512  main memory  247.4 (slowest 247.3)       5.67  0.7 (most 0.7)         7.9  1402 to 1402
+
+== feed-ubit (receipts/feed-ubit.txt, StartupRestored=True)
+Tasks right: 120 of 120, 115200 blocks, every block's sum in order. 5 rounds; a task took 11 to 72 ms
+load          rows  weights from million multiplies/s      cycles  waited, % of time     GB/s  MHz
+weight.b        64  fast memory  195.7 (slowest 195.7)       7.16  -                      0.0  1402 to 1402
+weight.b        64  main memory  50.0 (slowest 49.9)        28.04  71.3 (most 71.4)      51.2  1402 to 1402
+weight.n        64  fast memory  244.1 (slowest 244.1)       5.74  -                      0.0  1402 to 1402
+weight.n        64  main memory  100.1 (slowest 100.0)      14.00  53.4 (most 53.4)      51.2  1402 to 1402
+weight.ubit     64  fast memory  248.1 (slowest 248.1)       5.65  -                      0.0  1402 to 1402
+weight.ubit     64  main memory  234.8 (slowest 234.4)       5.97  2.4 (most 2.5)        30.1  1402 to 1402
+weight.b       128  fast memory  195.7 (slowest 195.7)       7.16  -                      0.0  1402 to 1402
+weight.b       128  main memory  100.2 (slowest 100.2)      13.98  45.7 (most 45.8)      51.3  1402 to 1402
+weight.n       128  fast memory  244.1 (slowest 244.0)       5.74  -                      0.0  1402 to 1402
+weight.n       128  main memory  201.0 (slowest 200.7)       6.97  9.9 (most 10.1)       51.5  1402 to 1402
+weight.ubit    128  fast memory  248.0 (slowest 248.0)       5.65  -                      0.0  1402 to 1402
+weight.ubit    128  main memory  239.0 (slowest 238.7)       5.86  1.2 (most 1.3)        15.3  1402 to 1402
+weight.b       256  fast memory  196.0 (slowest 195.9)       7.15  -                      0.0  1402 to 1402
+weight.b       256  main memory  188.6 (slowest 188.5)       7.43  2.6 (most 2.6)        48.3  1402 to 1402
+weight.n       256  fast memory  244.4 (slowest 244.4)       5.74  -                      0.0  1402 to 1402
+weight.n       256  main memory  228.8 (slowest 228.1)       6.13  2.2 (most 2.5)        29.3  1402 to 1402
+weight.ubit    256  fast memory  248.1 (slowest 248.1)       5.65  -                      0.0  1402 to 1402
+weight.ubit    256  main memory  241.7 (slowest 241.5)       5.80  0.6 (most 0.6)         7.7  1402 to 1402
+weight.b       512  fast memory  196.0 (slowest 196.0)       7.15  -                      0.0  1402 to 1402
+weight.b       512  main memory  190.6 (slowest 189.9)       7.35  1.9 (most 2.3)        24.4  1402 to 1402
+weight.n       512  fast memory  244.4 (slowest 244.4)       5.73  -                      0.0  1402 to 1402
+weight.n       512  main memory  235.4 (slowest 235.2)       5.95  1.4 (most 1.5)        15.1  1402 to 1402
+weight.ubit    512  fast memory  248.1 (slowest 248.1)       5.65  -                      0.0  1402 to 1402
+weight.ubit    512  main memory  242.9 (slowest 242.8)       5.77  0.3 (most 0.4)         3.9  1402 to 1402
+
+== ubit-Values (receipts/ubit-Values.txt, StartupRestored=True)
+control weight.b, bytes 01                     sums 32, a weight 1
+control weight.n, bytes 11                     sums 32, a weight 1
+control weight.b, bytes 01, inputs 1..32       sums 528, a weight 1
+control weight.n, bytes 11, inputs 1..32       sums 528, a weight 1
+weight.ubit, end 128, bytes 00                 sums 0, a weight 0
+weight.ubit, end 128, bytes 55                 sums 16, a weight 0.5
+weight.ubit, end 128, bytes AA                 sums 16, a weight 0.5
+weight.ubit, end 128, bytes FF                 sums 32, a weight 1
+weight.ubit, end 0, bytes 00                   sums 0, a weight 0
+weight.ubit, end 0, bytes 55                   sums 16, a weight 0.5
+weight.ubit, end 0, bytes AA                   sums 16, a weight 0.5
+weight.ubit, end 0, bytes FF                   sums 32, a weight 1
+weight.ubit, end 256, bytes 00                 sums 0, a weight 0
+weight.ubit, end 256, bytes 55                 sums 16, a weight 0.5
+weight.ubit, end 256, bytes AA                 sums 16, a weight 0.5
+weight.ubit, end 256, bytes FF                 sums 32, a weight 1
+weight.ubit, end 384, bytes 00                 sums 0, a weight 0
+weight.ubit, end 384, bytes 55                 sums 16, a weight 0.5
+weight.ubit, end 384, bytes AA                 sums 16, a weight 0.5
+weight.ubit, end 384, bytes FF                 sums 32, a weight 1
+weight.ubit, end 896, bytes 00                 sums 0, a weight 0
+weight.ubit, end 896, bytes 55                 sums 16, a weight 0.5
+weight.ubit, end 896, bytes AA                 sums 16, a weight 0.5
+weight.ubit, end 896, bytes FF                 sums 32, a weight 1
+
+== ubit-Order (receipts/ubit-Order.txt, StartupRestored=True)
+control weight.b, bytes 01                     sums 32, a weight 1
+control weight.n, bytes 11                     sums 32, a weight 1
+control weight.b, bytes 01, inputs 1..32       sums 528, a weight 1
+control weight.n, bytes 11, inputs 1..32       sums 528, a weight 1
+weight.ubit, all code 0, inputs 1..32          sums 0, a weight 0
+weight.ubit, code 1 at 0                 output 0 by 1 in 64 rows
+weight.ubit, code 1 at 1                 output 0 by 5 in 64 rows
+weight.ubit, code 1 at 2                 output 0 by 9 in 64 rows
+weight.ubit, code 1 at 3                 output 0 by 13 in 64 rows
+weight.ubit, code 1 at 4                 output 0 by 17 in 64 rows
+weight.ubit, code 1 at 5                 output 0 by 21 in 64 rows
+weight.ubit, code 1 at 6                 output 0 by 25 in 64 rows
+weight.ubit, code 1 at 7                 output 0 by 29 in 64 rows
+weight.ubit, code 1 at 8                 output 0 by 2 in 64 rows
+weight.ubit, code 1 at 9                 output 0 by 6 in 64 rows
+weight.ubit, code 1 at 10                output 0 by 10 in 64 rows
+weight.ubit, code 1 at 11                output 0 by 14 in 64 rows
+weight.ubit, code 1 at 12                output 0 by 18 in 64 rows
+weight.ubit, code 1 at 13                output 0 by 22 in 64 rows
+weight.ubit, code 1 at 14                output 0 by 26 in 64 rows
+weight.ubit, code 1 at 15                output 0 by 30 in 64 rows
+weight.ubit, code 1 at 16                output 0 by 3 in 64 rows
+weight.ubit, code 1 at 31                output 0 by 32 in 64 rows
+weight.ubit, code 1 at 32                output 1 by 1 in 64 rows
+weight.ubit, code 1 at 33                output 1 by 5 in 64 rows
+weight.ubit, code 1 at 64                output 2 by 1 in 64 rows
+weight.ubit, code 1 at 128               output 4 by 1 in 64 rows
+weight.ubit, code 1 at 256               output 8 by 1 in 64 rows
+weight.ubit, code 1 at 480               output 15 by 1 in 64 rows
+weight.ubit, code 1 at 512               output 16 by 1 in 64 rows
+weight.ubit, code 1 at 768               output 24 by 1 in 64 rows
+weight.ubit, code 1 at 992               output 31 by 1 in 64 rows
+weight.ubit, code 1 at 1023              output 31 by 32 in 64 rows
+
+== sbit-Values (receipts/sbit-Values.txt, StartupRestored=True)
+control weight.b, bytes 01                     sums 32, a weight 1
+control weight.n, bytes 11                     sums 32, a weight 1
+control weight.b, bytes 01, inputs 1..32       sums 528, a weight 1
+control weight.n, bytes 11, inputs 1..32       sums 528, a weight 1
+weight.sbit, end 128, bytes 00                 sums 32, a weight 1
+weight.sbit, end 128, bytes 55                 sums 0, a weight 0
+weight.sbit, end 128, bytes AA                 sums 0, a weight 0
+weight.sbit, end 128, bytes FF                 sums -32, a weight -1
+weight.sbit, end 0, bytes 00                   sums 32, a weight 1
+weight.sbit, end 0, bytes 55                   sums 0, a weight 0
+weight.sbit, end 0, bytes AA                   sums 0, a weight 0
+weight.sbit, end 0, bytes FF                   sums -32, a weight -1
+weight.sbit, end 256, bytes 00                 sums 32, a weight 1
+weight.sbit, end 256, bytes 55                 sums 0, a weight 0
+weight.sbit, end 256, bytes AA                 sums 0, a weight 0
+weight.sbit, end 256, bytes FF                 sums -32, a weight -1
+weight.sbit, end 384, bytes 00                 sums 32, a weight 1
+weight.sbit, end 384, bytes 55                 sums 0, a weight 0
+weight.sbit, end 384, bytes AA                 sums 0, a weight 0
+weight.sbit, end 384, bytes FF                 sums -32, a weight -1
+weight.sbit, end 896, bytes 00                 sums 32, a weight 1
+weight.sbit, end 896, bytes 55                 sums 0, a weight 0
+weight.sbit, end 896, bytes AA                 sums 0, a weight 0
+weight.sbit, end 896, bytes FF                 sums -32, a weight -1
+
+== sbit-Order (receipts/sbit-Order.txt, StartupRestored=True)
+control weight.b, bytes 01                     sums 32, a weight 1
+control weight.n, bytes 11                     sums 32, a weight 1
+control weight.b, bytes 01, inputs 1..32       sums 528, a weight 1
+control weight.n, bytes 11, inputs 1..32       sums 528, a weight 1
+weight.sbit, all code 0, inputs 1..32          sums 528, a weight 1
+weight.sbit, code 1 at 0                 output 0 by -2 in 64 rows
+weight.sbit, code 1 at 1                 output 0 by -10 in 64 rows
+weight.sbit, code 1 at 2                 output 0 by -18 in 64 rows
+weight.sbit, code 1 at 3                 output 0 by -26 in 64 rows
+weight.sbit, code 1 at 4                 output 0 by -34 in 64 rows
+weight.sbit, code 1 at 5                 output 0 by -42 in 64 rows
+weight.sbit, code 1 at 6                 output 0 by -50 in 64 rows
+weight.sbit, code 1 at 7                 output 0 by -58 in 64 rows
+weight.sbit, code 1 at 8                 output 0 by -4 in 64 rows
+weight.sbit, code 1 at 9                 output 0 by -12 in 64 rows
+weight.sbit, code 1 at 10                output 0 by -20 in 64 rows
+weight.sbit, code 1 at 11                output 0 by -28 in 64 rows
+weight.sbit, code 1 at 12                output 0 by -36 in 64 rows
+weight.sbit, code 1 at 13                output 0 by -44 in 64 rows
+weight.sbit, code 1 at 14                output 0 by -52 in 64 rows
+weight.sbit, code 1 at 15                output 0 by -60 in 64 rows
+weight.sbit, code 1 at 16                output 0 by -6 in 64 rows
+weight.sbit, code 1 at 31                output 0 by -64 in 64 rows
+weight.sbit, code 1 at 32                output 1 by -2 in 64 rows
+weight.sbit, code 1 at 33                output 1 by -10 in 64 rows
+weight.sbit, code 1 at 64                output 2 by -2 in 64 rows
+weight.sbit, code 1 at 128               output 4 by -2 in 64 rows
+weight.sbit, code 1 at 256               output 8 by -2 in 64 rows
+weight.sbit, code 1 at 480               output 15 by -2 in 64 rows
+weight.sbit, code 1 at 512               output 16 by -2 in 64 rows
+weight.sbit, code 1 at 768               output 24 by -2 in 64 rows
+weight.sbit, code 1 at 992               output 31 by -2 in 64 rows
+weight.sbit, code 1 at 1023              output 31 by -64 in 64 rows
