@@ -8,11 +8,10 @@ Kokoroku turns English text into 24 kHz speech on a phone, with no network and n
 
 | OnePlus 11, Snapdragon 8 Gen 2 (SM8550) | Speed |
 | --- | ---: |
-| Text to sound, warm | **200.1× real time** |
-| Text to sound, first pass after opening | 131× |
-| Generator alone | 215× |
+| Generator alone, median of 15 runs | **214.5× real time** |
+| Generator alone, slowest of the 15, the first | 199.5× |
 
-*December 24, 2026, commit `8206a70`, live generator, one run each. [How these are measured](#performance).*
+*December 24, 2026, live generator. This leaves out reading the text. [How these are measured](#performance).*
 
 *It's Kokoro. It's Hexagon. It's Pwsh.*
 
@@ -116,15 +115,11 @@ A speed is only meaningful with its device, input and boundary, so each is given
 
 | Measurement on SM8550 | Generator | Speed |
 | --- | --- | ---: |
-| Text to sound, warm | Live, `8206a70` | **200.1×** |
-| Text to sound, first pass | Live, `8206a70` | 131× |
-| Text to sound, repeat on a warm phone | Live, with the quicker start, `2e21a00` | 197.3× |
-| Text to sound, first pass, same repeat | Live, with the quicker start, `2e21a00` | 136.1× |
 | Text to sound, 597 s story chapter, five passes | Document stream, `4f76ace` | 145–148× |
-| Generator alone | Live, `8206a70` | 215× |
+| Generator alone, 35.3 s in one call, median of 15 runs | Live | **214.5×** |
 | Generator alone, 35.3 s in one call | Document stream, `a0b2c27` | 208× |
 
-The live generator's library has the SHA-256 `8DA42660FF83727B936D252EB6F8690DC17175D39F63339E80F7B9F6CCD888B4`, and the same source always gives the same bytes. Its figures are from one run each. The ready-made generator in `assets/` is still the document stream build.
+The live generator's library has the SHA-256 `8DA42660FF83727B936D252EB6F8690DC17175D39F63339E80F7B9F6CCD888B4`, and the same source always gives the same bytes. The live generator has also been timed from text to sound, one run per build. Those runs are in the [speed history](results/speed-history.md) and aren't quoted here while the front end's reading voice is still being worked on. The ready-made generator in `assets/` is still the document stream build.
 
 The generator is an integer implementation with activations rounded between layers, a form approved by listening. It is not bit-identical to upstream PyTorch. The GPU is not used. Earlier results, with their methods and hashes, are in the [speed history](results/speed-history.md).
 
