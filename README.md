@@ -1,176 +1,89 @@
-# Kokoroku
+# PowerML
 
-**Offline neural speech synthesis on the Qualcomm Hexagon DSP, written in PowerShell.**
+> ***Intrinsically motivated insight learning through representational restructuring and analogical transfer.***
 
-Kokoroku turns English text into 24 kHz speech on a phone, with no network and no machine learning runtime. It is an independent implementation of the [Kokoro-82M](https://github.com/hexgrad/kokoro) voice model. A procedural front end reads the text on the CPU, and a depth-first generator renders the sound on the DSP. The generator's machine code is emitted directly from PowerShell: no C or C++ compiler, LLVM, QNN, ONNX Runtime or PyTorch takes part.
+That is what PowerML is working towards. The speech model's front end has the first parts of it, and [How the front end learns](student/Learning.md) says which parts exist today.
 
-| OnePlus 11, Snapdragon 8 Gen 2 (SM8550) | Speed |
-| --- | ---: |
-| Text to sound, warm | **200.1× real time** |
-| Text to sound, first pass after opening | 131× |
-| Generator alone | 215× |
+**Machine learning models written out in PowerShell and compiled straight to the chip.**
 
-*December 24, 2026, commit `8206a70`, live generator, one run each. [How these are measured](#performance).*
+PowerML takes a published model, writes its arithmetic out in full, and compiles that for the hardware it runs on: the Hexagon DSP in a Snapdragon phone, or a PC's graphics card through DirectML. Nothing on the phone uses ONNX Runtime, QNN or PyTorch, and the DSP code doesn't come from a C++ compiler. The compiler is [PSC](https://github.com/MansfieldPlumbing/PSC), which is also written in PowerShell.
 
-*It's Kokoro. It's Hexagon. It's Pwsh.*
+Speech is the furthest along. The other models are at different stages, and the table says which.
 
-> **Status:** working research software. Speech runs end to end on the phone, but there is no packaged Android app or system text-to-speech service yet.
+> **Status:** research software. There is no app to download yet, and the speech model is the only one in the main branch that runs from start to finish.
 
-## Contents
+## What runs today
 
-[Quick start](#quick-start) · [Supported devices](#supported-devices) · [How it works](#how-it-works) · [PSC](#psc) · [Performance](#performance) · [Development](#development) · [Repository layout](#repository-layout) · [License](#license)
+Checked against the recorded results on December 27, 2026. "Runs" means there is a record of it running on that hardware. A simulator doesn't count as a phone.
 
-## Quick start
+| Model | Where | What ran | Speed | What's missing | Code |
+| --- | --- | --- | --- | --- | --- |
+| **Kokoroku**, text to speech | OnePlus 11 | Text to sound, any length | Generator alone: [214.5× real time](docs/results/generator-leave-out-pairs-sm8550-20261224.md), median of 15 runs; slowest 199.5× | A more expressive reading voice, and an app | Main branch |
+| **Demucs v4**, splits a song into six stems | OnePlus 11 | One passage | [5.85 s of music in 384 ms](https://github.com/MansfieldPlumbing/PowerML/blob/fa24cf4/docs/results/phone-page-fix-sm8550-20261225/demucs/README.md), best of 5 turns in one run | That was an older build, patched by hand. The [current source](https://github.com/MansfieldPlumbing/PowerML/blob/bce0d3c/demucs/hexagon/README.md) has only run in a simulator | Branch |
+| | PC graphics card, Radeon Pro V340L | Test music in 7.8 s pieces, on DirectML | [About 1.0 s for 7.8 s of music](https://github.com/MansfieldPlumbing/PowerML/pull/16) | A check on another card. This one was timed at 300 MHz and gave wrong answers at higher clocks | Pull request 16 |
+| **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](https://github.com/MansfieldPlumbing/PowerML/blob/fa24cf4/docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | The two stages before it. The final inverse transform still runs on the PC | Pull request 19 |
+| | PC processor | Text to sound | [About 21 s for 7 s of speech](https://github.com/MansfieldPlumbing/PowerML/pull/18), so slower than real time | Speed | Pull request 18 |
+| **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](https://github.com/MansfieldPlumbing/PowerML/pull/17) on a real card. Nothing for the phone is in this repository | Pull request 17 |
+| **YuE2**, music | OnePlus 11 | A test of how fast the chip reads memory, which limits this model | [About 50 GB/s](yue2/phone-test/README.md). No music speed recorded here | A song made on the phone. The part that turns YuE2's codes into sound isn't in this repository | Main branch, tests only |
 
-You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases). Everything else is in the repository.
+"Generator alone" is the part that turns prepared speech data into sound. It leaves out reading the text. Text to sound has been timed too, one run per build, and those runs are in the [speed history](docs/results/speed-history.md).
+
+## Try the speech model
+
+You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases), which is a preview release.
 
 ```powershell
-git clone https://github.com/MansfieldPlumbing/Kokoroku.git
-Set-Location Kokoroku
+git clone https://github.com/MansfieldPlumbing/PowerML.git
+Set-Location PowerML
 ./Restore-KokorokuAssets.ps1                                 # model data, into ../Kokoroku-Heart-release-assets
 ./Build-Kokoroku.ps1 -OutputDirectory ../Kokoroku-pair       # writes Kokoroku.ps1 and Kokoroku.dll
 ./Test-Kokoroku.ps1 -Package ../Kokoroku-pair                # every check should pass
 ../Kokoroku-pair/Kokoroku.ps1 -Mode Speak -Text 'The little bird flew home.' -Out ../hello.wav
 ```
 
-`Kokoroku.ps1` and `Kokoroku.dll` are the whole PC release. Copy the two together into any writable folder. Large files are stored under `assets/` in parts of less than 45 MiB; restoring them checks each one against its SHA-256 in `Kokoroku.psd1`.
+That speaks on the PC. To run it on a phone, follow [Speak on the phone from a fresh clone](student/HeartOnDevice.md#speak-on-the-phone-from-a-fresh-clone). You need a supported phone on USB with a debug build of the host app, which you build yourself.
 
-**On a phone:** follow [Speak on the phone from a fresh clone](student/HeartOnDevice.md#speak-on-the-phone-from-a-fresh-clone). It needs a supported phone attached over USB, with the debug build of the host app installed.
+## Phones
 
-## Supported devices
+These results are for the speech generator. Demucs and Chatterbox have only run on the OnePlus 11.
 
-| Chip | Hexagon | VTCM | Status |
-| --- | --- | ---: | --- |
-| Snapdragon 8 Gen 2 (SM8550) | v73 | 8 MiB | Qualified on a OnePlus 11, with the sound matched to the PC by ear and by measurement |
-| Snapdragon 8 Gen 3 (SM8650) | v75 | 8 MiB | Earlier builds of the generator ran on a Qualcomm Device Cloud test phone on December 23, 2026, with sound identical to the OnePlus 11's: [205× for the live generator and 195× for the document stream one](docs/results/newer-snapdragon-chips-20261223.md). The current library hasn't run there |
-| Snapdragon 8s Gen 3 (SM8635) | [v73](https://docs.qualcomm.com/nav/home/QNN_general_overview.html?product=924033590759186372) | 4 MiB | Not supported yet: the program loads, but the generator needs 7.6 MiB of VTCM |
-
-VTCM is the DSP's fast on-chip memory. A 4 MiB layout has to be the same generator with the same audio, not a reduced one, and is open work.
+| Chip | Result |
+| --- | --- |
+| Snapdragon 8 Gen 2 (SM8550) | Works. This is the OnePlus 11 that everything is developed on |
+| Snapdragon 8 Gen 3 (SM8650) | [Earlier builds gave identical sound](docs/results/newer-snapdragon-chips-20261223.md) on a Qualcomm test phone. Today's build hasn't run there |
+| Snapdragon 8s Gen 3 (SM8635) | Doesn't work yet. The generator needs 7.6 MiB of the chip's fast memory, and this chip has 4 |
+| Snapdragon 8 Elite Gen 5 (SM8850) | [Doesn't work yet.](docs/results/newer-snapdragon-chips-20261223.md) The generator loads, then stalls |
+| Snapdragon 8 Elite (SM8750) | Not tried |
 
 ## How it works
 
-```text
-  Text
-   │
-   ▼
-  Front end (CPU)            pronunciation, timing, pitch, acoustic field
-   │
-   ▼
-  Generator (Hexagon)        HMX convolutions, HVX activations and normalization
-   │                         harmonic source and seeded noise
-   ▼
-  Spectral tail (Hexagon)    inverse transform
-   │
-   ▼
-  24 kHz PCM
-```
+1. **Write the model out.** Every step becomes plain arithmetic, from input to output, and is checked against the original model.
+2. **Settle what never changes.** Tables, memory layout and the order of work are fixed when the model is built, so the chip doesn't work them out while it runs.
+3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Preparing Demucs for the phone still takes some Python on the PC. For a graphics card, the model is handed to DirectML as a graph.
+4. **Check it on real hardware.** A simulator can miss faults. The first phone builds of Demucs and Chatterbox both had a memory fault that the simulator had passed.
 
-**Front end.** *Intrinsically motivated insight learning through representational restructuring and analogical transfer* is the goal it works towards. Today it learns reading rules from examples, keeps their exceptions, and can say why it reads a word as it does. [How the front end learns](student/Learning.md) explains each part of that sentence and which parts exist.
+The [Kokoroku page](docs/Kokoroku.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.
 
-**Generator.** Convolutions run depth-first on 32-frame tiles with bounded history, so intermediate activations stay in VTCM and memory use does not grow with the length of the text. Four HVX threads feed the matrix engine, while DMA moves weights in the background. The live generator starts once, takes text as it arrives, and stops on command. It never restarts between passages.
+## Working on it
 
-**Verification.** A change to scheduling must reproduce the approved audio byte for byte. A change to arithmetic is approved by listening first, and is reported as a change. The build of the live generator also proves that the state it carries from one span to the next leaves nothing out.
-
-## PSC
-
-[PSC](https://github.com/MansfieldPlumbing/PSC) is the PowerShell compiler that Kokoroku is built with. It compiles the typed PowerShell in this repository into `Kokoroku.dll`, and it provides the compiled tools that turn kernels into DSP programs. Everything specific to speech stays here. Everything reusable lives in PSC, where other models can use it.
-
-Kokoroku always uses the current PSC: `$env:KOKOROKU_PSC` if it names a `PSC.ps1`, then a `PSC` folder beside this checkout, then the newest commit on GitHub. Each library is written with a file that names the PSC commit and hash that made it.
-
-### Hexagon
-
-PSC's `Hexagon` faculty is a code generator, assembler and linker for the Hexagon DSP. A kernel is data from beginning to end: there is no assembly text to write or parse.
-
-| Stage | What happens |
-| --- | --- |
-| Kernels | PowerShell functions in [`src/kernels`](src/kernels) describe each kernel from its parameters, such as channels, tile height and weight planes |
-| Schedule | [`src/jobs`](src/jobs) arranges kernels, DMA and threads into one job of about 900,000 steps |
-| State check | The job is replayed with everything outside the saved state marked unknown; the build stops if an unknown byte is ever used |
-| Merge | Builds of three lengths become one program that runs for any length |
-| Packets | Steps are grouped into instruction packets by the issue rules of Hexagon v73, and hot loops are pipelined |
-| Encode and link | Scalar, HVX and HMX instructions are encoded, branches and calls resolved, and the shared library written |
-
-Building the whole generator takes under a minute. Trying a change to one kernel takes about 14 seconds:
-
-| Build of the live generator | Before | With PSC |
-| --- | ---: | ---: |
-| Whole library | 6 min 18 s | **52 s** |
-| After changing one kernel | 6 min 18 s | **14 s** |
-
-*Four-core cloud machine, 2.1 GHz Xeon, December 24, 2026. The first build with a new PSC also compiles PSC's own tools, which adds about a minute and a half.*
+Read [`AGENTS.md`](AGENTS.md) first. It names the current way to do each job. To run the repository checks, which need no phone:
 
 ```powershell
-./tools/Export-LiveGenerator.ps1 -Work ./build/work -OutputDirectory ./build/generator
-
-# After editing files in src/kernels
-./tools/Export-LiveGenerator.ps1 -Work ./build/work -OutputDirectory ./build/trial -KernelsOnly
+./Invoke-KokoroDevelopment.ps1 Verify
 ```
 
-Both routes give the same library, byte for byte. A `-KernelsOnly` build is marked as a trial; a release always comes from a whole build.
+Dated measurements, including the failures, are in [`docs/results`](docs/results). Many files still carry the project's earlier name, Kokoroku, which is now the name of the speech model.
 
-## Performance
+## Licenses
 
-A speed is only meaningful with its device, input and boundary, so each is given here. "Real time" is seconds of speech divided by seconds of work.
+The code is under the [Apache License 2.0](LICENSE). Model weights have their own terms, and only the speech model's data is included here.
 
-| Measurement on SM8550 | Generator | Speed |
-| --- | --- | ---: |
-| Text to sound, warm | Live, `8206a70` | **200.1×** |
-| Text to sound, first pass | Live, `8206a70` | 131× |
-| Text to sound, repeat on a warm phone | Live, with the quicker start, `2e21a00` | 197.3× |
-| Text to sound, first pass, same repeat | Live, with the quicker start, `2e21a00` | 136.1× |
-| Text to sound, 597 s story chapter, five passes | Document stream, `4f76ace` | 145–148× |
-| Generator alone | Live, `8206a70` | 215× |
-| Generator alone, 35.3 s in one call | Document stream, `a0b2c27` | 208× |
-
-The live generator's library has the SHA-256 `8DA42660FF83727B936D252EB6F8690DC17175D39F63339E80F7B9F6CCD888B4`, and the same source always gives the same bytes. Its figures are from one run each. The ready-made generator in `assets/` is still the document stream build.
-
-The generator is an integer implementation with activations rounded between layers, a form approved by listening. It is not bit-identical to upstream PyTorch. The GPU is not used. Earlier results, with their methods and hashes, are in the [speed history](docs/results/speed-history.md).
-
-### An option that does less work
-
-The generator refines the sound in 24 small steps, called residual pairs. `-PairAverages` builds it without four of them and adds each one's average in its place. **It is off by default and changes the sound slightly.** The sound the phone makes with it is still to be approved by listening.
-
-| Generator alone, 35.3 s in one call, 15 runs each | Today's build | Without 4 of 24 pairs |
-| --- | ---: | ---: |
-| Median | 214.5× | 239.7× |
-| Slowest after the first run | 201.4× | 229.3× |
-| First run | 199.5× | 207.4× |
-
-Both ran in one session on a warm phone, today's build first. Text to sound has not been measured with this option. [Method and hashes](docs/results/generator-leave-out-pairs-sm8550-20261224.md).
-
-## Development
-
-```powershell
-./Invoke-KokoroDevelopment.ps1 Verify     # every repository check; needs no phone
-```
-
-[`tools/Invoke-HexagonSimulator.ps1`](tools/Invoke-HexagonSimulator.ps1) checks every packet of a DSP library and runs it without a phone, on Linux, with Qualcomm's assembler and simulator. Those are for testing only and are not part of this repository.
-
-Read [`AGENTS.md`](AGENTS.md) before changing anything. It names the current way to do each job, and the rules for testing on a phone.
-
-Open work:
-
-- A front end with the full expressive range of the original voice
-- A layout of the generator for phones with 4 MiB of VTCM
-- Ordinary PowerShell loops compiled to Hexagon by PSC
-- 48 kHz output and Opus encoding
-- A packaged Android release
-
-## Repository layout
-
-| Path | Contents |
+| Model | Weights |
 | --- | --- |
-| [`Kokoroku.ps1`](Kokoroku.ps1), [`Kokoroku.psd1`](Kokoroku.psd1) | The front end, and the list of every stage, resource and hash |
-| [`src/kernels`](src/kernels) | Hexagon kernels |
-| [`src/jobs`](src/jobs) | The generator's schedule, and the other DSP jobs |
-| [`src/hexagon`](src/hexagon), [`Invoke-HexagonDevelopment.ps1`](Invoke-HexagonDevelopment.ps1) | The connection to PSC and its Hexagon faculty |
-| [`src/runspace`](src/runspace) | The live session that feeds the generator |
-| [`tools`](tools) | Building, packaging and measuring |
-| [`student`](student) | Front end research and guides |
-| [`docs/results`](docs/results) | Dated measurements, including the failures |
+| Kokoroku | Derived from [Kokoro-82M](https://github.com/hexgrad/kokoro) by hexgrad, Apache-2.0 |
+| Demucs v4, six stems | Made by Meta. **Likely non-commercial only**: the [author says](https://github.com/adefossez/demucs#license) the license is probably CC BY-NC and can't clarify it further |
+| Chatterbox Turbo | By Resemble AI, [listed as MIT](https://huggingface.co/ResembleAI/chatterbox-turbo). The original adds an inaudible watermark to its speech; this version doesn't |
+| Stable Diffusion 1.5 | CreativeML OpenRAIL-M, which forbids some uses |
+| YuE2 | By M-A-P, CC BY-NC 4.0: **non-commercial only** |
 
-## License
-
-[Apache License 2.0](LICENSE). The voice model derives from Kokoro-82M by hexgrad, also Apache-2.0. See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-
-Kokoroku is an independent project, not a product of Qualcomm or the Kokoro authors.
+See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). PowerML is an independent project, not a product of Qualcomm or of the models' authors.
