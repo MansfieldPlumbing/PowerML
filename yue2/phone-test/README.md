@@ -1,6 +1,6 @@
 # YuE2 on the phone: the reading-speed probe and the token writer's test
 
-This builds and runs `YuE2-phone-test-3`: how fast the Hexagon V73 of a Snapdragon 8 Gen 2 reads main memory while it computes, then how fast YuE2's token writer runs there at 4 bits. The zip's own README says how to run it. The probe ran on a OnePlus 11 on December 26, 2026: about 50 GB/s, and 45 to 46 with the chip hot and everything busy. The writer's speed on a phone is not in here yet.
+This builds and runs `YuE2-phone-test-3`: how fast the Hexagon V73 of a Snapdragon 8 Gen 2 reads main memory while it computes, then how fast YuE2's token writer runs there at 4 bits. The zip's own README says how to run it. The probe ran on a OnePlus 11 on December 26, 2026: about 50 GB/s, and 45 to 46 with the chip hot and everything busy. The writer has run on a OnePlus 11 too, by Scott's notes, but that run's log isn't in any repository, so its speed is not in here yet.
 
 | File | What it does |
 |---|---|
@@ -18,7 +18,7 @@ Build the probe, with PSC beside this checkout:
 ./New-ProbeLibrary.ps1 -Out <zip>/library/probe -PowerML ../.. -PscKernels ../../../PSC/transfer/hexagon-kernels
 ```
 
-It makes the libraries of the zip byte for byte (PSC `claude/row-kernels` 5fbc75e, December 26, 2026).
+It makes the libraries of the zip byte for byte (PSC 5fbc75e, December 26, 2026). That was the branch `claude/row-kernels`, which is in PSC's main since December 27, with the same `Rows.ps1`. Use main.
 
 Build the writer's part from the published 4-bit file (about 2 GB, see below), 836 turns:
 
