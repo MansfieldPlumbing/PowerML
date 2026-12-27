@@ -1,5 +1,7 @@
 # The generators on newer Snapdragon chips
 
+> Dated record, December 23, 2026. The live generator has changed since: today's library is `8DA42660...`, not `05AF9872`. The current page is [AGENTS.md](../../AGENTS.md).
+
 Run on 2026-12-23 on Qualcomm Device Cloud phones. These are Qualcomm test phones, so a retail phone could behave
 differently. Neither generator was changed. Sound is compared by SHA-256 with the same passage rendered on a OnePlus 11
 (SM8550). Speed is the generator alone: audio length over median DSP time.
