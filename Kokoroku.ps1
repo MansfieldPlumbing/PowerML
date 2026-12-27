@@ -7962,11 +7962,13 @@ function Invoke-OfflineGeneratorBlock([float[]] $InputValues, [int] $Frames, [fl
     }
     for ($stage = 0; $stage -lt 3; $stage++) {
         $st = $stages[$stage]
-        $next = Invoke-OfflineAdaIn $x $channels $Frames $AcousticStyle $st.AdaIn1
+        # A form whose voice is already in its field has no style, and so no AdaIN.
+        $next = $x
+        if ($null -ne $AcousticStyle) { $next = Invoke-OfflineAdaIn $x $channels $Frames $AcousticStyle $st.AdaIn1 }
         $next = Invoke-OfflineSnake $next $st.Alpha1 $Frames
         if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke("$($st.Pair).snake1", 'channel,frame', $Frames, $next) }
         $next = Invoke-OfflineConv $next $Frames $st.Conv1 -Dilation $st.Dilation -Padding $st.Padding1
-        $next = Invoke-OfflineAdaIn $next $channels $Frames $AcousticStyle $st.AdaIn2
+        if ($null -ne $AcousticStyle) { $next = Invoke-OfflineAdaIn $next $channels $Frames $AcousticStyle $st.AdaIn2 }
         $next = Invoke-OfflineSnake $next $st.Alpha2 $Frames
         if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke("$($st.Pair).snake2", 'channel,frame', $Frames, $next) }
         $next = Invoke-OfflineConv $next $Frames $st.Conv2 -Padding $st.Padding2
@@ -7980,10 +7982,16 @@ function Invoke-OfflineGeneratorBlock([float[]] $InputValues, [int] $Frames, [fl
     return , $x
 }
 
+# What makes one generator of this family: how many channels its field has, how it steps up to the transform's rate, and how
+# its source and its sound are made. Kokoro's is the default. chatterbox/Chatterbox.Generator.ps1 has Chatterbox's.
+# Source, Analyze and Synthesize are $null where the compiled renderer's own Kokoro kernels do that work.
+$OfflineKokoroForm = [pscustomobject]@{ Name = 'Kokoro'; Channels = 512; Steps = [int[]]@(10, 6); FieldConvolution = $false; Bins = 11
+    Source = $null; Analyze = $null; Synthesize = $null }
+
 function Invoke-OfflineGenerator([float[]] $Features, [float[]] $AcousticStyle, [float[]] $PitchCurve, [float[]] $UniformDraw, [float[]] $HarmonicDraw, [float[]] $ExtraDraw,
     [int[]] $TokenDurations = $null, [ValidateSet('Live','Supplied','Measured')][string] $LevelMode = 'Live',
     [Collections.Generic.Dictionary[string,object]] $SuppliedLevels = $null, [Collections.Generic.List[OfflineLevelRecord]] $LevelRecords = $null,
-    [object] $MomentPolicy = $null) {
+    [object] $MomentPolicy = $null, $Form = $OfflineKokoroForm) {
     if ($null -ne $TokenDurations) {
         $tokenTotal = 0; foreach ($duration in $TokenDurations) { $tokenTotal += $duration }
         if (2 * $tokenTotal -ne $PitchCurve.Length) { throw 'Token durations do not cover the pitch curve.' }
@@ -8003,7 +8011,8 @@ function Invoke-OfflineGenerator([float[]] $Features, [float[]] $AcousticStyle, 
         $script:OfflineTensorSink.Invoke('generator.source.harmonic_draw', 'sample@24000,harmonic', $ExtraDraw.Length, $HarmonicDraw)
         $script:OfflineTensorSink.Invoke('generator.source.extra_draw', 'sample@24000', $ExtraDraw.Length, $ExtraDraw)
     }
-    $source = $harmonic.Invoke($PitchCurve, $UniformDraw, $HarmonicDraw, $ExtraDraw, (Read-OfflineWeight 'decoder.module.generator.m_source.l_linear.weight'), (Read-OfflineWeight 'decoder.module.generator.m_source.l_linear.bias'), $components)
+    $makeSource = if ($null -ne $Form.Source) { $Form.Source } else { $harmonic }
+    $source = $makeSource.Invoke($PitchCurve, $UniformDraw, $HarmonicDraw, $ExtraDraw, (Read-OfflineWeight 'decoder.module.generator.m_source.l_linear.weight'), (Read-OfflineWeight 'decoder.module.generator.m_source.l_linear.bias'), $components)
     if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke('generator.source.components', 'harmonic-or-noise,sample@24000,harmonic', $source.Length, $components) }
     Test-OfflineNode 'gen.m_source.out0' $source
     if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke('generator.source.excitation', 'sample@24000', $source.Length, $source) }
@@ -8012,7 +8021,8 @@ function Invoke-OfflineGenerator([float[]] $Features, [float[]] $AcousticStyle, 
         [Array]::Copy($extra, 0, $noiseOutput, 0, $source.Length); [Array]::Copy($extra, $source.Length, $voicingOutput, 0, $source.Length)
         Test-OfflineNode 'gen.m_source.out1' $noiseOutput; Test-OfflineNode 'gen.m_source.out2' $voicingOutput
     }
-    $har = $stft.Invoke($source); $harFrames = [int]($har.Length / 22)
+    $analyze = if ($null -ne $Form.Analyze) { $Form.Analyze } else { $stft }
+    $har = $analyze.Invoke($source); $harFrames = [int]($har.Length / (2 * $Form.Bins))
     if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke('generator.source.stft', 'channel,frame', $harFrames, $har) }
     if ($Mode -eq 'Nodes') {
         $spec = [float[]]::new(11 * $harFrames); $phase = [float[]]::new(11 * $harFrames)
@@ -8020,23 +8030,25 @@ function Invoke-OfflineGenerator([float[]] $Features, [float[]] $AcousticStyle, 
         Test-OfflineNode 'gen.har_spec' $spec; Test-OfflineNode 'gen.har_phase' $phase
     }
     $x = $Features; $frames = $PitchCurve.Length
-    if ($x.Length -ne 512 * $frames) { throw 'Generator feature shape mismatch.' }
-    for ($stage = 0; $stage -lt 2; $stage++) {
+    if ($x.Length -ne $Form.Channels * $frames) { throw 'Generator feature shape mismatch.' }
+    if ($Form.FieldConvolution) { $x = Invoke-OfflineConv $x $frames 'generator.conv_pre' -Padding 3; Test-OfflineNode 'gen.conv_pre' $x }
+    $rate = 1; foreach ($step in $Form.Steps) { $rate *= $step }
+    for ($stage = 0; $stage -lt $Form.Steps.Length; $stage++) {
         $x = $leaky.Invoke($x, [float]0.1)
-        $sourceFeatures = $null
-        if ($stage -eq 0) { $sourceFeatures = Invoke-OfflineConv $har $harFrames 'generator.noise_convs.0' -Stride 6 -Padding 3 }
-        else { $sourceFeatures = Invoke-OfflineConv $har $harFrames 'generator.noise_convs.1' }
+        # The source comes at the last stage's rate, so an earlier stage strides down to its own. Every step's kernel pads by half
+        # of what it has over its stride.
+        $stride = $Form.Steps[$stage]; $rate = [int]($rate / $stride)
+        $sourceConvolution = Get-OfflineConvolution "generator.noise_convs.$stage" 1 $false
+        $sourceFeatures = Invoke-OfflineConv $har $harFrames "generator.noise_convs.$stage" -Stride $rate -Padding ([int][Math]::Floor($rate / 2))
         Test-OfflineNode ("gen.noise_convs$stage") $sourceFeatures
-        $channels = 256; $nextFrames = [int]($sourceFeatures.Length / 256)
-        if ($stage -eq 1) { $channels = 128; $nextFrames = [int]($sourceFeatures.Length / 128) }
+        $channels = $sourceConvolution.OutputChannels; $nextFrames = [int]($sourceFeatures.Length / $channels)
         $sourceFeatures = Invoke-OfflineGeneratorBlock $sourceFeatures $nextFrames $AcousticStyle "generator.noise_res.$stage"
         Test-OfflineNode ("gen.noise_res$stage") $sourceFeatures
-        $stride = 10; $padding = 5
-        if ($stage -eq 1) { $stride = 6; $padding = 3 }
+        $padding = [int](((Get-OfflineConvolution "generator.ups.$stage" 1 $true).Kernel - $stride) / 2)
         $x = Invoke-OfflineConv $x $frames "generator.ups.$stage" -Stride $stride -Padding $padding -Transpose
         Test-OfflineNode ("gen.ups$stage") $x
         $frames *= $stride
-        if ($stage -eq 1) { $x = $reflectLeft.Invoke($x, $channels, $frames); $frames++ }
+        if ($stage -eq $Form.Steps.Length - 1) { $x = $reflectLeft.Invoke($x, $channels, $frames); $frames++ }
         if ($frames -ne $nextFrames) { throw 'Generator excitation alignment mismatch.' }
         $x = $residual.Invoke($x, $sourceFeatures, [float]1)
     if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke("generator.stage.$stage.excitation_add", 'channel,frame', $frames, $x) }
@@ -8051,7 +8063,8 @@ function Invoke-OfflineGenerator([float[]] $Features, [float[]] $AcousticStyle, 
     $x = $leaky.Invoke($x, [float]0.01)
     $x = Invoke-OfflineConv $x $frames 'generator.conv_post' -Padding 3
     Test-OfflineNode 'gen.conv_post' $x
-    $waveform = $inverseStft.Invoke($x, $frames)
+    $synthesize = if ($null -ne $Form.Synthesize) { $Form.Synthesize } else { $inverseStft }
+    $waveform = $synthesize.Invoke($x, $frames)
     if ($null -ne $script:OfflineTensorSink) { $script:OfflineTensorSink.Invoke('generator.waveform', 'sample@24000', $waveform.Length, $waveform) }
     return , $waveform
 }
