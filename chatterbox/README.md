@@ -48,10 +48,54 @@ Heart is the same to the bit from this checkout and from main, in all three sent
 
 The makers' own model files, and the steps of an ONNX program that sends the start token twice, were also run on a PC's processor: both speak clearly, so the second start token does no harm. The published ONNX files turn the tokenizer's two end marks into the same two start tokens.
 
+## Text to the mel
+
+`SpeechStages.ps1` holds the two stages before the vocoder, for Chatterbox Turbo, and the way from text to the first one's tokens. PSC compiles it on first use. `Chatterbox.Speech.ps1` reads the weights with PSC's safetensors reader and starts the threads.
+
+| Stage | What it is | Work for each second of speech |
+|---|---|---|
+| Text model | GPT-2: 24 layers of 1,024 channels, 16 heads. One speech token at a time, 25 a second | 7.6 billion multiplications, nearly all of them weights read once a token |
+| Mel, first half | 6 layers at 25 rows a second, then 4 at 50; 512 channels | under 0.3 billion |
+| Mel, second half | 14 blocks with 4 layers each, 256 channels, run twice | 6.7 billion, more with the length: every frame looks at every other |
+
+The mel stage also works through the voice's own 10 seconds, each time, before the new speech. That is a fixed cost.
+
+`Test-ChatterboxSpeech.ps1 -Reference <folder>` compares both with numbers from Chatterbox's own Python, with Turbo's real weights:
+
+| | Match |
+|---|---:|
+| Text model, scores at 119 steps, one token at a time | 122 dB |
+| Text model, chances after temperature, top-k, top-p and the penalty for repeats | 103 dB |
+| Mel | 130 dB |
+| Text to tokens, 1,504 odd texts | all the same |
+
+## Say something
+
+```powershell
+./chatterbox/Invoke-ChatterboxSpeech.ps1 -Weights ../chatterbox-turbo -Voice ../chatterbox-turbo/conds.pt -Text 'Hello there.' -Out ../hello.wav
+```
+
+`-Weights` is a folder with `t3_turbo_v1.safetensors`, `s3gen_meanflow.safetensors` and `merges.txt` from Chatterbox Turbo. On four 2.6 GHz cores, 7 seconds of speech take about 21: 12 for the text model, 7 for the mel, 3 for the sound.
+
+## The voice file
+
+`-Voice` is Chatterbox's own `conds.pt`, or a safetensors file with these five tensors. Rows are stored one after another.
+
+| Tensor | Shape | Type | What it is |
+|---|---|---|---|
+| `t3.speaker_emb` | 1, 256 | F32 | The voice encoder's print of the whole recording, of length 1 |
+| `t3.cond_prompt_speech_tokens` | 1, up to 375 | I64 or I32 | Speech tokens of the first 15 seconds, 25 a second, each 0 to 6560 |
+| `gen.prompt_token` | 1, T up to 250 | I64 or I32 | Speech tokens of the first 10 seconds |
+| `gen.prompt_feat` | 1, 2T, 80 | F32 | The mel of the same 10 seconds at 24 kHz: natural logarithm, 50 frames a second, one frame of 80 bands after another |
+| `gen.embedding` | 1, 192 | F32 | The mel stage's speaker print |
+
+Chatterbox first brings the recording to a loudness of -27 LUFS. In `conds.pt` itself the mel is kept band after band and its strides say so; the reader follows them. A voice file has no strides, so its mel must be written frame after frame.
+
 ## Not here yet
 
 - The Hexagon generator. Its passage mode (`-Schedule Layer` in `src/jobs/Kokoro.Generator60x16Run.ps1`) still knows only 256 and 128 channels, steps of 10 and 6 and a transform of 20. It needs a 64-channel section, steps of 8, 5 and 3 and a transform of 16, and scales measured on real speech. Kernels that are not about speech go to PSC.
-- The stages before the vocoder: the text model, and the one that turns its tokens into the mel.
+- The Hexagon form of the two stages before the vocoder.
+- Making a voice from a recording: Chatterbox's own voice encoder, speech tokenizer and speaker print. Its built-in voice comes ready made, and files in the form above work.
 
 ## Licences and watermark
 

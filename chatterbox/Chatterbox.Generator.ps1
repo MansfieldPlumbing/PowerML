@@ -54,6 +54,7 @@ function Read-ChatterboxWeights([string[]] $Path) {
 
 # The class in GeneratorTransform.ps1 as an assembly, compiled by today's PSC once for each version of it and of PSC.
 function Import-GeneratorTransform([string] $Root) {
+    if ([IO.File]::Exists("$Root/chatterbox/built/GeneratorTransform.dll")) { return Import-StudentKernel ([IO.File]::ReadAllBytes("$Root/chatterbox/built/GeneratorTransform.dll")) }
     . "$Root/src/hexagon/Kokoro.Psc.ps1"; $psc = Get-KokoroPsc $Root
     $mine = (Get-FileHash -LiteralPath "$Root/chatterbox/GeneratorTransform.ps1").Hash; $dll = "$Root/build/chatterbox/$($mine.Substring(0, 16))-$($psc.SHA256.Substring(0, 16))/GeneratorTransform.dll"
     if (![IO.File]::Exists($dll)) {
