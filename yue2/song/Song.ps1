@@ -105,8 +105,8 @@ class SongForm {
 }
 
 function New-SongSection([string] $Name, [int] $Bars, [SongEnergy] $Energy, [string[]] $Lines, [bool] $BandOut) { [SongSection]@{ Name = $Name; Bars = $Bars; Energy = $Energy; Lines = @($Lines | Where-Object { $_ }); BandOut = $BandOut } }
-foreach ($name in 'Intro', 'Verse', 'Prechorus', 'Interlude', 'Chorus', 'Bridge', 'Outro') {
-    Set-Item "function:$name" ([scriptblock]::Create("param([Parameter(Mandatory)][int]`$Bars, [Parameter(Mandatory)][SongEnergy]`$Energy, [string[]]`$Lines = @(), [switch]`$BandOut) New-SongSection $name `$Bars `$Energy `$Lines `$BandOut"))
+foreach ($kind in 'Intro', 'Verse', 'Prechorus', 'Interlude', 'Chorus', 'Bridge', 'Outro') {
+    Set-Item "function:$kind" ([scriptblock]::Create("param([Parameter(Mandatory)][int]`$Bars, [Parameter(Mandatory)][SongEnergy]`$Energy, [string[]]`$Lines = @(), [switch]`$BandOut) New-SongSection $kind `$Bars `$Energy `$Lines `$BandOut"))
 }
 
 $Forms = [ordered]@{
