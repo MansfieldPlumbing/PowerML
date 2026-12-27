@@ -1,16 +1,20 @@
 # PowerML
 
+> ***Intrinsically motivated insight learning through representational restructuring and analogical transfer.***
+
+That is what PowerML is working towards. The speech model's front end has the first parts of it, and [How the front end learns](student/Learning.md) says which parts exist today.
+
 **Machine learning models written out in PowerShell and compiled straight to the chip.**
 
 PowerML takes a published model, writes its arithmetic out in full, and compiles that for the hardware it runs on: the Hexagon DSP in a Snapdragon phone, or a PC's graphics card through DirectML. Nothing on the phone uses ONNX Runtime, QNN or PyTorch, and the DSP code doesn't come from a C++ compiler. The compiler is [PSC](https://github.com/MansfieldPlumbing/PSC), which is also written in PowerShell.
 
 Speech is the furthest along. The other models are at different stages, and the table says which.
 
-> **Status:** research software. There is no app to download yet, and only the speech model is in the main branch.
+> **Status:** research software. There is no app to download yet, and the speech model is the only one in the main branch that runs from start to finish.
 
 ## What runs today
 
-Checked against the recorded results on December 26, 2026. "Runs" means there is a record of it running on that hardware. A simulator doesn't count as a phone.
+Checked against the recorded results on December 27, 2026. "Runs" means there is a record of it running on that hardware. A simulator doesn't count as a phone.
 
 | Model | Where | What ran | Speed | What's missing | Code |
 | --- | --- | --- | --- | --- | --- |
@@ -20,7 +24,7 @@ Checked against the recorded results on December 26, 2026. "Runs" means there is
 | **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](https://github.com/MansfieldPlumbing/PowerML/blob/fa24cf4/docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | The two stages before it. The final inverse transform still runs on the PC | Pull request 19 |
 | | PC processor | Text to sound | [About 21 s for 7 s of speech](https://github.com/MansfieldPlumbing/PowerML/pull/18), so slower than real time | Speed | Pull request 18 |
 | **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](https://github.com/MansfieldPlumbing/PowerML/pull/17) on a real card. Nothing for the phone is in this repository | Pull request 17 |
-| **YuE2**, music | | Nothing | None | Not started | None |
+| **YuE2**, music | OnePlus 11 | A test of how fast the chip reads memory, which limits this model | [About 50 GB/s](yue2/phone-test/README.md). No music speed recorded here | A song made on the phone. The part that turns YuE2's codes into sound isn't in this repository | Main branch, tests only |
 
 "Generator alone" is the part that turns prepared speech data into sound. It leaves out reading the text. Text to sound has been timed too, one run per build, and those runs are in the [speed history](docs/results/speed-history.md).
 
@@ -80,5 +84,6 @@ The code is under the [Apache License 2.0](LICENSE). Model weights have their ow
 | Demucs v4, six stems | Made by Meta. **Likely non-commercial only**: the [author says](https://github.com/adefossez/demucs#license) the license is probably CC BY-NC and can't clarify it further |
 | Chatterbox Turbo | By Resemble AI, [listed as MIT](https://huggingface.co/ResembleAI/chatterbox-turbo). The original adds an inaudible watermark to its speech; this version doesn't |
 | Stable Diffusion 1.5 | CreativeML OpenRAIL-M, which forbids some uses |
+| YuE2 | By M-A-P, CC BY-NC 4.0: **non-commercial only** |
 
 See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). PowerML is an independent project, not a product of Qualcomm or of the models' authors.
