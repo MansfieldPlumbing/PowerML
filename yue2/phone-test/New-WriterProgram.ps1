@@ -1,10 +1,12 @@
 #requires -Version 7.4
 # YuE2's token writer for the phone, worked out as lists of steps: one thread that copies weights (0) and four vector threads (1 to 4).
 # Writes program.clixml and weights.bin for New-WriterTest.ps1, and pieces.clixml: which byte ranges of the published Q4_0 file make up the weights.
-#   ./New-WriterProgram.ps1 -Out <folder> -Gguf yue2-3b-q4_0.gguf -Reference reference.psd1 -PscKernels <PSC>/transfer/hexagon-kernels [-Turns 836]
+#   ./New-WriterProgram.ps1 -Out <folder> -Gguf yue2-3b-q4_0.gguf -Reference reference.psd1 -PscKernels <PSC>/transfer/hexagon-kernels [-Turns 836] [-Cached Row|RowAndBack]
+# -Cached keeps numbers that scalar loads read a few bytes at a time in ordinary, cached memory in place of fast memory: Row the row that goes into the matrices, RowAndBack also what the steps over kept keys and values read that way.
+# The steps, their order and the copies stay as they are; only the addresses of those numbers change.
 # A step is 8 words: 0 holds 3 bits for each of six arguments (0 a number, 1 given, 2 tensors, 3 fast memory, 4 records, 5 the job's own page), 1 which routine, 2 to 7 the arguments.
 # The weights come from audio-cpp/Yue2-3B-GGUF (YuE2-3B by m-a-p, CC BY-NC 4.0). Nothing of the weights is kept here; -Gguf is the published file.
-param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$Gguf,[Parameter(Mandatory)][string]$Reference,[Parameter(Mandatory)][string]$PscKernels,[int]$Turns=836)
+param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$Gguf,[Parameter(Mandatory)][string]$Reference,[Parameter(Mandatory)][string]$PscKernels,[int]$Turns=836,[ValidateSet('','Row','RowAndBack')][string]$Cached='')
 $ErrorActionPreference='Stop'
 . "$PscKernels/Kernels.ps1"; . "$PscKernels/Rows.ps1"
 
@@ -58,6 +60,9 @@ $ev=[long[]]::new($Wt+1); $known=@{}
 function tell([int]$t){ $ev[$t]++; $lists[$t].Add(@('tell',[Place]::new($PG,128*($t+1)),$ev[$t])); $ev[$t] }
 function wait([int]$t,[int]$u,[long]$v){ $k="$t,$u"; if($t -ne $u -and (!$known.ContainsKey($k) -or $known[$k] -lt $v)){ $known[$k]=$v; $lists[$t].Add(@('wait',[Place]::new($PG,128*($u+1)),($v -band 0xffffffffL))) } }
 function fr([long]$n){ [Place]::new($FastK,$fast.Room($n)) }
+# As fr, and the room in fast memory stays taken, so that every copy of weights goes where it went without -Cached.
+function near([long]$n,[bool]$move){ $p=fr $n; if($move){ [Place]::new($TS,$tens.Room($n)) }else{ $p } }
+[bool]$nearRow=$Cached -ne ''; [bool]$nearBack=$Cached -eq 'RowAndBack'
 function i16([int[]]$v){ $b=[byte[]]::new(2*$v.Length); for($i=0;$i -lt $v.Length;$i++){ [BitConverter]::GetBytes([int16]$v[$i]).CopyTo($b,2*$i) }; ,$b }
 
 $prompt=[long[]]$ref.Prompt; [long]$top=($ref.Codes|Measure-Object -Maximum).Maximum; $codes=[long[]]($ref.Codes|ForEach-Object{ [long]$_+($top -lt 32768 ? $EOS+1 : 0) }); $vtop=[double[]]$ref.ValueTops
@@ -68,9 +73,9 @@ $angles=[Place]::new($Gk,$given.Data([Numbers]::Angles($Rm))); $ones=[Place]::ne
 $one=rec 128 ([double]1.0); $count=rec 128 0; $add0=[Place]::new($Gk,$given.Data((i16 (@(-32768)*$Rm)))); $tk=[int[]]::new($Rm+8); for($i=0;$i -lt $Rm;$i++){ $tk[$i]=$where[$song[$i % $song.Length]] }; for($i=0;$i -lt 8;$i++){ $tk[$Rm+$i]=$where[[long]$EOS] }
 $tb=[byte[]]::new(4*$tk.Length); [Buffer]::BlockCopy($tk,0,$tb,0,$tb.Length); $tokens=[Place]::new($Gk,$given.Data($tb))
 $results=[Place]::new($TS,$tens.Room(8*$Rm)); $add=fr (2*$Rm); $once.Add(@('copyvectors',$add,$add0,(2*$Rm/128))); $token=fr 128; $now=fr 256; $best=fr 128
-$x=fr (4*$Dw); $y=fr (4*($HeadRows+511)); $g=fr (4*$FF); $bb=fr $FF; $sums=fr ($FF/16+256); $scr=fr (2*$FF); $f=@(0..4|ForEach-Object{ fr 128 }); $qb=fr $Dw; $kb=fr ($KV*$HD); $vb=fr ($KV*$HD)
+$x=fr (4*$Dw); $y=fr (4*($HeadRows+511)); $g=fr (4*$FF); $bb=near $FF $nearRow; $sums=near ($FF/16+256) $nearRow; $scr=fr (2*$FF); $f=@(0..4|ForEach-Object{ fr 128 }); $qb=near $Dw $nearBack; $kb=fr ($KV*$HD); $vb=fr ($KV*$HD)
 $fq,$sq,$fk,$sk,$fv,$sv=0..5|ForEach-Object{ fr (128*$Wt) }
-$sc=@(1..$Wt|ForEach-Object{ fr (8*$Rm) }); $sh=@(1..$Wt|ForEach-Object{ fr (2*$Rm) }); $fs=@(1..$Wt|ForEach-Object{ fr 128 }); $hs=@(1..$Wt|ForEach-Object{ fr (2*$Rm) })
+$sc=@(1..$Wt|ForEach-Object{ fr (8*$Rm) }); $sh=@(1..$Wt|ForEach-Object{ near (2*$Rm) $nearBack }); $fs=@(1..$Wt|ForEach-Object{ fr 128 }); $hs=@(1..$Wt|ForEach-Object{ fr (2*$Rm) })
 $step=rec 128 2 ($Rm*128) $count; $steps=rec 128 2 ($Rm*2) $count; [long]$ring0=[long]([Math]::Floor(($fast.Top+127)/128))*128; [long]$RING=$FastBytes-$ring0
 $scores=[Collections.Generic.List[object]]::new(); for($w=0;$w -lt $Wt;$w++){ foreach($h in 0,1){ $scores.Add((rec 128 $count $sq.At(128*$w+8*$h) (4*$Rm))) } }
 $add2=@(0..($Wt-1)|ForEach-Object{ rec 128 $count $fs[$_].At(8) $Rm $fs[$_] ([double]256.0) })

@@ -9,6 +9,7 @@ This builds and runs `YuE2-phone-test-3`: how fast the Hexagon V73 of a Snapdrag
 | `New-ProbeLibrary.ps1` | The probe's four folders: the library and its lists of measurements |
 | `New-WriterProgram.ps1` | The writer's lists of steps for one copying thread and four vector threads, `program.clixml`, and `weights.bin` with `pieces.clixml`: which byte ranges of the published 4-bit file make up the weights |
 | `New-WriterTest.ps1` | The writer's job for the phone runner from those: `front.bin`, `test.clixml`, `runner-layout.clixml`. `-Kept 4992` makes the stretch with 4,992 kept tokens, `-Emulate` the same job for QEMU |
+| `Compare-WriterBuilds.ps1` | Holds two builds of the writer against each other: the same steps in the same order with the same numbers, but for where some of them live |
 | `New-LowBitProbe.ps1`, `New-LowBitCheck.ps1`, `New-FeedTest.ps1` | Weights of 2 bits and 1 bit straight into the matrix unit: what the loads do, whether they are exact, and how long the unit waits for weights. Results in `low-bit/` |
 | `reference.psd1` | The reference song the test checks against: its prompt and its 750 music codes, written on a PC with the original weights (sampling seed 831001), and for each layer 4 times the largest kept value. Token numbers only, no weights |
 
@@ -29,6 +30,14 @@ Build the writer's part from the published 4-bit file (about 2 GB, see below), 8
 
 The first makes `weights.bin` byte for byte as the zip was built (about 30 seconds), the second the song job's `front.bin`. The zip has the lists beside them as JSON; here they are the same lists as `.clixml`, which the phone runner reads too. `weights.bin` stays out of the repository and the zip: the phone fetches the same bytes from the published file by the ranges in `pieces.clixml`.
 
+## Two builds that may be faster, not yet run on a phone
+
+`NibbleRow` reads the row of inputs 8 bytes at a time with scalar loads, and the row lies in fast memory. On the OnePlus 11 four threads of it do 47.5 billion weights a second whatever else is read meanwhile (measured December 26, 2026), 121 clocks for 1,024 weights and 8.5 packets. The likely cause is what a scalar load from fast memory costs. That is a guess until these two have run:
+
+- `-Cached Row`: the row and its sums in ordinary, cached memory.
+- `-Cached RowAndBack`: also the queries and shares that `HeadScores` and `HeadSum` read that way.
+
+Checked on a PC, December 26, 2026: without `-Cached` the job is byte for byte the one that ran on the phone. With it, all 77,220 steps are the same routines in the same order with the same numbers, no address is left behind, and the libraries differ only in constants for sizes. The builds were not run in QEMU. `Test-OnPhone.ps1 -Builds now,row,row-and-back` compares every token with the expected ones and takes the builds in turn; it ran from start to end against a stand-in for the phone.
 ## Not here yet
 
 - **The expected tokens.** `expected-*.bin` in the zip came from running the job in QEMU with a C loader outside this repository. A PowerShell way to make them is not written yet.
