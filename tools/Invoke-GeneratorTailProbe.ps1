@@ -363,6 +363,13 @@ finally {
         foreach ($d in $replaced) { $null = & $run @('shell', "run-as $Package cp $backup/$($d.Replace('/','-')) $d") }
         'StartupRestored=True'
     }
+    # The backup leaves the phone only when every file it holds is proven back. Otherwise it is the last good copy, so it stays.
+    $notBack = @($replaced | Where-Object { !$changed -or ((& $run @('shell', "if run-as $Package cmp -s $backup/$($_.Replace('/','-')) $_; then echo same; fi")) -join '').Trim() -cne 'same' })
+    if ($notBack.Count) { "BackupKept=$backup NotRestored=$($notBack -join ',')" }
+    else {
+        $null = & $run @('shell', "run-as $Package rm -rf $backup")
+        "BackupRemoved=$(((& $run @('shell', "if run-as $Package test -e $backup; then echo yes; fi")) -join '').Trim() -cne 'yes')"
+    }
     $null = & $run @('shell', "rm -rf $temp")
 }
 } finally { $phoneMutex.ReleaseMutex(); $phoneMutex.Dispose() }

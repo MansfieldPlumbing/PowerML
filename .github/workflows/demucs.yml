@@ -1,0 +1,33 @@
+name: demucs
+
+on:
+  push:
+    paths: ['demucs/directml/**', '.github/workflows/demucs.yml']
+  pull_request:
+    paths: ['demucs/directml/**', '.github/workflows/demucs.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  # Demucs.ps1 on Microsoft's own DirectML and software renderer. No weights, no songs.
+  directml:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'directml.zip'
+          Invoke-WebRequest -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg' -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -cne '4E7CB7DDCE8CF837A7A75DC029209B520CA0101470FCDF275C1F49736A3615B9') { throw 'DirectML package SHA-256 mismatch.' }
+          Expand-Archive -LiteralPath $package -DestinationPath "$env:RUNNER_TEMP\directml"
+      - shell: pwsh
+        run: |
+          $null = [Runtime.InteropServices.NativeLibrary]::Load("$env:RUNNER_TEMP\directml\bin\x64-win\DirectML.dll")
+          ./demucs/directml/Test-Demucs.ps1 -Software
+      - shell: pwsh
+        if: always()
+        run: |
+          $null = [Runtime.InteropServices.NativeLibrary]::Load("$env:RUNNER_TEMP\directml\bin\x64-win\DirectML.dll")
+          ./demucs/directml/Test-Demucs.ps1 -Software -Split

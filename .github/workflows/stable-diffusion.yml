@@ -1,0 +1,44 @@
+name: stable-diffusion
+
+on:
+  push:
+    branches: [main]
+    paths: ['stable-diffusion/**', '.github/workflows/stable-diffusion.yml']
+  pull_request:
+    paths: ['stable-diffusion/**', '.github/workflows/stable-diffusion.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  # StableDiffusion.ps1 on Microsoft's own DirectML and software renderer. No weights, no pictures.
+  directml:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        networks: ["'Text', 'Tiny', 'TinyEncoder'", "'Decoder', 'Encoder'", "'Unet'"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'directml.zip'
+          Invoke-WebRequest -Uri 'https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg' -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -cne '4E7CB7DDCE8CF837A7A75DC029209B520CA0101470FCDF275C1F49736A3615B9') { throw 'DirectML package SHA-256 mismatch.' }
+          Expand-Archive -LiteralPath $package -DestinationPath "$env:RUNNER_TEMP\directml"
+      - shell: pwsh
+        run: |
+          $null = [Runtime.InteropServices.NativeLibrary]::Load("$env:RUNNER_TEMP\directml\bin\x64-win\DirectML.dll")
+          ./stable-diffusion/directml/Test-StableDiffusion.ps1 -Software -Networks ${{ matrix.networks }}
+  around:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: |
+          ./stable-diffusion/directml/StableDiffusion.ps1 -SelfTest
+          $said = ./stable-diffusion/directml/Test-Inpaint.ps1 ./stable-diffusion/directml/StableDiffusion.ps1
+          $said
+          if ($said -match '^FAIL' -or @($said -match '^pass').Count -ne 9) { throw 'Not all nine checks passed.' }

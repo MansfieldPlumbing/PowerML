@@ -10,6 +10,32 @@ carry notices for the exact components it contains.
 | Open English WordNet 2025, derived from Princeton WordNet | CC BY 4.0 and the WordNet License | Readings, senses and words of definitions in the same table. Changed: selected, converted to Kokoro phones and counted. |
 | Wikipedia Homograph Data (Google) | Apache-2.0 | Counts of neighbouring words in the same table. |
 | Misaki `us_gold` and `us_silver` dictionaries (hexgrad) | Apache-2.0 | Corrected pronunciations in the same table and in `student/word-corrections.csv`. |
+| Demucs v4 (Meta Platforms, Inc. and affiliates) | MIT, text below | The code in `demucs/` follows its design, layer names, constants and position formulas. |
+| `htdemucs_6s` weights (Meta) | Not settled; likely CC BY-NC, by its author | Read by the code in `demucs/`. Not committed. |
 | Pwsh Android host (MansfieldPlumbing/Pwsh) | See `NOTICE` | Base APK and build functions, pinned by revision in `lib/manifest.json`. |
 | PSLowering (MansfieldPlumbing) | Pinned by commit in `lib/manifest.json` | Lowers the encoder and numeric kernels to IL at build time. |
 | Hexagon SDK toolchain (Qualcomm) | Qualcomm terms | Optional independent assembly check of emitted instructions during development. Not a build or runtime dependency. |
+
+## Demucs
+
+> MIT License
+>
+> Copyright (c) Meta Platforms, Inc. and affiliates.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
