@@ -1,5 +1,7 @@
 # YuE2's writer in mixed bit sizes the matrix unit reads as they are
 
+> **Replaced, December 28, 2026.** The rounding below is GPTQ: it builds `H = 2 XᵀX` and spreads each error through the Cholesky factor of H's inverse, which solves a least-squares problem row by row, and its scales were chosen by squared error. Scott does not allow least squares. The sizes were also picked to hit an average of about 2.25 bits, from estimated damage, not from what each matrix needs. Neither carries over. The replacement measures each matrix's real drift alone at 1, 2, 4 and 8 bits with fixed-rule scales and no least squares: `yue2/bits-scan/` on branch `claude/yue2-bits-scan`. This page stays as a record.
+
 Results from December 28, 2026. These are measured in a simulation on a cloud CPU in 32-bit float. Nothing here has run on a phone yet, and the converter has not been written in PowerShell yet: that is the next job.
 
 Question: how small can YuE2's writer get with every matrix stored in a format the V73 matrix unit (HMX) reads directly, without a training loop, while staying as close to the released writer as Song F, which Scott judged "it sounded fine"?
@@ -36,7 +38,7 @@ Every input passes through a fixed 1024-point Hadamard mix with fixed signs, the
 3. Each row's scale is the best of 27 multiples of the row's RMS (0.2 to 2.8), both signs, judged by the rounding error weighted by H's diagonal.
 4. Columns are rounded in order to the nearest code, and each column's error is spread over the columns after it through the Cholesky factor of H's inverse (GPTQ-style error feedback, blocks of 128).
 
-No refit after rounding and no training loop.
+No refit after rounding and no training loop, but the error spreading itself is least squares (see the note at the top).
 
 ## Choosing the sizes
 
