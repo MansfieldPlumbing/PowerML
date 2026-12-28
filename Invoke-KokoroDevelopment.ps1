@@ -296,6 +296,10 @@ $script:KokoroJsonFiles = @(
     'student/percepts/timing/fixtures.json'
 )
 $script:KokoroJsonUses = @(
+    # The header of the author's .safetensors weights is JSON by that format's definition. Read, never written.
+    'demucs/directml/Demucs-Cpu.ps1'
+    'demucs/directml/Demucs.ps1'
+    'demucs/directml/Write-DemucsReference.ps1'
     'Invoke-HexagonDevelopment.ps1'
     'Invoke-KokoroDevelopment.ps1'
     'Kokoroku.ps1'
