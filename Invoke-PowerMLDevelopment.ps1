@@ -4,8 +4,10 @@ Checks and small tools for this repository. It does not build, speak or run anyt
 script for each of those.
 
 .DESCRIPTION
-  Verify (default)            Parse every script, then check file sizes, names that differ only by case, JSON, C runtime bindings,
-                              the delayed handoff and the audio measures. CI runs this. No phone, no network.
+  Verify (default)            Parse every script, then check for files .gitignore excludes, file sizes, names that differ only
+                              by case, JSON, C runtime bindings, the delayed handoff and the audio measures. CI runs this. No phone, no network.
+  Files                       Only the check on tracked files, a part of Verify: nothing staged or committed may match .gitignore.
+                              Run it before every commit.
   LineEndings [-Path]         Give every modified tracked file (or the one at -Path) back its committed line endings: unchanged
                               lines byte for byte from HEAD, changed lines in the file's dominant ending; the text is checked unchanged.
   BuildHost -OutputDirectory  Build and retain the pinned arm64 diagnostic APK under build/.
@@ -26,7 +28,7 @@ pwsh -NoProfile -File ./Invoke-PowerMLDevelopment.ps1 Api -Pattern 'Live'
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Verify', 'LineEndings', 'BuildHost', 'MeasureAudio', 'CompareAudio', 'Api', 'Find')]
+    [ValidateSet('Verify', 'Files', 'LineEndings', 'BuildHost', 'MeasureAudio', 'CompareAudio', 'Api', 'Find')]
     [string] $Command = 'Verify',
     [string] $Reference,
     [string] $OutputDirectory,
@@ -342,6 +344,14 @@ function Test-PowerMLJsonCensus {
     "PASS no-json: census holds at $($stored.Count) JSON files and $($uses.Count) scripts that use JSON; each is to be converted (SOURCE-DATA-CONTRACT.md)"
 }
 
+# A tracked file that .gitignore excludes was forced in: weights, pictures, video, built files. The ! lines in .gitignore are
+# the allow list.
+function Test-PowerMLTrackedFiles {
+    $blocked = @(git -C $Root -c core.quotepath=false -c core.ignorecase=true ls-files --cached --ignored --exclude-per-directory=.gitignore)
+    if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed.' }
+    if ($blocked.Count) { throw ('files that .gitignore keeps out of this repository: ' + ($blocked -join ', ')) }
+}
+
 # Dot-sourced (. ./Invoke-PowerMLDevelopment.ps1): the functions above are the API; no command runs.
 if ($MyInvocation.InvocationName -eq '.') { return }
 
@@ -370,6 +380,7 @@ switch ($Command) {
                 if ($LASTEXITCODE -ne 0) { throw 'git ls-files build failed.' }
                 if ($files.Count) { throw ('tracked build files: ' + ($files -join ', ')) }
             }
+            'files' = { Test-PowerMLTrackedFiles }
             'size' = {
                 $files = @(git -C $Root -c core.quotepath=false ls-files)
                 if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed.' }
@@ -426,6 +437,7 @@ switch ($Command) {
         if ($failed) { exit 1 }
         exit 0
     }
+    'Files' { Test-PowerMLTrackedFiles; 'PASS files' }
     'LineEndings' { Restore-PowerMLLineEndings -File $Path }
     'BuildHost' {
         if (-not $OutputDirectory) { throw 'BuildHost needs -OutputDirectory under build/.' }
