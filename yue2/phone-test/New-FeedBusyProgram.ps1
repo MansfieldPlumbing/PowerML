@@ -167,8 +167,16 @@ foreach($t in 0..4){
     # join before releasing memory; the host's job timeout can stop a stuck app.
     & $label "busy_join_timeout_$t"; & $place 6 23 $at.Control; & $op @{Op='imm';d=1;i=1}; & $write 6 16 1
     & $label "busy_joined_$t"; & $read 0 16 28; & $op @{Op='addi';d=1;s=16;i=24}; & $op @{Op='got-call';Import='qurt_thread_join';d=14}
+    & $when 0 0 "busy_join_ok_$t"
+    # A failed join does not establish that the worker has stopped. Never
+    # return through the wrapper with its stack or mappings still in use.
+    # The existing host watchdog force-stops the app on this terminal path.
+    & $place 6 23 $at.Control; & $op @{Op='imm';d=1;i=1}; & $write 6 16 1
+    & $op @{Op='syncht'}; & $jump 'busy_join_quarantine'
+    & $label "busy_join_ok_$t"
 }
 & $jump 'busy_join_done'
+& $label 'busy_join_quarantine'; & $op @{Op='pause';i=128}; & $jump 'busy_join_quarantine'
 & $label 'busy_join_done'; & $op @{Op='imm';d=0;i=1}; & $op @{Op='imm';d=5;i=0}; & $op @{Op='trap0';i=0x55}
 & $place 6 23 $at.Control; & $read 1 6 16; & $when 1 0 'busy_success'
 & $op @{Op='imm';d=0;i=2}; & $jump 'busy_finish'
