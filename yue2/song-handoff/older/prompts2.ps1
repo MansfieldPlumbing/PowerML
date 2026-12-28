@@ -1,0 +1,12 @@
+. /home/user/w/s/bpe.ps1
+$l="[Verse]`nPocket full of silicon, I'm spittin' on a kilowatt`nCritics in the kitchen gettin' bitter when the skillet's hot`nLittle bit o' wit and I'm a menace with a thimbleful`nSpill it in a minute, then I'm finished and invincible"
+$t='English, late 90s underground battle rap, 90 BPM, dry boom bap drums, sparse eerie piano loop, nasal animated male rapper, rapid sixteenth-note flow, crisp consonants, sarcastic, no guitar'
+song 'fast' $t $l
+# one syllable a sixteenth: 15 notes and a sixteenth of rest a bar; accents a third or fifth up
+$a='"Am"A2A2c2A2A2A2c2A2A2A2c2A2A2A2e2z2'; $b='"Am"A2A2c2A2A2A2c2A2A2A2c2A2c2A2A2z2'; $c='"F"A2A2c2A2A2A2c2A2A2A2c2A2A2A2e2z2'; $d='"E"^G2G2B2G2G2G2B2G2G2G2B2G2B2G2E2z2'
+$s="X:1`nT:`nM:4/4`nL:1/32`nQ:1/4=90`nV: Vocal clef=treble name=`"Vocal Melody`" snm=`"Vocal`"`nV: Ins clef=treble name=`"Ins Melody`" snm=`"Inst.`"`nK:Am`n% verse`nV: Vocal`n`"Am`"z32|`nV: Ins`nA,4E4A4E4C4E4A4E4|`nV: Vocal`n$a|$b|$c|$d|`nV: Ins`nZ4|`nV: Vocal`n`"Am`"z32|`"Am`"z32|`"F`"z32|`"E`"z32|`nV: Ins`nA,4E4A4E4C4E4A4E4|A,4E4A4E4C4E4A4E4|F,4C4F4C4A,4C4F4C4|E,4B,4E4B,4^G,4B,4E4B,4|`n"
+[IO.File]::WriteAllText('/home/user/w/score-fast.abc',$s); song 'fastabc' $t $l $s
+song 'ballad' 'English, dramatic pop heartbreak ballad, sparse piano, big slow drums that enter at the chorus, bright high male tenor, soft and close in the verse, desperate belted chorus with a voice crack, no guitar' "[Verse]`nYour side of the bed is still made`nI still pour two cups, let one go cold`n[Chorus]`nI'd have walked through the fire for you`nYou wouldn't cross the street`nI gave you every breath I had`nYou never missed a beat"
+$v="[Verse]`nLight on the water and dust on the floor`nI heard you knocking on somebody's door`n[Chorus]`nCome back, come back and sing it once more`nLouder than ever we sang it before"
+$voices=[ordered]@{ v1='English, slow blues, piano, brushed drums, gravelly older male vocal, low, worn and rough'; v2='English, soft electronic pop, warm pads, breathy young female vocal, close and airy'; v3='English, gospel soul, organ, horns, handclaps, powerful belting female vocal, big vibrato'; v4='English, minimal hip hop, dry drums, deadpan monotone male rap vocal, low energy, spoken'; v5='English, fast punk rock energy, pounding drums, distorted bass, shouted raw male gang vocal, yelling hook'; v6='English, dark ambient, sparse bells, whispered female vocal, whispering verse, very quiet' }
+foreach($k in $voices.Keys){ song $k ($voices[$k]+', no guitar') $v }

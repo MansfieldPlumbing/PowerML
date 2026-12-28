@@ -1,0 +1,91 @@
+X:1
+T:
+M:4/4
+L:1/32
+Q:1/4=150
+V: Vocal clef=treble name="Vocal Melody" snm="Vocal"
+V: Ins clef=treble name="Ins Melody" snm="Inst."
+K:Fm
+% intro
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4a4c'4a4f4c4z8|f4a4c'4e'4c'8z8|d4f4a4f4d'8c'8|c4=e4g4=e4c16|
+% verse
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z4f'4z4f4z12|f4z4f'4z4f4z12|d4z4d'4z4d4z12|c4z4c'4z4c4z12|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z4f'4z4f4z12|f4z4f'4z4f4z12|d4z4d'4z4d4z12|c4z4c'4z4c4z12|
+% interlude
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4a4c'4a4f4c4z8|f4a4c'4e'4c'8z8|d4f4a4f4d'8c'8|c4=e4g4=e4c16|
+% verse
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,4z12F,4z12|z24F,4F,4|D,4z12D,4z12|z24C,4C,4|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,4z12F,4z12|z24F,4F,4|D,4z12D,4z12|z24C,4C,4|
+% chorus
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+% verse
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,4z12F,4z12|z24F,4F,4|D,4z12D,4z12|z24C,4C,4|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,4z12F,4z12|z24F,4F,4|D,4z12D,4z12|z24C,4C,4|
+% chorus
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+% bridge
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z4f'4z4f4z12|f4z4f'4z4f4z12|d4z4d'4z4d4z12|c4z4c'4z4c4z12|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z4f'4z4f4z12|f4z4f'4z4f4z12|d4z4d'4z4d4z12|c4z4c'4z4c4z12|
+% break
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z28|f4z28|d4z28|c4z28|
+% chorus
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+F,8z4F,4F4F,4F,8|F,4F,4z4F,4F4F,4F,8|D,8z4D,4D4D,4D,8|C,4C,4z4C,4C4C,4C,8|
+% outro
+V: Vocal
+"Fm"z32|"Fm"z32|"Db"z32|"C"z32|
+V: Ins
+f4z28|z32|F,8z24|z32|
