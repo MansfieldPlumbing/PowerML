@@ -135,8 +135,8 @@ class LyricLine {
     [string] $Flag = ''
     [string] $Note = ''
 
-    LyricLine([string] $text, [string[]] $names, [string[]] $phones, [bool[]] $pauses, [bool[]] $guessed) {
-        $this.Text = $text
+    LyricLine([string] $written, [string[]] $names, [string[]] $phones, [bool[]] $pauses, [bool[]] $guessed) {
+        $this.Text = $written
         [System.Collections.Generic.List[LyricSyllable]] $all = [System.Collections.Generic.List[LyricSyllable]]::new(); [Text.StringBuilder] $flat = [Text.StringBuilder]::new()
         $this.Words = [LyricWord[]]::new($names.Length)
         for ([int] $w = 0; $w -lt $names.Length; $w++) {
@@ -191,10 +191,10 @@ class LyricLine {
 
     # What $n weak syllables in a row cost. A section moves in twos (one light between beats) or in threes (two light), and the other
     # kind is a small stumble in it. None is a clash, three or more is a rush. At a comma the band fills in
-    static [double] Rush([int] $n, [int] $where, [bool] $pause, [bool] $threes) {
+    static [double] Rush([int] $n, [int] $where, [bool] $pause, [bool] $inThrees) {
         [double] $c = 5
-        if ($where -eq 1) { if ($n -eq 0) { $c = 1.8 } elseif ($n -eq 1) { $c = 0; if ($threes) { $c = 0.5 } } elseif ($n -eq 2) { $c = 0.7; if ($threes) { $c = 0 } } elseif ($n -eq 3) { $c = 1.8 } elseif ($n -eq 4) { $c = 3.2 } }
-        elseif ($n -le 1) { $c = 0.1 * $n * $where / 2 } elseif ($n -eq 2) { $c = 0.5; if ($threes) { $c = 0 } } elseif ($n -eq 3) { $c = 1.6 } elseif ($n -eq 4) { $c = 3.2 }
+        if ($where -eq 1) { if ($n -eq 0) { $c = 1.8 } elseif ($n -eq 1) { $c = 0; if ($inThrees) { $c = 0.5 } } elseif ($n -eq 2) { $c = 0.7; if ($inThrees) { $c = 0 } } elseif ($n -eq 3) { $c = 1.8 } elseif ($n -eq 4) { $c = 3.2 } }
+        elseif ($n -le 1) { $c = 0.1 * $n * $where / 2 } elseif ($n -eq 2) { $c = 0.5; if ($inThrees) { $c = 0 } } elseif ($n -eq 3) { $c = 1.6 } elseif ($n -eq 4) { $c = 3.2 }
         if ($pause -and $c -gt 0.3) { $c = $c * 0.4 }
         return $c
     }
@@ -325,7 +325,7 @@ class LyricSection {
     [System.Collections.Generic.List[string]] $Tight = [System.Collections.Generic.List[string]]::new()
     [System.Collections.Generic.List[string]] $Hard = [System.Collections.Generic.List[string]]::new()
 
-    LyricSection([string] $name, [LyricLine[]] $lines) { $this.Name = $name; $this.Lines = $lines; $this.Partner = [int[]]::new($lines.Length); [Array]::Fill[int]($this.Partner, -1); $this.Move(); $this.Pair(); $this.Rhyme(); $this.Judge(); $this.Listen() }
+    LyricSection([string] $title, [LyricLine[]] $rows) { $this.Name = $title; $this.Lines = $rows; $this.Partner = [int[]]::new($rows.Length); [Array]::Fill[int]($this.Partner, -1); $this.Move(); $this.Pair(); $this.Rhyme(); $this.Judge(); $this.Listen() }
 
     # twos or threes: whichever the lines take more easily, all together
     [void] Move() {
@@ -353,7 +353,7 @@ class LyricSection {
                 for ([int] $p = 0; $p -lt 4; $p += 2) { [LyricLine] $a = $this.Lines[$at + $ways[4 * $w + $p]]; [LyricLine] $b = $this.Lines[$at + $ways[4 * $w + $p + 1]]; [int] $grade = [LyricSection]::Ends($a, $b); if ($grade -ge 2) { $score += $grade }; $score -= 0.9 * [LyricPair]::new($a, $b).Kind }
                 if ($score -gt $top) { $top = $score; $pick = $w }
             }
-            for ([int] $p = 0; $p -lt 4; $p += 2) { [int] $a = $at + $ways[4 * $pick + $p]; [int] $b = $at + $ways[4 * $pick + $p + 1]; $this.Partner[$a] = $b; $this.Partner[$b] = $a }
+            for ([int] $p = 0; $p -lt 4; $p += 2) { [int] $one = $at + $ways[4 * $pick + $p]; [int] $two = $at + $ways[4 * $pick + $p + 1]; $this.Partner[$one] = $two; $this.Partner[$two] = $one }
         }
     }
     [void] Rhyme() {
@@ -501,8 +501,8 @@ function ConvertTo-LyricLine($Read) {
 }
 
 # [Verse] headings part the sections, or blank lines where there are none
-function Split-Lyric([string[]] $Text) {
-    $rows = @($Text -split '\r?\n').ForEach({ $_.Trim() }); $marked = [bool]($rows -match '^\[.+\]$'); $now = $null; $n = 0
+function Split-Lyric([string[]] $text) {
+    $rows = @($text -split '\r?\n').ForEach({ $_.Trim() }); $marked = [bool]($rows -match '^\[.+\]$'); $now = $null; $n = 0
     foreach ($row in $rows) {
         if ($row -match '^\[(.+)\]$') { if ($now -and $now.Lines) { $now }; $now = @{ Name = $Matches[1]; Lines = @(); Bars = 0; Energy = '' }; continue }
         if (!$row) { if (!$marked -and $now -and $now.Lines) { $now; $now = $null }; continue }
@@ -511,8 +511,8 @@ function Split-Lyric([string[]] $Text) {
     if ($now -and $now.Lines) { $now }
 }
 
-function Get-LyricSections($Voice, $Parts) {
-    foreach ($part in $Parts) {
+function Get-LyricSections($Voice, $parts) {
+    foreach ($part in $parts) {
         $said = @($Voice.Read([string[]]$part.Lines)); if ($lost = $said.Where({ !$_.Complete })) { throw "Kokoro's front end can't say all of: $($lost[0].Written)" }
         $lines = [LyricLine[]]@($said.ForEach({ ConvertTo-LyricLine $_ })); if ($empty = $lines.Where({ !$_.Syllables.Length })) { throw "No syllables in: $($empty[0].Text)" }
         $made = [LyricSection]::new($part.Name, $lines); $made.Bars = $part.Bars; $made.Energy = $part.Energy; $made
@@ -520,21 +520,21 @@ function Get-LyricSections($Voice, $Parts) {
 }
 
 # a rhythm as text: a cell for each beat, the bars parted by ||
-function Format-LyricGrid([LyricLine] $Line, [int[]] $At, [int] $Beats) {
+function Format-LyricGrid([LyricLine] $Line, [int[]] $At, [int] $beats) {
     $cells = [ordered]@{}; for ($i = 0; $i -lt $At.Length; $i++) { $beat = [int][Math]::Floor($At[$i] / 4); if (!$cells.Contains("$beat")) { $cells["$beat"] = @() }; $s = $Line.Syllables[$i]; $cells["$beat"] += $s.Strong ? $s.Text.ToUpperInvariant() : $s.Text.ToLowerInvariant() }
     $first = [Math]::Min(0, [int][Math]::Floor($At[0] / 4)); $last = [int][Math]::Floor($At[-1] / 4); $out = ''
-    for ($b = $first; $b -le $last; $b++) { $out += ($b % $Beats -eq 0 ? ' || ' : $b -eq $first ? '' : ' | ') + ($cells["$b"] ? $cells["$b"] -join ' ' : '-') }; $out.Trim()
+    for ($b = $first; $b -le $last; $b++) { $out += ($b % $beats -eq 0 ? ' || ' : $b -eq $first ? '' : ' | ') + ($cells["$b"] ? $cells["$b"] -join ' ' : '-') }; $out.Trim()
 }
 
-function Format-Lyric($Sections, [int] $Beats, [int] $Tempo, [bool] $Grid) {
+function Format-Lyric($sections, [int] $beats, [int] $tempo, [bool] $Grid) {
     $list = { param($name, $items) $items = @($items | Select-Object -Unique); if ($items) { '  {0,-14}{1}' -f $name, ($items -join ', ') } }
-    $shown = @{}; foreach ($s in $Sections) {
+    $shown = @{}; foreach ($s in $sections) {
         $words = $s.Lines.Text -join "`n"; if ($shown[$words]) { "$($s.Name)  the same words as $($shown[$words])"; ''; continue }; $shown[$words] = $s.Name
         "$($s.Name)  ($($s.Lines.Letter -join ''), in $($s.Threes ? 'threes' : 'twos'))"
         for ($i = 0; $i -lt $s.Lines.Length; $i++) {
             $l = $s.Lines[$i]; $count = $l.Fewest() -lt $l.Syllables.Length ? "$($l.Fewest())-$($l.Syllables.Length)" : "$($l.Syllables.Length)"
             '  {0,2} {1} {2,5} syl {3,2} beats  {4}' -f ($i + 1), $l.Letter, $count, $l.Beats, $l.Sung(); if ($l.Flag) { "     >> $($l.Flag)" } elseif ($l.Note) { "      . $($l.Note)" }
-            if ($Grid -and $s.Bars) { $bars = [int][Math]::Floor($s.Bars / $s.Lines.Length); $at = [LyricNotes]::Place($l, $bars, $Beats); $at ? "      $(Format-LyricGrid $l $at $Beats)" : "     >> does not fit in $bars bars" }
+            if ($Grid -and $s.Bars) { $bars = [int][Math]::Floor($s.Bars / $s.Lines.Length); $at = [LyricNotes]::Place($l, $bars, $beats); $at ? "      $(Format-LyricGrid $l $at $beats)" : "     >> does not fit in $bars bars" }
         }
         & $list 'rhymes' $s.Rhymes; & $list 'inner rhymes' $s.Inner; & $list 'same start' $s.Repeats; & $list 'open to hold' $s.Holds; & $list 'tight to hold' $s.Tight; & $list 'hard fast' $s.Hard
         & $list 'guessed' @($s.Lines.Words.Where({ $_.Guessed -and $_.Text }).ForEach({ "$($_.Text) $($_.Phones)" })); ''
@@ -542,23 +542,23 @@ function Format-Lyric($Sections, [int] $Beats, [int] $Tempo, [bool] $Grid) {
 }
 
 # Each phrase of the score against the line it carries
-function Test-LyricScore($Sections, [string] $Text, [int] $Beats) {
-    $names = [System.Collections.Generic.List[string]]::new(); $notes = [LyricNotes]::Read($Text, 'Vocal', $names); $sung = [ordered]@{}
+function Test-LyricScore($sections, [string] $text, [int] $beats) {
+    $names = [System.Collections.Generic.List[string]]::new(); $notes = [LyricNotes]::Read($text, 'Vocal', $names); $sung = [ordered]@{}
     for ($i = 0; $i -lt $notes.Length; $i += 3) { $key = "$($notes[$i + 2])"; if (!$sung.Contains($key)) { $sung[$key] = [System.Collections.Generic.List[int[]]]::new() }; $sung[$key].Add($notes[$i..($i + 1)]) }
-    $keys = @($sung.Keys); if ($keys.Count -ne @($Sections).Count) { "The score sings in $($keys.Count) sections and the lyric has $(@($Sections).Count), so they are matched in order" }
-    for ($k = 0; $k -lt [Math]::Min($keys.Count, @($Sections).Count); $k++) {
-        $s = @($Sections)[$k]; $all = $sung[$keys[$k]]; $cuts = [System.Collections.Generic.List[int]]::new(); $cuts.Add(0); for ($i = 1; $i -lt $all.Count; $i++) { if ($all[$i][0] -gt $all[$i - 1][0] + $all[$i - 1][1]) { $cuts.Add($i) } }; $cuts.Add($all.Count)
+    $keys = @($sung.Keys); if ($keys.Count -ne @($sections).Count) { "The score sings in $($keys.Count) sections and the lyric has $(@($sections).Count), so they are matched in order" }
+    for ($k = 0; $k -lt [Math]::Min($keys.Count, @($sections).Count); $k++) {
+        $s = @($sections)[$k]; $all = $sung[$keys[$k]]; $cuts = [System.Collections.Generic.List[int]]::new(); $cuts.Add(0); for ($i = 1; $i -lt $all.Count; $i++) { if ($all[$i][0] -gt $all[$i - 1][0] + $all[$i - 1][1]) { $cuts.Add($i) } }; $cuts.Add($all.Count)
         $sizes = [int[]]@(for ($c = 1; $c -lt $cuts.Count; $c++) { $cuts[$c] - $cuts[$c - 1] }); $share = [LyricNotes]::Share($sizes, [int[]]$s.Lines.ForEach({ $_.Syllables.Length })); if (!$share) { "$($s.Name): $($sizes.Length) phrases for $($s.Lines.Length) lines"; continue }
         for ($i = 0; $i -lt $s.Lines.Length; $i++) {
-            $mine = $all.GetRange($cuts[$share[$i]], $cuts[$share[$i + 1]] - $cuts[$share[$i]]).ToArray(); $from = [int[]]$mine.ForEach({ $_[0] }); $long = [int[]]$mine.ForEach({ $_[1] }); $fit = [LyricNotes]::Fit($s.Lines[$i], $from, $long, $Beats)
-            $wrong = $fit ? [LyricNotes]::Wrong($s.Lines[$i], $fit, $from, $long, $Beats) : @("$($s.Lines[$i].Syllables.Length) syllables, only $($from.Length) notes")
+            $mine = $all.GetRange($cuts[$share[$i]], $cuts[$share[$i + 1]] - $cuts[$share[$i]]).ToArray(); $from = [int[]]$mine.ForEach({ $_[0] }); $long = [int[]]$mine.ForEach({ $_[1] }); $fit = [LyricNotes]::Fit($s.Lines[$i], $from, $long, $beats)
+            $wrong = $fit ? [LyricNotes]::Wrong($s.Lines[$i], $fit, $from, $long, $beats) : @("$($s.Lines[$i].Syllables.Length) syllables, only $($from.Length) notes")
             [pscustomobject]@{ Section = $s.Name; Line = $i + 1; Notes = $from.Length; Syllables = $s.Lines[$i].Syllables.Length; Says = $wrong ? $wrong -join '; ' : 'ok'; Text = $s.Lines[$i].Text; Wrong = @($wrong).Count }
         }
     }
 }
 
-function Read-LyricText($Voice, $Parts, [int] $Beats, [int] $Tempo) {
-    $sections = @(Get-LyricSections $Voice $Parts)
+function Read-LyricText($Voice, $parts, [int] $beats, [int] $tempo) {
+    $sections = @(Get-LyricSections $Voice $parts)
     # the second verse goes to the first verse's tune, so its lines answer the same ones there
     $seen = @{}; foreach ($s in $sections) {
         $base = $s.Name -replace '\W*\d+$', ''; $old = $seen[$base]; if (!$old -or $base -ceq 'Part') { $seen[$base] = $s; continue }
@@ -694,10 +694,11 @@ $Answers = @'
 8 ././././ And hummed the chorus of my song
 '@
 function Test-LyricPractice($Voice, [string[]] $Sets) {
-    $tally = [ordered]@{}; $count = { param($set, $what, $right, $of, $say) $key = "$set, $what"; if (!$tally.Contains($key)) { $tally[$key] = [int[]]::new(2) }; $tally[$key][0] += $right; $tally[$key][1] += $of; if ($right -lt $of) { "  $set, ${what}: $say" } }
+    $placed = [System.Collections.Generic.List[object]]::new(); $tally = [ordered]@{}; $count = { param($set, $what, $right, $of, $say) $key = "$set, $what"; if (!$tally.Contains($key)) { $tally[$key] = [int[]]::new(2) }; $tally[$key][0] += $right; $tally[$key][1] += $of; if ($right -lt $of) { "  $set, ${what}: $say" } }
     foreach ($block in ("`n" + $Answers.Replace("`r", '')) -split "`n@ " | Where-Object { $_.Trim() }) {
         $rows = @($block.Trim() -split "`n"); $set, $name, $letters, $bad, $hard, $inner = $rows[0].Split(' '); if ($Sets -and $set -cnotin $Sets) { continue }; $want = @($rows[1..($rows.Count - 1)].ForEach({ , $_.Split(' ', 3) }))
         $s = @(Get-LyricSections $Voice @(@{ Name = $name; Lines = @($want.ForEach({ $_[2] })); Bars = 0; Energy = '' }))[0]
+        foreach ($l in $s.Lines) { $placed.Add($l) }
         for ($i = 0; $i -lt $want.Count; $i++) {
             $l = $s.Lines[$i]; $n = [int]$want[$i][0]; & $count $set 'syllables' ([int]($n -ge $l.Fewest() -and $n -le $l.Syllables.Length)) 1 "$($l.Text): $n, not $($l.Syllables.Length)"
             if ($want[$i][1] -cne '?') { & $count $set 'pattern as sung' ([int]($l.Pattern() -ceq $want[$i][1] -or ($l.Fewest() -lt $l.Syllables.Length -and $l.Pattern().TrimEnd('.') -ceq $want[$i][1].TrimEnd('.')))) 1 "$($l.Sung()), not $($want[$i][1])" }
@@ -709,6 +710,14 @@ function Test-LyricPractice($Voice, [string[]] $Sets) {
             $asked = @($pair[1].Split(',').Where({ $_ -cne '-' })); $found = @($pair[2] | Select-Object -Unique); $hit = @($asked.Where({ $_ -cin $found })).Count; $extra = @($found.Where({ $_ -cnotin $asked }))
             & $count $set $pair[0] $hit $asked.Count "missed $(@($asked.Where({ $_ -cnotin $found })) -join ', ')"; if ($extra) { & $count $set "$($pair[0]), nothing extra" 0 $extra.Count "$($extra -join ', ')" }
         }
+    }
+    # each line on its own rhythm must pass, and the same rhythm moved by a beat must not
+    if (!$Sets) {
+        $sums = [int[]]::new(3); foreach ($l in $placed) {
+            $at = [LyricNotes]::Place($l, 2, 4); if (!$at) { continue }; $sums[0]++; $long = [int[]]@(for ($i = 0; $i -lt $at.Length; $i++) { $i + 1 -lt $at.Length ? $at[$i + 1] - $at[$i] : 4 })
+            $k = 1; foreach ($by in 0, 4) { $from = [int[]]$at.ForEach({ $_ + $by }); if ([bool][LyricNotes]::Wrong($l, [LyricNotes]::Fit($l, $from, $long, 4), $from, $long, 4) -eq [bool]$by) { $sums[$k]++ }; $k++ }
+        }
+        $tally['a rhythm for the line, passes'] = [int[]]@($sums[1], $sums[0]); $tally['moved by a beat, caught'] = [int[]]@($sums[2], $sums[0])
     }
     foreach ($key in $tally.Keys) { if ($tally[$key][1]) { '{0,-40}{1,3} of {2}' -f $key, $tally[$key][0], $tally[$key][1] } }
 }
