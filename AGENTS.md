@@ -19,6 +19,7 @@ This page names the current way to do each job. If a file, a result or your memo
 | Build the pair | `./Restore-KokorokuAssets.ps1`, then `./Build-Kokoroku.ps1 -OutputDirectory <folder>`. |
 | Tests | `./Test-Kokoroku.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
 | Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
+| Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
 | Repository checks | `./Invoke-KokoroDevelopment.ps1`, whose default is `Verify`. |
 | DSP emitter | PSC's `Hexagon` faculty, loaded by `src/hexagon/Kokoro.Psc.ps1`: instructions, packets, merging, the state check and the library writer. `Invoke-HexagonDevelopment.ps1` hands it the jobs in `src/jobs` and the kernels in `src/kernels`. Always today's PSC, never a pinned one. |
 | Check a kernel without the phone | `tools/Invoke-HexagonSimulator.ps1`, on Linux. `Check` tests every packet with Qualcomm's assembler; `Run` runs the library in Qualcomm's simulator. Testing only: never commit Qualcomm's files. Its cycle counts are not phone timings. |
