@@ -25,6 +25,7 @@ Plain rules on the sounds that Kokoro's own front end gives for each line. No mo
 4. Vowels to hold are those of each line's last beat: open ones (ah, aw, eye, ow) carry a long high note, ee, oo, ih and er are tight.
 5. Hard fast: four and a half or more consonants between two vowels, a gliding one counted as half.
 6. guessed: a word the dictionary lacks. Its sounds come from a rule, so check its syllables and stress yourself.
+   Names go wrong most. Give the right sounds, with ˈ before the strong vowel: -Say @{ Anjali = 'ˈɑnʤəli' }
 7. -Place gives each line a rhythm in the bars its section has: beats on beats, light syllables just before the next one.
    -Abc takes a score, lays the syllables on its Vocal notes and says where a light one lands harder than the strong one beside it.
 
@@ -40,6 +41,7 @@ param(
     [string] $Abc,
     [switch] $Place,
     [switch] $Quiet,
+    [hashtable] $Say = @{},
     $Kokoro,
     [string] $Assets
 )
@@ -157,7 +159,7 @@ class LyricLine {
             for ([int] $k = 0; $k + 1 -lt $word.Count; $k++) {
                 [LyricSyllable] $short = $this.Syllables[$word.First + $k]; [string] $piece = $cut[$k]; [string] $next = $cut[$k + 1]
                 if ($short.Stress -eq 0 -or 'æɛɪʌʊɑ'.IndexOf($short.Vowel) -lt 0 -or $piece.Length -eq 0 -or $next.Length -lt 2 -or 'aeiouy'.IndexOf([char]::ToLowerInvariant($piece[$piece.Length - 1])) -lt 0 -or 'aeiouy'.IndexOf([char]::ToLowerInvariant($next[0])) -ge 0) { continue }
-                [int] $take = 1; if ('aeiouy'.IndexOf([char]::ToLowerInvariant($next[1])) -lt 0) { $take = 2 }; if ($next.Length -gt $take) { $cut[$k] = $piece + $next.Substring(0, $take); $cut[$k + 1] = $next.Substring($take) }
+                [int] $take = 1; if ([Array]::IndexOf([string[]]@('ch', 'sh', 'th', 'ph'), $next.Substring(0, 2).ToLowerInvariant()) -ge 0) { $take = 2 }; if ($next.Length -gt $take) { $cut[$k] = $piece + $next.Substring(0, $take); $cut[$k + 1] = $next.Substring($take) }
             }
             for ([int] $k = 0; $k -lt $word.Count; $k++) { if ($this.Syllables[$word.First + $k].Stress -eq 2) { $main = $k } }
             for ([int] $k = 0; $k -lt $word.Count; $k++) {
@@ -166,6 +168,8 @@ class LyricLine {
                     if ($s.Stress -gt 0) { $s.Up = 0; $s.Down = 1 }
                     elseif ([Array]::IndexOf([string[]]@('a', 'an', 'the'), $word.Text.ToLowerInvariant()) -ge 0) { $s.Up = 2.2 }
                     elseif ($dull) { $s.Up = 1.1 } else { $s.Up = 0.8 }
+                    # a small word that ends the line takes the weight, as in "comes up" or "where you're from", unless it is a pronoun
+                    if ($s.Stress -eq 0 -and $word.First -eq $this.Syllables.Length - 1 -and [Array]::IndexOf([string[]]@('me', 'you', 'it', 'him', 'her', 'us', 'them', 'ya', 'a', 'an', 'the'), $word.Text.ToLowerInvariant()) -lt 0) { $s.Up = 0; $s.Down = 1 }
                 }
                 elseif ($s.Stress -eq 2) { $s.Down = 3 }
                 elseif ($s.Stress -eq 1) { $s.Up = 0.4; $s.Down = 0.3 }
@@ -228,7 +232,8 @@ class LyricLine {
     # A word's letters, one piece a syllable, for reading only. It is a guess from the spelling; the count comes from the sounds
     static [string[]] Cut([string] $word, [int] $count) {
         [string[]] $out = [string[]]::new([Math]::Max(1, $count)); [Array]::Fill[string]($out, ''); if ($count -le 1) { $out[0] = $word; return $out }
-        [string] $low = $word.ToLowerInvariant(); [System.Collections.Generic.List[int]] $from = [System.Collections.Generic.List[int]]::new(); [System.Collections.Generic.List[int]] $to = [System.Collections.Generic.List[int]]::new()
+        [string] $low = $word.ToLowerInvariant(); if ($count -eq 2 -and $low.Length -gt 5 -and $low.StartsWith('some')) { $out[0] = $word.Substring(0, 4); $out[1] = $word.Substring(4); return $out }
+        [System.Collections.Generic.List[int]] $from = [System.Collections.Generic.List[int]]::new(); [System.Collections.Generic.List[int]] $to = [System.Collections.Generic.List[int]]::new()
         for ([int] $i = 0; $i -lt $low.Length; $i++) {
             [bool] $v = 'aeiou'.IndexOf($low[$i]) -ge 0 -or ($i -gt 0 -and $low[$i] -ceq [char]'y'); if ($low[$i] -ceq [char]'u' -and $i -gt 0 -and $low[$i - 1] -ceq [char]'q') { $v = $false }
             if (-not $v) { continue }; if ($from.Count -gt 0 -and $to[$to.Count - 1] -eq $i) { $to[$to.Count - 1] = $i + 1 } else { $from.Add($i); $to.Add($i + 1) }
@@ -242,7 +247,14 @@ class LyricLine {
         [int] $start = 0
         for ([int] $k = 0; $k -lt $count; $k++) {
             [int] $stop = $word.Length
-            if ($k -lt $count - 1) { [int] $gap = $from[$k + 1] - $to[$k]; $stop = $to[$k]; if ($gap -ge 2) { [string] $pair = $low.Substring($to[$k], 2); if ([Array]::IndexOf([string[]]@('ch', 'sh', 'th', 'ph', 'gh'), $pair) -lt 0) { $stop++ } } }
+            if ($k -lt $count - 1) {
+                # the next syllable takes one consonant, or two that can start a word
+                [int] $gap = $from[$k + 1] - $to[$k]; $stop = $from[$k + 1] - [Math]::Min(1, $gap)
+                if ($gap -ge 2) {
+                    [string] $pair = $low.Substring($from[$k + 1] - 2, 2); if ($pair -ceq 'ck' -or $pair -ceq 'gh') { $stop++ }
+                    elseif ([Array]::IndexOf([string[]]@('bl', 'br', 'ch', 'cl', 'cr', 'dr', 'fl', 'fr', 'gl', 'gr', 'ph', 'pl', 'pr', 'sh', 'sk', 'sl', 'sm', 'sn', 'sp', 'st', 'th', 'tr', 'tw', 'wh'), $pair) -ge 0 -or ($pair[1] -ceq [char]'l' -and ($low.EndsWith('le') -or $low.EndsWith('les')) -and $k -eq $count - 2)) { $stop-- }
+                }
+            }
             $out[$k] = $word.Substring($start, $stop - $start); $start = $stop
         }
         return $out
@@ -256,6 +268,11 @@ class LyricLine {
             if ($word.Pause -and $w -lt $this.Words.Length - 1) { $null = $out.Append(',') }
         }
         return $out.ToString()
+    }
+    # which gap, in the line's own words
+    [string] Where([int[]] $at, [int] $gap) {
+        if ($gap -eq 0) { return "before `"$($this.Words[$this.Syllables[$at[0]].Word].Text)`"" }; if ($gap -eq $at.Length) { return "after `"$($this.Words[$this.Syllables[$at[$gap - 1]].Word].Text)`"" }
+        [string] $out = ''; for ([int] $w = $this.Syllables[$at[$gap - 1]].Word; $w -le $this.Syllables[$at[$gap]].Word; $w++) { if ($out) { $out += ' ' }; $out += $this.Words[$w].Text }; return "in `"$out`""
     }
     [string] Tail([int] $syllable, [int] $to) { return $this.Sounds.Substring($this.Syllables[$syllable].At, $to - $this.Syllables[$syllable].At) }
     # a word that carries meaning, by its stress: the syllable that has it, or -1
@@ -288,11 +305,6 @@ class LyricPair {
             if ($g -gt 0 -and $g -lt $aMost.Length - 1) { $total += $size } elseif ($size -gt 0) { $total += $size - 1; $this.Kind = 1 }     # one more or less before the first beat or after the last is free
         }
         if ($total -gt 0) { $this.Kind = 1 }; if ($total -ge 3 -or $worst -ge 2) { $this.Kind = 2 }
-    }
-    # the words of a line around a gap
-    static [string] Words([LyricLine] $line, [int[]] $at, [int] $gap) {
-        [int] $a = 0; [int] $b = $line.Syllables.Length - 1; if ($gap -gt 0) { $a = $at[$gap - 1] }; if ($gap -lt $at.Length) { $b = $at[$gap] }
-        [string] $out = ''; for ([int] $w = $line.Syllables[$a].Word; $w -le $line.Syllables[$b].Word; $w++) { if ($out) { $out += ' ' }; $out += $line.Words[$w].Text }; return $out
     }
 }
 
@@ -357,7 +369,7 @@ class LyricSection {
             [bool] $early = [Math]::Abs($a.Syllables.Length - $middle) -gt [Math]::Abs($b.Syllables.Length - $middle); [LyricLine] $odd = $b; [LyricLine] $other = $a; [int] $line = $i; [int] $more = $pair.More; [int[]] $mine = $pair.Second
             if ($early) { $odd = $a; $other = $b; $line = $j; $more = -$more; $mine = $pair.First }
             if ($pair.Kind -eq 2 -and $pair.Beats -eq 0) { $odd.Flag = "$($odd.Syllables.Length) syllables and $($odd.Beats) beats; line $($line + 1), its partner, has $($other.Syllables.Length) and $($other.Beats)"; continue }
-            [string] $what = 'fewer'; if ($more -gt 0) { $what = 'more' }; [string] $say = "$([Math]::Abs($more)) $what light in `"$([LyricPair]::Words($odd, $mine, $pair.Gap))`" than line $($line + 1)"
+            [string] $what = 'fewer'; if ($more -gt 0) { $what = 'more' }; [string] $say = "$([Math]::Abs($more)) $what light $($odd.Where($mine, $pair.Gap)) than line $($line + 1)"
             if ($pair.Kind -eq 2) { $odd.Flag = $say } else { $odd.Note = $say }
         }
     }
@@ -464,7 +476,7 @@ class LyricNotes {
 }
 
 # Words a singer says another way than Kokoro's front end does today. It reads y'all as "I all", uh as "oo" and la as "law"
-$SungWords = @{ "y'all" = 'jˈɔl'; 'uh' = 'ˈʌ'; 'la' = 'lˈɑ' }
+$SungWords = @{ "y'all" = 'jˈɔl'; 'uh' = 'ˈʌ'; 'la' = 'lˈɑ' }; foreach ($word in $Say.Keys) { $SungWords[$word] = $Say[$word] }
 
 function ConvertTo-LyricLine($Read) {
     $names = [System.Collections.Generic.List[string]]::new(); $phones = [System.Collections.Generic.List[string]]::new(); $pauses = [System.Collections.Generic.List[bool]]::new(); $guessed = [System.Collections.Generic.List[bool]]::new()
@@ -507,7 +519,8 @@ function Format-LyricGrid([LyricLine] $Line, [int[]] $At, [int] $Beats) {
 
 function Format-Lyric($Sections, [int] $Beats, [int] $Tempo, [bool] $Grid) {
     $list = { param($name, $items) $items = @($items | Select-Object -Unique); if ($items) { '  {0,-14}{1}' -f $name, ($items -join ', ') } }
-    foreach ($s in $Sections) {
+    $shown = @{}; foreach ($s in $Sections) {
+        $words = $s.Lines.Text -join "`n"; if ($shown[$words]) { "$($s.Name)  the same words as $($shown[$words])"; ''; continue }; $shown[$words] = $s.Name
         "$($s.Name)  ($($s.Lines.Letter -join ''))"
         for ($i = 0; $i -lt $s.Lines.Length; $i++) {
             $l = $s.Lines[$i]; $count = $l.Fewest() -lt $l.Syllables.Length ? "$($l.Fewest())-$($l.Syllables.Length)" : "$($l.Syllables.Length)"
@@ -528,7 +541,7 @@ function Test-LyricScore($Sections, [string] $Text, [int] $Beats) {
         $s = @($Sections)[$k]; $all = $sung[$keys[$k]]; $cuts = [System.Collections.Generic.List[int]]::new(); $cuts.Add(0); for ($i = 1; $i -lt $all.Count; $i++) { if ($all[$i][0] -gt $all[$i - 1][0] + $all[$i - 1][1]) { $cuts.Add($i) } }; $cuts.Add($all.Count)
         $sizes = [int[]]@(for ($c = 1; $c -lt $cuts.Count; $c++) { $cuts[$c] - $cuts[$c - 1] }); $share = [LyricNotes]::Share($sizes, [int[]]$s.Lines.ForEach({ $_.Syllables.Length })); if (!$share) { "$($s.Name): $($sizes.Length) phrases for $($s.Lines.Length) lines"; continue }
         for ($i = 0; $i -lt $s.Lines.Length; $i++) {
-            $mine = $all.GetRange($cuts[$share[$i]], $cuts[$share[$i + 1]] - $cuts[$share[$i]]); $from = [int[]]$mine.ForEach({ $_[0] }); $long = [int[]]$mine.ForEach({ $_[1] }); $fit = [LyricNotes]::Fit($s.Lines[$i], $from, $long, $Beats)
+            $mine = $all.GetRange($cuts[$share[$i]], $cuts[$share[$i + 1]] - $cuts[$share[$i]]).ToArray(); $from = [int[]]$mine.ForEach({ $_[0] }); $long = [int[]]$mine.ForEach({ $_[1] }); $fit = [LyricNotes]::Fit($s.Lines[$i], $from, $long, $Beats)
             $wrong = $fit ? [LyricNotes]::Wrong($s.Lines[$i], $fit, $from, $long, $Beats) : @("$($s.Lines[$i].Syllables.Length) syllables, only $($from.Length) notes")
             [pscustomobject]@{ Section = $s.Name; Line = $i + 1; Notes = $from.Length; Syllables = $s.Lines[$i].Syllables.Length; Says = $wrong ? $wrong -join '; ' : 'ok'; Text = $s.Lines[$i].Text; Wrong = @($wrong).Count }
         }
@@ -547,8 +560,8 @@ function Read-LyricText($Voice, $Parts, [int] $Beats, [int] $Tempo) {
 
 
 # set, section, rhyme letters, lines that must be flagged, words that are hard fast, inner rhymes; then a line each: syllables,
-# beats as / and light syllables as . (? where only the count is judged), and the words. The rules were set on First; Held was
-# run once afterwards
+# beats as / and light syllables as . (? where only the count is judged), and the words. The rules were set on First. Held was
+# written with it and run once, on commit 3628f14; Late was written after that, before the rule for a small last word
 $Answers = @'
 @ first Verse AABB - - -
 8 ././././ I walked the river road alone
@@ -622,6 +635,27 @@ $Answers = @'
 8 ././././ I watch the water turn to gray
 2 ./ You're gone
 10 ./././././ And nothing that I do will bring it on
+@ late Verse AABB - - -
+8 ././././ I never knew what I was on
+8 ././././ I never asked you where you're from
+7 /./././ Pick the broken pieces up
+7 /./././ Pour the coffee in the cup
+@ late Verse ABAB 3 - -
+8 ././././ The bus pulled in at half past nine
+6 ./././ I had no place to go
+17 ? So I just sat there on the curb for a while and counted every sign
+6 ./././ And listened to the snow
+@ late Chorus AABB - - -
+7 /./././ Love me like a summer storm
+7 /./././ Keep me close and keep me warm
+8 /./././. When the winter wind is calling
+8 /./././. Hold my hand when I am falling
+@ late Verse AA - next+stage -
+8 ././././ The guests slept late, the next stage closed
+8 ././././ My phone stayed off, my front door froze
+@ late Verse AA - - -
+7 /./././ Marcus and Elena danced
+7 /./././ Every time they got the chance
 '@
 function Test-LyricPractice($Voice) {
     $tally = [ordered]@{}; $count = { param($set, $what, $right, $of, $say) $key = "$set, $what"; if (!$tally.Contains($key)) { $tally[$key] = [int[]]::new(2) }; $tally[$key][0] += $right; $tally[$key][1] += $of; if ($right -lt $of) { "  $set, ${what}: $say" } }
@@ -651,7 +685,7 @@ if (!$parts) { throw 'There are no lyrics to read' }
 $sections = Read-LyricText $Kokoro $parts $beats $tempo
 $score = if ($Abc) { @(Test-LyricScore $sections ([IO.File]::ReadAllText((Resolve-Path -LiteralPath $Abc).Path)) $beats) }
 $text = @(Format-Lyric $sections $beats $tempo $Place) + @(if ($Abc) { 'Words on the score'; foreach ($row in $score) { $row -is [string] ? "  $row" : ('  {0,-9}{1,2} {2,3} notes {3,3} syl  {4}' -f $row.Section, $row.Line, $row.Notes, $row.Syllables, $row.Says) }; '' })
-$lines = @($sections.Lines); $flags = @($lines.Where({ $_.Flag })).Count
+$lines = @($sections.Lines); $flags = @($lines.Where({ $_.Flag }).Text | Select-Object -Unique).Count
 $text += "$($lines.Count) lines, $flags to fix, $([Math]::Round($clock.Elapsed.TotalSeconds, 1)) s"
 if (!$Quiet) { Write-Host ($text -join "`n") }
 [pscustomobject]@{ Sections = $sections; Flagged = $flags; Score = $score; Report = $text -join "`n"; Seconds = $clock.Elapsed.TotalSeconds }
