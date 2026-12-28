@@ -21,6 +21,7 @@ This page names the current way to do each job. If a file, a result or your memo
 | Reading a lyric: beats, rhymes, words that trip a singer | `yue2/song/Read-Lyric.ps1`, on the sounds from the front end in `PowerML.ps1`. `-Practice` scores it against written answers. Don't build a second one. |
 | Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
 | Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
+| Making and ranking YuE2 songs by ear | `yue2/knobs/Start-Knobs.ps1`, a page on this computer only. Its own page, `yue2/knobs/README.md`; no part of the speech system. |
 | Repository checks | `./Invoke-PowerMLDevelopment.ps1`, whose default is `Verify`. |
 | DSP emitter | PSC's `Hexagon` faculty, loaded by `src/hexagon/PowerML.Psc.ps1`: instructions, packets, merging, the state check and the library writer. `Invoke-HexagonDevelopment.ps1` hands it the jobs in `src/jobs` and the kernels in `src/kernels`. Always today's PSC, never a pinned one. |
 | Check a kernel without the phone | `tools/Invoke-HexagonSimulator.ps1`, on Linux. `Check` tests every packet with Qualcomm's assembler; `Run` runs the library in Qualcomm's simulator. Testing only: never commit Qualcomm's files. Its cycle counts are not phone timings. |

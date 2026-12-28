@@ -33,4 +33,19 @@ YuE2's weights are CC BY-NC 4.0. Every download is checked against its SHA-256.
 - The time estimate has its shape from one cloud computer and is scaled by the rounds this computer has finished.
 - `Test-Knobs.ps1` makes a three-second round through the running page and checks the result.
 
-TIMES
+## Measured
+
+Text to WAV for one take of 30 s, lyric guidance 2, 8 sound passes, on December 28, 2026, on a 4-core cloud computer (Xeon, 2.1 GHz), one run:
+
+| Weights | Seconds | How |
+|---|---:|---|
+| 4 bits (Q4_0) | 540, and 79 more when she writes the tune | whole clip through the page |
+| 2 bits (Q2_K) | about 370 | worked out from timed parts, scaled by the 4-bit clip |
+| 8 bits (Q8_0) | about 525 | the same |
+| 16 bits (BF16) | about 495 | the same |
+
+At 4 bits: 196 s singing, 296 s sound passes, 48 s decoding. Four takes sing in about 2.7 times the time of one, but each needs its own sound passes, so four takes of 30 s come to about half an hour. Fewer sound passes is the biggest saving, and changes the sound.
+
+It ran on Windows at GitHub (`windows-latest`, PowerShell 7, 4-bit weights): three-second rounds with a pasted score and with none, ranking and marks included. It hasn't run on Scott's laptop. The other precisions and "She writes it" ran on Linux only. The same seed can give a different take on another kind of processor, because the math library rounds differently there.
+
+Plan on about 9 GB of free memory at 4 bits: 2.7 GB of weights and 5.5 GB while a take is decoded.
