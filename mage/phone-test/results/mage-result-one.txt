@@ -1,0 +1,23 @@
+Mage layer test 3, 2026-12-27 23:35, SM8550. Measured by the chip's own 19.2 MHz clock, unless a line says otherwise.
+  one/libkokoro_generator_tail_skel.so 7FB4C4674F640B3F2108AEFFF824580B6AF71F43B243730F3A45F1349DB872E7
+  six/libkokoro_generator_tail_skel.so 20C525BE6B5ECA82BDAB3A211D7274FF52C6D2655C1C3D61AF24151B61CFB001
+  weights.bin E2D41EF15645D0668422A523FD214DA5F4DDC177C8D3045BDCABF64D2A9E4330
+
+== Everything in turn, one thread
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 95.08 ms, slowest 95.65, fastest 94.62, first 95.08, over 3 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms:
+    records                        0.66
+    txt norm, Q K V                3.42
+    img norm, Q K V               21.57
+    attention                     29.36
+    txt out, norm, wide half       3.75
+    txt narrow half                1.69
+    img out, norm, wide half      22.50
+    img narrow half               12.22
+  StartupRestored: True
+
+  No weights of this test are left on the phone.
+
+Written to C:\Dev\tmp\powerml-mage-provenance-output\mage-result.txt. Please send that file back.

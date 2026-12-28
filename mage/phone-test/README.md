@@ -1,6 +1,6 @@
 # One Mage-Flow layer on the phone
 
-Times one real layer of Mage-Flow-Edit-Turbo, a picture model, on a Snapdragon 8 Gen 2 (SM8550, Hexagon V73) and checks its answer byte for byte. It has not run on a phone yet.
+Times one real layer of Mage-Flow-Edit-Turbo, a picture model, on a Snapdragon 8 Gen 2 (SM8550, Hexagon V73) and checks its answer byte for byte. The OnePlus 11 5G run matched the simulator answer. See [the recorded results](results/).
 
 ## Run it
 
@@ -56,7 +56,9 @@ Everything goes into `build/mage-layer-test`, which git ignores. Send back every
 
 - Simulated: the plain run, one thread and six threads give the same answer. Against the full-precision layer on the same rows it is 47.8 dB for the picture and 49.1 dB for the words.
 - PowerML's own phone runner went through it from start to end against a stand-in for the phone, with a right answer, a wrong one and none.
-- Not checked: speed, heat, and the matrix unit itself. The simulator has no timing.
+- OnePlus 11 5G, SM8550, local USB, December 27, 2026 Eastern time. The [one-thread run](results/mage-result-one.txt), [first six-thread run](results/mage-result-six-initial.txt), and [five six-thread trials](results/mage-result-six-five.txt) all matched the pinned answer and restored startup. The original phone weights were verified restored.
+- The five six-thread medians were 33.67, 33.78, 33.75, 33.69, and 33.88 ms. The reported median of medians is 33.8 ms per layer, measured on the chip over 20 turns per trial. The inputs are the seeded rows described above. The twelve-layer picture times are calculations from this layer and exclude the reader and decoder.
+- Sustained heat remains unmeasured in this one-layer trial. The simulator has no timing.
 
 | File | What it does |
 |---|---|

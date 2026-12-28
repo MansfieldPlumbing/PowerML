@@ -40,3 +40,4 @@ student/question-endings.txt text eol=lf
 student/heard.tsv text eol=lf
 /student/energy-dips.txt text eol=lf
 /student/word-frames.txt text eol=lf
+/mage/phone-test/results/*.txt -text whitespace=cr-at-eol
