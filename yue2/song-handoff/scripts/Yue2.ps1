@@ -152,8 +152,8 @@ class Yue2Writer : Yue2Net {
             $chance = foreach ($o in $odds) { $q = [Yue2Net]::Lib::ggml_soft_max($c, [Yue2Net]::Lib::ggml_view_1d($c, $o, $size - 1, 4)); [Yue2Net]::Lib::ggml_build_forward_expand($g, $q); [Yue2Net]::Lib::ggml_get_data($q).ToInt64() }
             $this.Compute($c, $g); [Runtime.InteropServices.Marshal]::Copy([Yue2Net]::Lib::ggml_get_data($pick), $cost, 0, $size)
             $code = [Yue2Writer]::Draw($cost, $codes, $s, $luck); $codes[$s] = $code
-            $log = foreach ($q in $chance) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]($q + 4L * $code), $spot, 0, 1); [Math]::Log($spot[0]) }
-            $this.Pull[$s - $sung] = $log[0] - $log[1]; if ($has) { $this.Voice[$s - $sung] = $log[2] - $log[0] }
+            $logOdds = foreach ($q in $chance) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]($q + 4L * $code), $spot, 0, 1); [Math]::Log($spot[0]) }
+            $this.Pull[$s - $sung] = $logOdds[0] - $logOdds[1]; if ($has) { $this.Voice[$s - $sung] = $logOdds[2] - $logOdds[0] }
             [Yue2Net]::Lib::ggml_free($c)
         }
         [Yue2Net]::Lib::ggml_free($room); $new = [int[]]::new($stop - $sung); [Array]::Copy($codes, $sung, $new, 0, $new.Length); return $new

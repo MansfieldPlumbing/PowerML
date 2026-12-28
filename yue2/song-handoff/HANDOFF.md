@@ -76,7 +76,7 @@ Checked against the C# on the same 4-core cloud machine, one run each:
 
 `perform.ps1` also sang the last four bars of the full form again and gave the same 160 codes. No whole song has been made with it yet. The singer is quicker because it reads the band once for all three prompts, not because PowerShell is.
 
-`solo.ps1` makes one song from a lyrics file, a style line and a score, with no plan and no band. Given no score, YuE2 writes its own first (`Compose`), saved to be read before singing. First use: `lights-low`, the same words, chords and seed with YuE2's own tune and with a written melody (`scores/lights-low-yue2.abc`, `scores/lights-low-melody.abc`). No verdict yet.
+`solo.ps1` makes one song from a lyrics file, a style line and a score, with no plan and no band. Given no score, YuE2 writes its own first (`Compose`), saved to be read before singing. First use: `lights-low`, the same words, chords and seed with YuE2's own tune and with a written melody (`scores/lights-low-yue2.abc`, `scores/lights-low-melody.abc`). Scott: "this sounds great. really good", without saying which one.
 
 `live.ps1` runs on it too, and its mid-song changes now come from a PowerShell data file, `knobs-NAME.psd1`, not JSON.
 
