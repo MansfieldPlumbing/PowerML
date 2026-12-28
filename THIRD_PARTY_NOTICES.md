@@ -14,6 +14,7 @@ carry notices for the exact components it contains.
 | `htdemucs_6s` weights (Meta) | Not settled; likely CC BY-NC, by its author | Read by the code in `demucs/`. Not committed. |
 | Pwsh Android host (MansfieldPlumbing/Pwsh) | See `NOTICE` | Base APK and build functions, pinned by revision in `lib/manifest.json`. |
 | PSLowering (MansfieldPlumbing) | Pinned by commit in `lib/manifest.json` | Lowers the encoder and numeric kernels to IL at build time. |
+| Qwen3.5-4B weights and word list (Qwen team, Alibaba Cloud) | Apache 2.0 | Language model for `qwen/Qwen.ps1`. Downloaded by the user, not in the repository. |
 | Hexagon SDK toolchain (Qualcomm) | Qualcomm terms | Optional independent assembly check of emitted instructions during development. Not a build or runtime dependency. |
 
 ## Demucs
