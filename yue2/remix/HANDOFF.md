@@ -125,3 +125,37 @@ The released code draws its noise with PyTorch and our engine with .NET, so the 
 - **The take, the clips and the encoded song.** They stay out of the repository. The recipe above remakes the score and the settings, and the encoded song has to be made again.
 - **The encoder and the grading of the real-audio test.** They were throwaway Python, so they are described above and not included.
 - **Lyrics.** None are here.
+
+## Later on December 28: it works, and it is in the engine
+
+`yue2/song-handoff/scripts/Yue2.ps1` now has `Encode` and a `Paint` that takes a song and a strength. `remix.ps1` beside it sings a lyric on a score and starts the sound from a recording, with one tempo setting for the score, the length in codes and the recording.
+
+Checked on a 4-core cloud machine:
+
+- Strength 1 gives the same latents as the engine before the change, byte for byte (80 codes, 8 steps).
+- With 8 steps, the result agreed with the encoded song by 0.99 at strength 0.1, 0.86 at 0.4, 0.62 at 0.6 and 0.32 at 0.8 (1 is identical).
+- The encoder and decoder together keep 0.94 of the pattern of a 5 second piece of the song, and 0.97 of its wave below 200 Hz.
+
+One Spanish take of the hook, bars 26 to 37, on the tune read from the vocal stem (`fight-back-dub.abc`), 8-bit writer, seed 91, lyric guidance 2 (`-Push 1`), 8 steps. A speech recognizer on each:
+
+| Strength | Steered by | Heard |
+| --- | --- | --- |
+| 1 | nothing | every word, on all six lines |
+| 0.8 | the full mix | nearly every word |
+| 0.6 | the full mix | Spanish, wrong words |
+| 0.6 | the stems without the vocal | Spanish, wrong words, but one line for each line |
+| 0.4 | the full mix | mostly the record's English |
+
+- **Write a fast song's score in half time.** The same tune written at 140, one line over two bars, was sung twice too fast. Written at 70, one line a bar, it lands where the record does. `-RecordTempo` is then 70 too.
+- Spanish needs no respelling, though YuE2's page lists only English and Chinese.
+- The takes, the lyrics and the recordings are not here.
+
+A preschool version of the same hook, on a tune of its own (`preschool.abc`) with no recording: asked 112 and 88 a minute, measured about 113 and 89, every word heard at both. One line a bar, seed 91, `-Push 1`, 8 steps.
+
+Style lines, both with `-Seed 91`:
+
+> Spanish, rap rock, trap metal, 70 BPM, D-sharp minor, in 4/4, aggressive, defiant, full energy, gritty young male voice, shouted melodic hook, half-time beat, big clap, distorted 808, deep sub, palm-muted distorted guitar
+
+> English, children's music, preschool sing-along, 112 BPM, C major, in 4/4, cheerful, bouncy, warm, silly, big friendly deep male host voice, group of kids singing along, hand claps, ukulele, glockenspiel, toy piano, tuba
+
+The recording was started at `-From 42.896` seconds. The weights came from `audio-cpp/Yue2-3B-GGUF`: `yue2-3b-q8_0.gguf` as `q8.gguf` (SHA-256 `52be345b5155bf9ef0b2411e7df8d1d2b8e13b6d977a2f70c35612ec69b1f591`), `yue2-vae-f16.gguf` as `vae16.gguf`, `sidecars/yue2-qwen.tiktoken` as `tik.txt`. ggml was at `1b7fc2e`.
