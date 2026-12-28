@@ -1,4 +1,4 @@
-. /home/user/w/s/SongPlan.ps1
+. $PSScriptRoot/SongPlan.ps1
 function New-Dub([switch]$Full){
   $p=[SongPlan]@{ Tempo=150; Key='Fm'; Style='dubstep'; Voice='confident female rapper, low smooth voice, rapid double-time flow, crisp consonants, dry close vocal'; Chords='Fm','Fm','Db','C' }
   $v1=[Section]@{ Name='Verse1'; Bars=8; Lead='Rapper'; Players='Beat','Sub808','Wobble'; Energy='Build'; Lines="Battery is boiling and I'm buzzin' in the basement","Pressure in the pavement, put a crack in the foundation","Flicker in the wire and I'm quicker than the current","Speaker gettin' weaker when I'm speakin' like a turbine" }

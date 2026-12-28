@@ -1,4 +1,14 @@
-$ErrorActionPreference="Stop"
-if(!(Test-Path /home/user/w/s/Vae.dll)){ Add-Type -TypeDefinition (Get-Content -Raw /home/user/w/s/Net2.cs) -CompilerOptions "-unsafe","-optimize+" -OutputType Library -OutputAssembly /home/user/w/s/Vae.dll }
-Add-Type -Path /home/user/w/s/Vae.dll
-$v=[Vae]::new('/home/user/w/vae16.gguf'); foreach($n in $args){ $w=$v.Decode([Vae]::Load("/home/user/w/lat-$n.bin"),$true); [Vae]::Save("/home/user/w/pcm-$n.f32",$w); $m=$w|measure -Min -Max; "$n $($w.Length/96000) s, $($m.Minimum) to $($m.Maximum)" }
+# latents to a 48 kHz stereo WAV: song-name ...
+. $PSScriptRoot/Yue2.ps1
+$net = [Yue2Sound]::new($SoundFile)
+foreach ($song in $args) {
+    $bytes = [IO.File]::ReadAllBytes("$Work/lat-$song.bin"); $latents = [float[]]::new($bytes.Length / 4); [Buffer]::BlockCopy($bytes, 0, $latents, 0, $bytes.Length)
+    $pcm = $net.Decode($latents); $data = [byte[]]::new($pcm.Length * 4); [Buffer]::BlockCopy($pcm, 0, $data, 0, $data.Length)
+    $out = [IO.BinaryWriter]::new([IO.File]::Create("$Work/$song.wav"))
+    try {
+        $out.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $out.Write([int](36 + $data.Length)); $out.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $out.Write(16)
+        $out.Write([int16]3); $out.Write([int16]2); $out.Write(48000); $out.Write(384000); $out.Write([int16]8); $out.Write([int16]32)   # 32-bit float
+        $out.Write([Text.Encoding]::ASCII.GetBytes('data')); $out.Write([int]$data.Length); $out.Write($data)
+    } finally { $out.Dispose() }
+    "$song.wav, $($pcm.Length / 96000) s"
+}

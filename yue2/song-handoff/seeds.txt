@@ -1,4 +1,5 @@
 Seeds. The seed used for a phrase is the base below, plus the codes already sung (40 a bar), plus 1000 for each retake.
+Scripts named here that aren't in scripts/ are in older/.
 Sound half: noise seed 831001 and 8 steps for every song.
 Lyric guidance is 2 for her unless noted (Push = 1). The band used 2.5 (Push = 1.5).
 

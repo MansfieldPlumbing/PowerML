@@ -1,5 +1,5 @@
 # Scott's form: intro, verse 1, interlude, verse 2, chorus, verse 3, harder chorus, bridge, music drops out under a soaring chorus, band back in as hard, one last line and a clean stop
-. /home/user/w/s/SongForm.ps1
+. $PSScriptRoot/SongForm.ps1
 function New-Form{
   $p=[SongPlan]@{ Tempo=150; Key='Fm'; Style='dubstep'; Voice=$env:VOICE ? $env:VOICE : 'confident young female pop star, rapping and singing, sassy, breathy and close, tight on the beat, short clipped syllables, simple catchy hook'; Chords='Fm','Fm','Db','C' }
   $hook="f4a4c'4a4f4c4z8","f4a4c'4e'4c'8z8","d4f4a4f4d'8c'8","c4=e4g4=e4c16"

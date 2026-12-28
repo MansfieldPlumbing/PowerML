@@ -1,11 +1,11 @@
 # performs a typed form. kind band: the instrumental, section by section. kind lead: the singer, 4 bars at a time, hearing the band; where the band leads, the band's own bars are the song.
 # Each section knows itself plus one other: the section named in Remember (its first 4 bars), or the one before.
 # out kind(band|lead) seed feed bandsong(-)
-$ErrorActionPreference="Stop"; $out,$kind,$seed,$feed,$bs=$args; . /home/user/w/s/form.ps1; Add-Type -Path /home/user/w/s/Cal7.dll; $net=[Cal7]::new('/home/user/w/q8.gguf'); $log="/home/user/w/live-$out.log"; Set-Content $log "start $(Get-Date -f HH:mm:ss)"
-$bo=$kind -eq 'band'; [int[]]$band=[int[]]::new(0); if(!$bo){ $band=(Get-Content "/home/user/w/songs-$bs.txt") -split ' ' }; $all=New-Form; $bl=$all.CodeAt(1); $ph=4*$bl; [int[]]$h=[int[]]::new(0); $tot=$all.CodeAt($all.Bars())
-if(Test-Path "/home/user/w/songs-$out.txt"){ $h=[int[]]((Get-Content "/home/user/w/songs-$out.txt") -split ' ') }
+$ErrorActionPreference="Stop"; $out,$kind,$seed,$feed,$bs=$args; . $PSScriptRoot/form.ps1; . $PSScriptRoot/Yue2.ps1; $net=[Yue2Writer]::new($WriterFile); $log="$Work/live-$out.log"; Set-Content $log "start $(Get-Date -f HH:mm:ss)"
+$bo=$kind -eq 'band'; [int[]]$band=[int[]]::new(0); if(!$bo){ $band=(Get-Content "$Work/songs-$bs.txt") -split ' ' }; $all=New-Form; $bl=$all.CodeAt(1); $ph=4*$bl; [int[]]$h=[int[]]::new(0); $tot=$all.CodeAt($all.Bars())
+if(Test-Path "$Work/songs-$out.txt"){ $h=[int[]]((Get-Content "$Work/songs-$out.txt") -split ' ') }
 $tries=@(@(0,0,1),@(0,1000,0.3),@(0.5,2000,0.3),@(1,3000,0.1),@(1,4000,0))  # more guidance, new seed, share of the band feed
-[int[]]$old=@(); if($env:REDO){ $old=(Get-Content "/home/user/w/songs-$env:OLD.txt") -split ' ' }
+[int[]]$old=@(); if($env:REDO){ $old=(Get-Content "$Work/songs-$env:OLD.txt") -split ' ' }
 while($h.Count -lt $tot){ $w=New-Form; $bar=$h.Count/$bl; $s=$w.Sections|?{ $bar -ge $_.Start -and $bar -lt $_.Start+$_.Bars }; $i=[Array]::IndexOf($w.Sections,$s); $ss=$s.Start*$bl; $se=$ss+$s.Bars*$bl
   if($bo -and $s.BandRemember){ $s.Remember=$s.BandRemember }
   if($env:REDO -and $s.Name -notin ($env:REDO -split ',')){ $h+=$old[$ss..($se-1)]; continue }
@@ -21,6 +21,6 @@ while($h.Count -lt $tot){ $w=New-Form; $bar=$h.Count/$bl; $s=$w.Sections|?{ $bar
     Add-Content $log "$(Get-Date -f HH:mm:ss) bar $bar $($s.Name) guidance $(1+$push+$t[0]) take $($t[1]/1000+1) band $([float]$feed*$t[2]): pull $($m.ToString('n2')) over $($x.Count) codes, avoided $((-$v).ToString('n2'))"
     if($x.Count -eq $n -and ($null -eq $keep -or $m-($wrong ? 5 : 0) -gt $best)){ $best=$m-($wrong ? 5 : 0); $keep=$x }; if($x.Count -eq $n -and $m -ge $need -and !$wrong){ break } }
   if($null -eq $keep){ Add-Content $log "bar ${bar}: every take lost the words early, singing it through"; $keep=$net.SingP($main,$bare,$hh,$n,[float]($push+1),[int]$seed+$h.Count+5000,$ip,$near,([float]$feed*0.1),$bl,$null,0,$aw,[float]$as) }
-  $h+=$keep; $h -join ' '|Set-Content "/home/user/w/songs-$out.txt" }
-$h -join ' '|Set-Content "/home/user/w/songs-$out.txt"
-$all.Prompt($all.Sections[$bo ? 0 : 4],$bo,$false) -join ' '|Set-Content "/home/user/w/prompt-$out.txt"; "$out done, $($h.Count) codes; $(Get-Date -f HH:mm:ss)"
+  $h+=$keep; $h -join ' '|Set-Content "$Work/songs-$out.txt" }
+$h -join ' '|Set-Content "$Work/songs-$out.txt"
+$all.Prompt($all.Sections[$bo ? 0 : 4],$bo,$false) -join ' '|Set-Content "$Work/prompt-$out.txt"; "$out done, $($h.Count) codes; $(Get-Date -f HH:mm:ss)"

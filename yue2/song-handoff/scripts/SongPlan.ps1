@@ -1,5 +1,5 @@
 # A song as one typed plan. The plan writes every section's description and the shared score; a bad plan fails before anything is sung.
-. /home/user/w/s/bpe.ps1
+. $PSScriptRoot/Tokenizer.ps1
 enum Player { Beat; Sub808; Wobble; Synth; Bells; Brass }
 enum Lead { Rapper; Band }
 enum Energy { Low; Build; Full; Biggest }

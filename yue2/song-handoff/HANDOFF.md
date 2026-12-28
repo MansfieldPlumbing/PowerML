@@ -1,6 +1,15 @@
 # YuE2 song work, handed off
 
-Stopped on December 27, 2026. These are the PowerShell scripts as they were run, the scores, the lyrics and the seeds (`seeds.txt`). No weights, audio or C# are here, so the songs can't be made from this folder alone. Paths still point at the cloud machine.
+Stopped on December 27, 2026. These are the scripts, the scores, the lyrics and the seeds (`seeds.txt`). The engine was C# at first. It is now all PowerShell, and it makes the same codes and the same sound.
+
+**To run it,** set `YUE2_WORK` to a folder holding `q8.gguf` (YuE2 with 8-bit weights), `vae16.gguf` (its decoder) and `tik.txt` (its token list), and `YUE2_GGML` to a folder holding ggml's two built libraries, `libggml-base` and `libggml-cpu`. None of those are here. Then, from `scripts/`:
+
+    ./perform.ps1 band band 61 0 -
+    ./perform.ps1 song lead 71 1 band
+    ./paint.ps1 song song 8
+    ./sound.ps1 song
+
+It has only run on Linux with PowerShell 7.5.4. It needs about 15 GB of memory for a full song.
 
 YuE2's weights are CC BY-NC 4.0. Everything was made with the full 8-bit writer in the cloud, and nothing here has been timed on a phone.
 
@@ -50,10 +59,23 @@ That was a rhythm placeholder I wrote and never replaced. In F minor the A is A 
 
 Make one chorus twice, with the same words, seed and style and no band feed, once with this two-note tune and once with a real melody in ABC, and let Scott pick blind.
 
-## What the missing C# does
+## The engine, now in PowerShell
 
-- **Tokenizer** (`bpe.ps1`, left out because it holds C#): `toks` turns text into YuE2's exact token numbers. `song` writes a prompt from tags, lyrics and a score, and a copy without the lyrics.
-- **Singers** (`Cal2`, `Cal6`, `Cal7`): run the writer through ggml and choose each code. They push toward the lyrics by comparing with a copy of the prompt without them, push away from an Avoid prompt, and let her attend to the band's codes one bar ahead. They can stop at a bar line, and they report how strongly the lyrics pull on what she sang. That number reads near zero on repeated hooks even when she sings them.
-- **Sound** (`Cal`, `CalBig`, `Vae`): turn finished codes into audio. `CalBig` is the same with more memory, for long songs.
+- `Tokenizer.ps1`: text to YuE2's exact token numbers.
+- `Ggml.ps1`: declares ggml's functions from PowerShell. ggml itself is a C library and still does the math.
+- `Yue2.ps1`: `Yue2Writer` chooses each code. It pushes toward the lyrics by comparing with a copy of the prompt without them, pushes away from an Avoid prompt, and lets her attend to the band's codes one bar ahead. It can stop at a bar line, and it reports how strongly the lyrics pull on what she sang (near zero on repeated hooks even when she sings them). `Paint` and `Yue2Sound` turn finished codes into audio.
 
-The repository's own check fails on this branch for one reason: `live.ps1` reads its mid-song changes from a JSON file. It is left as it was run.
+Checked against the C# on the same 4-core cloud machine, one run each:
+
+| Check | Result | C# | PowerShell |
+|---|---|---|---|
+| 69 texts, every prompt of the full form included | same tokens | | |
+| Two bars of the bridge, with band, guidance and Avoid | same 80 codes | 52.5 s | 39.7 s |
+| 3.2 s of sound, 2 steps, codes to latents | same bytes | 6.9 s | 8.0 s |
+| The same latents to samples | same bytes | 9.1 s | 5.2 s |
+
+`perform.ps1` also sang the last four bars of the full form again and gave the same 160 codes. No whole song has been made with it yet. The singer is quicker because it reads the band once for all three prompts, not because PowerShell is.
+
+`live.ps1` runs on it too, and its mid-song changes now come from a PowerShell data file, `knobs-NAME.psd1`, not JSON.
+
+**Not ported:** the scripts in `older/` still call the earlier C# singers and won't run: `phrase`, `phrase2`, `phrase3`, `gsing`, `np`, `cal2`, `dub`, `prompts2` and `dubplan1`. The code that refits weights to fewer bits was never part of this folder.
