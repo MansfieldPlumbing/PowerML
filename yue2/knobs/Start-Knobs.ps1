@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# The YuE2 knobs page: a small web server on this computer only, and the queue behind it. Ctrl+C stops both.
+# Music settings: a small web server on this computer only, and the queue behind it. Ctrl+C stops both.
 #   ./Start-Knobs.ps1                         looks for what it needs in Home, and for weights in the usual places
 #   ./Start-Knobs.ps1 -Weights C:\some\file.gguf, D:\folder
 param(

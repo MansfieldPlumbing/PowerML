@@ -1,4 +1,4 @@
-# What the knobs page needs, how big it is, and whether you have it. Nothing is downloaded unless you name it:
+# What Music settings needs, how big it is, and whether you have it. Nothing is downloaded unless you name it:
 #   ./Get-KnobsFiles.ps1                       just the list
 #   ./Get-KnobsFiles.ps1 -Get ggml, words, sound
 param([ValidateSet('ggml', 'words', 'sound', 'q4', 'q2', 'q8', 'bf16')][string[]]$Get = @(), [string]$HomeFolder = (Join-Path $HOME 'YuE2-knobs'))

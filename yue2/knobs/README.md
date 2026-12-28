@@ -1,4 +1,4 @@
-# YuE2 knobs page
+# Music settings
 
 A page on your own computer for making songs with YuE2: paste lyrics, turn knobs, line up rounds, leave, then tap the takes in order of quality and mark what is wrong. No AI service, no cloud: the page is served on `localhost` only, and the songs are made on this computer's processor. PowerShell 7 and one page of HTML.
 

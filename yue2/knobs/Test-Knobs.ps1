@@ -6,6 +6,8 @@ function Send([string]$Path, $Body, $Headers = @{}) { Invoke-RestMethod "$site$P
 $server = Start-Process (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-File', "`"$PSScriptRoot/Start-Knobs.ps1`"", '-HomeFolder', "`"$HomeFolder`"", '-Port', $Port, '-NoBrowser' -PassThru -RedirectStandardOutput "$HomeFolder/test-server.txt"
 try {
     for ($i = 0; ; $i++) { try { $state = Invoke-RestMethod "$site/api/state"; break } catch { if ($i -gt 40) { throw }; Start-Sleep -Milliseconds 500 } }
+    $page = (Invoke-WebRequest "$site/").Content
+    Assert ($page.Contains("<title>Music settings</title>") -and $page.Contains("<h1>Music settings</h1>")) "the page is named Music settings"
     Assert (-not $state.missing) "nothing is missing ($($state.missing -join ', '))"
     $file = $state.weights | Where-Object name -Like $Weights | Select-Object -First 1; Assert ($null -ne $file) "weights: $($file.name)"
     $knobs = @{ lyrics = Get-Content -Raw "$songs/lyrics/lights-low.txt"; style = (Get-Content "$songs/seeds.txt")[-1]; tune = $Tune; score = Get-Content -Raw "$songs/scores/lights-low-yue2.abc"; tuneEach = $false; tempo = 96; meter = '4/4'; key = 'Fm'; seconds = $Seconds; seed = 91; takes = $Takes; guidance = 2; warmth = 1; topcount = 100; topshare = 0.95; repeat = 1.2; window = 50; weights = $file.path; steps = $Steps }
