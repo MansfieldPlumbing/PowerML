@@ -2,8 +2,7 @@
 # out seed feed bandsong: every phrase is 4 bars. She knows only this section and the one before it. The pull of the words on what she just sang is
 # measured as she goes; a phrase that loses the words is taken again from its bar line, with a new seed, then with firmer guidance.
 $ErrorActionPreference="Stop"; $out,$seed,$feed,$bs,$form,$resume,$at=$args; if(!$form){ $form='full' }; . /home/user/w/s/dubplan.ps1
-if(!(Test-Path /home/user/w/s/Cal6.dll)){ Add-Type -TypeDefinition (Get-Content -Raw /home/user/w/s/Cal6.cs) -CompilerOptions "-unsafe","-optimize+" -OutputType Library -OutputAssembly /home/user/w/s/Cal6.dll }
-Add-Type -Path /home/user/w/s/Cal6.dll; $net=[Cal6]::new('/home/user/w/q8.gguf'); $log="/home/user/w/live-$out.log"; Set-Content $log "start $(Get-Date -f HH:mm:ss)"
+$net=[Cal6]::new('/home/user/w/q8.gguf'); $log="/home/user/w/live-$out.log"; Set-Content $log "start $(Get-Date -f HH:mm:ss)"
 [int[]]$band=(Get-Content "/home/user/w/songs-$bs.txt") -split ' '; $p=New-Dub -Full:($form -eq 'full'); $bl=$p.CodeAt(1); $tot=$p.CodeAt($p.Bars()); [int[]]$h=[int[]]::new(0); $ph=4*$bl; if($resume){ $h=[int[]]((Get-Content "/home/user/w/songs-$resume.txt") -split ' ')[0..([int]$at*$bl-1)] }
 $tries=@(@(0,0),@(0,1000),@(0.5,2000),@(1,3000),@(1,4000))
 while($h.Count -lt $tot){ $w=New-Dub -Full:($form -eq 'full'); $bar=$h.Count/$bl; $s=$w.Sections|?{ $bar -ge $_.Start -and $bar -lt $_.Start+$_.Bars }; $i=[Array]::IndexOf($w.Sections,$s); $a=[Math]::Max(0,$i-1); $z=[Math]::Max(1,$i)

@@ -80,4 +80,4 @@ Checked against the C# on the same 4-core cloud machine, one run each:
 
 `live.ps1` runs on it too, and its mid-song changes now come from a PowerShell data file, `knobs-NAME.psd1`, not JSON.
 
-**Not ported:** the scripts in `older/` still call the earlier C# singers and won't run: `phrase`, `phrase2`, `phrase3`, `gsing`, `np`, `cal2`, `dub`, `prompts2` and `dubplan1`. The code that refits weights to fewer bits was never part of this folder.
+**Not ported:** the scripts in `older/` call earlier singers that aren't here, and won't run: `phrase`, `phrase2`, `phrase3`, `gsing`, `np`, `cal2`, `dub`, `prompts2` and `dubplan1`. The code that refits weights to fewer bits was never part of this folder.

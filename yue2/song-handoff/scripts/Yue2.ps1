@@ -8,10 +8,10 @@ class Yue2Net {
     static [IntPtr]$Pool = [IntPtr]::Zero; static [long]$PoolBytes = 9GB
     static [float]$Even = [float](1 / [MathF]::Sqrt(128))   # attention scale for heads 128 wide
 
-    Yue2Net([string]$file, [string]$prefix) {
+    Yue2Net([string]$file, [string]$under) {
         $slot = [Runtime.InteropServices.Marshal]::AllocHGlobal(8); $how = ('GgufInit' -as [type])::new(); $how.Context = $slot
         if ([Yue2Net]::Lib::gguf_init_from_file(($text = [Runtime.InteropServices.Marshal]::StringToCoTaskMemUTF8($file)), $how) -eq [IntPtr]::Zero) { throw "Could not open $file" }
-        [Runtime.InteropServices.Marshal]::FreeCoTaskMem($text); $this.Weights = [Runtime.InteropServices.Marshal]::ReadIntPtr($slot); $this.Prefix = $prefix; [Runtime.InteropServices.Marshal]::FreeHGlobal($slot)
+        [Runtime.InteropServices.Marshal]::FreeCoTaskMem($text); $this.Weights = [Runtime.InteropServices.Marshal]::ReadIntPtr($slot); $this.Prefix = $under; [Runtime.InteropServices.Marshal]::FreeHGlobal($slot)
         if ([Yue2Net]::Pool -eq [IntPtr]::Zero) { $p = [Runtime.InteropServices.Marshal]::AllocHGlobal([IntPtr]([Yue2Net]::PoolBytes + 64)).ToInt64(); [Yue2Net]::Pool = [IntPtr]($p + 63 -band -64L) }
     }
     [IntPtr] Find([string]$name) { $text = [Runtime.InteropServices.Marshal]::StringToCoTaskMemUTF8($this.Prefix + $name); $t = [Yue2Net]::Lib::ggml_get_tensor($this.Weights, $text); [Runtime.InteropServices.Marshal]::FreeCoTaskMem($text); return $t }
