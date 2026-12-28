@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YuE2 knobs</title>
+<style>
+:root { color-scheme: light dark; --back: light-dark(#f3f1ec, #17181a); --card: light-dark(#fffefb, #212326); --ink: light-dark(#1f2022, #eceae5); --soft: light-dark(#66645e, #a19f98); --line: light-dark(#d9d5cb, #3a3d41); --hot: light-dark(#b3401f, #ff8a5c); --hot-ink: light-dark(#fff, #1c100b); --wash: light-dark(#f4e4dc, #3b2a22); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { padding: 16px 24px 0; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+h1 { font-size: 21px; margin: 0; } h2 { font-size: 13px; margin: 0 0 8px; color: var(--soft); font-weight: 600; } h3 { font-size: 17px; margin: 0; }
+main { display: grid; grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); gap: 20px; padding: 16px 24px 48px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+label { display: block; font-size: 13px; color: var(--soft); min-width: 0; }
+input, select, textarea, button { font: inherit; color: inherit; }
+input:not([type=checkbox]), select, textarea { display: block; width: 100%; margin-top: 3px; padding: 7px 9px; background: var(--back); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+textarea { resize: vertical; } #lyrics { min-height: 210px; } #score { min-height: 150px; font: 13px/1.4 ui-monospace, Consolas, monospace; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-top: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--soft); } :focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
+button.go { background: var(--hot); border-color: var(--hot); color: var(--hot-ink); font-weight: 600; padding: 10px 18px; }
+button[aria-pressed=true] { background: var(--wash); border-color: var(--hot); }
+.check { display: flex; gap: 7px; align-items: center; color: var(--ink); margin-top: 10px; }
+.small { font-size: 13px; color: var(--soft); } .bad { color: var(--hot); white-space: pre-wrap; overflow-wrap: anywhere; }
+.said { background: var(--back); border-radius: 6px; padding: 8px 10px; margin: 10px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+progress { width: 100%; accent-color: var(--hot); }
+.take { border-top: 1px solid var(--line); padding: 12px 0; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; }
+.rank { width: 52px; height: 52px; font-size: 21px; font-weight: 700; padding: 0; } .take audio { width: 100%; height: 40px; }
+.tags { margin: 8px 0; } .tags button { font-size: 13px; padding: 3px 9px; border-radius: 14px; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--soft); } [hidden] { display: none !important; }
+</style>
+<header><h1>YuE2 knobs</h1><span class="small" id="status" role="status"></span></header>
+<main>
+<form id="form">
+  <section class="card"><h2>Lyrics</h2>
+    <div class="row" id="sections"></div>
+    <label><span class="small">Each section starts with its name in brackets. The order here is the order of the song.</span><textarea id="lyrics" spellcheck="false"></textarea></label>
+  </section>
+  <section class="card"><h2>Style</h2>
+    <div class="row" id="genres"></div>
+    <label style="margin-top:10px">Genre and mood<input id="genre"></label>
+    <label style="margin-top:10px">Voice<input id="voice" list="voices"></label><datalist id="voices"></datalist>
+    <label style="margin-top:10px">Sound (say beat or 808, not drums)<input id="sound"></label>
+    <div class="grid"><label>Language<input id="language"></label><label>Tempo, BPM<input id="tempo" type="number" min="40" max="220"></label><label>Meter<select id="meter"><option>4/4<option>3/4<option>6/8</select></label><label>Key<select id="key"></select></label></div>
+    <p class="said" id="style"></p>
+  </section>
+  <section class="card"><h2>Tune and length</h2>
+    <div class="row" id="tune"></div>
+    <p class="small" id="tuneSays"></p>
+    <label id="scoreBox">Score, as ABC with "V: Vocal" lines<textarea id="score" spellcheck="false"></textarea></label>
+    <label class="check" id="eachBox"><input type="checkbox" id="tuneEach"> A new tune for every take</label>
+    <div class="grid"><label><span id="secondsName"></span><input id="seconds" type="number" min="0" max="300"></label></div>
+  </section>
+  <section class="card"><h2>Takes</h2>
+    <div class="grid"><label>Takes<input id="takes" type="number" min="1" max="8"></label><label>First seed<input id="seed" type="number" min="0" max="2000000000"></label><label>Lyric guidance<input id="guidance" type="number" min="1" max="6" step="0.1"></label><label>Sound passes<input id="steps" type="number" min="1" max="64"></label></div>
+    <label style="margin-top:10px">Weights<select id="weights"></select></label>
+    <details><summary>How freely she sings</summary><div class="grid"><label>Looseness<input id="warmth" type="number" min="0.1" max="2" step="0.05"></label><label>Choices kept<input id="topcount" type="number" min="1" max="1000"></label><label>Share of the odds<input id="topshare" type="number" min="0.05" max="1" step="0.01"></label><label>Repeat penalty<input id="repeat" type="number" min="1" max="3" step="0.05"></label><label>Repeat window, codes<input id="window" type="number" min="0" max="1000"></label></div></details>
+    <label class="check"><input type="checkbox" id="hidden"> Shuffle the takes and hide their settings until I've ranked them</label>
+    <label style="margin-top:12px">Name of this round<input id="title" placeholder="optional"></label>
+    <div class="row" style="margin-top:14px"><button class="go">Add to the queue</button><button type="button" id="dice">New seed</button><button type="button" id="reset">Back to Lights Low</button></div>
+    <p class="small" id="guess"></p><p class="bad" id="problem" role="alert"></p>
+  </section>
+</form>
+<section id="rounds" aria-label="Rounds"></section>
+</main>
+<script>
+const $ = id => document.getElementById(id), make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const LIGHTS = `[Verse]
+Half past three and the city's asleep
+Your name lights up on the passenger seat
+I say I'm fine but I'm lying again
+Driving in circles, I'm out in the rain
+
+[Chorus]
+Stay till the lights go low
+You're the only bad habit I know
+I could run but I never let go
+So stay, stay till the lights go low`;
+const POP = 'young female pop star, breathy and close, tight on the beat, natural phrasing, simple catchy hook, bright doubled vocals on the chorus';
+const DEFAULTS = { lyrics: LIGHTS, genre: 'dark moody late night pop R&B', voice: POP, sound: '808 bass, slow trap beat, hazy synth pads, melancholy, minor key', language: 'English', tempo: 96, meter: '4/4', key: 'Fm', tune: 'write', score: '', tuneEach: false, seconds: 30, takes: 4, seed: 91, guidance: 2, steps: 8, warmth: 1, topcount: 100, topshare: 0.95, repeat: 1.2, window: 50, weights: '', hidden: true, title: '' };
+const GENRES = { 'Late night pop R&B': {}, 'Desert trap': { genre: 'desert trap, dusty and wide', sound: '808 bass, half-time trap beat, twangy guitar, whistling lead, minor key', tempo: 140, key: 'Em' }, 'Blues waltz': { genre: 'slow smoky blues in 3/4', voice: 'raspy soulful female singer, close, behind the beat', sound: 'upright bass, brushed beat, Hammond organ, clean electric guitar', tempo: 84, meter: '3/4', key: 'Am' }, 'Dubstep': { genre: 'heavy dubstep', voice: 'confident young female rapper, double time, tight on the beat', sound: 'half-time beat, big clap, tight hats, 808, sub, heavy wobble bass, dark synths', tempo: 140, key: 'Fm' }, 'Big bright pop': { genre: 'bright maximalist radio pop, huge chorus', sound: 'punchy four on the floor beat, pulsing synth bass, stacked synths, major key', tempo: 118, key: 'C' } };
+const VOICES = [POP, 'confident young female pop star, rapping and singing, sassy, breathy and close, tight on the beat, short clipped syllables', 'raspy soulful female singer, close, behind the beat', 'warm male tenor, intimate, clear words', 'deep male baritone, gravelly, relaxed'];
+const TUNES = { write: ['She writes it', 'She writes a melody and chords first, in this tempo, meter and key. Then she sings it.'], paste: ['I paste a score', 'Tempo, meter and key come from the score. The tempo knob only changes the style words.'], none: ['No score', 'She makes it up as she sings. Tempo and key are only words to her, so expect them to drift.'] };
+const TAGS = ['crunch', 'slurred words', 'wrong words', 'buried voice', 'flat tune', 'off beat', 'ghost singer', 'wanders', 'bad ending', 'love it'];
+const FIELDS = Object.keys(DEFAULTS).filter(f => f !== 'tune'); let tune = 'write', state = null; const cards = new Map();
+
+for (const s of ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Outro']) $('sections').append(make('button', { type: 'button', textContent: s, onclick() { const box = $('lyrics'), at = box.selectionStart, before = box.value.slice(0, at).trimEnd(), tag = `${before ? '\n\n' : ''}[${s}]\n`; box.setRangeText(tag, before.length, at, 'end'); box.focus(); changed(); } }));
+for (const [name, set] of Object.entries(GENRES)) $('genres').append(make('button', { type: 'button', textContent: name, onclick() { const { genre, voice, sound, tempo, meter, key } = DEFAULTS; fill({ genre, voice, sound, tempo, meter, key, ...set }); } }));
+for (const v of VOICES) $('voices').append(make('option', { value: v }));
+$('key').append(make('option', { value: '', textContent: 'She picks' })); for (const m of ['', 'm']) for (const k of ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']) $('key').append(make('option', { value: k + m, textContent: `${k} ${m ? 'minor' : 'major'}` }));
+for (const [id, [name]] of Object.entries(TUNES)) $('tune').append(make('button', { type: 'button', textContent: name, onclick() { tune = id; changed(); } }));
+
+function read() { const f = { tune }; for (const n of FIELDS) f[n] = $(n).type === 'checkbox' ? $(n).checked : $(n).type === 'number' ? $(n).valueAsNumber : $(n).value; return f; }
+function fill(f) { for (const n of FIELDS) if (n in f) { if ($(n).type === 'checkbox') $(n).checked = f[n]; else if (n !== 'weights' || [...$(n).options].some(o => o.value === f[n])) $(n).value = f[n]; } if (f.tune) tune = f.tune; changed(); }
+function styleOf(f) { const key = f.tune === 'none' && f.key ? $('key').selectedOptions[0].textContent : ''; return [f.language, f.genre, `${f.tempo} BPM`, f.voice, f.sound, key].map(s => s.trim()).filter(Boolean).join(', '); }
+function changed() {
+  const f = read(); [...$('tune').children].forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(TUNES)[i] === tune));
+  $('tuneSays').textContent = TUNES[tune][1]; $('scoreBox').hidden = tune !== 'paste'; $('eachBox').hidden = tune !== 'write'; $('key').disabled = $('meter').disabled = tune === 'paste'; if (tune === 'none') $('meter').disabled = true;
+  $('secondsName').textContent = tune === 'none' ? 'Seconds' : 'Stop after, seconds (0: whole song)'; $('style').textContent = styleOf(f); localStorage.knobs = JSON.stringify(f); $('guess').textContent = sayGuess(f);
+}
+
+// How long a round takes. The shape was measured at 4 bits on a 4-core cloud processor; this computer's own finished rounds then scale it.
+const time = s => s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+const HEAVY = [[/q8/i, 1.3], [/bf16|f16/i, 2.5]];
+const heft = name => (HEAVY.find(([r]) => r.test(name)) || [0, 1])[1];
+function model({ prompt, codes, notes, takes, painted, together, steps, guided, name }) {
+  const m = Math.max(1, together) * (guided ? 2 : 1), goes = Math.ceil(takes / Math.max(1, together));
+  return heft(name) * (.09 * notes + goes * ((guided ? 2 : 1) * prompt * .014 + codes * (.115 + .0325 * m)) + painted * ((prompt + codes) * .015 + steps * codes * .04)) + painted * codes * .075;
+}
+const spent = t => t.tune + t.sing + t.paint + t.sound;
+function speed(name) {
+  const past = (state?.rounds || []).filter(r => r.times && r.state === 'done').map(r => r.times), same = past.filter(t => t.weights === name), use = (same.length ? same : past).slice(0, 4);
+  const took = use.reduce((s, t) => s + spent(t), 0), said = use.reduce((s, t) => s + model({ ...t, takes: t.sung, name: t.weights }), 0); return said > 0 && took > 0 ? { ratio: took / said, known: true } : { ratio: 1, known: false };
+}
+function guess(f) {
+  const lines = f.lyrics.split('\n').filter(l => l.trim() && !/^\[/.test(l.trim())).length, beats = { '4/4': 4, '3/4': 3, '6/8': 3 }[f.meter] || 4; let whole = (lines * 2 + 6) * beats * 60 / (f.tempo || 96);
+  if (f.tune === 'paste') { const q = +(/Q:\s*1\/4\s*=\s*(\d+)/.exec(f.score) || [])[1], bars = f.score.replace(/\r/g, '').split('V: Vocal\n').slice(1).reduce((n, p) => n + (p.split('\n')[0].match(/\|/g) || []).length, 0); if (q && bars) whole = bars * beats * 60 / q; }
+  const seconds = f.tune === 'none' ? f.seconds : f.seconds ? Math.min(f.seconds, whole) : whole, name = (f.weights || '').split(/[\\/]/).pop(), written = f.tune === 'write' ? (f.tuneEach ? f.takes : 1) * (lines * 55 + 150) : 0, s = speed(name);
+  return { seconds, name, known: s.known, total: s.ratio * model({ prompt: 150 + f.lyrics.length / 3 + (f.tune === 'none' ? 0 : lines * 55 + 150), codes: seconds * 25, notes: written, takes: f.takes, painted: f.takes, together: f.tuneEach && tune === 'write' ? 1 : Math.min(4, f.takes), steps: f.steps, guided: f.guidance > 1, name }) };
+}
+function sayGuess(f) { const g = guess(f); return isFinite(g.total) ? `About ${time(g.total)} for ${f.takes} take${f.takes === 1 ? '' : 's'} of ${Math.round(g.seconds)} s. ${g.known ? 'Judged from rounds this computer has finished.' : 'A rough guess from another computer, until one round has finished here.'}` : ''; }
+
+async function send(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), a = await r.json().catch(() => ({})); if (!r.ok) throw new Error(a.problem || 'That did not work.'); return a; }
+$('form').addEventListener('input', changed);
+$('form').addEventListener('submit', async e => {
+  e.preventDefault(); $('problem').textContent = ''; const f = read(), { title, hidden, ...form } = f;
+  try { await send('/api/rounds', { title, hidden, estimate: Math.round(guess(f).total) || 0, knobs: { ...f, style: styleOf(f), form } }); $('title').value = ''; $('seed').value = (f.seed || 0) + f.takes; changed(); await look(); } catch (x) { $('problem').textContent = x.message; }
+});
+$('dice').onclick = () => { $('seed').value = Math.floor(Math.random() * 1e6); changed(); };
+$('reset').onclick = () => fill(DEFAULTS);
+
+function card(r) {
+  const c = { marks: { order: [], takes: {} }, takes: new Map(), id: r.id }; for (const m of r.marks || []) { c.marks.takes[m.letter] = { tags: [...m.tags || []], comment: m.comment || '' }; if (m.rank) c.marks.order[m.rank - 1] = m.letter; } c.marks.revealed = !r.veiled && r.hidden; c.marks.order = c.marks.order.filter(Boolean);
+  c.name = make('h3'); c.line = make('p', { className: 'small' }); c.bar = make('progress'); c.error = make('p', { className: 'bad' }); c.saved = make('span', { className: 'small', role: 'status' });
+  c.stop = make('button', { type: 'button', textContent: 'Stop', onclick: () => act('/api/stop') }); c.again = make('button', { type: 'button', textContent: 'Go on', onclick: () => act('/api/again') });
+  c.show = make('button', { type: 'button', textContent: 'Show the settings', onclick: async () => { c.marks.revealed = true; await save(); look(); } });
+  c.use = make('button', { type: 'button', textContent: 'Use these knobs', onclick: () => { fill({ ...c.knobs.form, seed: c.knobs.seed }); scrollTo({ top: 0, behavior: 'smooth' }); } });
+  c.list = make('div'); c.root = make('article', { className: 'card' }, c.name, c.line, c.bar, c.error, make('div', { className: 'row' }, c.stop, c.again, c.show, c.use, c.saved), c.list);
+  const act = async path => { try { await send(`${path}?id=${c.id}`, {}); } catch (x) { c.saved.textContent = x.message; } look(); };
+  const save = async () => { try { await send(`/api/marks?id=${c.id}`, c.marks); c.saved.textContent = 'Saved'; } catch (x) { c.saved.textContent = `Not saved: ${x.message}`; } };
+  const ranks = () => { for (const [l, t] of c.takes) { const n = c.marks.order.indexOf(l) + 1; t.rank.textContent = n || l; t.rank.setAttribute('aria-pressed', !!n); t.rank.setAttribute('aria-label', n ? `Take ${l}, ranked ${n}. Tap to unrank` : `Take ${l}. Tap to rank it next`); } };
+  c.add = t => {
+    const l = t.letter, mark = c.marks.takes[l] ??= { tags: [], comment: '' }, own = { rank: make('button', { type: 'button', className: 'rank' }), note: make('p', { className: 'small', style: 'margin:0 0 4px' }) }; let wait;
+    own.rank.onclick = () => { const o = c.marks.order, at = o.indexOf(l); at < 0 ? o.push(l) : o.splice(at, 1); ranks(); save(); };
+    const sound = make('audio', { controls: true, preload: 'none', src: `/sound/${c.id}/${l}` }); sound.addEventListener('play', () => document.querySelectorAll('audio').forEach(a => a !== sound && a.pause()));
+    const tags = make('div', { className: 'row tags' }, ...TAGS.map(g => { const b = make('button', { type: 'button', textContent: g, onclick() { const at = mark.tags.indexOf(g); at < 0 ? mark.tags.push(g) : mark.tags.splice(at, 1); b.setAttribute('aria-pressed', at < 0); save(); } }); b.setAttribute('aria-pressed', mark.tags.includes(g)); return b; }));
+    const comment = make('textarea', { rows: 1, value: mark.comment, placeholder: 'What do you hear?', oninput() { mark.comment = comment.value; c.saved.textContent = ''; clearTimeout(wait); wait = setTimeout(save, 500); } }); comment.setAttribute('aria-label', `Comment on take ${l}`);
+    const row = make('div', { className: 'take' }, own.rank, make('div', {}, own.note, sound, tags, comment)); row.dataset.l = l;
+    c.takes.set(l, own); c.list.insertBefore(row, [...c.list.children].find(x => x.dataset.l > l) || null); ranks();   // moving a playing song would stop it, so each goes straight to its place
+  };
+  return c;
+}
+function update(c, r) {
+  c.knobs = r.knobs; const ready = r.takes.filter(t => t.ready), running = r.state === 'waiting' && r.now; c.name.textContent = r.title || `Round of ${r.id.slice(4, 6)}/${r.id.slice(6, 8)}, ${r.id.slice(9, 11)}:${r.id.slice(11, 13)}`;
+  const k = r.knobs, says = k ? `${k.weights.split(/[\\/]/).pop()}, guidance ${k.guidance}, ${k.steps} passes, ${k.tune === 'write' ? 'her tune' : k.tune === 'paste' ? 'pasted score' : 'no score'}. ${k.style}` : 'Settings hidden.';
+  const where = running ? `${r.now.stage}${r.now.take ? `, take ${r.now.take}${/singing/.test(r.now.stage) ? ' on' : ''}` : ''}: ${r.now.done} of ${r.now.of}. ` : r.state === 'waiting' ? `Waiting. About ${time(r.estimate)} once it starts. ` : r.state === 'stopped' ? 'Stopped. ' : r.state === 'done' && r.times ? `Took ${time(spent(r.times) + r.times.load)}. ` : '';
+  c.line.textContent = `${where}${ready.length} of ${r.takes.length} ready. ${says}`; c.bar.hidden = !running; if (running) { c.bar.max = r.now.of; c.bar.value = r.now.done; }
+  c.error.textContent = r.error || ''; c.error.hidden = !r.error; c.stop.hidden = r.state !== 'waiting'; c.again.hidden = !['stopped', 'error'].includes(r.state); c.show.hidden = !r.veiled || !ready.length; c.use.hidden = !k;
+  for (const t of ready) { if (!c.takes.has(t.letter)) c.add(t); const n = c.takes.get(t.letter).note; if (n.dataset.v !== `${t.seed}`) { n.dataset.v = `${t.seed}`; n.replaceChildren(`Take ${t.letter}${t.seed === undefined ? '' : `, seed ${t.seed} `}`, ...(t.score ? [make('a', { href: `/score/${c.id}/${t.letter}`, target: '_blank', textContent: 'score' })] : [])); } }
+}
+async function look() {
+  try { state = await (await fetch('/api/state')).json(); } catch { $('status').textContent = 'The page lost its server. Start Start-Knobs.ps1 again.'; return; }
+  const list = state.weights.map(w => w.path).join('|'); if ($('weights').dataset.v !== list) { const want = $('weights').value || JSON.parse(localStorage.knobs || '{}').weights; $('weights').dataset.v = list; $('weights').replaceChildren(...state.weights.map(w => make('option', { value: w.path, textContent: `${w.name}, ${w.gb} GB` }))); const pick = state.weights.find(w => w.path === want) || state.weights.find(w => /q4/i.test(w.name)) || state.weights[0]; if (pick) $('weights').value = pick.path; }
+  const queue = state.rounds.filter(r => r.state === 'waiting').length;
+  $('status').textContent = state.missing.length ? `Still missing: ${state.missing.join(', ')}. They go in ${state.files}.` : queue ? `${queue} round${queue > 1 ? 's' : ''} in the queue. You can leave this running.` : 'Ready.';
+  $('guess').textContent = sayGuess(read());
+  state.rounds.forEach((r, i) => { let c = cards.get(r.id); if (!c) { cards.set(r.id, c = card(r)); $('rounds').insertBefore(c.root, $('rounds').children[i] || null); } update(c, r); });
+}
+fill({ ...DEFAULTS, ...JSON.parse(localStorage.knobs || '{}') }); look(); setInterval(look, 2000);
+</script>
+</html>

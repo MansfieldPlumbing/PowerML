@@ -1,0 +1,22 @@
+name: yue2-knobs
+
+on:
+  push:
+    branches: [claude/yue2-knobs]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: ./yue2/knobs/Get-KnobsFiles.ps1 -Get ggml, words, sound, q4 -HomeFolder "$env:RUNNER_TEMP\knobs home"
+      - shell: pwsh
+        run: ./yue2/knobs/Test-Knobs.ps1 -HomeFolder "$env:RUNNER_TEMP\knobs home"
+      - shell: pwsh
+        if: always()
+        run: Get-ChildItem "$env:RUNNER_TEMP\knobs home" -Recurse -Include *.txt, now.json -Exclude tik.txt, codes* | ForEach-Object { "== $($_.Name)"; Get-Content $_ -Tail 30 }
