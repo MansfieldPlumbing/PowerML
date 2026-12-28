@@ -17,7 +17,7 @@ Plain rules on the sounds that Kokoro's own front end gives for each line. No mo
 
 1. Meter. The front end says which syllable of a word is stressed. In a line that isn't enough: "in" takes a beat above, though
    it is a small word, because three light syllables in a row would be a rush. So each syllable has a price for being strong
-   and one for being weak, each gap between beats has a price, and the cheapest way through the line wins.
+   and one for being weak, each gap between beats has a price, and the cheapest way through the line wins. A section moves in twos or in threes.
 2. Partners. Rhyme decides who answers whom: couplets, every other line, or outer and inner. Partners must take the same beats
    with about as many light syllables between them. >> marks a line that doesn't, and a lone dot one that is close enough.
    One light syllable more or less before the first beat or after the last is free. A later verse is held against the first.
@@ -38,6 +38,7 @@ param(
     [Parameter(Mandatory, Position = 0, ParameterSetName = 'Words')][string[]] $Lyric,
     [Parameter(Mandatory, ParameterSetName = 'Song')] $Song,
     [Parameter(Mandatory, ParameterSetName = 'Practice')][switch] $Practice,
+    [Parameter(ParameterSetName = 'Practice')][ValidateSet('first', 'held', 'late', 'last')][string[]] $Sets,
     [string] $Abc,
     [switch] $Place,
     [switch] $Quiet,
@@ -129,6 +130,7 @@ class LyricLine {
     [int[]] $Ends
     [int] $Best
     [int] $Beats
+    [bool] $Threes
     [string] $Letter
     [string] $Flag = ''
     [string] $Note = ''
@@ -147,7 +149,7 @@ class LyricLine {
             }
             $word.Count = $all.Count - $word.First; $word.To = $flat.Length
         }
-        $this.Sounds = $flat.ToString(); $this.Syllables = $all.ToArray(); $this.Weigh(); $this.Search()
+        $this.Sounds = $flat.ToString(); $this.Syllables = $all.ToArray(); $this.Weigh(); $this.Search($false)
     }
 
     # How willing each syllable is. A dictionary stress in a long word is nearly fixed. A one-syllable word can go either way:
@@ -187,11 +189,12 @@ class LyricLine {
         }
     }
 
-    # What $n weak syllables in a row cost. One between beats is the plainest, two is a skip, three is a rush. At a comma the band fills in
-    static [double] Rush([int] $n, [int] $where, [bool] $pause) {
+    # What $n weak syllables in a row cost. A section moves in twos (one light between beats) or in threes (two light), and the other
+    # kind is a small stumble in it. None is a clash, three or more is a rush. At a comma the band fills in
+    static [double] Rush([int] $n, [int] $where, [bool] $pause, [bool] $threes) {
         [double] $c = 5
-        if ($where -eq 1) { if ($n -eq 0) { $c = 1.4 } elseif ($n -eq 1) { $c = 0 } elseif ($n -eq 2) { $c = 0.25 } elseif ($n -eq 3) { $c = 1.6 } elseif ($n -eq 4) { $c = 3.2 } }
-        elseif ($n -le 1) { $c = 0.1 * $n * $where / 2 } elseif ($n -eq 2) { $c = 0.35 } elseif ($n -eq 3) { $c = 1.6 } elseif ($n -eq 4) { $c = 3.2 }
+        if ($where -eq 1) { if ($n -eq 0) { $c = 1.8 } elseif ($n -eq 1) { $c = 0; if ($threes) { $c = 0.5 } } elseif ($n -eq 2) { $c = 0.7; if ($threes) { $c = 0 } } elseif ($n -eq 3) { $c = 1.8 } elseif ($n -eq 4) { $c = 3.2 } }
+        elseif ($n -le 1) { $c = 0.1 * $n * $where / 2 } elseif ($n -eq 2) { $c = 0.5; if ($threes) { $c = 0 } } elseif ($n -eq 3) { $c = 1.6 } elseif ($n -eq 4) { $c = 3.2 }
         if ($pause -and $c -gt 0.3) { $c = $c * 0.4 }
         return $c
     }
@@ -200,12 +203,12 @@ class LyricLine {
         [double] $sum = 0; [int] $n = 0; [int] $less = 0; [bool] $pause = $false
         for ([int] $i = $a + 1; $i -lt $b; $i++) { $sum += $this.Syllables[$i].Down; $n++; if ($this.Syllables[$i].Maybe) { $less++ } }
         if ($a -ge 0 -and $b -lt $this.Syllables.Length) { for ([int] $w = $this.Syllables[$a].Word; $w -lt $this.Syllables[$b].Word; $w++) { if ($this.Words[$w].Pause) { $pause = $true } } }
-        [double] $rush = [LyricLine]::Rush($n, $where, $pause); for ([int] $k = 1; $k -le $less; $k++) { $rush = [Math]::Min($rush, [LyricLine]::Rush($n - $k, $where, $pause)) }
+        [double] $rush = [LyricLine]::Rush($n, $where, $pause, $this.Threes); for ([int] $k = 1; $k -le $less; $k++) { $rush = [Math]::Min($rush, [LyricLine]::Rush($n - $k, $where, $pause, $this.Threes)) }
         return $sum + $rush
     }
     # the cheapest way to sing the line, for every number of beats at once
-    [void] Search() {
-        [int] $n = $this.Syllables.Length; $this.Cost = [double[]]::new($n + 1); [Array]::Fill[double]($this.Cost, 1e9); if ($n -eq 0) { return }
+    [void] Search([bool] $inThrees) {
+        [int] $n = $this.Syllables.Length; $this.Threes = $inThrees; $this.Cost = [double[]]::new($n + 1); [Array]::Fill[double]($this.Cost, 1e9); if ($n -eq 0) { return }
         [double[]] $sum = [double[]]::new($n * $n); [Array]::Fill[double]($sum, 1e9); $this.Way = [int[]]::new($n * $n)
         for ([int] $i = 0; $i -lt $n; $i++) {
             $sum[$i] = $this.Syllables[$i].Up + $this.Between(-1, $i, 0)
@@ -312,6 +315,7 @@ class LyricSection {
     [string] $Name
     [LyricLine[]] $Lines
     [int[]] $Partner
+    [bool] $Threes
     [int] $Bars
     [string] $Energy = ''
     [System.Collections.Generic.List[string]] $Rhymes = [System.Collections.Generic.List[string]]::new()
@@ -321,8 +325,13 @@ class LyricSection {
     [System.Collections.Generic.List[string]] $Tight = [System.Collections.Generic.List[string]]::new()
     [System.Collections.Generic.List[string]] $Hard = [System.Collections.Generic.List[string]]::new()
 
-    LyricSection([string] $name, [LyricLine[]] $lines) { $this.Name = $name; $this.Lines = $lines; $this.Partner = [int[]]::new($lines.Length); [Array]::Fill[int]($this.Partner, -1); $this.Pair(); $this.Rhyme(); $this.Judge(); $this.Listen() }
+    LyricSection([string] $name, [LyricLine[]] $lines) { $this.Name = $name; $this.Lines = $lines; $this.Partner = [int[]]::new($lines.Length); [Array]::Fill[int]($this.Partner, -1); $this.Move(); $this.Pair(); $this.Rhyme(); $this.Judge(); $this.Listen() }
 
+    # twos or threes: whichever the lines take more easily, all together
+    [void] Move() {
+        [double] $two = 0; [double] $three = 0.1; foreach ($line in $this.Lines) { $two += $line.Cost[$line.Best]; $line.Search($true); $three += $line.Cost[$line.Best] }
+        $this.Threes = $three -lt $two; if (-not $this.Threes) { foreach ($line in $this.Lines) { $line.Search($false) } }
+    }
     # how well two lines rhyme. The rhyme starts at a strong syllable, one of the last three
     static [int] Ends([LyricLine] $a, [LyricLine] $b) {
         [int] $best = 0; [int] $n = $a.Syllables.Length; [int] $m = $b.Syllables.Length
@@ -521,7 +530,7 @@ function Format-Lyric($Sections, [int] $Beats, [int] $Tempo, [bool] $Grid) {
     $list = { param($name, $items) $items = @($items | Select-Object -Unique); if ($items) { '  {0,-14}{1}' -f $name, ($items -join ', ') } }
     $shown = @{}; foreach ($s in $Sections) {
         $words = $s.Lines.Text -join "`n"; if ($shown[$words]) { "$($s.Name)  the same words as $($shown[$words])"; ''; continue }; $shown[$words] = $s.Name
-        "$($s.Name)  ($($s.Lines.Letter -join ''))"
+        "$($s.Name)  ($($s.Lines.Letter -join ''), in $($s.Threes ? 'threes' : 'twos'))"
         for ($i = 0; $i -lt $s.Lines.Length; $i++) {
             $l = $s.Lines[$i]; $count = $l.Fewest() -lt $l.Syllables.Length ? "$($l.Fewest())-$($l.Syllables.Length)" : "$($l.Syllables.Length)"
             '  {0,2} {1} {2,5} syl {3,2} beats  {4}' -f ($i + 1), $l.Letter, $count, $l.Beats, $l.Sung(); if ($l.Flag) { "     >> $($l.Flag)" } elseif ($l.Note) { "      . $($l.Note)" }
@@ -561,7 +570,8 @@ function Read-LyricText($Voice, $Parts, [int] $Beats, [int] $Tempo) {
 
 # set, section, rhyme letters, lines that must be flagged, words that are hard fast, inner rhymes; then a line each: syllables,
 # beats as / and light syllables as . (? where only the count is judged), and the words. The rules were set on First. Held was
-# written with it and run once, on commit 3628f14; Late was written after that, before the rule for a small last word
+# written with it and run once, on commit 3628f14; Late was written after that, before the rule for a
+# small last word, and run once on a361358; Last was written after that, before sections had twos and threes
 $Answers = @'
 @ first Verse AABB - - -
 8 ././././ I walked the river road alone
@@ -656,11 +666,37 @@ $Answers = @'
 @ late Verse AA - - -
 7 /./././ Marcus and Elena danced
 7 /./././ Every time they got the chance
+@ last Verse AABB 4 - -
+8 ././././ The kettle sang before the dawn
+8 ././././ The porch light hummed and you were gone
+8 ././././ I drove until the gas ran out
+16 ? With nothing but the radio to keep me company and shout
+@ last Verse ABCB - - -
+8 ././././ There's sugar on the windowsill
+6 ./././ And cinders in the grate
+8 ././././ My brother wouldn't say a word
+6 ./././ He only said it's late
+@ last Verse AABB - - -
+12 ../../../../ We were dancing all night in the back of the hall
+12 ../../../../ And the moon was a coin on the top of the wall
+12 ../../../../ You were laughing so hard that you fell in the snow
+12 ../../../../ And I never have wanted to let someone go
+@ last Chorus AABB 2 - -
+7 /./././ Turn it up and let it ring
+5 /././ Everybody sing
+7 /./././ Take it slow and take it home
+7 /./././ Take me anywhere you roam
+@ last Verse AA - - -
+9 ./../././ Ain't nobody gonna stop me now
+8 ././././ And Carlos never showed me how
+@ last Verse AA - asked+strange -
+8 ././././ She asked strange questions all day long
+8 ././././ And hummed the chorus of my song
 '@
-function Test-LyricPractice($Voice) {
+function Test-LyricPractice($Voice, [string[]] $Sets) {
     $tally = [ordered]@{}; $count = { param($set, $what, $right, $of, $say) $key = "$set, $what"; if (!$tally.Contains($key)) { $tally[$key] = [int[]]::new(2) }; $tally[$key][0] += $right; $tally[$key][1] += $of; if ($right -lt $of) { "  $set, ${what}: $say" } }
     foreach ($block in ("`n" + $Answers.Replace("`r", '')) -split "`n@ " | Where-Object { $_.Trim() }) {
-        $rows = @($block.Trim() -split "`n"); $set, $name, $letters, $bad, $hard, $inner = $rows[0].Split(' '); $want = @($rows[1..($rows.Count - 1)].ForEach({ , $_.Split(' ', 3) }))
+        $rows = @($block.Trim() -split "`n"); $set, $name, $letters, $bad, $hard, $inner = $rows[0].Split(' '); if ($Sets -and $set -cnotin $Sets) { continue }; $want = @($rows[1..($rows.Count - 1)].ForEach({ , $_.Split(' ', 3) }))
         $s = @(Get-LyricSections $Voice @(@{ Name = $name; Lines = @($want.ForEach({ $_[2] })); Bars = 0; Energy = '' }))[0]
         for ($i = 0; $i -lt $want.Count; $i++) {
             $l = $s.Lines[$i]; $n = [int]$want[$i][0]; & $count $set 'syllables' ([int]($n -ge $l.Fewest() -and $n -le $l.Syllables.Length)) 1 "$($l.Text): $n, not $($l.Syllables.Length)"
@@ -678,7 +714,7 @@ function Test-LyricPractice($Voice) {
 }
 
 if (!$Kokoro) { $Kokoro = & "$PSScriptRoot/../../PowerML.ps1" -Mode Api -Assets $Assets }
-if ($Practice) { Test-LyricPractice $Kokoro; return }
+if ($Practice) { Test-LyricPractice $Kokoro $Sets; return }
 $clock = [Diagnostics.Stopwatch]::StartNew(); $beats = 4; $tempo = 0
 if ($Song) { $beats = $Song.BeatsPerBar; $tempo = $Song.Tempo; $parts = @($Song.Sections.Where({ $_.Lines }).ForEach({ @{ Name = $_.Name; Lines = $_.Lines; Bars = $_.Bars; Energy = "$($_.Energy)" } })) } else { $parts = @(Split-Lyric $Lyric) }
 if (!$parts) { throw 'There are no lyrics to read' }
