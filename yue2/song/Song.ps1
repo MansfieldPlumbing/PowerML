@@ -21,6 +21,8 @@ No lyrics means nobody sings. -BandOut empties the band under the voice. Biggest
 Ready-made forms: Song 'purpose' Classic -Words @{ Verse1 = 'line', 'line'; Chorus1 = 'hook' }. $Forms lists them.
 
 PromptText() is what YuE2 reads. Prompt() is the same as token numbers, given YuE2's vocabulary from Read-YuE2Vocabulary.
+Read-SongLyric $song reads the meter and the sound of its words: beats, lines that don't match, rhymes, words that trip a singer.
+With -Place it also gives every line a rhythm, and with -Abc it checks the words against a score. See Read-Lyric.ps1.
 Shape() is how full each bar should be, 0 to 1, for the guide track.
 YuE2-3B by M-A-P is CC BY-NC 4.0: no commercial use, and keep the credit. No weights are here.
 #>
@@ -135,3 +137,4 @@ function Song {
 }
 
 function Read-YuE2Vocabulary([Parameter(Mandatory)][string] $Path) { [SongVocabulary]::new((Resolve-Path -LiteralPath $Path).Path) }
+function Read-SongLyric([SongForm] $Song) { & "$PSScriptRoot/Read-Lyric.ps1" -Song $Song @args }
