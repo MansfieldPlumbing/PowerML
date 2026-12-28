@@ -23,5 +23,24 @@ precision and returns float values.
 This is a CPU reference path. The desktop graph still uses ggml for its
 operations, and the phone writer continues to use its existing Hexagon
 program. This change does not replace the complete writer or sound decoder.
-The PSC direct-native compiler has not been verified on this kernel. A local
-probe stopped because the PSC runtime assemblies were unavailable.
+
+## PSC x64 leaf
+
+`ProjectionLeaf.ps1` owns the arithmetic over caller-supplied buffers. The
+public wrapper checks dimensions and finite scales and allocates the output.
+The leaf assumes validated buffers and returns a completion code. It preserves
+the same Q4_0 decoding and double accumulation as the reference path.
+
+Build the native probe with
+
+    ./Build-ProjectionNativeProbe.ps1 -Psc <PSC.ps1> -RuntimeDirectory <runtime> -OutputDirectory <scratch>
+
+The runtime directory needs PSC's HandleTable, ScriptType, NativeEncoding and
+ElfEncoding faculties, built with `-Mode BuildFaculty` as described by PSC.
+The probe emits and runs a native x64 executable using a synthetic block.
+Its exit code establishes completion only. The current PSC native profile
+rejects floating comparison, float-to-integer conversion, and
+`BitConverter.SingleToInt32Bits`, so this probe does not capture native float
+outputs. The four-row real-weight numerical comparison still needs a supported
+output boundary before native accuracy or throughput can be claimed. The
+managed PSC and interpreted reference paths have been compared on those rows.
