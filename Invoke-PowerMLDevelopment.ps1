@@ -304,6 +304,11 @@ $script:PowerMLJsonUses = @(
     'demucs/directml/Write-DemucsReference.ps1'
     # The header of a .safetensors file and a tokenizer's word list are JSON by their makers' formats. Read, never written.
     'stable-diffusion/directml/StableDiffusion.ps1'
+    # A browser page speaks JSON to its server, and the same records are kept on disk.
+    'yue2/knobs/Knobs.Common.ps1'
+    'yue2/knobs/Maker-Cpu.ps1'
+    'yue2/knobs/Start-Knobs.ps1'
+    'yue2/knobs/Test-Knobs.ps1'
     'Invoke-HexagonDevelopment.ps1'
     'Invoke-PowerMLDevelopment.ps1'
     'PowerML.ps1'

@@ -97,7 +97,7 @@ function Invoke-Round([string]$Folder) {
 # Working room for reading $n tokens at once, from measured use: 323 MB at 900 tokens, 617 MB at 1,450.
 function Set-Room([int]$n) { [Yue2Net]::Room([long](1.25 * (200MB + 260.0 * $n * $n))) }
 
-while ($folder = Get-NextRound $Rounds) {
-    try { Invoke-Round $folder; Write-Whole "$folder/done.txt" ([DateTime]::UtcNow.ToString('o')) }
-    catch { Write-Whole "$folder/error.txt" "$($_.Exception.Message)`n$($_.ScriptStackTrace)" }
+while ($nextRound = Get-NextRound $Rounds) {
+    try { Invoke-Round $nextRound; Write-Whole "$nextRound/done.txt" ([DateTime]::UtcNow.ToString('o')) }
+    catch { Write-Whole "$nextRound/error.txt" "$($_.Exception.Message)`n$($_.ScriptStackTrace)" }
 }

@@ -152,10 +152,10 @@ try {
     $next = $listener.GetContextAsync()
     while ($true) {
         if ($next.Wait(500)) {
-            $context = $next.Result; $next = $listener.GetContextAsync()
-            try { Invoke-Request $context }
-            catch { try { $context.Response.StatusCode = 400; Send-Answer $context.Response @{ problem = $_.Exception.Message } } catch { } }   # the browser may have gone
-            finally { try { $context.Response.Close() } catch { } }
+            $visit = $next.Result; $next = $listener.GetContextAsync()
+            try { Invoke-Request $visit }
+            catch { try { $visit.Response.StatusCode = 400; Send-Answer $visit.Response @{ problem = $_.Exception.Message } } catch { } }   # the browser may have gone
+            finally { try { $visit.Response.Close() } catch { } }
         }
         Update-Worker
     }
