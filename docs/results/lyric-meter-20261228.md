@@ -40,7 +40,7 @@ Hard clusters: 4 of 4 found over the three sets, no false ones. Inner rhymes: 2 
 
 What it still gets wrong:
 
-- **Names.** The front end says LAkeisha, anJAli and ELena. A wrong stress makes a wrong flag: 1 of the 2 false flags. Words the dictionary lacks and a rule sounds out are listed under `guessed`, but these names are not all among them. `-Say @{ Anjali = 'ˈɑnʤəli' }` sets one right.
+- **Names.** The front end says LAkeisha, anJAli and ELena. A wrong stress makes a wrong flag: 1 of the 2 false flags. Lakeisha and Anjali are listed under `guessed`, because the dictionary lacks them. Elena is in it, so nothing warns you. `-Say @{ Anjali = 'ˈɑnʤəli' }` sets one right.
 - **Two readings.** "Underneath the yellow light on the floor" can be sung with four beats, un-der-NEATH, or five. It took four and didn't flag it; the answer said five.
 - **Two strong syllables in a row.** "to LET someone GO" came out as "to LET SOMEone go", the other false flag.
 - **Small words with a beat.** "TURN it up and LET", where most would sing "TURN it UP and LET".
