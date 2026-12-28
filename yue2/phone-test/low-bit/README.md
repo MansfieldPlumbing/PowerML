@@ -111,3 +111,23 @@ It needs PowerShell 7.4 or later, PSC's main beside this checkout, the phone app
 ```
 
 `-Load` is `c`, `sc`, `ubit` or `sbit`; `New-LowBitProbe.ps1` also takes `n` and `sm`. For `Order` and `Time` it wants `-End 384` with `n`, `-End 896` with `sm` and `-End 0` with the 1-bit loads. `-BuildOnly` needs no phone. The runs here used PSC 967da68.
+
+### Check the baseline before measuring concurrent work
+
+The offline checks exercise packed tile decoding and the baseline gate with synthetic data. They need no phone.
+
+```powershell
+./Test-FeedOracle.ps1
+./Test-FeedBaselineGate.ps1
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c -BuildOnly
+```
+
+With an authorized SM8550 phone, run `New-FeedTest.ps1` separately with `-Load c` and `-Load sbit` and the default five rounds. Supply the two resulting folders to the gate.
+
+```powershell
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load sbit
+./Test-FeedBaseline.ps1 -TwoBitFolder <feed-c-folder> -SignedBitFolder <feed-sbit-folder>
+```
+
+The gate checks all task results, five rounds per group, the 64-row streamed medians against 50/100/201/250 million HMX operations per second within 5%, and hashes of the recorded source and fixture files. One operation multiplies a 64-by-32 activation matrix by a 32-by-32 weight matrix. It checks CSV and recorded file consistency. It does not authenticate a device or establish a new hardware measurement. Fresh runs are required for the gate. Historical `-Again` replay remains available for inspection.
