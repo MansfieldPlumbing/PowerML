@@ -12,7 +12,13 @@ Each block's sum enters a tally that depends on the order, so a block that came 
 .EXAMPLE
 ./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c
 #>
-param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('c','sc','ubit','sbit')][string]$Load='c',[ValidateRange(1,5)][int]$Rounds=5,[switch]$BuildOnly,[string]$Again,[string]$Adb)
+param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('c','sc','ubit','sbit')][string]$Load='c',[ValidateRange(1,5)][int]$Rounds=5,[switch]$BuildOnly,[string]$Again,[string]$Adb,[switch]$Busy,[string]$TwoBitFolder,[string]$SignedBitFolder)
+$ErrorActionPreference='Stop'
+if($Busy){
+    if($Again -or $Load -ne 'c'){ throw '-Busy uses its own complete set of loads and cannot use -Again or -Load.' }
+    & "$PSScriptRoot/New-FeedBusyProgram.ps1" -Out $Out -PowerML $PowerML -Rounds $Rounds -BuildOnly:$BuildOnly -Adb $Adb -TwoBitFolder $TwoBitFolder -SignedBitFolder $SignedBitFolder
+    return
+}
 $ErrorActionPreference='Stop'; $PowerML=(Resolve-Path -LiteralPath $PowerML).Path; $null=New-Item -ItemType Directory -Force -Path $Out; $Out=(Resolve-Path -LiteralPath $Out).Path
 . "$PSScriptRoot/LowBit.Common.ps1"
 [int]$block=1048576; [int]$blocks=64; [int]$page=4194304; $at=@{Requests=512;Records=1024;Region=$block}; [int]$words=32768
