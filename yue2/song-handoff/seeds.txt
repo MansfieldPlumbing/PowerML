@@ -1,0 +1,33 @@
+Seeds. The seed used for a phrase is the base below, plus the codes already sung (40 a bar), plus 1000 for each retake.
+Sound half: noise seed 831001 and 8 steps for every song.
+Lyric guidance is 2 for her unless noted (Push = 1). The band used 2.5 (Push = 1.5).
+
+FULL FORM, 72 bars, 2,880 codes (form.ps1, perform.ps1)
+Band: base 61. Bridge and outro redone with base 62. Drop-out redone with base 63.
+Voice: base 71. Take kept, by starting bar:
+  4, 8, 16, 20: take 1 (verses 1 and 2)
+  24: take 2     28: take 5, guidance 3
+  32, 36: take 1 (verse 3)
+  40: take 4 or 5, guidance 3 (the log rounds both to the same score)
+  44: take 2, band at 0.3
+  48: take 1     52: take 4 (band 0.1) or 5 (band 0), guidance 3, same rounding
+  56: take 1     60: take 2, band at 0.3
+  64: take 2, band at 0.3     68: take 1
+Her style line and Avoid words for the voice test (the full form used the style line only):
+  confident young female pop star, rapping and singing, sassy, breathy and close, tight on the beat, short clipped syllables, simple catchy hook, bright doubled vocals on the chorus
+  Avoid, strength 1: wandering melody, free rhythm, art pop, avant-garde, experimental vocals, long drawn-out vowels, yelping
+Bars 0 to 3 and 12 to 15 are the band's own codes.
+
+40-BAR SONGS (dubplan.ps1 -Full)
+Band alone, first: base 61 (dubplan1.ps1, before the bell part). Voiceless band: base 61, band Avoid 1.5.
+Voice: base 71 on both (phrase.ps1 then phrase2.ps1; phrase2.ps1 for the voiceless band; phrase3.ps1 for the voice test).
+The saved 40-bar scores are the later version, with the bell part.
+
+VERSE AND CHORUS (dubplan.ps1)
+Band: base 61. Voice: base 71. Blind test of hearing the band: bases 81, 82, 83.
+
+NO PLAN, NO SCORE (np.ps1, gsing.ps1): seeds 71, 72, 73, 1,600 codes.
+
+EARLIER (dub.ps1, prompts2.ps1, gsing.ps1)
+Dubstep: seeds 51 and 52, with the score at guidance 2, without it at 1.5 and 3.
+Fast rap: seeds 21 and 22, without the score at guidance off and 2, with it off.
