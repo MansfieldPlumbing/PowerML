@@ -79,7 +79,7 @@ The drum pattern can only go in through the style line, because YuE2's score has
 ## How it is graded
 
 ```powershell
-./yue2/song/Read-Stem.ps1 -Take take.wav -Score riff.abc
+./yue2/song/Read-Stem.ps1 -Take take.wav -Against riff.abc
 ```
 
 At each written note it asks whether that name is the strongest of the twelve in its octave. It tries every octave, so it undoes the shift, and it needs no separated stems. What it gives on recordings where the answer is known:

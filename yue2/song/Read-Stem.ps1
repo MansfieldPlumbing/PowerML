@@ -8,7 +8,7 @@ Plain arithmetic, no model. Give it 16-bit WAV files:
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc bass.abc -Beat drums.txt
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Song song.wav -Clip clip.wav -ClipStart 48 -ClipSeconds 27
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc riff.abc -FirstBar 37 -Bars 16 -Lift 36
-    ./Read-Stem.ps1 -Take take.wav -Score riff.abc
+    ./Read-Stem.ps1 -Take take.wav -Against riff.abc
     ./Read-Stem.ps1 -Practice 16
 
 1. Tempo and beat: loudness jumps in the drums, and the tempo whose clicks line up with them best.
@@ -62,7 +62,7 @@ param(
     [Parameter(ParameterSetName = 'Read')][int] $Bars = 0,
     [Parameter(Mandatory, ParameterSetName = 'Practice')][int] $Practice,
     [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Take,
-    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Score
+    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Against
 )
 $ErrorActionPreference = 'Stop'
 
@@ -882,9 +882,9 @@ function Get-FullPath([string] $Path) { $ExecutionContext.SessionState.Path.GetU
 
 # Does a take play its score? The take may start late and may play the line in another octave, so both are tried.
 # A score a semitone off gets a few percent on a recording that plays it, so the gap between the two is the answer
-function Test-Take([string] $Take, [string] $Score) {
+function Test-Take([string] $Take, [string] $Against) {
     $mix = [StemSound]::Read((Resolve-Path $Take).Path); $drums = [StemDrums]::new($mix); $grid = [StemGrid]::new($drums); $follow = [StemFollow]::new($mix, $grid)
-    $text = [IO.File]::ReadAllText((Resolve-Path $Score).Path); $notes = [StemScore]::Read($text, 0); $asked = [int]([regex]::Match($text, 'Q:1/4=(\d+)').Groups[1].Value); $end = 0; foreach ($note in $notes) { $end = [Math]::Max($end, $note.From + $note.Length) }
+    $text = [IO.File]::ReadAllText((Resolve-Path $Against).Path); $notes = [StemScore]::Read($text, 0); $asked = [int]([regex]::Match($text, 'Q:1/4=(\d+)').Groups[1].Value); $end = 0; foreach ($note in $notes) { $end = [Math]::Max($end, $note.From + $note.Length) }
     # half a minute is short for finding a tempo, so a take that seems to ignore the tempo is also held against the one it was asked for
     "Tempo asked $asked, heard $($grid.Tempo)"; if ($asked -and [Math]::Abs($grid.Tempo / $asked - 1) -gt 0.03) { $grid.Near($asked); "Graded at $($grid.Tempo)" }; $drums.Read($grid)
     "$([Math]::Round($drums.Kick.Length / 16.0, 1)) bars in the take, $($end / 16) in the score"
@@ -900,7 +900,7 @@ function Test-Take([string] $Take, [string] $Score) {
     $drums.Write($grid)
 }
 if ($Practice -gt 0) { Test-Practice $Practice; return }
-if ($Take) { Test-Take $Take $Score; return }
+if ($Take) { Test-Take $Take $Against; return }
 
 $clock = [Diagnostics.Stopwatch]::StartNew(); $marks = [System.Collections.Generic.List[string]]::new()
 $drum = [StemSound]::Read((Resolve-Path $Drums).Path); $real = [StemSound]::Read((Resolve-Path $Bass).Path); $smear = $null; $both = $real
