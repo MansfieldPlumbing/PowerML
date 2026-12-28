@@ -6,7 +6,7 @@ Read the bass and the drums of a song from its separated stems. The bass becomes
 Plain arithmetic, no model. Give it 16-bit WAV files:
 
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc bass.abc -Beat drums.txt
-    ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Rest vocals.wav, guitar.wav, piano.wav -Clip clip.wav -ClipStart 48 -ClipSeconds 27 -Swap Both
+    ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Song song.wav -Clip clip.wav -ClipStart 48 -ClipSeconds 27
     ./Read-Stem.ps1 -Practice 16
 
 1. Tempo and beat: loudness jumps in the drums, and the tempo whose clicks line up with them best.
@@ -24,7 +24,8 @@ A separator smears a bass into the "other" stem: often its low end stays in one 
 pitch is read and graded from the two together, while the bass stem says where the bass plays. Both grades are printed.
 
 -Lift writes the notes higher. YuE2's own scores don't go as low as a real bass, so -Lift 24 puts it where YuE2 writes.
--Clip plays the stretch twice: the stems added together as they are, then with the bass, the drums or both swapped for the score.
+-Clip plays a stretch of the untouched song (-Song), then the score alone with plain bass and drum sounds. No stem is heard. Putting
+the score in place of one stem sounds bad: the real part's overtones are still in the other stems, and their damage is laid bare.
 -Practice makes that many drum patterns with known answers, reads them and counts what it got right.
 
 The lining-up in step 3 is the normalised difference of the McLeod pitch method (McLeod and Wyvill, 2005), a relative of
@@ -35,13 +36,12 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Read')][string] $Bass,
     [Parameter(Mandatory, ParameterSetName = 'Read')][string] $Drums,
     [Parameter(ParameterSetName = 'Read')][string] $Other,
-    [Parameter(ParameterSetName = 'Read')][string[]] $Rest,
+    [Parameter(ParameterSetName = 'Read')][string] $Song,
     [Parameter(ParameterSetName = 'Read')][string] $Abc,
     [Parameter(ParameterSetName = 'Read')][string] $Beat,
     [Parameter(ParameterSetName = 'Read')][string] $Clip,
     [Parameter(ParameterSetName = 'Read')][double] $ClipStart = 0,
     [Parameter(ParameterSetName = 'Read')][double] $ClipSeconds = 30,
-    [Parameter(ParameterSetName = 'Read')][ValidateSet('Bass', 'Drums', 'Both')][string] $Swap = 'Bass',
     [Parameter(ParameterSetName = 'Read')][ValidateSet(0, 12, 24, 36)][int] $Lift = 0,
     [Parameter(Mandatory, ParameterSetName = 'Practice')][int] $Practice
 )
@@ -53,6 +53,11 @@ class StemSound {
     StemSound([float[]] $data, [int] $rate) { $this.Data = $data; $this.Rate = $rate }
 
     static [StemSound] Read([string] $path) {
+        [StemSound[]] $side = [StemSound]::Sides($path); if ($side[0] -eq $side[1]) { return $side[0] }
+        [float[]] $l = $side[0].Data; [float[]] $r = $side[1].Data; [float[]] $mono = [float[]]::new($l.Length); for ([int] $i = 0; $i -lt $l.Length; $i++) { $mono[$i] = ($l[$i] + $r[$i]) / 2 }
+        return [StemSound]::new($mono, $side[0].Rate)
+    }
+    static [StemSound[]] Sides([string] $path) {
         [byte[]] $file = [IO.File]::ReadAllBytes($path)
         if ([BitConverter]::ToInt32($file, 0) -ne 0x46464952) { throw "$path is not a WAV file" }
         [int] $at = 12; [int] $channels = 0; [int] $hertz = 0; [int] $bits = 0; [int] $from = 0; [int] $size = 0
@@ -64,10 +69,10 @@ class StemSound {
         }
         if ($bits -ne 16 -or $from -eq 0) { throw "$path has to be a 16-bit WAV file" }
         [int16[]] $raw = [int16[]]::new([int][Math]::Floor($size / 2)); [Buffer]::BlockCopy($file, $from, $raw, 0, $raw.Length * 2)
-        [int] $n = [int][Math]::Floor($raw.Length / $channels); [float[]] $mono = [float[]]::new($n)
-        if ($channels -eq 1) { for ([int] $i = 0; $i -lt $n; $i++) { $mono[$i] = $raw[$i] / 32768.0 } }
-        else { for ([int] $i = 0; $i -lt $n; $i++) { $mono[$i] = ($raw[$i * $channels] + $raw[$i * $channels + 1]) / 65536.0 } }
-        return [StemSound]::new($mono, $hertz)
+        [int] $n = [int][Math]::Floor($raw.Length / $channels); [float[]] $left = [float[]]::new($n); for ([int] $i = 0; $i -lt $n; $i++) { $left[$i] = $raw[$i * $channels] / 32768.0 }
+        [StemSound] $one = [StemSound]::new($left, $hertz); if ($channels -eq 1) { return @($one, $one) }
+        [float[]] $right = [float[]]::new($n); for ([int] $i = 0; $i -lt $n; $i++) { $right[$i] = $raw[$i * $channels + 1] / 32768.0 }
+        return @($one, [StemSound]::new($right, $hertz))
     }
 
     # keep one sample in $by, after a windowed low-pass so nothing folds back
@@ -117,6 +122,7 @@ class StemDrums {
     [bool[]] $Kick        # one for each sixteenth, from the first bar
     [bool[]] $Snare
     [bool[]] $Hat
+    [double[][]] $Force    # how hard each step was hit, against that drum's usual hit
 
     # the usual two-pole filter: 0 low-pass, 1 high-pass, 2 band-pass
     static [double[]] Filter([int] $kind, [double] $hertz, [double] $q, [double] $rate) {
@@ -157,7 +163,7 @@ class StemDrums {
         [int] $n = $v.Count; [double] $all = 0; foreach ($x in $v) { $all += $x }; [double] $sum = 0; [double] $best = 0; [double] $at = $floor
         for ([int] $i = 1; $i -lt $n; $i++) {
             $sum += $v[$i - 1]; [double] $soft = $sum / $i; [double] $hard = ($all - $sum) / ($n - $i); [double] $gain = [double]$i * ($n - $i) * ($hard - $soft) * ($hard - $soft)
-            if ($gain -gt $best -and $hard - $soft -gt 9) { $best = $gain; $at = ($v[$i - 1] + $v[$i]) / 2 }
+            if ($gain -gt $best -and $hard - $soft -gt 6) { $best = $gain; $at = ($v[$i - 1] + $v[$i]) / 2 }
         }
         return $at
     }
@@ -187,11 +193,17 @@ class StemDrums {
             $this.Hat[$k] = $hj[$k] -ge 5 -and $tail[$k] -ge $hats
         }
         # A kick knocks at 200 Hz as well as booming, and a bass note that leaked in does not. So the knock says there was a drum
-        # and no rattle says it was the kick. Under a snare, only a fresh boom as loud as the other kicks counts
-        $v = [System.Collections.Generic.List[double]]::new()
-        for ([int] $k = 0; $k -lt $n; $k++) { $this.Kick[$k] = !$this.Snare[$k] -and $bj[$k] -ge 9 -and $bl[$k] -ge $tone - 10 -and $ll[$k] -ge $bl[$k] - 14; if ($this.Kick[$k]) { $v.Add($ll[$k]) } }
-        $v.Sort(); [double] $boom = 0; if ($v.Count -gt 0) { $boom = $v[$v.Count -shr 1] }
-        for ([int] $k = 0; $k -lt $n; $k++) { if ($this.Snare[$k]) { $this.Kick[$k] = $lj[$k] -ge 7 -and $ll[$k] -ge $boom - 6 } }
+        # and no rattle says it was the kick. Under a snare, whose own tone
+        # reaches both, only a fresh boom with a knock as loud as the other kicks counts
+        $v = [System.Collections.Generic.List[double]]::new(); [System.Collections.Generic.List[double]] $w = [System.Collections.Generic.List[double]]::new()
+        for ([int] $k = 0; $k -lt $n; $k++) { $this.Kick[$k] = !$this.Snare[$k] -and $bj[$k] -ge 9 -and $bl[$k] -ge $tone - 10 -and $ll[$k] -ge $bl[$k] - 14; if ($this.Kick[$k]) { $v.Add($ll[$k]); $w.Add($bl[$k]) } }
+        $v.Sort(); $w.Sort(); [double] $boom = 0; [double] $knock = 0; if ($v.Count -gt 0) { $boom = $v[$v.Count -shr 1]; $knock = $w[$w.Count -shr 1] }
+        for ([int] $k = 0; $k -lt $n; $k++) { if ($this.Snare[$k]) { $this.Kick[$k] = $lj[$k] -ge 7 -and $ll[$k] -ge $boom - 6 -and $bl[$k] -ge $knock - 2 } }
+        $this.Force = [double[][]]::new(3); [int] $which = 0
+        foreach ($pair in @($this.Kick, $bl), @($this.Snare, $ring), @($this.Hat, $tail)) {
+            [bool[]] $on = $pair[0]; [double[]] $loud = $pair[1]; $v = [System.Collections.Generic.List[double]]::new(); for ([int] $k = 0; $k -lt $n; $k++) { if ($on[$k]) { $v.Add($loud[$k]) } }; $v.Sort(); [double] $usual = 0; if ($v.Count -gt 0) { $usual = $v[$v.Count -shr 1] }
+            [double[]] $gains = [double[]]::new($n); for ([int] $k = 0; $k -lt $n; $k++) { $gains[$k] = [Math]::Pow(10, [Math]::Max(-9, [Math]::Min(3, $loud[$k] - $usual)) / 20) }; $this.Force[$which] = $gains; $which++
+        }
         # a snare hides a hat. Believe one there only where there is one a beat before and a beat after
         [bool[]] $seen = $this.Hat.Clone()
         for ([int] $k = 0; $k -lt $n; $k++) {
@@ -241,14 +253,31 @@ class StemGrid {
             $most *= $this.OnLines($near, 4, 0, $turn, $flat); if ($most -gt $score) { $score = $most; $best = $near }
         }
         [double] $middle = $best; $score = 0; for ([int] $j = -10; $j -le 10; $j++) { [double] $v = $this.Lines($flat, $middle + 0.005 * $j, $turn); if ($v -gt $score) { $score = $v; $best = $middle + 0.005 * $j } }
-        # many hits halfway between the sixteenths mean the song is counted twice as fast
-        if ($best -lt 90 -and $this.OnLines($best, 4, 0.5, $turn, $flat) -gt 0.12) { $best *= 2 }
+        # eighths line up with a tempo half again as fast too, but only the right one brings the same bar round again
+        [double] $found = $best; $score = -1
+        foreach ($times in 1, 0.5, 2, 1.5, 0.75, (2.0 / 3), (4.0 / 3)) {
+            [double] $bpm = $found * $times; if ($bpm -lt 70 -or $bpm -gt 180) { continue }
+            [double] $v = $this.OnLines($bpm, 4, 0, $turn, $flat) * $this.Again($flat, 240 / $bpm / $this.Frame); if ($v -gt $score + 0.02) { $score = $v; $best = $bpm }
+        }
+        # twice as fast is the same song counted another way. Count fast only when hits land where the slow count has no line, or it would be under 75
+        if ($best -lt 90 -and ($best -lt 75 -or $this.OnLines($best * 2, 4, 0, $turn, $flat) -gt $this.OnLines($best, 4, 0, $turn, $flat) + 0.015)) { $best *= 2 }
+        elseif ($best -ge 150 -and $this.OnLines($best, 4, 0, $turn, $flat) -le $this.OnLines($best / 2, 4, 0, $turn, $flat) + 0.015) { $best /= 2 }
         [double] $own = $this.Pull($flat, $best, $turn); [double] $beatTurn = $turn[0]; [double] $other = 1e-9
         for ([int] $i = 0; $i -lt $count; $i++) { [double] $ratio = 8 * (70 + 0.15 * $i) / $best; if ([Math]::Abs($ratio - [Math]::Round($ratio)) -gt 0.03) { $other = [Math]::Max($other, $pulls[$i]) } }
         $this.Tempo = [Math]::Round($best, 2); $this.Sure = $own / $other
         # the sixteenths say exactly where the lines are, the beats say which line is a beat
         $null = $this.Pull($flat, $best * 4, $turn); [double] $fine = $turn[0] / 4; $fine += [Math]::Round(($beatTurn - $fine) * 4) / 4
         $this.Beat = $fine * 60.0 / $best - $this.Frame / 2; while ($this.Beat -lt 0) { $this.Beat += 60.0 / $best }
+    }
+    # how alike the hits are to themselves this many readings later: 1 is the same, 0 is no more than chance
+    [double] Again([double[]] $flat, [double] $later) {
+        [int] $n = $flat.Length; [double[]] $soft = [double[]]::new($n); for ([int] $f = 2; $f -lt $n - 2; $f++) { $soft[$f] = $flat[$f - 2] + $flat[$f - 1] + $flat[$f] + $flat[$f + 1] + $flat[$f + 2] }
+        [double] $best = 0
+        for ([int] $lag = [int][Math]::Round($later) - 1; $lag -le [int][Math]::Round($later) + 1; $lag++) {
+            [double] $xy = 0; [double] $xx = 1e-9; [double] $yy = 1e-9; for ([int] $f = $lag; $f -lt $n; $f++) { [double] $x = $soft[$f]; [double] $y = $soft[$f - $lag]; $xy += $x * $y; $xx += $x * $x; $yy += $y * $y }
+            $best = [Math]::Max($best, $xy / [Math]::Sqrt($xx * $yy))
+        }
+        return $best
     }
     # how much of all the hitting lands within 15 ms of the lines, beyond what chance would put there
     [double] OnLines([double] $bpm, [int] $lines, [double] $shift, [double[]] $turn, [double[]] $flat) {
@@ -536,8 +565,13 @@ class StemGrader {
         }
         return $song
     }
+    # how many cents the sound is above the note
+    [double] Off([StemNote] $note) {
+        [double] $hertz = $this.Stem.Rate; [int] $a = [int](($this.Grid.At($note.From) + 0.012) * $hertz); [int] $b = [Math]::Min([int](($this.Grid.At($note.From + $note.Length) - 0.012) * $hertz), $a + [int](0.8 * $hertz))
+        if ($a -lt 0 -or $b -ge $this.Stem.Sound.Length) { return 0 }; [double[]] $part = [double[]]::new(8); return $this.Look(440 * [Math]::Pow(2, ($note.Midi - 69) / 12.0), $a, $b, $part)
+    }
     # The key only breaks ties: a note outside it moves a semitone only when the sound passes both,
-    # and the bass stem by itself does not speak for the note as written
+    # and either the bass stem by itself does not speak for the note as written, or the pitch is near the middle between the two
     [void] Settle([System.Collections.Generic.List[StemNote]] $notes, [StemGrader] $alone, [int[]] $counts) {
         [int] $key = [StemScore]::Key($notes); [int[]] $minor = @(0, 2, 3, 5, 7, 8, 10)
         # the same goes for octaves: when both pass, a note sides with its own neighbours of the same name, within a bar on either side
@@ -547,8 +581,10 @@ class StemGrader {
             for ([int] $w = 0; $w -lt 2; $w++) { [StemNote] $try = [StemNote]::new($note.Midi - 12 + 24 * $w, $note.From, $note.Length); if ($there[$w] -gt $here -and $this.Check($try) -eq 15) { $notes[$i] = $try; $counts[2]++; break } }
         }
         for ([int] $i = 0; $i -lt $notes.Count; $i++) {
-            [StemNote] $note = $notes[$i]; if ($minor -contains (($note.Midi - $key + 12) % 12)) { continue }; $counts[1]++; if ($this.Check($note) -ne 15) { continue }
-            foreach ($up in -1, 1) { [StemNote] $try = [StemNote]::new($note.Midi + $up, $note.From, $note.Length); if ($minor -contains (($try.Midi - $key + 12) % 12) -and $this.Check($try) -eq 15 -and ($alone.Check($try) -eq 15 -or $alone.Check($note) -ne 15)) { $notes[$i] = $try; $counts[0]++; break } }
+            [StemNote] $note = $notes[$i]; if ($minor -contains (($note.Midi - $key + 12) % 12)) { continue }; $counts[1]++
+            if ($note.Length -eq 1 -and ($this.Check($note) -band 13) -ne 13) { $notes.RemoveAt($i); $i--; $counts[3]++; continue }   # a sag at the end of a note, not a note
+            if ($this.Check($note) -ne 15) { continue }
+            foreach ($up in -1, 1) { [StemNote] $try = [StemNote]::new($note.Midi + $up, $note.From, $note.Length); if ($minor -contains (($try.Midi - $key + 12) % 12) -and $this.Check($try) -eq 15 -and ($alone.Check($try) -eq 15 -or $alone.Check($note) -ne 15 -or $this.Off($note) * $up -ge 35)) { $notes[$i] = $try; $counts[0]++; break } }
         }
     }
     # what could go where a failing note is: moved, longer, shorter, nothing, or two notes in place of one
@@ -591,12 +627,33 @@ class StemKit {
             $out[$at] = $out[$at] + $gain * $v
         }
     }
+    # one clean hit of each drum, for listening. Noise is kept to the band where the real drum has it, so nothing hisses
+    [double[][]] Clean([int] $rate) {
+        [int] $n = [int](0.6 * $rate); [double[]] $kick = [double[]]::new($n); [double[]] $snare = [double[]]::new($n); [double[]] $hat = [double[]]::new($n); [double] $turn = 0; [double] $tau = 2 * [Math]::PI
+        for ([int] $i = 0; $i -lt $n; $i++) { $snare[$i] = $this.Noise(); $hat[$i] = $this.Noise() }
+        foreach ($f in @(1, 500), @(1, 500), @(0, 6500), @(0, 6500)) { $snare = [StemKit]::Pass($snare, [StemDrums]::Filter($f[0], $f[1], 0.7, $rate)) }
+        foreach ($f in @(1, 6000), @(1, 6000), @(0, 11000), @(0, 11000)) { $hat = [StemKit]::Pass($hat, [StemDrums]::Filter($f[0], $f[1], 0.7, $rate)) }
+        for ([int] $i = 0; $i -lt $n; $i++) {
+            [double] $t = $i / [double]$rate; [double] $in = [Math]::Min(1.0, $t / 0.0015); [double] $out = [Math]::Min(1.0, ($n - $i) / (0.03 * $rate)); $turn += $tau * (50 + 130 * [Math]::Exp(-$t / 0.03)) / $rate
+            $kick[$i] = $in * $out * ([Math]::Sin($turn) * [Math]::Exp(-$t / 0.16) + 0.22 * [Math]::Sin($tau * 420 * $t) * [Math]::Exp(-$t / 0.012) + 0.10 * [Math]::Sin($tau * 1700 * $t) * [Math]::Exp(-$t / 0.005))
+            $snare[$i] = $in * $out * (0.5 * [Math]::Sin($tau * 190 * $t) * [Math]::Exp(-$t / 0.06) + 0.3 * [Math]::Sin($tau * 335 * $t) * [Math]::Exp(-$t / 0.045) + 1.1 * $snare[$i] * [Math]::Exp(-$t / 0.09))
+            $hat[$i] = $in * $out * 0.55 * $hat[$i] * [Math]::Exp(-$t / 0.04)
+        }
+        return @($kick, $snare, $hat)
+    }
+    static [double[]] Pass([double[]] $x, [double[]] $f) {
+        [double[]] $y = [double[]]::new($x.Length); [double] $x1 = 0; [double] $x2 = 0; [double] $y1 = 0; [double] $y2 = 0
+        for ([int] $i = 0; $i -lt $x.Length; $i++) { [double] $v = $x[$i]; [double] $o = $f[0] * $v + $f[1] * $x1 + $f[2] * $x2 - $f[3] * $y1 - $f[4] * $y2; $x2 = $x1; $x1 = $v; $y2 = $y1; $y1 = $o; $y[$i] = $o }; return $y
+    }
     # play a grid of kicks, snares and hats
     [float[]] Play([StemDrums] $score, [StemGrid] $grid, [int] $rate, [double] $from, [double] $seconds) {
-        [float[]] $out = [float[]]::new([int]($seconds * $rate))
-        for ([int] $k = 0; $k -lt $score.Kick.Length; $k++) {
-            [double] $t = $grid.At($k) - $from; if ($t -lt -0.5 -or $t -ge $seconds) { continue }
-            if ($score.Kick[$k]) { $this.Hit($out, $rate, $t, 0, 0.8) }; if ($score.Snare[$k]) { $this.Hit($out, $rate, $t, 1, 0.8) }; if ($score.Hat[$k]) { $this.Hit($out, $rate, $t, 2, 0.4) }
+        [float[]] $out = [float[]]::new([int]($seconds * $rate)); [double[][]] $drums = $this.Clean($rate); [int] $which = 0
+        foreach ($row in @($score.Kick, 0.9), @($score.Snare, 0.75), @($score.Hat, 0.4)) {
+            [bool[]] $on = $row[0]; [double[]] $gains = $score.Force[$which]; [double[]] $hit = $drums[$which]; $which++
+            for ([int] $k = 0; $k -lt $on.Length; $k++) {
+                if (!$on[$k]) { continue }; [int] $a = [int](($grid.At($k) - $from) * $rate); if ($a + $hit.Length -lt 0 -or $a -ge $out.Length) { continue }; [double] $g = $row[1] * $gains[$k]
+                for ([int] $i = [Math]::Max(0, -$a); $i -lt $hit.Length -and $a + $i -lt $out.Length; $i++) { $out[$a + $i] = $out[$a + $i] + $g * $hit[$i] }
+            }
         }
         return $out
     }
@@ -690,14 +747,14 @@ class StemScore {
         [double] $gain = [Math]::Sqrt($b / $a); for ([int] $i = 0; $i -lt $played.Length; $i++) { $played[$i] = $played[$i] * $gain }
     }
 
-    # a plain bass: eight overtones, a quick start and a slow fade
+    # a plain round bass: eight overtones that fall away fast, the higher ones sooner, so it is heard on a small speaker and never buzzes
     static [float[]] Play([System.Collections.Generic.List[StemNote]] $notes, [StemGrid] $grid, [int] $rate, [double] $from, [double] $seconds) {
         [float[]] $out = [float[]]::new([int]($seconds * $rate)); [int] $n = $out.Length
         foreach ($note in $notes) {
             [int] $a = [int](($grid.At($note.From) - $from) * $rate); [int] $b = [int](($grid.At($note.From + $note.Length) - $from) * $rate); if ($b -le 0 -or $a -ge $n) { continue }
-            [double] $f0 = 440 * [Math]::Pow(2, ($note.Midi - 69) / 12.0); [double] $attack = 0.006 * $rate; [double] $release = 0.02 * $rate
+            [double] $f0 = 440 * [Math]::Pow(2, ($note.Midi - 69) / 12.0); [double] $attack = 0.006 * $rate; [double] $release = 0.03 * $rate
             for ([int] $h = 1; $h -le 8; $h++) {
-                [double] $step = 2 * [Math]::PI * $f0 * $h / $rate; [double] $cs = [Math]::Cos($step); [double] $sn = [Math]::Sin($step); [double] $c = 1; [double] $s = 0; [double] $amp = 0.32 / [Math]::Pow($h, 0.9); [double] $fade = [Math]::Exp(-(0.4 + 0.5 * $h) / $rate)
+                [double] $step = 2 * [Math]::PI * $f0 * $h / $rate; [double] $cs = [Math]::Cos($step); [double] $sn = [Math]::Sin($step); [double] $c = 1; [double] $s = 0; [double] $amp = 0.3 * @(1.0, 0.8, 0.45, 0.22, 0.12, 0.07, 0.04, 0.02)[$h - 1]; [double] $fade = [Math]::Exp(-(0.4 + 0.5 * $h) / $rate)
                 for ([int] $i = $a; $i -lt $b; $i++) {
                     if ($i -ge 0 -and $i -lt $n) { [double] $g = [Math]::Min(1.0, [Math]::Min(($i - $a) / $attack, ($b - $i) / $release)); $out[$i] = $out[$i] + $amp * $g * $s }
                     [double] $t = $c * $cs - $s * $sn; $s = $s * $cs + $c * $sn; $c = $t; $amp *= $fade
@@ -716,9 +773,9 @@ function Move-Score([System.Collections.Generic.List[StemNote]] $Notes, [int] $U
 }
 
 function Test-Practice([int] $Songs) {
-    # the seeds start at 101 because the rules above were tuned on 1 to 16
+    # the seeds start at 201 because the rules above were tuned on 1 to 16 and 101 to 116
     $sum = [int[]]::new(9); $right = 0
-    foreach ($seed in 101..(100 + $Songs)) {
+    foreach ($seed in 201..(200 + $Songs)) {
         $tempo = [double[]]::new(1); $answer = [bool[][]]::new(3); $sound = [StemKit]::Practice($seed, $tempo, $answer); $drums = [StemDrums]::new($sound); $grid = [StemGrid]::new($drums); $ratio = $grid.Tempo / $tempo[0]
         if ([Math]::Abs($ratio - 1) -gt 0.01) { "$seed  made at $($tempo[0]) BPM, read as $($grid.Tempo): wrong by x$($ratio.ToString('n2')), so its hits are not counted"; continue }
         $right++; $drums.Read($grid); $got = @($drums.Kick, $drums.Snare, $drums.Hat); $shift = 0; $best = -1   # bar 1 may be read a few steps off; the tally lines the two up
@@ -743,7 +800,7 @@ $drum = [StemSound]::Read((Resolve-Path $Drums).Path); $real = [StemSound]::Read
 if ($Other) { $smear = [StemSound]::Read((Resolve-Path $Other).Path); $both = $real.Plus($smear) }; $marks.Add("read files $($clock.Elapsed.TotalSeconds.ToString('n1'))")
 $beats = [StemDrums]::new($drum); $grid = [StemGrid]::new($beats); $marks.Add("tempo $($clock.Elapsed.TotalSeconds.ToString('n1'))")
 $alone = [StemReader]::new($real, $real); $raw = $alone.Join($alone.Hold($alone.Pitch())); $grid.FindOne($raw, $alone.Second()); $beats.Read($grid); $first = $alone.Snap($raw, $grid); $judge = [StemGrader]::new($alone, $grid); $counts = [int[]]::new(2)
-$fixed = $judge.Fix($first, $counts); $changes = $counts[1]; $borrowed = [int[]]::new(1); $settled = [int[]]::new(3); $jury = $judge; $also = $fixed; $marks.Add("bass alone $($clock.Elapsed.TotalSeconds.ToString('n1'))")
+$fixed = $judge.Fix($first, $counts); $changes = $counts[1]; $borrowed = [int[]]::new(1); $settled = [int[]]::new(4); $jury = $judge; $also = $fixed; $marks.Add("bass alone $($clock.Elapsed.TotalSeconds.ToString('n1'))")
 if ($Other) {
     # what the bass stem said by itself is kept where the two together agree, and nudged where they don't
     $pair = [StemReader]::new($both, $real); $jury = [StemGrader]::new($pair, $grid); $also = $jury.Fix($pair.Snap($pair.Join($pair.Hold($pair.Pitch())), $grid), [int[]]::new(2))
@@ -752,7 +809,7 @@ if ($Other) {
 $fixed = $jury.Repeat($fixed, $also, $borrowed); $jury.Settle($fixed, $judge, $settled)
 $text = [StemScore]::Write($fixed, $grid, $Lift); $back = [StemScore]::Read($text, $Lift)
 'Tempo {0} BPM, {1:n1} times the pull of any unrelated tempo. First beat at {2:n3} s. Beat {3} of the first four is taken as the one; votes {4}' -f $grid.Tempo, $grid.Sure, $grid.Beat, ($grid.One + 1), (($grid.OneVotes | ForEach-Object { $_.ToString('p0') }) -join ' ')
-"$changes nudges, $($borrowed[0]) bars borrowed from a repeat, $($settled[2]) octaves and $($settled[0]) of $($settled[1]) notes outside the key settled as ties"
+"$changes nudges, $($borrowed[0]) bars borrowed from a repeat, $($settled[2]) octaves and $($settled[0]) of $($settled[1]) notes outside the key settled as ties, $($settled[3]) scraps outside the key dropped"
 if ($back.Count -ne $fixed.Count) { Write-Warning "The ABC reads back as $($back.Count) notes, not $($fixed.Count)" }
 foreach ($pass in 0..[int][bool]$Other) {
     $grader = @($judge, $jury)[$pass]; ('Graded on the bass stem alone', 'Graded on bass and other together')[$pass]
@@ -765,14 +822,16 @@ foreach ($pass in 0..[int][bool]$Other) {
 if ($Abc) { [IO.File]::WriteAllText((Get-FullPath $Abc), $text) }
 if ($Beat) { [IO.File]::WriteAllText((Get-FullPath $Beat), $beats.Write($grid)) }
 if ($Clip) {
-    $bed = [float[]]::new([int]($ClipSeconds * $real.Rate)); $parts = @(); if ($smear) { $parts += $smear }; foreach ($file in $Rest) { $parts += [StemSound]::Read((Resolve-Path $file).Path) }
-    foreach ($part in $parts) { $piece = Get-Stretch $part; for ($i = 0; $i -lt $bed.Length; $i++) { $bed[$i] += $piece[$i] } }
-    $low = Get-Stretch $real; $kit = Get-Stretch $drum; $newLow = $low; $newKit = $kit
-    if ($Swap -ne 'Drums') { $newLow = [StemScore]::Play($back, $grid, $real.Rate, $ClipStart, $ClipSeconds); [StemScore]::Match($newLow, $low) }
-    if ($Swap -ne 'Bass') { $newKit = [StemKit]::new().Play($beats, $grid, $real.Rate, $ClipStart, $ClipSeconds); [StemScore]::Match($newKit, $kit) }
-    $n = $bed.Length; $gap = [int](0.7 * $real.Rate); $out = [float[]]::new(2 * $n + $gap); $top = 1.0
-    for ($i = 0; $i -lt $n; $i++) { $out[$i] = $bed[$i] + $low[$i] + $kit[$i]; $out[$n + $gap + $i] = $bed[$i] + $newLow[$i] + $newKit[$i]; $top = [Math]::Max($top, [Math]::Max([Math]::Abs($out[$i]), [Math]::Abs($out[$n + $gap + $i]))) }
-    for ($i = 0; $i -lt $out.Length; $i++) { $out[$i] = $out[$i] * 0.97 / $top }
-    [StemSound]::WriteStereo((Get-FullPath $Clip), $out, $out, $real.Rate)
+    $n = [int]($ClipSeconds * $real.Rate); $gap = 0; $sides = $null; if ($Song) { $gap = [int](0.8 * $real.Rate); $sides = [StemSound]::Sides((Resolve-Path $Song).Path) }
+    # bass and drums as loud against each other as in the stems
+    $low = [StemScore]::Play($back, $grid, $real.Rate, $ClipStart, $ClipSeconds); [StemScore]::Match($low, (Get-Stretch $real)); $kit = [StemKit]::new().Play($beats, $grid, $real.Rate, $ClipStart, $ClipSeconds); [StemScore]::Match($kit, (Get-Stretch $drum))
+    $score = [float[]]::new($n); $top = 1e-9; for ($i = 0; $i -lt $n; $i++) { $score[$i] = $low[$i] + $kit[$i]; $top = [Math]::Max($top, [Math]::Abs($score[$i])) }
+    # the song is only turned down, and only as far as it takes to sit near the score
+    $down = 1.0; if ($sides) { $a = 1e-9; $b = 1e-9; $l = Get-Stretch $sides[0]; for ($i = 0; $i -lt $n; $i++) { $a += $score[$i] * $score[$i]; $b += $l[$i] * $l[$i] }; $down = [Math]::Min(1.0, 1.25 * [Math]::Sqrt($a / $b) * 0.95 / $top) }
+    $ears = foreach ($side in 0, 1) {
+        $out = [float[]]::new($n); $at = 0; if ($sides) { $out = [float[]]::new(2 * $n + $gap); $l = Get-Stretch $sides[$side]; for ($i = 0; $i -lt $n; $i++) { $out[$i] = $l[$i] * $down }; $at = $n + $gap }
+        for ($i = 0; $i -lt $n; $i++) { $out[$at + $i] = $score[$i] * 0.95 * [Math]::Min(1.0, [Math]::Min($i, $n - $i) / 2000.0) / $top }; , $out
+    }
+    [StemSound]::WriteStereo((Get-FullPath $Clip), $ears[0], $ears[1], $real.Rate)
 }
 $marks.Add("all $($clock.Elapsed.TotalSeconds.ToString('n1'))"); "Seconds: $($marks -join ', ')"
