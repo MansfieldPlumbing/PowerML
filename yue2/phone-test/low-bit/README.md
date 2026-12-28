@@ -131,3 +131,37 @@ With an authorized SM8550 phone, run `New-FeedTest.ps1` separately with `-Load c
 ```
 
 The gate checks all task results, five rounds per group, the 64-row streamed medians against 50/100/201/250 million HMX operations per second within 5%, and hashes of the recorded source and fixture files. One operation multiplies a 64-by-32 activation matrix by a 32-by-32 weight matrix. It checks CSV and recorded file consistency. It does not authenticate a device or establish a new hardware measurement. Fresh runs are required for the gate. Historical `-Again` replay remains available for inspection.
+
+### Concurrent feed experiment
+
+The `-Busy` experiment uses a 64 MiB weight ring, with 1 MiB blocks and 64 activation rows per HMX operation. It initializes the ring outside timing for each size. Sizes run in order b, n, c, sbit and mixed. Each size runs A, B, C3, C6, D3 and D6, with five rounds per mode. The mixed block contains 512 tiles each of 8-bit, 4-bit, 2-bit, 1-bit and 1-bit weights, in that order. Their respective byte lengths are 512, 256, 128, 64 and 64 KiB.
+
+- A streams weights with no additional HVX or DDR-copy workers.
+- B adds four HVX producers that fill the activation slots.
+- C3 and C6 add a copy worker targeting 3 and 6 GB/s of aggregate DDR read plus write traffic.
+- D3 and D6 combine the four producers with the corresponding copy target.
+
+The separate verification pass checks every signed sum in every block and group against the CPU-derived reference table. The timed pass uses the same matrix kernels and mode, with an ordered checksum per block from the final group's sum shifted right by 11 bits. The PC also checks the captured first-block planes, checksum, completion and checked-element counts. Timing includes the initial weight requests and subsequent waits. Ring initialization and the separate exact verification pass are outside that interval.
+
+Rates use million HMX matrix operations per second, decimal GB/s for weight reads and aggregate DDR traffic, and MHz from cycles divided by elapsed time. The report gives median and slowest rates with their associated wait percentage, traffic and clock. D3 and D6 also report the 1-bit to 2-bit median operation-rate ratio. The gate requires the active copy rate within 5% of its target, copy coverage within 90–110% of the HMX interval and full-interval DDR traffic within 10% of target. Failed checks stop the report.
+
+Run the offline checks and build without a phone from `yue2/phone-test`.
+
+```powershell
+./Test-FeedBusyFixture.ps1
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Busy -BuildOnly
+```
+
+For a live run, first produce the fresh five-round legacy `-Load c` and `-Load sbit` folders and pass the baseline gate above. Set `$two` and `$signed` to those newly produced folders, then run
+
+```powershell
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Busy -TwoBitFolder $two -SignedBitFolder $signed
+```
+
+The live command requires the installed app and an authorized SM8550 phone. The baseline gate runs before the busy build. The host watchdog allows 600 seconds for the full verification and timed passes. A timeout fails the run. To check a capture offline, set `$busyFolder` to the resulting build folder.
+
+```powershell
+./Test-FeedBusyResults.ps1 -Folder $busyFolder -ResultPath (Join-Path $busyFolder 'capture.bin')
+```
+
+The offline fixture test uses synthetic data to exercise arithmetic and reject corrupted sums, counters, pacing and truncated results. It does not measure hardware speed.
