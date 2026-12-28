@@ -3,13 +3,8 @@
 *.dll
 *.apk
 *.elf
-*.bin
 *.so
-*.pth
-*.pt
 *.f32
-*.npy
-*.npz
 *.wav
 !/student/gestures/*.wav
 *.log
@@ -21,3 +16,85 @@
 /student/AGENTS.md
 
 /scratch/
+
+# Model weights, pictures, video and face swapping stay out of git. The repository check fails when a tracked file
+# matches any rule in this file. To keep one on purpose, add a ! line with its exact path under "Kept on purpose".
+*.onnx
+*.onnx[._]*
+*.safetensors
+*.gguf
+*.ggml
+*.ckpt
+*.trt
+*.engine
+*.tflite
+*.pt
+*.pth
+*.pkl
+*.bin
+*.npy
+*.npz
+*.png
+*.jpg
+*.jpeg
+*.jfif
+*.gif
+*.bmp
+*.webp
+*.tif
+*.tiff
+*.heic
+*.heif
+*.avif
+*.jxl
+*.psd
+*.ppm
+*.mp4
+*.m4v
+*.mov
+*.mkv
+*.webm
+*.avi
+*.wmv
+*inswap*
+*simswap*
+*deepfake*
+*swapface*
+*swap[-_ .]face*
+# Not preceded by r, so that names such as SurfaceSwapChain and InterfaceSwap stay allowed.
+faceswap*
+face[-_ .]swap*
+*[!r]faceswap*
+*[!r]face[-_ .]swap*
+
+# C# and Python stay out of git: PowerShell, compiled by PSC, is the only source language here. The repository check
+# fails when a tracked file matches any rule in this file.
+*.cs
+*.csx
+*.csproj
+*.sln
+*.slnx
+*.py
+*.pyw
+*.pyi
+*.pyc
+*.ipynb
+*.cs.[0-9]*
+*.py.[0-9]*
+requirements*.txt
+pyproject.toml
+setup.cfg
+Pipfile*
+poetry.lock
+uv.lock
+
+# Kept on purpose. Exact paths only.
+!/student/gestures/laugh-long.f32
+!/student/gestures/laugh-short.f32
+!/student/melody/heart.bin
+!/student/percepts/timing/compact.bin
+!/student/percepts/timing/composition.bin
+!/student/percepts/timing/context.bin
+!/student/voice-levels/Heart.f32
+!/student/voice-levels/af_alloy.f32
+!/student/voice-levels/pitch.f32
