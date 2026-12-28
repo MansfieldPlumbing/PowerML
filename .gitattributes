@@ -13,7 +13,7 @@
 /student/SpeakerObservation.psm1 text eol=lf
 /student/Start-SpeakerAcquisition.ps1 text eol=lf
 /student/HeartFieldQualification.csv -text whitespace=cr-at-eol
-# Kokoroku.psd1 records their digests.
+# PowerML.psd1 records their digests.
 /student/names.txt -text
 /student/passage-clues.txt -text
 /student/reading-rules.txt -text

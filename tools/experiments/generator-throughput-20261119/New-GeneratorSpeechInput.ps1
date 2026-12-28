@@ -10,10 +10,10 @@ param(
     [string] $Composition = 'Preferred'
 )
 $ErrorActionPreference = 'Stop'
-$script = (Resolve-Path "$HeartDirectory/Kokoroku.ps1").Path
+$script = (Resolve-Path "$HeartDirectory/PowerML.ps1","$HeartDirectory/Kokoroku.ps1" -ErrorAction Ignore)[0].Path
 . $script
-$system = Open-Kokoroku $script '' $Composition
-$kernel = Open-KokorokuKernel $system 'StudentProsody' 'StudentAcousticField'
+$system = Open-Kokoro $script '' $Composition
+$kernel = Open-PowerMLKernel $system 'StudentProsody' 'StudentAcousticField'
 $scaleBytes = [IO.File]::ReadAllBytes((Resolve-Path $ScalesPath).Path); $scales = [double[]]::new(512); [Buffer]::BlockCopy($scaleBytes, 0, $scales, 0, 4096)
 $frames = 942 * $Windows; $tileBytes = 32768; $tiles = [int][Math]::Ceiling($frames / 32)
 $fieldBytes = $tiles * $tileBytes; $pitchBytes = [int][Math]::Ceiling($frames * 4 / 128) * 128; $noiseBytes = [int][Math]::Ceiling($frames * 600 / 128) * 128
@@ -23,7 +23,7 @@ $neutral = [uint16[]]::new($fieldBytes / 2); [Array]::Fill[uint16]($neutral, 327
 $at = 0; $said = @()
 foreach ($passage in $Text) {
     if ($at -ge $frames) { break }
-    $made = Invoke-KokorokuStages $system $passage; $length = $made.F0.Length; $lead = $at % 32
+    $made = Invoke-KokoroStages $system $passage; $length = $made.F0.Length; $lead = $at % 32
     if ($lead + $length -gt 942) { throw "Passage of $length ticks does not fit after $lead." }
     # Pack into an empty window at the same place in its tile, then copy the whole tiles; a shared tile is merged by row.
     $one = New-HeartGeneratorInput; $kernel::PackHeart($made.Field, $made.F0, $scales, $one, $lead)

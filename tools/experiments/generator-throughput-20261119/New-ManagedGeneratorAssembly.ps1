@@ -51,7 +51,7 @@ $temp = "$path.$([guid]::NewGuid()).tmp"
 try {
     $output = [IO.File]::Open($temp, 'CreateNew', 'Write', 'None')
     try { $image.WriteContentTo($output) } finally { $output.Dispose() }
-    $context = [Runtime.Loader.AssemblyLoadContext]::new('KokorokuVerification', $true)
+    $context = [Runtime.Loader.AssemblyLoadContext]::new('PowerMLVerification', $true)
     try {
         $inputStream = [IO.File]::OpenRead($temp)
         try { $loaded = $context.LoadFromStream($inputStream) } finally { $inputStream.Dispose() }

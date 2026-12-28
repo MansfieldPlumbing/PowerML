@@ -6,7 +6,7 @@ The small decoder as an option: it leaves timing, pitch and N alone, the shippin
 EvidencePath holds sentences the decoder was not worked out from: tokens, durations, pitch, N and the original decoder's field for each.
 #>
 param([Parameter(Mandatory)][string] $PackagePath, [Parameter(Mandatory)][string] $KernelDirectory, [Parameter(Mandatory)][string] $DecoderPath, [string] $EvidencePath, [double] $MostOff = 0.55)
-$ErrorActionPreference = 'Stop'; . "$PSScriptRoot/../Kokoroku.ps1"
+$ErrorActionPreference = 'Stop'; . "$PSScriptRoot/../PowerML.ps1"
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path $PackagePath).Path); $load = { param($n) [Reflection.Assembly]::Load((Read-HeartResource $package "$n.dll")) }
 $kernel = (& $load StudentProsody).GetType('StudentAcousticField', $true); $clock = (& $load StudentTiming).GetType('StudentTiming', $true); $splitKernel = (& $load StudentFieldSplit).GetType('StudentFieldSplit', $true)
 $make = { param($n) [Reflection.Assembly]::LoadFrom((Resolve-Path "$KernelDirectory/$n.dll").Path).GetType($n, $true) }

@@ -15,7 +15,7 @@ The ideas behind it: representational change in insight (Knoblich, Ohlsson, Haid
 
 ## Rules that keep their exceptions
 
-`StudentLearner` in `Kokoroku.ps1` reads a word from its last letter to its first. Each letter starts from its usual sound. A rule is one fact and the sound that follows from it, and it owns narrower rules that correct it:
+`StudentLearner` in `PowerML.ps1` reads a word from its last letter to its first. Each letter starts from its usual sound. A rule is one fact and the sound that follows from it, and it owns narrower rules that correct it:
 
 ```text
 c => k | 0 0 0 0 | 
@@ -54,7 +54,7 @@ Known to be worse than before: "betrayal" and Alice's drawn-out "oop". A rule wa
 
 ## Marks, and what a generator cannot use
 
-`Read-StudentMarks` reads quotation marks, left-out letters, possessives, brackets and shouted words before the words are read. Each becomes a `StudentMark` with what was written and where. `Used` is false when no later stage takes up its meaning. Emphasis is kept that way today: the words are said normally, and the mark waits for a generator that can use it. A dash and an ellipsis stay in what the front end hands over, and `Invoke-KokorokuStages` says them as a comma or a full stop because this voice's tables hold too little evidence for them. The front end says what is meant; what a generator can take is that generator's concern.
+`Read-StudentMarks` reads quotation marks, left-out letters, possessives, brackets and shouted words before the words are read. Each becomes a `StudentMark` with what was written and where. `Used` is false when no later stage takes up its meaning. Emphasis is kept that way today: the words are said normally, and the mark waits for a generator that can use it. A dash and an ellipsis stay in what the front end hands over, and `Invoke-KokoroStages` says them as a comma or a full stop because this voice's tables hold too little evidence for them. The front end says what is meant; what a generator can take is that generator's concern.
 
 ## Listed words that were wrong
 

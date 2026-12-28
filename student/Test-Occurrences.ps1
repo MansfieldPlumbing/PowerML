@@ -1,6 +1,6 @@
 # Words as objects in a sentence: whether each is a name, who it is, how it is said and why.
 param([Parameter(Mandatory)][string] $Package)
-$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../Kokoroku.ps1"; $script:failed = 0; $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $Package))
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../PowerML.ps1"; $script:failed = 0; $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $Package))
 $name = @($assembly.GetManifestResourceNames().Where({ $_.EndsWith('HeartReadings.tsv') }))[0]; $table = Read-StudentReadings ([IO.StreamReader]::new($assembly.GetManifestResourceStream($name)).ReadToEnd()); $shipping = Open-StudentPronunciation $assembly
 $front = Open-StudentOccurrences (Open-StudentNames (Open-StudentReadings $shipping $table)) $shipping.Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true) ([IO.File]::ReadAllLines("$PSScriptRoot/names.txt"))
 function Assert-Word([string] $What, [string[]] $Before, [string] $Sentence, [int] $Which, [string] $Name, [string] $Who, [string] $Sound) {

@@ -5,7 +5,7 @@
 #   -Emulate writes the same job for QEMU: Linux threads in place of QuRT's, and plain copies in place of the phone's DMA.
 param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$Data,[Parameter(Mandatory)][string]$PowerML,[Parameter(Mandatory)][string]$PscKernels,[switch]$Queue,[int]$Kept,[int]$Stop,[switch]$Emulate,[switch]$KeepWeights)
 $ErrorActionPreference='Stop'
-. "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/Kokoro.ResBlockRun.ps1"; . "$PowerML/src/jobs/Kokoro.ResidentPayload.ps1"
+. "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/PowerML.ResBlockRun.ps1"; . "$PowerML/src/jobs/PowerML.ResidentPayload.ps1"
 foreach($part in 'Kernels','Rows'){ . "$PscKernels/$part.ps1" }
 $program=Import-Clixml -LiteralPath "$Data/program.clixml"; [int]$threads=$program.Lists.Count; [int]$turns=$Kept ? $Kept : ($Stop ? $Stop : $program.Turns); if($Kept){ $program.Once.Steps=$program.KeptSteps }
 function Get-Kernel([string]$Name){
@@ -88,7 +88,7 @@ else{ & $op @{Op='imm';d=5;i=0}; & $store 0 0 5; & $imm 5 0x30000000L; & $op @{O
 
 # ---- The phone wrapper up to the job: power, fast memory, the locks, with this job's sizes, and its entry for weights that stay on the phone
 $w=[Collections.Generic.List[hashtable]]::new()
-if(!$Emulate){ $wrapper=New-KokoroResBlockRunSteps -Frames 32 -Kernel 11 -WrapperOnly; $base=@($wrapper.Steps); [int]$start=-1; for([int]$i=0;$i -lt $base.Count;$i++){ if($base[$i].Op -eq 'label' -and $base[$i].Name -eq 'connected_job'){ $start=$i; break } }
+if(!$Emulate){ $wrapper=New-PowerMLResBlockRunSteps -Frames 32 -Kernel 11 -WrapperOnly; $base=@($wrapper.Steps); [int]$start=-1; for([int]$i=0;$i -lt $base.Count;$i++){ if($base[$i].Op -eq 'label' -and $base[$i].Name -eq 'connected_job'){ $start=$i; break } }
     if($start -lt 0){ throw 'The wrapper has no connected_job.' }; $least=@(4,$layout.InputBytes,$layout.WeightBytes,$layout.ParameterBytes,$layout.OutputBytes); [long]$old=$wrapper.Layout.VtcmBytes; [long]$vtcm=$layout.VtcmBytes; [int]$asked=0; [int]$checked=0; [int]$lengths=0
     for([int]$i=0;$i -lt $start;$i++){ $step=$base[$i].Clone()
         if($step.Op -eq 'lo' -and $step.x -eq 1 -and $i -ge 2 -and $base[$i-1].Op -eq 'load' -and $base[$i-1].s -eq 3){ [long]$v=$least[[int](($base[$i-1].Offset-4)/8)]-1; $step.i=$v -band 65535; $base[$i+1]=$base[$i+1].Clone(); $base[$i+1].i=$v -shr 16; $lengths++ }
@@ -97,7 +97,7 @@ if(!$Emulate){ $wrapper=New-KokoroResBlockRunSteps -Frames 32 -Kernel 11 -Wrappe
             if($new -ge 0){ $step.i=$new -band 65535; $base[$i+1]=$base[$i+1].Clone(); $base[$i+1].i=$new -shr 16 } }
         $w.Add($step) }
     if($asked -ne 1 -or $checked -ne 1 -or $lengths -ne 5){ throw "The wrapper's sizes were not found ($asked, $checked, $lengths)." } }
-[hashtable[]]$front=$w.ToArray()+$j.ToArray(); if(!$Emulate){ $front=@(Add-KokoroResidentPayloadEntry -Steps $front -Layout ([pscustomobject]$layout)) }
+[hashtable[]]$front=$w.ToArray()+$j.ToArray(); if(!$Emulate){ $front=@(Add-PowerMLResidentPayloadEntry -Steps $front -Layout ([pscustomobject]$layout)) }
 $all=[Collections.Generic.List[HexagonStep]]::new(); [Collections.Generic.List[hashtable]]$list=$front; [string[]]$labels=@()
 $make={ $all.Clear(); $all.AddRange([HexagonStep]::FromTables($script:Hexagon,[object[]]$list.ToArray())); foreach($k in $kernels){ $all.AddRange([HexagonStep[]]$k) }; [HexagonLayout]::Create($script:Hexagon,$all.ToArray()) }
 $kernels=[Collections.Generic.List[object]]::new(); [int]$n=0

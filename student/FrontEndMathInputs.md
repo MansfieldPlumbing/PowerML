@@ -2,7 +2,7 @@
 
 A new rule about how something is said changes the inputs below and nothing else. The kernels (text encoder, small decoder, generator
 coefficients) never need to know why a sound is longer or a pitch higher. This describes the composition `Preferred`, in
-`Invoke-KokorokuStages`.
+`Invoke-KokoroStages`.
 
 ## Units
 

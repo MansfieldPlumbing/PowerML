@@ -35,4 +35,4 @@ jobs:
             throw "Unexpected PowerShell version: $version"
           }
       - shell: pwsh
-        run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./Invoke-KokoroDevelopment.ps1 Verify -SharedRoot "$env:GITHUB_WORKSPACE/Pwsh-Development" -RequireShared'
+        run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./Invoke-PowerMLDevelopment.ps1 Verify -SharedRoot "$env:GITHUB_WORKSPACE/Pwsh-Development" -RequireShared'

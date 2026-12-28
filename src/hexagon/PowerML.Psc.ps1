@@ -1,11 +1,11 @@
 #requires -Version 7.4
-# Kokoroku uses PSC for everything about Hexagon that is not speech: the instructions, packets, the library writer, the replay that checks
+# PowerML uses PSC for everything about Hexagon that is not speech: the instructions, packets, the library writer, the replay that checks
 # saved state, and matrix kernels. PSC compiles those parts itself, once for each PSC.ps1, and they are kept in build/psc.
-# Always today's PSC: KOKOROKU_PSC if set, a PSC folder beside this checkout, or else the newest commit on GitHub. Never pinned, so what
+# Always today's PSC: POWERML_PSC (or the older KOKOROKU_PSC) if set, a PSC folder beside this checkout, or else the newest commit on GitHub. Never pinned, so what
 # was used goes on record: $script:Psc has the commit, if known, and the hash.
-function Get-KokoroPsc {
+function Get-PowerMLPsc {
     param([Parameter(Mandatory)][string]$Root)
-    $known=@($env:KOKOROKU_PSC;foreach($name in 'PSC','psc'){ Join-Path $Root "../$name/PSC.ps1" }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    $known=@($env:POWERML_PSC;$env:KOKOROKU_PSC;foreach($name in 'PSC','psc'){ Join-Path $Root "../$name/PSC.ps1" }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
     if($known){
         $path=(Resolve-Path -LiteralPath $known).Path; $commit=$null
         if(Get-Command git -ErrorAction Ignore){ $said=git -C (Split-Path $path) log -1 --format=%H -- PSC.ps1 2>$null; if($LASTEXITCODE -eq 0){ $commit="$said"; if(git -C (Split-Path $path) status --porcelain -- PSC.ps1){ $commit+=' with changes' } }; $global:LASTEXITCODE=0 }
@@ -19,9 +19,9 @@ function Get-KokoroPsc {
     }
     [pscustomobject]@{Path=$path;Commit=$commit;SHA256=(Get-FileHash -LiteralPath $path).Hash}
 }
-function Import-KokoroPsc {
+function Import-PowerMLPsc {
     param([Parameter(Mandatory)][string]$Root)
-    $psc=Get-KokoroPsc $Root; $faculties='NativeEncoding','ElfEncoding','PacketIssue','Hexagon'
+    $psc=Get-PowerMLPsc $Root; $faculties='NativeEncoding','ElfEncoding','PacketIssue','Hexagon'
     $folder=Join-Path $Root "build/psc/$($psc.SHA256)"
     if(-not (Test-Path -LiteralPath $folder)){
         # In a folder of its own first: a build that stops halfway, or two at once, leave nothing half made behind.

@@ -1,6 +1,6 @@
 #requires -Version 7.7
 <#
-Type a line, get it said in a voice. This goes at the top of a package that holds app (Kokoroku.ps1, chatterbox and src as here, the
+Type a line, get it said in a voice. This goes at the top of a package that holds app (PowerML.ps1, chatterbox and src as here, the
 compiled parts in app/chatterbox/built), assets and voices, so nothing there needs PSC.ps1.
   ./Say.ps1 -Voice Kara
 -Weights is the folder with Chatterbox Turbo's t3_turbo_v1.safetensors, s3gen_meanflow.safetensors and merges.txt.
@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'; $app = "$PSScriptRoot/app"; . "$app/chatterbox/
 foreach ($file in 't3_turbo_v1.safetensors', 's3gen_meanflow.safetensors', 'merges.txt') { if (!(Test-Path -LiteralPath "$Weights/$file")) { throw "$Weights has no $file. Give its folder with -Weights." } }
 $file = if (Test-Path -LiteralPath $Voice) { $Voice } else { "$PSScriptRoot/voices/$Voice.safetensors" }
 Write-Host 'Opening the model, about half a minute...'
-$person = Read-ChatterboxVoice $app $file; $system = & "$app/Kokoroku.ps1" -Mode Api -Assets "$PSScriptRoot/assets"; $words = Open-ChatterboxWords $app "$Weights/merges.txt"
+$person = Read-ChatterboxVoice $app $file; $system = & "$app/PowerML.ps1" -Mode Api -Assets "$PSScriptRoot/assets"; $words = Open-ChatterboxWords $app "$Weights/merges.txt"
 $writer = Open-ChatterboxTokens $app "$Weights/t3_turbo_v1.safetensors"; $painter = Open-ChatterboxMel $app "$Weights/s3gen_meanflow.safetensors"; $singer = Open-ChatterboxGenerator $system "$Weights/s3gen_meanflow.safetensors"
 $folder = [IO.Directory]::CreateDirectory("$PSScriptRoot/said").FullName; $once = [bool]$Text
 while ($true) {

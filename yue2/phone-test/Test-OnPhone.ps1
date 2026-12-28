@@ -20,7 +20,7 @@ Builds of the writer against each other, in turn: folders in library/writer, eac
 param([Parameter(Mandatory)][string]$PowerML,[ValidateSet('probe','writer')][string[]]$Parts=@('probe','writer'),[ValidateRange(1,50)][int]$Times=1,[string[]]$Builds=@(''),[ValidateSet('SM8550')][string]$Soc='SM8550',[string]$Adb)
 $ErrorActionPreference='Stop'; $Builds=@($Builds -split ','); $library=Join-Path $PSScriptRoot 'library'; $runner=Join-Path $PowerML 'tools/Invoke-GeneratorTailProbe.ps1'; $culture=[Globalization.CultureInfo]::InvariantCulture
 if(!(Test-Path -LiteralPath $runner)){ throw "There is no checkout of PowerML in $PowerML." }
-if(!$Adb){ Import-Module (Join-Path $PowerML 'tools/Kokoro.Evaluator.psm1') -Force; $Adb=Get-KokoroAdbClient }
+if(!$Adb){ Import-Module (Join-Path $PowerML 'tools/PowerML.Evaluator.psm1') -Force; $Adb=Get-PowerMLAdbClient }
 $numbers=Import-PowerShellDataFile -LiteralPath (Join-Path $library 'test.psd1'); $file=Join-Path $PSScriptRoot 'phone-result.txt'; $lines=[Collections.Generic.List[string]]::new()
 function Say([string]$text){ $lines.Add($text); Write-Host $text; [IO.File]::WriteAllLines($file,$lines) }
 function Show([string]$format){ [string]::Format($culture,$format,[object[]]$args) }

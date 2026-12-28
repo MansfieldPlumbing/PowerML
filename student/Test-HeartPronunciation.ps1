@@ -9,7 +9,7 @@ param(
     [switch] $PassThru
 )
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 $package = [Reflection.Assembly]::LoadFile((Resolve-Path $PackagePath).Path)
 $shipping = Open-StudentPronunciation $package; $front = $shipping
 if ($Candidate) { $front = Open-StudentReadings $shipping (Read-StudentReadings ([Text.Encoding]::UTF8.GetString((Read-HeartResource $package 'HeartReadings.tsv')))) }

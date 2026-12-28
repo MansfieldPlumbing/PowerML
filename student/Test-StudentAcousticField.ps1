@@ -6,7 +6,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path $PackagePath).Path)
 $kernel = [Reflection.Assembly]::Load((Read-HeartResource $package 'StudentProsody.dll')).GetType('StudentAcousticField', $true)
 $model = Open-StudentHeart $package

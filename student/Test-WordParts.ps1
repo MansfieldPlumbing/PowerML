@@ -10,7 +10,7 @@ passed over as if unknown, and made-up words. -Share 2 -Shares 4 does the third 
 #>
 param([Parameter(Mandatory)][string] $PackagePath, [Parameter(Mandatory)][string] $KernelPath, [int] $Every = 6, [string] $MissesPath, [string] $ReferencePath, [int] $Share = 0, [int] $Shares = 1, [int] $MadeUp = 7440)
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path $PackagePath).Path); $kernel = [Reflection.Assembly]::LoadFrom((Resolve-Path $KernelPath).Path).GetType('StudentWordParts', $true)
 $shipping = Open-StudentPronunciation $package; $driver = $shipping.Pronounce.Method.DeclaringType; $lexicon = $driver.Assembly.GetType('Lexicon', $true)
 $readings = Open-StudentReadings $shipping (Read-StudentReadings ([Text.Encoding]::UTF8.GetString((Read-HeartResource $package 'HeartReadings.tsv'))))

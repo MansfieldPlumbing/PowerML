@@ -67,9 +67,9 @@ decoding the same donors again. Existing WAVs must reproduce exactly.
 .PARAMETER h
 Show help without compiling, loading weights or rendering.
 .EXAMPLE
-& ./Invoke-KokoroDevelopment.ps1 PrecomputedDecoder -Parameters @{Mode='Join'; Seed=17}
+& ./Invoke-PowerMLDevelopment.ps1 PrecomputedDecoder -Parameters @{Mode='Join'; Seed=17}
 .EXAMPLE
-& ./Invoke-KokoroDevelopment.ps1 PrecomputedDecoder -Parameters @{Mode='Speech'; Text='Text to render.'; CompareConvolution=$true}
+& ./Invoke-PowerMLDevelopment.ps1 PrecomputedDecoder -Parameters @{Mode='Speech'; Text='Text to render.'; CompareConvolution=$true}
 #>
 
 #requires -Version 7.4
@@ -1464,7 +1464,7 @@ if ($ReferenceSpeechDirectory -and $Mode -ne 'Speech') { throw 'ReferenceSpeechD
 if ($CompareConvolution -and $ReferenceSpeechDirectory) { throw 'Choose a fresh convolution comparison or a recorded speech reference.' }
 if ($CaseName) { $CaseName = $CaseName.ToLowerInvariant() }
 if ($Mode -eq 'Nodes' -and $CaseName -eq 'peach') { throw 'The supplied intermediate-node reference covers dog only.' }
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $root 'build/precomputed-decoder-20261014'
@@ -2850,7 +2850,7 @@ function Invoke-OfflineBankSelection {
         # in-process objects; this experiment neither parses nor produces JSON.
         $requestedSizes = [int[]]@(1000000)
         if ($null -ne $SelectedUnits) { $requestedSizes = [int[]]::new(0) }
-        if(-not $env:KOKORO_NOTES){throw 'Set KOKORO_NOTES to the project notes folder (Invoke-KokoroDevelopment.ps1 sets it).'}
+        if(-not $env:KOKORO_NOTES){throw 'Set KOKORO_NOTES to the project notes folder (Invoke-PowerMLDevelopment.ps1 sets it).'}
         . (Join-Path $env:KOKORO_NOTES 'reference/unit-bank/mine.ps1') -Dir $selectionDirectory -Sizes $requestedSizes -K 40 | Out-Host
         $selection = $SelectedUnits
         if ($null -eq $selection) {
@@ -3040,7 +3040,7 @@ function Invoke-OfflineJoinExperiment {
     # after rendering, retaining its own implementation and avoiding its
     # single-FileInfo Count failure. Execute from its owning worktree.
     Push-Location -LiteralPath $measurementRoot
-    try { $audioMeasurements = @(& ./Invoke-KokoroDevelopment.ps1 MeasureAudio -Path $output) }
+    try { $audioMeasurements = @(& ./Invoke-PowerMLDevelopment.ps1 MeasureAudio -Path $output) }
     finally { Pop-Location }
     if ($audioMeasurements.Count -ne $measurements.Count) { throw 'MeasureAudio did not return every variant.' }
     foreach ($render in $measurements) {

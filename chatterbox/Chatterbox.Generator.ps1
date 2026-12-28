@@ -3,7 +3,7 @@
 .SYNOPSIS
 Chatterbox's vocoder on this repository's own generator: a mel spectrogram in, 24 kHz sound out, a passage at a time.
 .DESCRIPTION
-Chatterbox and Kokoro use the same family of generator with other sizes. Invoke-OfflineGenerator in Kokoroku.ps1 is the
+Chatterbox and Kokoro use the same family of generator with other sizes. Invoke-OfflineGenerator in PowerML.ps1 is the
 generator; this file holds what is Chatterbox's own: its sizes, its weights' names, its pitch reader, and the three places
 where its source and sound are made differently:
   - the pitch is summed into a phase at every sample, not drawn as a line between frames,
@@ -13,12 +13,12 @@ The field is 80 mel bands at 50 frames a second (480 samples each). Kokoro's is 
 The voice is already in the mel, so there is no style and no AdaIN.
 .EXAMPLE
 . ./chatterbox/Chatterbox.Generator.ps1
-$chatterbox = Open-ChatterboxGenerator (./Kokoroku.ps1 -Mode Api) ./s3gen_meanflow.safetensors
+$chatterbox = Open-ChatterboxGenerator (./PowerML.ps1 -Mode Api) ./s3gen_meanflow.safetensors
 $sound = Invoke-ChatterboxGenerator $chatterbox $mel
 #>
 param()
 
-# The names Chatterbox gives its vocoder's tensors, as the generator in Kokoroku.ps1 knows them. $null: not the vocoder's.
+# The names Chatterbox gives its vocoder's tensors, as the generator in PowerML.ps1 knows them. $null: not the vocoder's.
 function ConvertTo-ChatterboxTensorName([string] $Tensor) {
     if (!$Tensor.StartsWith('mel2wav.', [StringComparison]::Ordinal)) { return $null }
     $name = $Tensor.Substring(8).Replace('.parametrizations.weight.original0', '.weight_g').Replace('.parametrizations.weight.original1', '.weight_v')
@@ -55,7 +55,7 @@ function Read-ChatterboxWeights([string[]] $Path) {
 # The class in GeneratorTransform.ps1 as an assembly, compiled by today's PSC once for each version of it and of PSC.
 function Import-GeneratorTransform([string] $Root) {
     if ([IO.File]::Exists("$Root/chatterbox/built/GeneratorTransform.dll")) { return Import-StudentKernel ([IO.File]::ReadAllBytes("$Root/chatterbox/built/GeneratorTransform.dll")) }
-    . "$Root/src/hexagon/Kokoro.Psc.ps1"; $psc = Get-KokoroPsc $Root
+    . "$Root/src/hexagon/PowerML.Psc.ps1"; $psc = Get-PowerMLPsc $Root
     $mine = (Get-FileHash -LiteralPath "$Root/chatterbox/GeneratorTransform.ps1").Hash; $dll = "$Root/build/chatterbox/$($mine.Substring(0, 16))-$($psc.SHA256.Substring(0, 16))/GeneratorTransform.dll"
     if (![IO.File]::Exists($dll)) {
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dll)); $pwsh = (Get-Process -Id $PID).Path
@@ -65,10 +65,10 @@ function Import-GeneratorTransform([string] $Root) {
     Import-StudentKernel ([IO.File]::ReadAllBytes($dll))
 }
 
-# The generator with Chatterbox's form and weights, in a module of its own like Kokoro's (Open-KokorokuGenerator).
+# The generator with Chatterbox's form and weights, in a module of its own like Kokoro's (Open-KokoroGenerator).
 function Open-ChatterboxGenerator($System, [string[]] $Weights, [int] $Threads = 4) {
     $tensors = Read-ChatterboxWeights $Weights
-    New-Module -ArgumentList "$($System.Root)/Kokoroku.ps1", (Open-KokorokuPackage $System), $tensors, $Threads, $System.Root, ${function:Import-GeneratorTransform} -ScriptBlock {
+    New-Module -ArgumentList "$($System.Root)/PowerML.ps1", (Open-PowerMLPackage $System), $tensors, $Threads, $System.Root, ${function:Import-GeneratorTransform} -ScriptBlock {
         param($Source, $Package, $Tensors, $Threads, $Root, $ImportTransform)
         . $Source; $ErrorActionPreference = 'Stop'; $Mode = 'Library'; $Convolution = 'Direct'; $ConvolutionTileFrames = 1024; $Seed = 17
         $assembly = [Reflection.Assembly]::Load((Read-HeartResource $Package 'Kokoro.OfflineRender.dll')); $profile = [Collections.Generic.List[object]]::new()

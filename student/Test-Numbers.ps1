@@ -1,6 +1,6 @@
 # The same digits in different places: what each number is there, and how it is read.
 param([Parameter(Mandatory)][string] $Package)
-$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../Kokoroku.ps1"; $script:failed = 0; $front = Open-StudentNumbers (Open-StudentPronunciation ([Reflection.Assembly]::LoadFrom((Resolve-Path $Package))))
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../PowerML.ps1"; $script:failed = 0; $front = Open-StudentNumbers (Open-StudentPronunciation ([Reflection.Assembly]::LoadFrom((Resolve-Path $Package))))
 foreach ($row in @(
         @('She counted 1984 sheep.', 0, 'Amount', 'one thousand nine hundred eighty four'), @('It happened in 1984.', 0, 'Year', ''), @('In her 2013 memoirs she said so.', 0, '', ''), @('I read 1984 last year.', 0, '', ''),
         @('Call 555 1984.', 1, 'Digits', 'one nine eight four'), @('Henry VIII was king.', 0, 'Order', 'the eighth'), @('She met King Magnus VI there.', 0, 'Order', 'the sixth'), @('World War II ended.', 0, 'Label', 'two'),

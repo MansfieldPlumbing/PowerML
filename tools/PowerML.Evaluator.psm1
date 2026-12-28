@@ -8,7 +8,7 @@ $script:Root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
 # A pinned Pwsh source (lib/manifest.json pwshUpstream or pwshAdb): the repository archive at the pinned commit, extracted
 # once under build/upstream, every pinned file checked by length and SHA-256 before use.
-function Get-KokoroPwshSource {
+function Get-PowerMLPwshSource {
     param([Parameter(Mandatory)][ValidateSet('pwshUpstream', 'pwshAdb')][string]$Pin)
     $source = (Get-Content -LiteralPath (Join-Path $script:Root 'lib/manifest.json') -Raw | ConvertFrom-Json).$Pin
     if ([string]$source.commit -cnotmatch '^[0-9a-f]{40}$' -or [string]$source.repo -cne 'https://github.com/MansfieldPlumbing/Pwsh') { throw "The $Pin source identity is not admitted." }
@@ -33,6 +33,6 @@ function Get-KokoroPwshSource {
 
 # The pinned PowerShell ADB client (Pwsh scripts/adb.ps1). Called with -Api it returns objects (shell: Stdout, Stderr,
 # ExitCode; exec-out: bytes); devices are selected by index and their identifiers never leave it.
-function Get-KokoroAdbClient { Join-Path (Get-KokoroPwshSource -Pin pwshAdb) 'scripts/adb.ps1' }
+function Get-PowerMLAdbClient { Join-Path (Get-PowerMLPwshSource -Pin pwshAdb) 'scripts/adb.ps1' }
 
-Export-ModuleMember -Function Get-KokoroPwshSource, Get-KokoroAdbClient
+Export-ModuleMember -Function Get-PowerMLPwshSource, Get-PowerMLAdbClient

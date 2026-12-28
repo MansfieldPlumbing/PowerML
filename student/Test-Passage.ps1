@@ -1,6 +1,6 @@
 # A word whose reading was decided 500 words earlier. Each case: word, the early sentence, the last sentence, the reading wanted.
 param([Parameter(Mandatory)][string] $Package)
-$ErrorActionPreference = 'Stop'; . "$PSScriptRoot/../Kokoroku.ps1"; $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $Package)); $script:failed = 0
+$ErrorActionPreference = 'Stop'; . "$PSScriptRoot/../PowerML.ps1"; $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path $Package)); $script:failed = 0
 $name = @($assembly.GetManifestResourceNames().Where({ $_.EndsWith('HeartReadings.tsv') }))[0]; $reader = [IO.StreamReader]::new($assembly.GetManifestResourceStream($name)); $table = Read-StudentReadings $reader.ReadToEnd()
 $front = Open-StudentReadings (Open-StudentPronunciation $assembly) $table; $passage = Open-StudentPassage $front $table ([IO.File]::ReadAllText("$PSScriptRoot/passage-clues.txt"))
 $plain = 'We walked home slowly that evening.', 'Nobody in the house had thought to close the window.', 'The letter was still on the table, unopened.', 'She made tea and said very little.', 'In the morning the road was covered with leaves.', 'He asked twice whether the train had come.', 'It was the coldest day that anyone could remember.'

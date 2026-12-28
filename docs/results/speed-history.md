@@ -1,6 +1,6 @@
 # Speed history
 
-The measurements that led to the current generator, newest first, moved here from the README. Each names its device, input and boundary; none of them describes today's build. The current figures are on the [Kokoroku page](../Kokoroku.md#performance).
+The measurements that led to the current generator, newest first, moved here from the README. Each names its device, input and boundary; none of them describes today's build. The current figures are on the [Kokoroku page](../Kokoro.md#performance).
 
 ## December 21 to 24: document stream and live generator
 

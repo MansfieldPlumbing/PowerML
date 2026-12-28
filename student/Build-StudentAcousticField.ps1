@@ -14,7 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $compilerPath = (Resolve-Path -LiteralPath $Compiler).Path
-$source = Join-Path $PSScriptRoot '../Kokoroku.ps1'
+$source = Join-Path $PSScriptRoot '../PowerML.ps1'
 $runtimePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RuntimeDirectory)
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if (Test-Path -LiteralPath $destination) { throw "Output already exists at $destination" }

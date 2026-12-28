@@ -13,7 +13,7 @@ Chatterbox itself adds Resemble AI's Perth watermark after this step.
 param([Parameter(Mandatory)][string[]] $Weights, [Parameter(Mandatory)][string] $Out, [string] $Text = 'The little bird flew home before the rain began.', [string] $Voice = 'Heart', [string] $Assets)
 $ErrorActionPreference = 'Stop'; . "$PSScriptRoot/Chatterbox.Generator.ps1"
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
-$system = & "$PSScriptRoot/../Kokoroku.ps1" -Mode Api -Assets $Assets; $said = $system.Voices[$Voice].Speak($Text)
+$system = & "$PSScriptRoot/../PowerML.ps1" -Mode Api -Assets $Assets; $said = $system.Voices[$Voice].Speak($Text)
 $generator = Open-ChatterboxGenerator $system $Weights; $whole = $said.Audio.Length - $said.Audio.Length % 480; $sound = [float[]]::new($whole); [Array]::Copy($said.Audio, $sound, $whole)
 $clock = [Diagnostics.Stopwatch]::StartNew(); $mel = ConvertTo-ChatterboxMel $generator $sound; $heard = Invoke-ChatterboxGenerator $generator $mel; $clock.Stop()
 & $generator { param($path, $a, $b) Write-OfflineWave "$path-before.wav" $a; Write-OfflineWave "$path-chatterbox.wav" $b } $Out $sound $heard
