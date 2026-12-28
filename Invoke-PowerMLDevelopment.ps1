@@ -4,10 +4,10 @@ Checks and small tools for this repository. It does not build, speak or run anyt
 script for each of those.
 
 .DESCRIPTION
-  Verify (default)            Parse every script, then check for files .gitignore excludes, file sizes, names that differ only
-                              by case, JSON, C runtime bindings, the delayed handoff and the audio measures. CI runs this. No phone, no network.
-  Files                       Only the check on tracked files, a part of Verify: nothing staged or committed may match .gitignore.
-                              Run it before every commit.
+  Verify (default)            Parse every script, then check for files .gitignore excludes, C# and Python, file sizes, names that
+                              differ only by case, JSON, C runtime bindings, the delayed handoff and the audio measures. CI runs this. No phone, no network.
+  Files                       Only the checks on tracked files, a part of Verify: nothing staged or committed may match .gitignore,
+                              hold C# or run Python. Run it before every commit.
   LineEndings [-Path]         Give every modified tracked file (or the one at -Path) back its committed line endings: unchanged
                               lines byte for byte from HEAD, changed lines in the file's dominant ending; the text is checked unchanged.
   BuildHost -OutputDirectory  Build and retain the pinned arm64 diagnostic APK under build/.
@@ -352,6 +352,36 @@ function Test-PowerMLTrackedFiles {
     if ($blocked.Count) { throw ('files that .gitignore keeps out of this repository: ' + ($blocked -join ', ')) }
 }
 
+# Scripts that already hold C#, with the number of lines that hand it over. The list only shrinks.
+$script:PowerMLCSharpUses = @{
+    'demucs/directml/Demucs-Cpu.ps1' = 1
+    'demucs/directml/Demucs.ps1' = 1
+    'demucs/directml/Write-DemucsReference.ps1' = 1
+    'yue2/phone-test/New-LowBitCheck.ps1' = 1
+}
+
+# C# handed to a compiler from a script, and Python run by a script or a workflow. Source files are .gitignore's part.
+# The words are joined at run time so this check does not find itself.
+function Test-PowerMLLanguages {
+    $add = 'Add-' + 'Type '; $cs = '.' + 'cs'; $py = 'pyt' + 'hon'
+    $scripts = @('*.ps1', '*.psm1', '*.psd1'); $steps = @('*.yml', '*.yaml', '*.sh', '*.cmd', '*.bat')
+    $csharp = @(('-Type' + 'Def'), ('-Member' + 'Def'), ($add + '@'), ($add + '$'), ($add + "'"), ($add + '"'), ('CSharp' + 'Comp'), ('CSharp' + 'Code'), ('CSharp' + 'Syntax'),
+        ('setup-' + 'dotnet'), ('dotnet ' + 'build'), ('dotnet ' + 'run'), ('dotnet ' + 'publish'), ($cs + "'"), ($cs + '"'), ($cs + ' '))
+    $failures = foreach ($search in @(
+            @{ Words = $csharp; Files = $scripts + $steps; Allowed = $script:PowerMLCSharpUses; Name = 'C#' }
+            @{ Words = @($py, ('pip ' + 'install')); Files = $steps; Allowed = @{}; Name = 'Python' }
+            @{ Words = @(("& $py"), "${py}3", "$py -", "$py.exe", ('pip ' + 'install')); Files = $scripts; Allowed = @{}; Name = 'Python' })) {
+        $words = foreach ($word in $search.Words) { '-e'; $word }
+        $found = @(git -C $Root -c core.quotepath=false grep --cached -I -i -c -F @words -- @($search.Files))
+        if ($LASTEXITCODE -gt 1) { throw 'git grep failed.' }
+        foreach ($line in $found) {
+            $cut = $line.LastIndexOf(':'); $file = $line.Substring(0, $cut); $count = [int]$line.Substring($cut + 1)
+            if ($count -gt [int]$search.Allowed[$file]) { "$file holds $($search.Name) on $count lines, $([int]$search.Allowed[$file]) allowed" }
+        }
+    }
+    if ($failures) { throw ('C# and Python stay out of this repository: ' + ($failures -join '; ')) }
+}
+
 # Dot-sourced (. ./Invoke-PowerMLDevelopment.ps1): the functions above are the API; no command runs.
 if ($MyInvocation.InvocationName -eq '.') { return }
 
@@ -381,6 +411,7 @@ switch ($Command) {
                 if ($files.Count) { throw ('tracked build files: ' + ($files -join ', ')) }
             }
             'files' = { Test-PowerMLTrackedFiles }
+            'languages' = { Test-PowerMLLanguages }
             'size' = {
                 $files = @(git -C $Root -c core.quotepath=false ls-files)
                 if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed.' }
@@ -437,7 +468,7 @@ switch ($Command) {
         if ($failed) { exit 1 }
         exit 0
     }
-    'Files' { Test-PowerMLTrackedFiles; 'PASS files' }
+    'Files' { Test-PowerMLTrackedFiles; 'PASS files'; Test-PowerMLLanguages; 'PASS languages' }
     'LineEndings' { Restore-PowerMLLineEndings -File $Path }
     'BuildHost' {
         if (-not $OutputDirectory) { throw 'BuildHost needs -OutputDirectory under build/.' }
