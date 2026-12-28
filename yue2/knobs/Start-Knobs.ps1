@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 . $PSScriptRoot/Knobs.Common.ps1
 $HomeFolder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($HomeFolder)
 $Files = Join-Path $HomeFolder 'files'; $Rounds = Join-Path $HomeFolder 'rounds'; $null = New-Item -ItemType Directory -Force $Files, $Rounds
-$Site = "http://localhost:$Port"; $Letters = 'ABCDEFGH'; $script:Worker = $null
+$Site = "http://localhost:$Port"; $Alphabet = 'ABCDEFGH'; $script:Worker = $null
 
 function Get-WeightFiles {
     foreach ($place in @($Files) + $Weights) {
@@ -81,8 +81,8 @@ function New-Round($Asked) {
     if ($knobs.weights -cnotin @(Get-WeightFiles | ForEach-Object { $_.path })) { throw 'Choose a weights file that is on this computer.' }
     if ($knobs.tune -eq 'none' -and $knobs.seconds -lt 2) { throw 'Without a score she needs a length in seconds.' }
     if ($knobs.tune -eq 'paste') { if (-not ($size = Measure-Score "$($knobs.score)`n").Bars) { throw 'The score has no "V: Vocal" lines with bars in them.' } }
-    $id = [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'); $folder = "$Rounds/$id"; $letters = @(0..($many - 1)); if ($Asked.hidden) { $letters = @($letters | Get-Random -Shuffle) }
-    $takes = @(0..($many - 1) | ForEach-Object { [ordered]@{ take = $_ + 1; letter = "$($Letters[$letters[$_]])"; seed = $seed + $_ } }); $null = New-Item -ItemType Directory $folder
+    $id = [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'); $folder = "$Rounds/$id"; $order = @(0..($many - 1)); if ($Asked.hidden) { $order = @($order | Get-Random -Shuffle) }
+    $takes = @(0..($many - 1) | ForEach-Object { [ordered]@{ take = $_ + 1; letter = "$($Alphabet[$order[$_]])"; seed = $seed + $_ } }); $null = New-Item -ItemType Directory $folder
     Write-Record "$folder/round.json" ([ordered]@{ id = $id; title = Limit-Lines "$($Asked.title)"; hidden = [bool]$Asked.hidden; estimate = $Asked.estimate; maker = [IO.Path]::GetFileName($Maker); knobs = $knobs; takes = $takes })
     @{ id = $id }
 }

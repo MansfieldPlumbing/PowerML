@@ -1,7 +1,7 @@
 # Runs the page's server and makes one very short round through it, the way the browser would. Needs the files in place, not a browser.
 param([string]$HomeFolder = (Join-Path $HOME 'YuE2-knobs'), [string]$Weights = '*q4*', [int]$Seconds = 3, [int]$Takes = 2, [int]$Steps = 2, [string]$Tune = 'paste', [int]$Port = 8766)
 $ErrorActionPreference = 'Stop'; $site = "http://localhost:$Port"; $songs = "$PSScriptRoot/../song-handoff"
-function Assert([bool]$True, [string]$What) { if (-not $True) { throw "FAILED: $What" }; "ok: $What" }
+function Assert([bool]$Holds, [string]$What) { if (-not $Holds) { throw "FAILED: $What" }; "ok: $What" }
 function Send([string]$Path, $Body, $Headers = @{}) { Invoke-RestMethod "$site$Path" -Method Post -ContentType application/json -Headers $Headers -Body (ConvertTo-Json $Body -Depth 8) -SkipHttpErrorCheck -StatusCodeVariable code }
 $server = Start-Process (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-File', "`"$PSScriptRoot/Start-Knobs.ps1`"", '-HomeFolder', "`"$HomeFolder`"", '-Port', $Port, '-NoBrowser' -PassThru -RedirectStandardOutput "$HomeFolder/test-server.txt"
 try {
