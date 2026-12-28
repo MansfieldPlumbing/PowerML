@@ -72,9 +72,9 @@ function Invoke-Round([string]$Folder) {
         [int[]]$end = $notes + 151848, 151851; [int[]]$prompt = (& $ask "$words`n") + $end; [int[]]$bare = (& $ask '') + $end; $times.codes = $length; $times.prompt = $prompt.Length
         if ($prompt.Length + 2 * $length -gt 24576) { throw 'This is longer than YuE2 can hold: use fewer seconds or a shorter score.' }
         foreach ($i in $who) { $prompts[$i] = $prompt; if (Test-Path "$Folder/codes-$($i + 1).txt") { $codes[$i] = Read-Codes "$Folder/codes-$($i + 1).txt" } }
-        $left = @($who | Where-Object { $null -eq $codes[$_] }); if (-not $left) { continue }
+        $left = @($who | Where-Object { $null -eq $codes[$_] }); if (-not $left.Count) { continue }
         Set-Room ($prompt.Length); $each = [Yue2Writer]::CacheBytes($prompt.Length + $length) * ($k.guidance -gt 1 ? 2 : 1)
-        while ($left) {
+        while ($left.Count) {
             $fit = [Math]::Max(1, [Math]::Min($left.Count, [Math]::Floor(((Get-FreeBytes) - 1.5GB) / $each))); $now = @($left[0..($fit - 1)]); $left = @($left | Select-Object -Skip $fit)
             $script:Take = $now[0] + 1; $clock.Restart(); $null = & $tell 'singing' 0 $length; $sung = $net.SingTakes($prompt, $bare, $length, [float]($k.guidance - 1), [int[]]$seeds[$now])
             for ($j = 0; $j -lt $fit; $j++) { $codes[$now[$j]] = $sung[$j]; Write-Whole "$Folder/codes-$($now[$j] + 1).txt" ($sung[$j] -join ' ') }
@@ -84,7 +84,7 @@ function Invoke-Round([string]$Folder) {
 
     # Sound.
     for ($i = 0; $i -lt $many; $i++) {
-        $wav = "$Folder/take-$($i + 1).wav"; if (Test-Path $wav) { continue }
+        $wav = "$Folder/take-$($i + 1).wav"; if (Test-Path $wav) { continue }; if (-not $codes[$i].Length) { throw "Take $($i + 1) has no codes." }
         $script:Take = $i + 1; $clock.Restart(); $null = & $tell 'making the sound' 0 ([int]$k.steps); [int[]]$ids = $prompts[$i] + @($codes[$i] | ForEach-Object { $_ + 151853 }) + 151852; Set-Room $ids.Length
         $latents = $net.Paint($ids, [Yue2Writer]::Noise($codes[$i].Length * 64, 831001), [int]$k.steps); $times.paint += $clock.Elapsed.TotalSeconds; $clock.Restart()
         [Yue2Net]::Room(5.5GB); if (-not $script:Sound) { $script:Sound = [Yue2Sound]::new($SoundFile) }; $script:Sound.Tell = $tell

@@ -18,5 +18,7 @@ jobs:
       - shell: pwsh
         run: ./yue2/knobs/Test-Knobs.ps1 -HomeFolder "$env:RUNNER_TEMP\knobs home"
       - shell: pwsh
+        run: ./yue2/knobs/Test-Knobs.ps1 -HomeFolder "$env:RUNNER_TEMP\knobs home" -Takes 1 -Tune none
+      - shell: pwsh
         if: always()
         run: Get-ChildItem "$env:RUNNER_TEMP\knobs home" -Recurse -Include *.txt, now.json -Exclude tik.txt, codes* | ForEach-Object { "== $($_.Name)"; Get-Content $_ -Tail 30 }

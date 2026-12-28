@@ -15,7 +15,7 @@ try {
     Assert ($round.state -eq 'done') "the round is $($round.state) $($round.error)"
     Assert (-not $round.knobs -and $null -eq $round.takes[0].seed) 'its settings are hidden'
     $sound = Invoke-WebRequest "$site/sound/$id/A" -Headers @{ Range = 'bytes=0-43' }; Assert ($sound.StatusCode -eq 206 -and [Text.Encoding]::ASCII.GetString($sound.Content[0..3]) -eq 'RIFF') 'take A plays, a piece at a time'
-    $null = Send "/api/marks?id=$id" @{ order = @('B', 'A'); revealed = $true; takes = @{ A = @{ tags = @('crunch'); comment = 'häh?' } } }
+    $null = Send "/api/marks?id=$id" @{ order = @('B', 'A')[(2 - [Math]::Min(2, $Takes))..1]; revealed = $true; takes = @{ A = @{ tags = @('crunch'); comment = 'häh?' } } }
     $marks = Get-Content -Raw "$HomeFolder/rounds/$id/marks.json" | ConvertFrom-Json; $a = $marks.takes | Where-Object letter -EQ 'A'
     Assert ($a.rank -eq [Math]::Min(2, $Takes) -and $a.tags -contains 'crunch' -and $a.comment -eq 'häh?' -and $marks.knobs.guidance -eq 2) 'marks are saved with the settings'
     (Invoke-RestMethod "$site/api/state").rounds | Where-Object id -EQ $id | ForEach-Object { $_.times | Format-List }

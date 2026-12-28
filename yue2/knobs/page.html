@@ -107,7 +107,7 @@ const HEAVY = [[/q8/i, 1.3], [/bf16|f16/i, 2.5]];
 const heft = name => (HEAVY.find(([r]) => r.test(name)) || [0, 1])[1];
 function model({ prompt, codes, notes, takes, painted, together, steps, guided, name }) {
   const m = Math.max(1, together) * (guided ? 2 : 1), goes = Math.ceil(takes / Math.max(1, together));
-  return heft(name) * (.09 * notes + goes * ((guided ? 2 : 1) * prompt * .014 + codes * (.115 + .0325 * m)) + painted * ((prompt + codes) * .015 + steps * codes * .04)) + painted * codes * .075;
+  return heft(name) * (.14 * notes + goes * ((guided ? 2 : 1) * prompt * .014 + codes * (.115 + .0325 * m)) + painted * ((prompt + codes) * .015 + steps * codes * .04)) + painted * codes * .075;
 }
 const spent = t => t.tune + t.sing + t.paint + t.sound;
 function speed(name) {
