@@ -79,7 +79,8 @@ Kept on purpose, because files already built or installed depend on them:
 - Ship speech from arbitrary text. The target is one `PowerML.ps1` and one managed `Kokoroku.dll` per platform. A target is not a claim that we already meet it.
 - Quality comes before speed. A speedup gives the same sound to the byte, or Scott hears it first.
 - Extend the existing path. Avoid parallel implementations and new harnesses.
-- Before every commit, stage the files and run `./Invoke-PowerMLDevelopment.ps1 Files`. It fails on weights, pictures, video and face-swap names. GitHub runs it too, but only after a push, when the file is already public.
+- Before every commit, stage the files and run `./Invoke-PowerMLDevelopment.ps1 Files`. It fails on weights, pictures, video, face-swap names, C# and Python. GitHub runs it too, but only after a push, when the file is already public.
+- C# and Python stay out of the whole repository, tests and experiments included. That covers C# text handed to `Add-Type` and workflow steps that run Python. Four older scripts still hold C#, listed in `Invoke-PowerMLDevelopment.ps1`; add none to them or to the list.
 - For now, cross-device work lives only in the V340L-Enablement repository: Direct3D 12 between adapters, and WinUSB between a PC and attached devices. It is meant to move into PSC and PowerML later, when Scott says so. Until then, don't start that move or a second copy here. For reference only: `assets/android-reference/adb.ps1.1` is Scott's existing WinUSB client.
 
 ## The generator

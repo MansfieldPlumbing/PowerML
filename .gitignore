@@ -67,6 +67,27 @@ face[-_ .]swap*
 *[!r]faceswap*
 *[!r]face[-_ .]swap*
 
+# C# and Python stay out of git: PowerShell, compiled by PSC, is the only source language here. The repository check
+# fails when a tracked file matches any rule in this file.
+*.cs
+*.csx
+*.csproj
+*.sln
+*.slnx
+*.py
+*.pyw
+*.pyi
+*.pyc
+*.ipynb
+*.cs.[0-9]*
+*.py.[0-9]*
+requirements*.txt
+pyproject.toml
+setup.cfg
+Pipfile*
+poetry.lock
+uv.lock
+
 # Kept on purpose. Exact paths only.
 !/student/gestures/laugh-long.f32
 !/student/gestures/laugh-short.f32
