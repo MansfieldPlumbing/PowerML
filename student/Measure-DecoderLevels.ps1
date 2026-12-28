@@ -10,11 +10,11 @@ Refused lines are left out and counted. Sounds is the one passage length the voi
 #>
 param([Parameter(Mandatory)][string] $Passages, [Parameter(Mandatory)][string] $OutputPath, [int] $Sounds = 100)
 $ErrorActionPreference = 'Stop'; $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath); if (Test-Path -LiteralPath $destination) { throw "Output already exists at $destination" }
-$source = (Resolve-Path "$PSScriptRoot/../Kokoroku.ps1").Path; $system = (& $source -Mode Api).With('Preferred').With(@{ Field = 'Balanced' }); . $source
-$decoder = Open-StudentSmallDecoder (Open-KokorokuKernel $system 'SmallDecoderKernel' 'StudentSmallDecoder') (Open-KokorokuKernel $system 'TextKernel' 'StudentTextOperation') (Read-KokorokuResource $system 'DecoderBalanced')
-$front = Open-KokorokuPronunciation $system $system.Composition.Pronunciation; $decoder.Sounds = $Sounds; $total = [double[][]]::new(20); $ticks = 0L; $refused = 0
+$source = (Resolve-Path "$PSScriptRoot/../PowerML.ps1").Path; $system = (& $source -Mode Api).With('Preferred').With(@{ Field = 'Balanced' }); . $source
+$decoder = Open-StudentSmallDecoder (Open-PowerMLKernel $system 'SmallDecoderKernel' 'StudentSmallDecoder') (Open-PowerMLKernel $system 'TextKernel' 'StudentTextOperation') (Read-PowerMLResource $system 'DecoderBalanced')
+$front = Open-KokoroPronunciation $system $system.Composition.Pronunciation; $decoder.Sounds = $Sounds; $total = [double[][]]::new(20); $ticks = 0L; $refused = 0
 foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Passages).Path)) {
-    if (!$line) { continue }; try { $made = Invoke-KokorokuStages $system $line @{} } catch { $refused++; continue }
+    if (!$line) { continue }; try { $made = Invoke-KokoroStages $system $line @{} } catch { $refused++; continue }
     $tokens = [int[]]::new($made.Phones.Length + 2); for ($i = 0; $i -lt $made.Phones.Length; $i++) { $tokens[$i + 1] = $front.Vocab[[string]$made.Phones[$i]] }
     # Twenty empty places: the kernel fills them with what it measures.
     $decoder.Steady = [float[][]]::new(20); $null = Invoke-StudentSmallDecoder $decoder $tokens $made.Durations $made.F0 $made.N; $ticks += $made.F0.Length

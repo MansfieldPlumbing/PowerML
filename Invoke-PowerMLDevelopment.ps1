@@ -18,9 +18,9 @@ script for each of those.
   Api      [-Pattern]         Index of every function in this file, src/ and tools/*.psm1: name, file:line, parameters, summary.
   Find     -Pattern           Search tracked source and docs.
 .EXAMPLE
-pwsh -NoProfile -File ./Invoke-KokoroDevelopment.ps1
+pwsh -NoProfile -File ./Invoke-PowerMLDevelopment.ps1
 .EXAMPLE
-pwsh -NoProfile -File ./Invoke-KokoroDevelopment.ps1 Api -Pattern 'Live'
+pwsh -NoProfile -File ./Invoke-PowerMLDevelopment.ps1 Api -Pattern 'Live'
 #>
 #requires -Version 7.4
 [CmdletBinding()]
@@ -49,7 +49,7 @@ $Shared = if ($SharedRoot) { [IO.Path]::GetFullPath($SharedRoot) } else { [IO.Pa
 # Editors rewrite whole files with one line ending; this repository's files mix them. For each modified tracked file,
 # git's hunk map (ignoring carriage returns) says which lines changed: unchanged lines are copied byte for byte from HEAD
 # and changed lines take the file's dominant ending. The resulting text must equal the working text.
-function Restore-KokoroLineEndings {
+function Restore-PowerMLLineEndings {
     # File: one repository-relative file instead of every modified one.
     param([string]$File)
     $changed = if ($File) { @($File) } else { @(git -C $Root diff --name-only) }
@@ -84,7 +84,7 @@ function Restore-KokoroLineEndings {
 }
 
 # Imported once per process: the module holds the resident device session.
-function Import-Evaluator { if (-not (Get-Module Kokoro.Evaluator)) { Import-Module (Join-Path $Root 'tools/Kokoro.Evaluator.psm1') -Global } }
+function Import-Evaluator { if (-not (Get-Module PowerML.Evaluator)) { Import-Module (Join-Path $Root 'tools/PowerML.Evaluator.psm1') -Global } }
 
 function Test-KokoroCasePairs {
     $sharedLibrary = Join-Path $Shared 'tools/SharedLibrary.psm1'
@@ -131,7 +131,7 @@ function Format-Wrapped([string] $Text, [int] $Indent = 2, [int] $Hang = 0, [str
 
 # ---- API index ----------------------------------------------------------------------------------------------------------
 # Every function in this file, src/ and tools/*.psm1: name, file:line, parameters and its leading comment line.
-function Get-KokoroApi {
+function Get-PowerMLApi {
     param([string] $Pattern)
     $files = @(Get-Item $PSCommandPath) + @(Get-ChildItem (Join-Path $Root 'src') -Recurse -Filter '*.ps1') + @(Get-ChildItem (Join-Path $Root 'tools') -Filter '*.psm1')
     foreach ($f in $files) {
@@ -148,14 +148,14 @@ function Get-KokoroApi {
     }
 }
 
-function New-KokoroDiagnosticHost {
+function New-PowerMLDiagnosticHost {
     param([Parameter(Mandatory)][string] $OutputDirectory)
     $outputPath = [IO.Path]::GetFullPath($OutputDirectory)
     $buildPrefix = [IO.Path]::GetFullPath($Build) + [IO.Path]::DirectorySeparatorChar
     if (-not $outputPath.StartsWith($buildPrefix, [StringComparison]::OrdinalIgnoreCase) -or
         (Test-Path -LiteralPath $outputPath)) { throw 'Choose a fresh host output directory under build/.' }
     Import-Evaluator
-    $sourceRoot = Get-KokoroPwshSource -Pin pwshUpstream
+    $sourceRoot = Get-PowerMLPwshSource -Pin pwshUpstream
     $setupPath = Join-Path $sourceRoot 'setup.ps1'
     # Admission also checks that the running emitter and packaged SMA versions match.
     $null = & (Join-Path $Root 'src/build/Import-PwshBuildFunction.ps1') -SetupPath $setupPath -FunctionName New-SignedApk
@@ -177,12 +177,12 @@ function New-KokoroDiagnosticHost {
 
 # No C runtime in anything this repository emits or binds (skill no-c-runtime). Banned library names, matched on the
 # name without directory, version suffix or extension.
-$script:KokoroCRuntimeLibraries = @('libc', 'libm', 'libdl', 'libc++', 'libc++_shared', 'libstdc++', 'libgcc', 'libgcc_s',
+$script:PowerMLCRuntimeLibraries = @('libc', 'libm', 'libdl', 'libc++', 'libc++_shared', 'libstdc++', 'libgcc', 'libgcc_s',
     'libunwind', 'msvcrt', 'msvcr', 'ucrtbase', 'vcruntime', 'api-ms-win-crt')
 # Open C runtime defects: bindings that exist today and must be replaced. Approved by the team lead on 2026-10-30.
 # Verify prints every entry. The list only shrinks: a binding not listed fails Verify, and an entry whose binding is
 # gone fails Verify until the entry is removed with the fix.
-$script:KokoroCRuntimeOpenDefects = @(
+$script:PowerMLCRuntimeOpenDefects = @(
     [pscustomobject]@{ Path = 'src/runspace/Native.Binding.psm1'; Library = 'libc.so'; Export = 'memcpy'
         Use = 'startup copy of a mapped payload into FastRPC shared memory'; Replacement = 'managed copy (chunked Marshal.Copy or an emitted cpblk method), proven on the phone' }
     [pscustomobject]@{ Path = 'src/runspace/KokoroGeneratorTailProbe.ps1'; Library = 'libc.so'; Export = 'setenv'
@@ -190,14 +190,14 @@ $script:KokoroCRuntimeOpenDefects = @(
 )
 
 
-function Test-KokoroCRuntimeName([string]$Name) {
+function Test-PowerMLCRuntimeName([string]$Name) {
     $leaf = [IO.Path]::GetFileName($Name).ToLowerInvariant()
     $cut = $leaf.IndexOf('.so'); if ($cut -lt 0) { $cut = $leaf.IndexOf('.dll') }; if ($cut -ge 0) { $leaf = $leaf.Substring(0, $cut) }
-    foreach ($banned in $script:KokoroCRuntimeLibraries) { if ($leaf -ceq $banned -or $leaf.StartsWith($banned + '-') -or ($banned -cin @('msvcr', 'vcruntime', 'api-ms-win-crt') -and $leaf.StartsWith($banned))) { return $true } }
+    foreach ($banned in $script:PowerMLCRuntimeLibraries) { if ($leaf -ceq $banned -or $leaf.StartsWith($banned + '-') -or ($banned -cin @('msvcr', 'vcruntime', 'api-ms-win-crt') -and $leaf.StartsWith($banned))) { return $true } }
     $false
 }
 
-function Get-KokoroElfImports([string]$Path) {
+function Get-PowerMLElfImports([string]$Path) {
     # DT_NEEDED names and undefined dynamic symbols of a 32-bit little-endian ELF (the Hexagon libraries we emit).
     $bytes = [IO.File]::ReadAllBytes($Path)
     if ($bytes.Length -lt 52 -or $bytes[0] -ne 0x7f -or $bytes[1] -ne 0x45 -or $bytes[2] -ne 0x4c -or $bytes[3] -ne 0x46) { throw "Not an ELF file: $Path" }
@@ -226,13 +226,13 @@ function Get-KokoroElfImports([string]$Path) {
     [pscustomobject]@{ Needed = $needed.ToArray(); Undefined = $undefined.ToArray() }
 }
 
-function Test-KokoroCRuntime {
+function Test-PowerMLCRuntime {
     # Emitted DSP libraries, emitted managed assemblies and tracked PowerShell source, against the banned libraries.
     $failures = [Collections.Generic.List[string]]::new()
     $libraries = @(Get-ChildItem -LiteralPath (Join-Path $Root 'build') -Recurse -File -Filter '*.so' -ErrorAction SilentlyContinue |
         Where-Object { $_.Name.StartsWith('libkokoro', [StringComparison]::Ordinal) -or $_.Name.StartsWith('libkqnn', [StringComparison]::Ordinal) })
     foreach ($library in $libraries) {
-        foreach ($name in (Get-KokoroElfImports $library.FullName).Needed) { if (Test-KokoroCRuntimeName $name) { $failures.Add("$($library.Name) needs $name") } }
+        foreach ($name in (Get-PowerMLElfImports $library.FullName).Needed) { if (Test-PowerMLCRuntimeName $name) { $failures.Add("$($library.Name) needs $name") } }
     }
     $assemblies = @(Get-ChildItem -LiteralPath (Join-Path $Root 'build/phonemizer/english/driver') -Recurse -File -Filter '*.dll' -ErrorAction SilentlyContinue)
     foreach ($assembly in $assemblies) {
@@ -243,7 +243,7 @@ function Test-KokoroCRuntime {
             $metadata = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
             foreach ($handle in $metadata.ModuleReferences) {
                 $name = $metadata.GetString($metadata.GetModuleReference($handle).Name)
-                if (Test-KokoroCRuntimeName $name) { $failures.Add("$($assembly.Name) imports $name") }
+                if (Test-PowerMLCRuntimeName $name) { $failures.Add("$($assembly.Name) imports $name") }
             }
         }
         finally { $stream.Dispose() }
@@ -259,43 +259,43 @@ function Test-KokoroCRuntime {
         foreach ($load in $loads) {
             $arguments = if ($load -is [Management.Automation.Language.AttributeAst]) { $load.PositionalArguments } else { $load.Arguments }
             foreach ($argument in @($arguments)) {
-                if ($argument -is [Management.Automation.Language.StringConstantExpressionAst] -and (Test-KokoroCRuntimeName $argument.Value)) {
+                if ($argument -is [Management.Automation.Language.StringConstantExpressionAst] -and (Test-PowerMLCRuntimeName $argument.Value)) {
                     $found.Add([pscustomobject]@{ Path = $file.Replace('\', '/'); Line = $load.Extent.StartLineNumber; Library = $argument.Value })
                 }
             }
         }
     }
     foreach ($binding in $found) {
-        if (-not @($script:KokoroCRuntimeOpenDefects | Where-Object { $_.Path -ceq $binding.Path -and $_.Library -ceq $binding.Library }).Count) {
+        if (-not @($script:PowerMLCRuntimeOpenDefects | Where-Object { $_.Path -ceq $binding.Path -and $_.Library -ceq $binding.Library }).Count) {
             $failures.Add("$($binding.Path):$($binding.Line) binds $($binding.Library) and is not a recorded open defect")
         }
     }
-    foreach ($defect in $script:KokoroCRuntimeOpenDefects) {
+    foreach ($defect in $script:PowerMLCRuntimeOpenDefects) {
         if (-not @($found | Where-Object { $_.Path -ceq $defect.Path -and $_.Library -ceq $defect.Library }).Count) {
             $failures.Add("$($defect.Path) no longer binds $($defect.Library): remove its open-defect entry with the fix")
         }
     }
     if ($failures.Count) { throw ('C runtime found: ' + ($failures -join '; ')) }
     "PASS no-c-runtime: $($libraries.Count) emitted DSP libraries and $($assemblies.Count) emitted assemblies import no C runtime"
-    foreach ($defect in $script:KokoroCRuntimeOpenDefects) {
+    foreach ($defect in $script:PowerMLCRuntimeOpenDefects) {
         "  OPEN C RUNTIME DEFECT: $($defect.Path) binds $($defect.Export) from $($defect.Library) ($($defect.Use)). Replace with: $($defect.Replacement)."
     }
 }
 
 # Files over 1 MB that belong in the repository, at the exact size they were accepted at.
-$script:KokoroLargeFiles = @{
+$script:PowerMLLargeFiles = @{
     'student/percepts/pronunciation/readings.tsv' = 1567596       # the retained readings, as text that can be reviewed
-    'student/melody/heart.bin' = 1066872                          # the learned melody, a current resource in Kokoroku.psd1
+    'student/melody/heart.bin' = 1066872                          # the learned melody, a current resource in PowerML.psd1
 }
 
 # No JSON that we provide (Pwsh-Development docs/SOURCE-DATA-CONTRACT.md): we read JSON others provide and never store, write or
 # exchange it ourselves. A list that only shrinks: a file not listed that uses or is JSON fails Verify, and a listed file that no
 # longer does fails until its entry is removed with the change.
-$script:KokoroJsonFiles = @(
+$script:PowerMLJsonFiles = @(
     'lib/manifest.json'
     'student/percepts/timing/fixtures.json'
 )
-$script:KokoroJsonUses = @(
+$script:PowerMLJsonUses = @(
     # The header of the author's .safetensors weights is JSON by that format's definition. Read, never written.
     'demucs/directml/Demucs-Cpu.ps1'
     'demucs/directml/Demucs.ps1'
@@ -303,8 +303,8 @@ $script:KokoroJsonUses = @(
     # The header of a .safetensors file and a tokenizer's word list are JSON by their makers' formats. Read, never written.
     'stable-diffusion/directml/StableDiffusion.ps1'
     'Invoke-HexagonDevelopment.ps1'
-    'Invoke-KokoroDevelopment.ps1'
-    'Kokoroku.ps1'
+    'Invoke-PowerMLDevelopment.ps1'
+    'PowerML.ps1'
     'phonemizer/Invoke-EnglishPhonemizer.ps1'
     'src/build/Import-PwshBuildFunction.ps1'
     'src/jobs/Kokoro.FoldedTables.ps1'
@@ -322,27 +322,27 @@ $script:KokoroJsonUses = @(
     'tools/Get-PhonemizerInput.ps1'
     'tools/Invoke-GeneratorTailProbe.ps1'
     'tools/Invoke-KokoroPrecomputedDecoder.ps1'
-    'tools/Kokoro.Evaluator.psm1'
+    'tools/PowerML.Evaluator.psm1'
     'tools/experiments/generator-throughput-20261119/Export-ExperimentGenerator.ps1'
     'tools/experiments/generator-throughput-20261119/New-ManagedGeneratorAssembly.ps1'
     'tools/experiments/generator-throughput-20261119/Read-ExperimentGeneratorTiming.ps1'
 )
 
-function Test-KokoroJsonCensus {
+function Test-PowerMLJsonCensus {
     # The pattern is assembled at run time so this check's own text is not counted as a use.
     $pattern = 'ConvertFrom-' + 'Json|ConvertTo-' + 'Json|Json' + 'Serializer|Json' + 'Document|Utf8Json' + 'Reader|\.' + 'json\b'
     $stored = @(git -C $Root -c core.quotepath=false ls-files | Where-Object { $_.EndsWith('.json', [StringComparison]::OrdinalIgnoreCase) })
     $uses = @(git -C $Root -c core.quotepath=false ls-files '*.ps1' '*.psm1' | Where-Object { Select-String -LiteralPath (Join-Path $Root $_) -Pattern $pattern -Quiet })
     $failures = [Collections.Generic.List[string]]::new()
-    foreach ($file in $stored) { if ($script:KokoroJsonFiles -cnotcontains $file) { $failures.Add("$file is JSON and is not in the census") } }
-    foreach ($file in $script:KokoroJsonFiles) { if ($stored -cnotcontains $file) { $failures.Add("$file is gone: remove it from the census") } }
-    foreach ($file in $uses) { if ($script:KokoroJsonUses -cnotcontains $file) { $failures.Add("$file uses JSON and is not in the census") } }
-    foreach ($file in $script:KokoroJsonUses) { if ($uses -cnotcontains $file) { $failures.Add("$file no longer uses JSON: remove it from the census") } }
+    foreach ($file in $stored) { if ($script:PowerMLJsonFiles -cnotcontains $file) { $failures.Add("$file is JSON and is not in the census") } }
+    foreach ($file in $script:PowerMLJsonFiles) { if ($stored -cnotcontains $file) { $failures.Add("$file is gone: remove it from the census") } }
+    foreach ($file in $uses) { if ($script:PowerMLJsonUses -cnotcontains $file) { $failures.Add("$file uses JSON and is not in the census") } }
+    foreach ($file in $script:PowerMLJsonUses) { if ($uses -cnotcontains $file) { $failures.Add("$file no longer uses JSON: remove it from the census") } }
     if ($failures.Count) { throw ('JSON census: ' + ($failures -join '; ')) }
     "PASS no-json: census holds at $($stored.Count) JSON files and $($uses.Count) scripts that use JSON; each is to be converted (SOURCE-DATA-CONTRACT.md)"
 }
 
-# Dot-sourced (. ./Invoke-KokoroDevelopment.ps1): the functions above are the API; no command runs.
+# Dot-sourced (. ./Invoke-PowerMLDevelopment.ps1): the functions above are the API; no command runs.
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 switch ($Command) {
@@ -375,8 +375,8 @@ switch ($Command) {
                 if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed.' }
                 $oversized = foreach ($file in $files) {
                     $length = (Get-Item -Force -LiteralPath (Join-Path $Root $file)).Length
-                    # Parts under assets/ are joined and checked against Kokoroku.psd1 by Restore-KokorokuAssets.ps1.
-                    if ($length -gt 1MB -and $script:KokoroLargeFiles[$file] -ne $length -and !($file -clike 'assets/*' -and $length -le 45MB)) { "${file}: $length bytes" }
+                    # Parts under assets/ are joined and checked against PowerML.psd1 by Restore-PowerMLAssets.ps1.
+                    if ($length -gt 1MB -and $script:PowerMLLargeFiles[$file] -ne $length -and !($file -clike 'assets/*' -and $length -le 45MB)) { "${file}: $length bytes" }
                 }
                 if ($oversized) { throw ($oversized -join '; ') }
             }
@@ -409,8 +409,8 @@ switch ($Command) {
                 Import-Module (Join-Path $Root 'tools/Kokoro.AudioMeasurement.psm1')
                 Test-KokoroAudioMeasurement
             }
-            'no-c-runtime' = { Test-KokoroCRuntime }
-            'no-json' = { Test-KokoroJsonCensus }
+            'no-c-runtime' = { Test-PowerMLCRuntime }
+            'no-json' = { Test-PowerMLJsonCensus }
         }
         $failed = $false
         foreach ($name in $checks.Keys) {
@@ -426,10 +426,10 @@ switch ($Command) {
         if ($failed) { exit 1 }
         exit 0
     }
-    'LineEndings' { Restore-KokoroLineEndings -File $Path }
+    'LineEndings' { Restore-PowerMLLineEndings -File $Path }
     'BuildHost' {
         if (-not $OutputDirectory) { throw 'BuildHost needs -OutputDirectory under build/.' }
-        New-KokoroDiagnosticHost -OutputDirectory $OutputDirectory
+        New-PowerMLDiagnosticHost -OutputDirectory $OutputDirectory
     }
     'MeasureAudio' {
         if (-not $Path) { throw 'MeasureAudio needs -Path (a WAV file or folder).' }
@@ -448,7 +448,7 @@ switch ($Command) {
         }
         Compare-KokoroAudio -Reference $Reference -Candidate $Path -Yardstick $Yardstick -ImageDirectory $OutputDirectory
     }
-    'Api' { Get-KokoroApi -Pattern $Pattern | Format-Table -AutoSize -Wrap | Out-String -Width 220 }
+    'Api' { Get-PowerMLApi -Pattern $Pattern | Format-Table -AutoSize -Wrap | Out-String -Width 220 }
     'Find' {
         if (-not $Pattern) { throw 'Find needs -Pattern.' }
         $files = @(git -C $Root ls-files) | Where-Object { $_ -match '\.(ps1|psm1|psd1|md|json|py)$' } | ForEach-Object { Join-Path $Root $_ }

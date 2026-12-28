@@ -16,7 +16,7 @@ param(
     [Parameter(Mandatory)][string] $FixtureDirectory,
     [ValidateRange(1, 121)][int] $Runs = 3,
     [ValidateSet('SM8550', 'SM8635')][string] $Soc = 'SM8550',
-    # The pinned PowerShell ADB client (Kokoro.Evaluator.psm1 Get-KokoroAdbClient), called with -Api.
+    # The pinned PowerShell ADB client (PowerML.Evaluator.psm1 Get-PowerMLAdbClient), called with -Api.
     [Parameter(Mandatory)][string] $Adb,
     [string] $Package = 'dev.mansfieldplumbing.kokoro',
     [ValidateRange(10, 600)][int] $TimeoutSeconds = 180,
@@ -41,7 +41,7 @@ param(
     [string] $GeneratorAssembly,
     [switch] $StudentHeart,
     [switch] $HeartStyle,
-    # A composition from Kokoroku.psd1. The fixture folder then holds the packed Kokoroku.ps1 and Kokoroku.dll.
+    # A composition from PowerML.psd1. The fixture folder then holds the packed PowerML.ps1 and Kokoroku.dll.
     [ValidatePattern('^[A-Za-z]*$')][string] $Composition,
     # Say every line of heart.txt as one document this many times, overlapped and not.
     [ValidateRange(0, 100)][int] $Document,
@@ -62,7 +62,7 @@ param(
     [switch] $RingFeed,
     # Text to sound in one generator call from start to stop (src/runspace/Kokoro.LiveSession.ps1): the fixture's heart.txt -Runs
     # times over, then pauses, interruptions and a stop. The emission is tools/Export-LiveGenerator.ps1's after
-    # tools/Set-LiveRun.ps1; the fixture folder holds heart.txt, scales.bin, the packed Kokoroku.ps1 and Kokoroku.dll,
+    # tools/Set-LiveRun.ps1; the fixture folder holds heart.txt, scales.bin, the packed PowerML.ps1 and Kokoroku.dll,
     # weights.bin and tables.bin. Always silent. -LiveOrigin starts the noise that many spans into the stream.
     [switch] $Live,
     [string] $LiveInputAssembly,
@@ -108,7 +108,7 @@ if (!$GeneratorAssembly -and !$RingFeed -and ([long]$layout.Tiles -lt 1 -or [lon
     [long]$layout.PcmOffset + 2L * [long]$layout.Samples -gt [long]$layout.OutputBytes)) {
     throw 'Runner layout is out of range.'
 }
-if ([IO.Path]::GetFileName($Adb) -cne 'adb.ps1' -or -not (Test-Path -LiteralPath $Adb)) { throw 'Pass -Adb, the pinned PowerShell ADB client (Get-KokoroAdbClient).' }
+if ([IO.Path]::GetFileName($Adb) -cne 'adb.ps1' -or -not (Test-Path -LiteralPath $Adb)) { throw 'Pass -Adb, the pinned PowerShell ADB client (Get-PowerMLAdbClient).' }
 $serials = @(& $Adb devices -Api | Where-Object { $_.IsAccessible -or $_.Connected } | ForEach-Object { [string]$_.Index } |
     Where-Object { ([string](& $Adb shell -Api -Device $_ 'getprop ro.soc.model').Stdout).Trim() -eq $Soc -and
         (!$DeviceModel -or ([string](& $Adb shell -Api -Device $_ 'getprop ro.product.model').Stdout).Trim() -ceq $DeviceModel) })
@@ -211,7 +211,7 @@ try {
         if ($StudentHeart) {
             $files += , @((Join-Path $fixture 'Kokoroku.dll'), ($Composition ? "$target/system/Kokoroku.dll" : "$target/StudentHeart.dll"))
             if ($HeartStyle -and !$PhoneStyle) { $files += , @((Join-Path $fixture 'heart-style.bin'), "$target/heart-style.bin") }
-            $files += , ($Composition ? @((Join-Path $fixture 'Kokoroku.ps1'), "$target/system/Kokoroku.ps1") : @("$PSScriptRoot/../Kokoroku.ps1", "$target/Open-StudentHeart.ps1"))
+            $files += , ($Composition ? @((Join-Path $fixture 'PowerML.ps1'), "$target/system/PowerML.ps1") : @("$PSScriptRoot/../PowerML.ps1", "$target/Open-StudentHeart.ps1"))
             foreach ($n in 'heart.txt','scales.bin') { $files += , @((Join-Path $fixture $n), "$target/$n") }
             if ($Composition) { foreach ($pack in $VoicePacks) { $files += , @($pack, "$target/system/$([IO.Path]::GetFileName($pack))") } }
         } else {
@@ -221,7 +221,7 @@ try {
         $files += , @($library, 'files/kokoro/dsp/libkokoro_generator_tail_skel.so')
         . (Join-Path $PSScriptRoot '../src/jobs/Kokoro.FoldedTables.ps1')
         if ($Live) {
-            foreach ($n in 'Kokoroku.ps1', 'Kokoroku.dll') { $files += , @((Join-Path $fixture $n), "$target/system/$n") }
+            foreach ($n in 'PowerML.ps1', 'Kokoroku.dll') { $files += , @((Join-Path $fixture $n), "$target/system/$n") }
             foreach ($n in 'heart.txt', 'scales.bin') { $files += , @((Join-Path $fixture $n), "$target/$n") }
             $files += , @((Join-Path $emission 'live-ring.clixml'), "$target/live-ring.clixml"); $files += , @($LiveInputAssembly, "$target/KokoroLiveInput.dll")
             $files += , @("$PSScriptRoot/../src/runspace/Kokoro.LiveSession.ps1", "$target/Kokoro.LiveSession.ps1")

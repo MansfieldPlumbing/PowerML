@@ -173,7 +173,7 @@ function Add-KokoroDecoder16JobSteps {
     $dma={param([int]$destBase,[long]$destOff,[int]$srcBase,[long]$srcOff,[long]$length)
         if($length -lt 2 -or $length -ge 2*16777215){throw 'DMA length out of range'}
         & $ptr 1 $srcBase $srcOff; & $ptr 2 $destBase $destOff; & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0})
-        foreach($step in @(New-KokoroDmaCopySteps -NoReturn)){$s.Add($step)} }
+        foreach($step in @(New-PowerMLDmaCopySteps -NoReturn)){$s.Add($step)} }
     $fillR4={param([long]$bytes,[long]$pattern)
         & $imm 6 $pattern; $s.Add(@{Op='vsplat';d=0;s=6}); & $imm 5 ($bytes/128); $s.Add(@{Op='imm';d=7;i=0})
         $n=& $label; $s.Add(@{Op='label';Name=$n});$s.Add(@{Op='vstore';s=4;t=0;Offset=0});$s.Add(@{Op='addi';d=4;s=4;i=128});$s.Add(@{Op='addi';d=5;s=5;i=-1});$s.Add(@{Op='gtu';d=0;s=5;t=7});$s.Add(@{Op='jump-p';u=0;Label=$n}) }
@@ -187,7 +187,7 @@ function Add-KokoroDecoder16JobSteps {
     $dmaSpan={param([int]$destBase,[long]$destOff,[int]$destShift,[int]$srcBase,[long]$srcOff,[int]$srcShift,[long]$length)
         if($srcShift -ge 0){ & $ptrSpan 1 $srcBase $srcOff $srcShift } else { & $ptr 1 $srcBase $srcOff }
         if($destShift -ge 0){ & $ptrSpan 2 $destBase $destOff $destShift } else { & $ptr 2 $destBase $destOff }
-        & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0}); foreach($step in @(New-KokoroDmaCopySteps -NoReturn)){$s.Add($step)} }
+        & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0}); foreach($step in @(New-PowerMLDmaCopySteps -NoReturn)){$s.Add($step)} }
     $padUsed=[Collections.Generic.HashSet[string]]::new()
     # A stored tensor's pad: rows past the count, or with -Delayed rows outside [delay, count + delay) ($padDelayed below).
     $padAt={param([long]$off,[string]$fr,[int]$width,[int]$halfword,[int]$delay,[string]$tiles) if($Delayed){ & $padDelayed $off $fr $width $halfword $delay $tiles } else { & $pad $off $fr $width $halfword } }
@@ -533,15 +533,15 @@ function Get-KokoroDecoder16Bodies {
 function New-KokoroDecoder16RunSteps {
     param([Parameter(Mandatory)][ValidateRange(2,4096)][int]$Frames,[ValidateRange(-1,4)][int]$StopAfterBlock=-1,[ValidateSet('Block','Shortcut','Conv1','Windows1','Pool','Coeff')][string]$DumpPoint='Block',[switch]$RuntimeFrames,
         [ValidateSet('Accumulate','Export','Supplied','SuppliedExport','Corrected','Direct','Constants')][string]$Moments='Accumulate',[switch]$Delayed,[switch]$Spans,[switch]$Stream)
-    . (Join-Path $PSScriptRoot 'Kokoro.ResBlockRun.ps1')
-    foreach($file in '../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.AdaInMoments16.ps1','../kernels/Kokoro.AdaInTurnsCoefficients.ps1','../kernels/Kokoro.AdaInLeaky16.ps1','../kernels/Kokoro.Decoder16.ps1','../hexagon/Kokoro.DmaCopy.ps1') { . (Join-Path $PSScriptRoot $file) }
+    . (Join-Path $PSScriptRoot 'PowerML.ResBlockRun.ps1')
+    foreach($file in '../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.AdaInMoments16.ps1','../kernels/Kokoro.AdaInTurnsCoefficients.ps1','../kernels/Kokoro.AdaInLeaky16.ps1','../kernels/Kokoro.Decoder16.ps1','../hexagon/PowerML.DmaCopy.ps1') { . (Join-Path $PSScriptRoot $file) }
     $L=Get-KokoroDecoder16Layout -Frames $Frames -Delayed:$Delayed -Spans:$Spans -Stream:$Stream
     $outputBytes=256L+$(if($StopAfterBlock -ge 0){[math]::Max($L.Regions.XA.Bytes,($L.Tiles+2*$L.Tiles2)*71680L)}else{$L.OutputBytes})+$(if($Moments -in 'Export','SuppliedExport'){$L.MomentsBytes+$L.KmBytes}else{0L})+$L.StateBytes
     $s=[Collections.Generic.List[hashtable]]::new()
     $calls=[Collections.Generic.List[object]]::new()
     $imm={param([int]$r,[long]$v) $u=[long]([uint32]($v -band 0xffffffffL));$s.Add(@{Op='lo';x=$r;i=($u -band 65535)});$s.Add(@{Op='hi';x=$r;i=($u -shr 16)})}
     # The admitted config tile count is the decoder's (the phone harness passes Layout.Tiles).
-    $wrapperSource=New-KokoroResBlockRunSteps -Frames $Frames -Kernel 11
+    $wrapperSource=New-PowerMLResBlockRunSteps -Frames $Frames -Kernel 11
     $base=@($wrapperSource.Steps);$start=-1
     for($i=0;$i -lt $base.Count;$i++){if($base[$i].Op -eq 'label' -and $base[$i].Name -eq 'connected_job'){$start=$i;break}}
     if($start -lt 0){throw 'Connected wrapper anchor changed'}

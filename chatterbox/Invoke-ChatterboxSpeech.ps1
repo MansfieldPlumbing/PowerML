@@ -17,7 +17,7 @@ Long text is said a few sentences at a time. The sound carries no watermark. Use
 param([Parameter(Mandatory)][string] $Weights, [Parameter(Mandatory)][string] $Voice, [Parameter(Mandatory)][string] $Text, [Parameter(Mandatory)][string] $Out, [int] $Seed = 17, [int] $Letters = 300, [string] $Assets)
 $ErrorActionPreference = 'Stop'; $root = (Resolve-Path "$PSScriptRoot/..").Path; . "$PSScriptRoot/Chatterbox.Speech.ps1"; . "$PSScriptRoot/Chatterbox.Generator.ps1"
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out); if (Test-Path -LiteralPath $Out) { throw "$Out is there already; choose another name." }; $clock = [Diagnostics.Stopwatch]::StartNew()
-$system = & "$root/Kokoroku.ps1" -Mode Api -Assets $Assets; $words = Open-ChatterboxWords $root "$Weights/merges.txt"; $person = Read-ChatterboxVoice $root $Voice
+$system = & "$root/PowerML.ps1" -Mode Api -Assets $Assets; $words = Open-ChatterboxWords $root "$Weights/merges.txt"; $person = Read-ChatterboxVoice $root $Voice
 $writer = Open-ChatterboxTokens $root "$Weights/t3_turbo_v1.safetensors"; $painter = Open-ChatterboxMel $root "$Weights/s3gen_meanflow.safetensors"; $singer = Open-ChatterboxGenerator $system "$Weights/s3gen_meanflow.safetensors"
 $opened = $clock.Elapsed.TotalSeconds; $sound = [Collections.Generic.List[float]]::new(); $spent = [double[]]::new(3); $count = 0
 foreach ($part in Split-ChatterboxText $Text $Letters) {

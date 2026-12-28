@@ -1,7 +1,7 @@
 # Counted numbers and the word that, in one sentence and in either order: the sentence is read, and every word's sound is where its token says.
 param([Parameter(Mandatory)][string] $Package)
-$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../Kokoroku.ps1"; $script:failed = 0
-$front = Open-KokorokuPronunciation (Open-Kokoroku "$PSScriptRoot/../Kokoroku.ps1" (Resolve-Path "$(Split-Path $Package)/../..").Path 'Preferred') 'Objects'
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../PowerML.ps1"; $script:failed = 0
+$front = Open-KokoroPronunciation (Open-Kokoro "$PSScriptRoot/../PowerML.ps1" (Resolve-Path "$(Split-Path $Package)/../..").Path 'Preferred') 'Objects'
 # "Three" has no stress of its own to lose. The sentence, how many times that has its weight, and how many numbers lean on what they count.
 foreach ($row in @(
         @('Sort that out. I know that he left. That is that. One two three, the one who counts; twenty-five horses.', 2, 2),

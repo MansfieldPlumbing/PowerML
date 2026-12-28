@@ -1,6 +1,6 @@
 # PowerML: read this first
 
-The project is PowerML, and its speech model is called Kokoro. `Kokoroku` here, in file names and in commands is an earlier name for the same speech model.
+The project is PowerML, and its speech model is called Kokoro. Code that any model uses carries the PowerML name, and code that only the speech model uses carries Kokoro. `Kokoroku` was an earlier name for the speech model; the names that still carry it, and why, are under Names below.
 
 The speech model here is its own system. It is written in PowerShell, compiled by PSC, and speaks through a generator emitted from PowerShell for the Hexagon DSP. Its voice comes from the Kokoro-82M model, credited in `NOTICE` and `THIRD_PARTY_NOTICES.md`. This is not stock Kokoro. Don't bring in its Python package, PyTorch, ONNX or espeak. `Stock` here is only a reference to compare against.
 
@@ -10,18 +10,18 @@ This page names the current way to do each job. If a file, a result or your memo
 
 | Job | Use |
 |---|---|
-| Text to speech, front end | `Kokoroku.ps1`. Its default composition is `Preferred`. `Kokoroku.psd1` lists every stage, resource and digest. |
-| Voices | `Kokoroku.psd1` `Voices`. Heart is the default. A new voice needs Scott's ear. |
+| Text to speech, front end | `PowerML.ps1`. Its default composition is `Preferred`. `PowerML.psd1` lists every stage, resource and digest. |
+| Voices | `PowerML.psd1` `Voices`. Heart is the default. A new voice needs Scott's ear. |
 | Generator | The live generator: one call from start to stop, any length. `tools/Export-LiveGenerator.ps1`, then `tools/Set-LiveRun.ps1`. The build checks that the state it keeps between spans misses nothing. `tools/New-LivePackage.ps1` puts all it runs with into one folder. To try a change to a kernel, `-KernelsOnly` with the last build's `-Work`: about 14 s instead of a minute. Two switches are off by default: `-PairAverages` leaves out 4 of 24 residual pairs and changes the sound, which is not approved yet; `-ProfileTiming` adds clock readings. Judge sound only with the voice levels the app makes: a test file with older ones baked in sounds clipped. |
 | Feeding it | `src/runspace/Kokoro.LiveSession.ps1` and `Kokoro.LiveInput.ps1`. |
 | Voice levels | One steady set per voice, in `student/voice-levels`. This is the default everywhere. `FollowPitch` (a session setting, and `-FollowPitch` on the live phone run) makes them follow the running pitch instead. Never one set for each passage or cut of the text. |
 | Phone run | `tools/Invoke-GeneratorTailProbe.ps1 -Live -Composition Preferred -Silent`. |
-| Build the pair | `./Restore-KokorokuAssets.ps1`, then `./Build-Kokoroku.ps1 -OutputDirectory <folder>`. |
-| Tests | `./Test-Kokoroku.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
+| Build the pair | `./Restore-PowerMLAssets.ps1`, then `./Build-PowerML.ps1 -OutputDirectory <folder>`. |
+| Tests | `./Test-PowerML.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
 | Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
 | Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
-| Repository checks | `./Invoke-KokoroDevelopment.ps1`, whose default is `Verify`. |
-| DSP emitter | PSC's `Hexagon` faculty, loaded by `src/hexagon/Kokoro.Psc.ps1`: instructions, packets, merging, the state check and the library writer. `Invoke-HexagonDevelopment.ps1` hands it the jobs in `src/jobs` and the kernels in `src/kernels`. Always today's PSC, never a pinned one. |
+| Repository checks | `./Invoke-PowerMLDevelopment.ps1`, whose default is `Verify`. |
+| DSP emitter | PSC's `Hexagon` faculty, loaded by `src/hexagon/PowerML.Psc.ps1`: instructions, packets, merging, the state check and the library writer. `Invoke-HexagonDevelopment.ps1` hands it the jobs in `src/jobs` and the kernels in `src/kernels`. Always today's PSC, never a pinned one. |
 | Check a kernel without the phone | `tools/Invoke-HexagonSimulator.ps1`, on Linux. `Check` tests every packet with Qualcomm's assembler; `Run` runs the library in Qualcomm's simulator. Testing only: never commit Qualcomm's files. Its cycle counts are not phone timings. |
 
 ## Defaults that are still old
@@ -42,11 +42,41 @@ These are never a starting point. Each stays until its replacement is proven.
 
 A script that a page or comment names and you can't find was removed on purpose. The history has it: `git show 378e376:<path>`. Don't bring it back or build on it. The dated files in `docs/results` and `student/*.md` are records, not instructions.
 
+## Names
+
+Renamed on December 28, 2026, with `git mv`, so `git log --follow` reaches the old history. Older results, notes and commits use the old names.
+
+| Old | New |
+|---|---|
+| `Kokoroku.ps1`, `Kokoroku.psd1` | `PowerML.ps1`, `PowerML.psd1` |
+| `Build-Kokoroku.ps1`, `Test-Kokoroku.ps1`, `Restore-KokorokuAssets.ps1` | `Build-PowerML.ps1`, `Test-PowerML.ps1`, `Restore-PowerMLAssets.ps1` |
+| `Invoke-KokoroDevelopment.ps1` | `Invoke-PowerMLDevelopment.ps1` |
+| `src/hexagon/Kokoro.Psc.ps1`, `src/hexagon/Kokoro.DmaCopy.ps1` | `src/hexagon/PowerML.Psc.ps1`, `src/hexagon/PowerML.DmaCopy.ps1` |
+| `src/jobs/Kokoro.ResBlockRun.ps1`, `src/jobs/Kokoro.ResidentPayload.ps1` | `src/jobs/PowerML.ResBlockRun.ps1`, `src/jobs/PowerML.ResidentPayload.ps1` |
+| `tools/Kokoro.Evaluator.psm1` | `tools/PowerML.Evaluator.psm1` |
+| `docs/Kokoroku.md` | `docs/Kokoro.md` |
+| `Read-KokorokuResource`, `Test-KokorokuResource`, `Use-KokorokuPart`, `Get-KokorokuParts`, `Use-KokorokuTable`, `Open-KokorokuKernel`, `Open-KokorokuPackage`, `Get-KokorokuPath` | the same with `PowerML` |
+| Every other `Verb-Kokoroku…` function, such as `Open-Kokoroku`, `Invoke-KokorokuStages`, `Open-KokorokuTalk` | the same with `Kokoro` |
+| Functions of the renamed shared files, such as `Import-KokoroPsc`, `Get-KokoroPsc`, `Get-KokoroAdbClient`, `New-KokoroResBlockRunSteps`, `Test-KokoroJsonCensus` | the same with `PowerML` |
+| `-KokorokuMode` and the other parameters of the main script (their short names `-Mode`, `-Text`, `-Out`, `-Composition`, `-Assets` are unchanged) | `-PowerMLMode` and so on |
+| `$env:KOKOROKU_PSC`, `$env:KOKOROKU_ASSETS` | `$env:POWERML_PSC`, `$env:POWERML_ASSETS`; the old names are still read after the new ones |
+| Type names `Kokoroku.System`, `Kokoroku.Voice`, `Kokoroku.Speech`; the live session's `.Kokoroku` | `Kokoro.System`, `Kokoro.Voice`, `Kokoro.Speech`; `.Kokoro` |
+
+Kept on purpose, because files already built or installed depend on them:
+
+- The phone app's package ID, `dev.mansfieldplumbing.kokoro`. It is installed on the test phones; a new ID needs a new app on every one of them.
+- `Kokoroku.dll` and the names inside it: the assembly name `Kokoroku`, the type `Kokoroku.Generator`, resources such as `Kokoroku.Weights`, and the packed manifest's resource name `Kokoroku.psd1`. The prebuilt files in `assets` carry them, and a new build keeps them so that old and new packs read alike.
+- The sibling assets folder, `Kokoroku-Heart-release-assets`, named by `Assets` in `PowerML.psd1`.
+- The manifest schema `Kokoroku/1`, the `Kokoroku.Speaker…/1` record schemas, and every pinned SHA-256. Files whose digest is recorded (such as `student/voice-rules.txt`) keep their old wording, since a change would change their digest.
+- The DSP library names and the entry they share, `libkokoro_generator_tail_skel.so` and `kokoro_generator_tail_skel_handle_invoke`, and the other `libkokoro…` and `libkokoroku_…` names: Kokoro, YuE2 and Demucs phone tests call them, and every built library would change.
+- Packages packed before the rename hold `Kokoroku.ps1`. `student/Invoke-HeartUtterance.ps1` takes either name. For the phone runner, pack a fixture again with this checkout.
+- Paths on Scott's PC (`C:/Dev/Kokoroku…`), branch names, and links to the old repository.
+
 ## Rules
 
 - Listen to Scott. Follow applicable NIST standards.
 - PowerShell is our SDK and runtime. Author shipping logic in typed PowerShell and compile through PSC. Preserve STS contracts. Do not add C#, Python, PyTorch or a second compiler to the shipping path.
-- Ship speech from arbitrary text. The target is one `Kokoroku.ps1` and one managed `Kokoroku.dll` per platform. A target is not a claim that we already meet it.
+- Ship speech from arbitrary text. The target is one `PowerML.ps1` and one managed `Kokoroku.dll` per platform. A target is not a claim that we already meet it.
 - Quality comes before speed. A speedup gives the same sound to the byte, or Scott hears it first.
 - Extend the existing path. Avoid parallel implementations and new harnesses.
 
@@ -59,7 +89,7 @@ A script that a page or comment names and you can't find was removed on purpose.
 ## Testing the generator
 
 - One agent at a time changes generator code. Ask before you start.
-- Judge a candidate on text Scott can choose, end to end, with a pair built from the current `Kokoroku.ps1`. Check its PCM against the control's before timing counts.
+- Judge a candidate on text Scott can choose, end to end, with a pair built from the current `PowerML.ps1`. Check its PCM against the control's before timing counts.
 - `tools/Invoke-GeneratorTailProbe.ps1` plays its PCM unless given `-Silent`. Pass `-Silent`, and `-ExpectedPcmSHA256` for anything that may change output, so wrong audio never reaches the speaker.
 - Do not promote a candidate to the default without Scott. Bank every gain that stacks.
 - The packer, scheduler and emitter are shared infrastructure, meant for other models on Hexagon. They are in PSC now: fix them there, not in one kernel, and keep speech out of PSC.
@@ -75,7 +105,7 @@ A script that a page or comment names and you can't find was removed on purpose.
 ```powershell
 $psc = & ../PSC/PSC.ps1 -Mode Api
 try {
-    $project = $psc.EnterProject((Resolve-Path ./Kokoroku.ps1).Path)
+    $project = $psc.EnterProject((Resolve-Path ./PowerML.ps1).Path)
     $unit = $psc.SelectUnit('ConvertTo-StudentHeartInput')
     $unit.Callees() | Select-Object To, Resolution, Reason
 } finally { $psc.CloseSession() }

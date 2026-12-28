@@ -1,6 +1,6 @@
 # How a word is said, from what stands around it
 
-The same word is said another way when it ends a phrase, says who spoke, or was said a moment ago. `StudentContext` in `Kokoroku.ps1` names
+The same word is said another way when it ends a phrase, says who spoke, or was said a moment ago. `StudentContext` in `PowerML.ps1` names
 those contexts, one bit each, so a text is a column of numbers. `$voice.Analyze($text).Contexts` shows each word with its own:
 
     can    [BeforeStop, Small, Quoted]

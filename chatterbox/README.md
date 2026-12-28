@@ -1,6 +1,6 @@
 # Chatterbox on this generator
 
-Chatterbox's last stage, the vocoder, is the same family of generator as Kokoro's. The PC generator in `Kokoroku.ps1` (`Invoke-OfflineGenerator`) takes a form, and Chatterbox's form is here. With no form named it is Kokoro's generator, and its sound is unchanged to the byte.
+Chatterbox's last stage, the vocoder, is the same family of generator as Kokoro's. The PC generator in `PowerML.ps1` (`Invoke-OfflineGenerator`) takes a form, and Chatterbox's form is here. With no form named it is Kokoro's generator, and its sound is unchanged to the byte.
 
 It works on a passage at a time. The speed goal is only to be quicker than speech.
 
@@ -34,7 +34,7 @@ So the frame rate is not what keeps Chatterbox's mel out of Kokoro's generator. 
 
 # From a mel of your own: 80 bands by frames, 50 a second.
 . ./chatterbox/Chatterbox.Generator.ps1
-$chatterbox = Open-ChatterboxGenerator (./Kokoroku.ps1 -Mode Api) ../s3gen_meanflow.safetensors
+$chatterbox = Open-ChatterboxGenerator (./PowerML.ps1 -Mode Api) ../s3gen_meanflow.safetensors
 $sound = Invoke-ChatterboxGenerator $chatterbox $mel
 ```
 

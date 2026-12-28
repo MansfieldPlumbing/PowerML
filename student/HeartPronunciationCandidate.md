@@ -64,7 +64,7 @@ The phonemizer says "said" as "side", "man" as "mon", "began" as "bee-an" and "s
 ```powershell
 ./student/percepts/Build-HeartPercepts.ps1 -Baseline $baseline -StudentAssembly $student -TimingAssembly $out/StudentTiming.dll -PronunciationCandidate -CheckpointPath $checkpoint -OutputDirectory $out/package
 ./student/Test-HeartPronunciation.ps1 -PackagePath $out/package/Kokoroku.dll -Candidate
-./Kokoroku.ps1 -Mode Speak -Composition Baseline -Text 'Yes. The bass guitar is on the table.' -Out bass.wav
+./PowerML.ps1 -Mode Speak -Composition Baseline -Text 'Yes. The bass guitar is on the table.' -Out bass.wav
 ```
 
 Opening the table takes 0.7 to 1 second once. A sentence of 94 characters takes 12 ms instead of 1 (Windows x64, PowerShell 7.7, warm mean of 300). The table is 1.55 MB. Android was not tried.

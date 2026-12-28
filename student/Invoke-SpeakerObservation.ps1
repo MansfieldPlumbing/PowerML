@@ -178,7 +178,7 @@ try {
         Assert-SpeakerFile $heartPath $heartHash
         Assert-SpeakerFile $rendererPath $rendererHash
         $sources = [ordered]@{}
-        foreach ($path in 'Kokoroku.ps1','tools/Invoke-KokoroPrecomputedDecoder.ps1','tools/Kokoro.TextEncoder.psm1',
+        foreach ($path in 'PowerML.ps1','tools/Invoke-KokoroPrecomputedDecoder.ps1','tools/Kokoro.TextEncoder.psm1',
             'src/frontend/Kokoro.TextEncoder.ps1','src/runspace/Torch.Checkpoint.psm1','student/SpeakerObservation.psm1','student/Invoke-SpeakerObservation.ps1') {
             $sources[$path] = (Get-FileHash -LiteralPath (Join-Path $repo $path)).Hash
         }
@@ -195,7 +195,7 @@ try {
         if ([IO.File]::Exists($recipeRef)) {
             if ((Read-SpeakerMetadata $rootPath $recipeRef).SHA256 -cne $recipeHash) { throw 'Acquisition recipe differs from the sealed corpus.' }
         } else { $null = Publish-SpeakerMetadata $rootPath $recipeRef $recipe }
-        . (Join-Path $repo 'Kokoroku.ps1')
+        . (Join-Path $repo 'PowerML.ps1')
         $front = Open-StudentPronunciation ([Reflection.Assembly]::LoadFile($heartPath))
     } else {
         $recipeInfo = Read-SpeakerMetadata $rootPath (Join-Path $rootPath 'recipe.ref')

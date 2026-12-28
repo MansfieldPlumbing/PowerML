@@ -42,26 +42,26 @@ All three live sessions matched the pinned or archived hashes on every call. Bot
 
 ## Speak on the phone from a fresh clone
 
-Everything this needs is in the repository. You need PowerShell 7.7 and the phone with the debug build of the `dev.mansfieldplumbing.kokoro` app installed, attached over USB and unlocked. Building that app is described in the sections below. The big files are kept under `assets/` in parts under 45 MiB, and joining them gives the same bytes, checked against `Kokoroku.psd1`.
+Everything this needs is in the repository. You need PowerShell 7.7 and the phone with the debug build of the `dev.mansfieldplumbing.kokoro` app installed, attached over USB and unlocked. Building that app is described in the sections below. The big files are kept under `assets/` in parts under 45 MiB, and joining them gives the same bytes, checked against `PowerML.psd1`.
 
 ```powershell
 git clone https://github.com/MansfieldPlumbing/Kokoroku.git
 cd Kokoroku
-./Restore-KokorokuAssets.ps1                                   # into ../Kokoroku-Heart-release-assets
-./Build-Kokoroku.ps1 -OutputDirectory ../Kokoroku-pair          # Kokoroku.ps1 and Kokoroku.dll
-./Test-Kokoroku.ps1 -Package ../Kokoroku-pair
+./Restore-PowerMLAssets.ps1                                   # into ../Kokoroku-Heart-release-assets
+./Build-PowerML.ps1 -OutputDirectory ../Kokoro-pair          # PowerML.ps1 and Kokoroku.dll
+./Test-PowerML.ps1 -Package ../Kokoro-pair
 $a = '../Kokoroku-Heart-release-assets'
-./student/Invoke-HeartUtterance.ps1 -Text 'Yes, of course.' -Composition Preferred -HeartDirectory ../Kokoroku-pair `
-    -CpuPackage ../Kokoroku-pair/Kokoroku.dll -ScalesPath "$a/android-reference/vector/scales.bin" `
+./student/Invoke-HeartUtterance.ps1 -Text 'Yes, of course.' -Composition Preferred -HeartDirectory ../Kokoro-pair `
+    -CpuPackage ../Kokoro-pair/Kokoroku.dll -ScalesPath "$a/android-reference/vector/scales.bin" `
     -PackingPath "$a/android-reference/packing.json" -Adb "$a/android-reference/adb.ps1" `
     -GeneratorAssembly "$a/hexagon-sound/Generator-default.dll" -OutputDirectory ../phone-yes
 ```
 
 That is the default generator, rounded and with every speedup. `-GeneratorAssembly "$a/Android-Resident-Generator.dll"` uses the full-precision reference. With `-Silent -StreamDocument` the default renders a document in one DSP call. Several passages, one per line, are said as one document with `-Document 4 -Workers 4`. A whole chapter needs `-TimeoutSeconds 420`. The PC still prepares each passage's coefficients, so the phone is not standalone yet. The heard result is `Heart.wav` in the output folder.
 
-## The packed Kokoroku on the phone, 2026-12-20
+## The packed Kokoro on the phone, 2026-12-20
 
-`Invoke-HeartUtterance.ps1 -Composition <name>` stages the two files from `Build-Kokoroku.ps1` and runs every stage before the generator on the phone. `-Document <passes>` takes several passages in `-Text` and says them as one document. `-Workers` runspaces prepare the coming passages while the DSP renders the current one, and each second pass takes turns instead, as the control. All passes must give the same PCM.
+`Invoke-HeartUtterance.ps1 -Composition <name>` stages the two files from `Build-PowerML.ps1` and runs every stage before the generator on the phone. `-Document <passes>` takes several passages in `-Text` and says them as one document. `-Workers` runspaces prepare the coming passages while the DSP renders the current one, and each second pass takes turns instead, as the control. All passes must give the same PCM.
 
 Warm, text to PCM in memory, SM8550, stock resident generator (942 ticks, 11.775 s at most per call):
 
@@ -141,7 +141,7 @@ The preserved toolchain cache contains the hash-verified Pwsh source inputs from
 
 The managed assembly exposes `Kokoroku.Generator.OpenProgram`, `OpenWeights`, `OpenTables` and `OpenLayout`. The original direct-resource package used the primary lighthouse fixture under `lighthouse-60x-20261119T092441/fixture`. Its weight and table files were verified against the resources. The existing managed packager verifies each resource on readback but uses a nondeterministic PE content identity. Two repacks of identical resources emitted different full-file hashes. Preserve the original managed DLL to retain its release identity. The public interface and embedded resource bytes can be reproduced with the existing packager.
 
-The APK receipt identifies the host's Pwsh revision `8dc04b1f4284f0a229e3f0daa45a0372fdb7d8e4`, PowerShell `7.7.0-preview.5`, Profile startup and the debug vendor RPC path. `Invoke-KokoroDevelopment.ps1 BuildHost -OutputDirectory <fresh-path-under-build>` is the existing host packaging path. The exact engine-version check blocks that path under the desktop qualification runtime. The preserved receipt pins the upstream base APK, setup source, and retained native libraries. The ADB client is the single `adb.ps1` file pinned by `lib/manifest.json` at Pwsh `7398372d14c9fac8e32268ce7f4b622eb2a1535f`. The tested copy came from checkout `b9b7db19c19adbcb818a364dfd77186fcdabae09`.
+The APK receipt identifies the host's Pwsh revision `8dc04b1f4284f0a229e3f0daa45a0372fdb7d8e4`, PowerShell `7.7.0-preview.5`, Profile startup and the debug vendor RPC path. `Invoke-PowerMLDevelopment.ps1 BuildHost -OutputDirectory <fresh-path-under-build>` is the existing host packaging path. The exact engine-version check blocks that path under the desktop qualification runtime. The preserved receipt pins the upstream base APK, setup source, and retained native libraries. The ADB client is the single `adb.ps1` file pinned by `lib/manifest.json` at Pwsh `7398372d14c9fac8e32268ce7f4b622eb2a1535f`. The tested copy came from checkout `b9b7db19c19adbcb818a364dfd77186fcdabae09`.
 
 ## Memory and numeric contracts
 

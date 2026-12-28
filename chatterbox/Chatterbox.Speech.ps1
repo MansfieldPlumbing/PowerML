@@ -20,7 +20,7 @@ function Import-ChatterboxStages([string] $Root) {
     # A package brings them compiled, and then PSC is not needed.
     $folder = "$Root/chatterbox/built"; $ready = [IO.File]::Exists("$folder/SpeechStages.dll")
     if (!$ready) {
-        . "$Root/src/hexagon/Kokoro.Psc.ps1"; $psc = Get-KokoroPsc $Root; $pwsh = (Get-Process -Id $PID).Path
+        . "$Root/src/hexagon/PowerML.Psc.ps1"; $psc = Get-PowerMLPsc $Root; $pwsh = (Get-Process -Id $PID).Path
         $source = "$Root/chatterbox/SpeechStages.ps1"; $folder = "$Root/build/chatterbox/$((Get-FileHash -LiteralPath $source).Hash.Substring(0, 16))-$($psc.SHA256.Substring(0, 16))"; $ready = [IO.File]::Exists("$folder/SpeechStages.dll")
     }
     if (!$ready) {

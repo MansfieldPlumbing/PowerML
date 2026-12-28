@@ -10,7 +10,7 @@
 # -NoWait leaves the transfer in flight (a later dmwait completes it; its slots must stay untouched until then).
 # -Linked appends it to a queue already started: its first descriptor is linked after the previous transfer's last,
 # the 32 bytes before r0 (transfers in consecutive 64-byte slot pairs).
-function New-KokoroDmaCopySteps {
+function New-PowerMLDmaCopySteps {
     param([string]$LabelPrefix='dmacopy',[switch]$NoReturn,[switch]$NoWait,[switch]$Linked)
     $s=[Collections.Generic.List[hashtable]]::new()
     $s.Add(@{Op='lsr-i';d=4;s=3;i=1})                 # first half

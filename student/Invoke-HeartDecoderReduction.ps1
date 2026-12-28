@@ -14,7 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-. "$repo/Kokoroku.ps1"
+. "$repo/PowerML.ps1"
 foreach ($pin in @{
     $HeartPackage='86469EE83815131A83C4C5BD0C98F3784538A4F7484086B6440344FFC28D2097'
     $Renderer='BBEC406C4BF75ABA9CDFDE90FA7DF64037C5A3AF9192C2F79ED92DF8FF2688AD'
@@ -24,7 +24,7 @@ foreach ($pin in @{
 }
 if (Test-Path -LiteralPath $Root) { throw 'Choose a fresh result directory.' }
 $out = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)).FullName
-Get-FileHash -LiteralPath $HeartPackage,$Renderer,$KernelAssembly,$PSCommandPath,"$repo/Kokoroku.ps1",
+Get-FileHash -LiteralPath $HeartPackage,$Renderer,$KernelAssembly,$PSCommandPath,"$repo/PowerML.ps1",
     "$PSScriptRoot/HeartFieldQualification.csv","$repo/tools/Invoke-KokoroPrecomputedDecoder.ps1","$PSScriptRoot/HeartDecoderReduction.Operations.ps1" |
     Export-Csv "$out/artifacts.csv"
 

@@ -6,7 +6,7 @@
 # Method 2: config {tiles}, input native croutons, six W8 tensors, six 8192-byte
 # parameter records; output telemetry + aligned five-buffer workspace + six coefficients.
 # -WrapperOnly: only what stands before the job, for a generator that brings its own.
-function New-KokoroResBlockRunSteps {
+function New-PowerMLResBlockRunSteps {
  param([ValidateRange(2,1048576)][int]$Frames=7801,[ValidateSet(3,7,11)][int]$Kernel=3,[switch]$WrapperOnly,[switch]$ProfileBreakdown,[switch]$BypassAdaInCoefficients,[switch]$BypassStatisticsAndCoefficients,[switch]$BypassHmxCompute,[string[]]$PowerVotes,[ValidateSet('PerVote','Shared')][string]$PowerContext='PerVote')
  foreach($file in '../kernels/Kokoro.HmxConv.ps1','Kokoro.HmxConvRun.ps1','../kernels/Kokoro.AdaInStatistics.ps1','../kernels/Kokoro.AdaInInteger.ps1','../kernels/Kokoro.SnakeInteger.ps1','../kernels/Kokoro.ResidualInteger.ps1') { . (Join-Path $PSScriptRoot $file) }
  $tiles=[int][math]::Ceiling($Frames/32); $bytes=$tiles*8192

@@ -2,7 +2,7 @@
 # The timing candidate against its acquisition, its refusals, and the shipping path it must not change.
 param([Parameter(Mandatory)][string] $PackagePath)
 $ErrorActionPreference = 'Stop'
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 $package = [Reflection.Assembly]::LoadFrom((Resolve-Path $PackagePath).Path)
 $kernel = [Reflection.Assembly]::Load((Read-HeartResource $package 'StudentProsody.dll')).GetType('StudentAcousticField', $true)
 $timingKernel = [Reflection.Assembly]::Load((Read-HeartResource $package 'StudentTiming.dll')).GetType('StudentTiming', $true)

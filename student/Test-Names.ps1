@@ -1,6 +1,6 @@
 # Passages with the same last line and different beginnings. Each: what it tests, the beginning, the last line, the name, the sound wanted.
 param([Parameter(Mandatory)][string] $Package, [string] $Story)
-$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../Kokoroku.ps1"; $script:failed = 0
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); . "$PSScriptRoot/../PowerML.ps1"; $script:failed = 0
 $names = Open-StudentNames (Open-StudentPronunciation ([Reflection.Assembly]::LoadFrom((Resolve-Path $Package))))
 # The second process: no passage, only the saved story.
 if ($Story) { Read-StudentStory $names $Story; $w = [Diagnostics.Stopwatch]::StartNew(); Read-StudentStory $names $Story; $ms = $w.Elapsed.TotalMilliseconds

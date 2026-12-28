@@ -68,7 +68,7 @@ function Add-KokoroGeneratorTail16JobSteps {
     $dma={param([int]$destBase,[long]$destOff,[int]$srcBase,[long]$srcOff,[long]$length)
         if($length -lt 2 -or $length -ge 2*16777215){throw 'DMA length out of range'}
         & $ptr 1 $srcBase $srcOff; & $ptr 2 $destBase $destOff; & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0})
-        foreach($step in @(New-KokoroDmaCopySteps -NoReturn)){$s.Add($step)}
+        foreach($step in @(New-PowerMLDmaCopySteps -NoReturn)){$s.Add($step)}
     }
     # VTCM vectors <- one 32-bit pattern.
     $fill={param([long]$off,[int]$vectors,[long]$pattern)
@@ -330,8 +330,8 @@ function Get-KokoroGeneratorTail16Bodies {
 function New-KokoroGeneratorTail16RunSteps {
     # -DumpLogits: the output buffer also holds the logits after the PCM (Layout.LogitsOffset).
     param([ValidateRange(2,32768)][int]$Frames=7801,[ValidateRange(1,64)][int]$BatchTiles=16,[switch]$DumpLogits)
-    . (Join-Path $PSScriptRoot 'Kokoro.ResBlockRun.ps1')
-    foreach($file in '../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.LeakyRelu16.ps1','../kernels/Kokoro.TailSpectrum16.ps1','../hexagon/Kokoro.DmaCopy.ps1') { . (Join-Path $PSScriptRoot $file) }
+    . (Join-Path $PSScriptRoot 'PowerML.ResBlockRun.ps1')
+    foreach($file in '../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.LeakyRelu16.ps1','../kernels/Kokoro.TailSpectrum16.ps1','../hexagon/PowerML.DmaCopy.ps1') { . (Join-Path $PSScriptRoot $file) }
     $layout=Get-KokoroGeneratorTail16Layout -Frames $Frames -BatchTiles $BatchTiles
     $tiles=$layout.Tiles; $batch=$BatchTiles; $reg=$layout.Regions; $planeStride=$layout.PlaneStride
     $weightBytes=172032; $parameterBytes=16384
@@ -341,7 +341,7 @@ function New-KokoroGeneratorTail16RunSteps {
     $script:__t16=0
 
     # Checked resource wrapper of the frozen K=11 resblock runner (as Kokoro.GeneratorTailRun.ps1).
-    $wrapperSource=New-KokoroResBlockRunSteps -Frames $Frames -Kernel 11
+    $wrapperSource=New-PowerMLResBlockRunSteps -Frames $Frames -Kernel 11
     $base=@($wrapperSource.Steps);$start=-1
     for($i=0;$i -lt $base.Count;$i++){if($base[$i].Op -eq 'label' -and $base[$i].Name -eq 'connected_job'){$start=$i;break}}
     if($start -lt 0){throw 'Connected wrapper anchor changed'}

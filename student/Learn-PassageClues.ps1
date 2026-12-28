@@ -1,6 +1,6 @@
 # How passage-clues.txt was made. tune tries settings on four folds of the labelled sentences; final FILE opens the sealed ones and writes the clues.
 # Input: the Wikipedia homograph sentences and the WordNet definition terms already used by the pronunciation candidate.
-$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $A='C:/Dev/Kokoroku-Heart-release-assets'; . C:/Dev/Kokoroku-heart-production/Kokoroku.ps1
+$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $A='C:/Dev/Kokoroku-Heart-release-assets'; . C:/Dev/Kokoroku-heart-production/PowerML.ps1
 $base="$env:LOCALAPPDATA/Build/PSPerception/inputs/WikipediaHomographData/data"
 $want=@{bass=@{bass=0;bass_corp=1}; bow=@{'bow_nou-ship'=0;'bow_nou-knot'=1}; lead=@{lead_nou=0;'lead_nou-vrb'=1}}
 $phone=@{bass=@{'bAs'=0;'bæs'=1};bow=@{'bW'=0;'bO'=1};lead=@{'lɛd'=0;'lid'=1}}

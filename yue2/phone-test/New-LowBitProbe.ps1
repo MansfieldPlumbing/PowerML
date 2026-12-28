@@ -22,7 +22,7 @@ param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,
     # The second operand of the weight load: the place of the last 128 bytes it may read.
     [int]$End=128,[ValidateRange(0,255)][int]$Base=0,[ValidateRange(0,255)][int]$Other=1,[switch]$BuildOnly,[string]$Adb)
 $ErrorActionPreference='Stop'; $PowerML=(Resolve-Path -LiteralPath $PowerML).Path; $null=New-Item -ItemType Directory -Force -Path $Out; $Out=(Resolve-Path -LiteralPath $Out).Path
-. "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/Kokoro.ResBlockRun.ps1"; . "$PowerML/src/jobs/Kokoro.ResidentPayload.ps1"
+. "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/PowerML.ResBlockRun.ps1"; . "$PowerML/src/jobs/PowerML.ResidentPayload.ps1"
 [int]$most=96; [int]$planes=3; $at=@{Records=1024;Sums=8192}; [int]$each=2048*$planes; [int]$page=4194304
 $fast=@{Act=$page;Weights=$page+131072;Tables=$page+262144;Planes=$page+327680}; [int]$filled=16384
 $layout=[ordered]@{Tiles=1;InputBytes=8192;WeightBytes=65536;ParameterBytes=4096;OutputBytes=[long]($at.Sums+$most*$each);VtcmBytes=8388608L;PcmOffset=0;Samples=($at.Sums+$most*$each)/2;ResidentPayloads=$true}
@@ -76,7 +76,7 @@ foreach($p in 0..($planes-1)){ & $op @{Op='addi';d=6;s=8;i=(256*$p)}; & $op @{Op
 foreach($k in 0..5){ & $op @{Op='load-d';d=(16+2*$k);s=29;Offset=(8*$k)} }; & $op @{Op='dealloc-return'}
 
 # ---- The phone wrapper up to the job, as in New-MemoryProbe.ps1: this job's sizes, fast memory in pages of 4 MB, and the entry for data that stays on the phone
-$w=[Collections.Generic.List[hashtable]]::new(); $wrapper=New-KokoroResBlockRunSteps -Frames 32 -Kernel 11 -WrapperOnly; $steps=@($wrapper.Steps); [int]$start=-1
+$w=[Collections.Generic.List[hashtable]]::new(); $wrapper=New-PowerMLResBlockRunSteps -Frames 32 -Kernel 11 -WrapperOnly; $steps=@($wrapper.Steps); [int]$start=-1
 for([int]$i=0;$i -lt $steps.Count;$i++){ if($steps[$i].Op -eq 'label' -and $steps[$i].Name -eq 'connected_job'){ $start=$i; break } }; if($start -lt 0){ throw 'The wrapper has no connected_job.' }
 $least=@(4,$layout.InputBytes,$layout.WeightBytes,$layout.ParameterBytes,$layout.OutputBytes); [long]$old=$wrapper.Layout.VtcmBytes; [int[]]$found=0,0,0,0
 for([int]$i=0;$i -lt $start;$i++){ $step=$steps[$i].Clone()
@@ -87,7 +87,7 @@ for([int]$i=0;$i -lt $start;$i++){ $step=$steps[$i].Clone()
     if($step.Op -eq 'imm' -and $step.d -eq 2 -and $step.i -eq 0 -and $steps[$i+1].Op -eq 'imm' -and $steps[$i+1].d -eq 3 -and $i -ge 2 -and $steps[$i-1].Op -eq 'hi' -and $steps[$i-1].x -eq 1 -and $steps[$i-2].Op -eq 'lo'){ $w.Add(@{Op='lo';x=2;i=0}); $w.Add(@{Op='hi';x=2;i=0x40}); $found[3]++; continue }
     $w.Add($step) }
 if("$found" -ne '1 1 5 1'){ throw "The wrapper's sizes were not found ($found)." }
-$front=@(Add-KokoroResidentPayloadEntry -Steps ([hashtable[]]($w.ToArray()+$j.ToArray())) -Layout ([pscustomobject]$layout))
+$front=@(Add-PowerMLResidentPayloadEntry -Steps ([hashtable[]]($w.ToArray()+$j.ToArray())) -Layout ([pscustomobject]$layout))
 $made=[HexagonLibrary]::Create($script:Hexagon,[HexagonTarget]::V73(),'libkokoro_generator_tail_skel.so','kokoro_generator_tail_skel_handle_invoke',[HexagonStep]::FromTables($script:Hexagon,[object[]]$front)); [byte[]]$library=$made.Bytes; [byte[]]$before=$library.Clone()
 
 # ---- The third loop's weight word: { activation; weight.n = mxmem(r12,r13) }. It stands twice in the program, first in the weight.n loop.
@@ -104,7 +104,7 @@ $folder="$Out/$Load-$Test-$(Get-Date -Format HHmmss)"; $null=New-Item -ItemType 
 "Library $((Get-FileHash "$folder/libkokoro_generator_tail_skel.so").Hash), $($library.Length) bytes, words changed from the weight.n build: $changed, $($tasks.Count) tasks. PSC $((Get-FileHash $script:Psc.Path).Hash.Substring(0,16)) $($script:Psc.Commit)"; $folder
 if($BuildOnly){ return }
 
-if(!$Adb){ Import-Module "$PowerML/tools/Kokoro.Evaluator.psm1" -Force; $Adb=Get-KokoroAdbClient }
+if(!$Adb){ Import-Module "$PowerML/tools/PowerML.Evaluator.psm1" -Force; $Adb=Get-PowerMLAdbClient }
 $said=[Collections.Generic.List[string]]::new()
 try{ & "$PowerML/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $folder -FixtureDirectory $folder -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 60|ForEach-Object{ $said.Add([string]$_) } }catch{ $said.Add("The runner stopped: $($_.Exception.Message)") }
 [string]$text=$said -join "`n"; [IO.File]::WriteAllText("$folder/runner.txt",$text); "StartupRestored: $($text -match '(?m)^StartupRestored=True')"

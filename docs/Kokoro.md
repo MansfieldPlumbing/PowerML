@@ -1,10 +1,10 @@
 # Kokoroku
 
-*Kokoroku is PowerML's speech model. [What runs in PowerML, and what doesn't yet](../README.md#what-runs-today).*
+*Kokoro is PowerML's speech model. [What runs in PowerML, and what doesn't yet](../README.md#what-runs-today).*
 
 **Offline neural speech synthesis on the Qualcomm Hexagon DSP, written in PowerShell.**
 
-Kokoroku turns English text into 24 kHz speech on a phone, with no network and no machine learning runtime. It is an independent implementation of the [Kokoro-82M](https://github.com/hexgrad/kokoro) voice model. A procedural front end reads the text on the CPU, and a depth-first generator renders the sound on the DSP. The generator's machine code is emitted directly from PowerShell: no C or C++ compiler, LLVM, QNN, ONNX Runtime or PyTorch takes part.
+Kokoro turns English text into 24 kHz speech on a phone, with no network and no machine learning runtime. It is an independent implementation of the [Kokoro-82M](https://github.com/hexgrad/kokoro) voice model. A procedural front end reads the text on the CPU, and a depth-first generator renders the sound on the DSP. The generator's machine code is emitted directly from PowerShell: no C or C++ compiler, LLVM, QNN, ONNX Runtime or PyTorch takes part.
 
 | OnePlus 11, Snapdragon 8 Gen 2 (SM8550) | Speed |
 | --- | ---: |
@@ -28,13 +28,13 @@ You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShe
 ```powershell
 git clone https://github.com/MansfieldPlumbing/PowerML.git
 Set-Location PowerML
-./Restore-KokorokuAssets.ps1                                 # model data, into ../Kokoroku-Heart-release-assets
-./Build-Kokoroku.ps1 -OutputDirectory ../Kokoroku-pair       # writes Kokoroku.ps1 and Kokoroku.dll
-./Test-Kokoroku.ps1 -Package ../Kokoroku-pair                # every check should pass
-../Kokoroku-pair/Kokoroku.ps1 -Mode Speak -Text 'The little bird flew home.' -Out ../hello.wav
+./Restore-PowerMLAssets.ps1                                 # model data, into ../Kokoroku-Heart-release-assets
+./Build-PowerML.ps1 -OutputDirectory ../Kokoro-pair       # writes PowerML.ps1 and Kokoroku.dll
+./Test-PowerML.ps1 -Package ../Kokoro-pair                # every check should pass
+../Kokoro-pair/PowerML.ps1 -Mode Speak -Text 'The little bird flew home.' -Out ../hello.wav
 ```
 
-`Kokoroku.ps1` and `Kokoroku.dll` are the whole PC release. Copy the two together into any writable folder. Large files are stored under `assets/` in parts of less than 45 MiB; restoring them checks each one against its SHA-256 in `Kokoroku.psd1`.
+`PowerML.ps1` and `Kokoroku.dll` are the whole PC release. Copy the two together into any writable folder. Large files are stored under `assets/` in parts of less than 45 MiB; restoring them checks each one against its SHA-256 in `PowerML.psd1`.
 
 **On a phone:** follow [Speak on the phone from a fresh clone](../student/HeartOnDevice.md#speak-on-the-phone-from-a-fresh-clone). It needs a supported phone attached over USB, with the debug build of the host app installed.
 
@@ -76,7 +76,7 @@ VTCM is the DSP's fast on-chip memory. A 4 MiB layout has to be the same generat
 
 [PSC](https://github.com/MansfieldPlumbing/PSC) is the PowerShell compiler that Kokoroku is built with. It compiles the typed PowerShell in this repository into `Kokoroku.dll`, and it provides the compiled tools that turn kernels into DSP programs. Everything specific to speech stays here. Everything reusable lives in PSC, where other models can use it.
 
-Kokoroku always uses the current PSC: `$env:KOKOROKU_PSC` if it names a `PSC.ps1`, then a `PSC` folder beside this checkout, then the newest commit on GitHub. Each library is written with a file that names the PSC commit and hash that made it.
+PowerML always uses the current PSC: `$env:POWERML_PSC` (or the older `$env:KOKOROKU_PSC`) if it names a `PSC.ps1`, then a `PSC` folder beside this checkout, then the newest commit on GitHub. Each library is written with a file that names the PSC commit and hash that made it.
 
 ### Hexagon
 
@@ -138,7 +138,7 @@ Both ran in one session on a warm phone, today's build first. Text to sound has 
 ## Development
 
 ```powershell
-./Invoke-KokoroDevelopment.ps1 Verify     # every repository check; needs no phone
+./Invoke-PowerMLDevelopment.ps1 Verify     # every repository check; needs no phone
 ```
 
 [`tools/Invoke-HexagonSimulator.ps1`](../tools/Invoke-HexagonSimulator.ps1) checks every packet of a DSP library and runs it without a phone, on Linux, with Qualcomm's assembler and simulator. Those are for testing only and are not part of this repository.
@@ -157,7 +157,7 @@ Open work:
 
 | Path | Contents |
 | --- | --- |
-| [`Kokoroku.ps1`](../Kokoroku.ps1), [`Kokoroku.psd1`](../Kokoroku.psd1) | The front end, and the list of every stage, resource and hash |
+| [`PowerML.ps1`](../PowerML.ps1), [`PowerML.psd1`](../PowerML.psd1) | The front end, and the list of every stage, resource and hash |
 | [`src/kernels`](../src/kernels) | Hexagon kernels |
 | [`src/jobs`](../src/jobs) | The generator's schedule, and the other DSP jobs |
 | [`src/hexagon`](../src/hexagon), [`Invoke-HexagonDevelopment.ps1`](../Invoke-HexagonDevelopment.ps1) | The connection to PSC and its Hexagon faculty |
@@ -170,4 +170,4 @@ Open work:
 
 [Apache License 2.0](../LICENSE). The voice model derives from Kokoro-82M by hexgrad, also Apache-2.0. See [`NOTICE`](../NOTICE) and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
-Kokoroku is an independent project, not a product of Qualcomm or the Kokoro authors.
+Kokoro, as built here, is an independent project, not a product of Qualcomm or the Kokoro authors.

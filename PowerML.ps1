@@ -1,22 +1,22 @@
 <#
 .SYNOPSIS
-Kokoroku: text to speech as separate stages that can be inspected, swapped and checked. Kokoroku.psd1 says what each part is.
+Kokoro: text to speech as separate stages that can be inspected, swapped and checked. PowerML.psd1 says what each part is.
 .EXAMPLE
-$kokoroku = & ./Kokoroku.ps1 -Mode Api
-$kokoroku.Voices['Heart'].Speak('Major Read read the report.').Words
+$kokoro = & ./PowerML.ps1 -Mode Api
+$kokoro.Voices['Heart'].Speak('Major Read read the report.').Words
 .EXAMPLE
-./Kokoroku.ps1 -Mode Speak -Text 'Hello there.' -Out hello.wav
+./PowerML.ps1 -Mode Speak -Text 'Hello there.' -Out hello.wav
 .EXAMPLE
-./Kokoroku.ps1 -Mode Qualify
+./PowerML.ps1 -Mode Qualify
 #>
 # These names are long so that dot-sourcing this file as a library leaves the caller's $Mode and $Text alone.
 param(
-    [Alias('Mode')][ValidateSet('Library', 'Api', 'Speak', 'Qualify')][string] $KokorokuMode = 'Library',
-    [Alias('Text')][string] $KokorokuText,
-    [Alias('Out')][string] $KokorokuOut,
-    [Alias('Composition')][string] $KokorokuComposition = 'Preferred',
-    # The folder that holds the resources Kokoroku.psd1 names.
-    [Alias('Assets')][string] $KokorokuAssets
+    [Alias('Mode')][ValidateSet('Library', 'Api', 'Speak', 'Qualify')][string] $PowerMLMode = 'Library',
+    [Alias('Text')][string] $PowerMLText,
+    [Alias('Out')][string] $PowerMLOut,
+    [Alias('Composition')][string] $PowerMLComposition = 'Preferred',
+    # The folder that holds the resources PowerML.psd1 names.
+    [Alias('Assets')][string] $PowerMLAssets
 )
 function New-HeartGeneratorInput {
     # SM8550 resident ABI. Neutral biased halfwords, zero Q16 pitch padding,
@@ -3511,7 +3511,7 @@ function Open-StudentPassage($Readings, $Table, [string] $Clues, [double] $Least
 }
 
 # The Hexagon generator's host coefficients for one passage, made where the passage is read. Each AdaIN channel's Ka and Mb
-# come from the voice row, its levels from the voice's table (Get-KokorokuVoiceLevels), and then K, M and S with the integer
+# come from the voice row, its levels from the voice's table (Get-KokoroVoiceLevels), and then K, M and S with the integer
 # arithmetic of src/kernels/Kokoro.AdaInTurnsCoefficients.ps1. The same steps as Set-OfflineGeneratorStyle and
 # ConvertTo-KokoroGeneratorStageCoefficients, without writing the generator's tables.
 class StudentGeneratorStyle {
@@ -7199,7 +7199,7 @@ class StudentMelody {
 # END LEARNED MELODY
 
 function Open-StudentMelody($System) {
-    $type = Open-KokorokuKernel $System 'MelodyKernel' 'StudentMelody'; $bytes = Read-KokorokuResource $System 'Melody'
+    $type = Open-PowerMLKernel $System 'MelodyKernel' 'StudentMelody'; $bytes = Read-PowerMLResource $System 'Melody'
     if ([Text.Encoding]::ASCII.GetString($bytes, 0, 4) -cne 'MEL1') { throw 'FAIL_MELODY' }
     $pitch = $type::new(); $at = $pitch.Read($bytes, 8); $energy = $type::new(); $null = $energy.Read($bytes, $at)
     [pscustomobject]@{ Kernel = $type; Middle = [BitConverter]::ToSingle($bytes, 4); Pitch = $pitch; Energy = $energy }
@@ -8256,65 +8256,65 @@ function Invoke-HeartPreview([string] $Sentence, [float[]] $VoiceStyle) {
     } finally { $writer.Dispose() }
 }
 
-# BEGIN KOKOROKU
+# BEGIN KOKORO
 # The stages in order are Pronunciation, Timing, Pitch, Field, Voice, Generator and Gestures. Each has realizations named in
-# Kokoroku.psd1, and any can be chosen without changing the others. A composition is one choice for every stage.
+# PowerML.psd1, and any can be chosen without changing the others. A composition is one choice for every stage.
 
-# A resource by name, checked against its recorded digest the first time it is opened. In a packed Kokoroku it comes from
+# A resource by name, checked against its recorded digest the first time it is opened. In a packed Kokoro it comes from
 # inside Kokoroku.dll. What was not packed, such as a voice pack, is looked for beside it.
-function Read-KokorokuResource($System, [string] $Name) {
+function Read-PowerMLResource($System, [string] $Name) {
     if ($System.Cache.ContainsKey($Name)) { return , $System.Cache[$Name] }
-    $about = $System.Manifest.Resources[$Name]; if (!$about) { throw "Kokoroku.psd1 names no resource $Name." }
-    $inside = $System.Packed ? (Open-KokorokuPackage $System).GetManifestResourceStream($Name) : $null
+    $about = $System.Manifest.Resources[$Name]; if (!$about) { throw "PowerML.psd1 names no resource $Name." }
+    $inside = $System.Packed ? (Open-PowerMLPackage $System).GetManifestResourceStream($Name) : $null
     if ($inside) { $bytes = [byte[]]::new($inside.Length); $inside.ReadExactly($bytes, 0, $bytes.Length); $inside.Dispose() }
-    else { $path = Get-KokorokuPath $System $about; if (![IO.File]::Exists($path)) { throw "FAIL_MISSING_RESOURCE $Name at $path" }; $bytes = [IO.File]::ReadAllBytes($path) }
+    else { $path = Get-PowerMLPath $System $about; if (![IO.File]::Exists($path)) { throw "FAIL_MISSING_RESOURCE $Name at $path" }; $bytes = [IO.File]::ReadAllBytes($path) }
     $found = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
     if ($found -cne $about.SHA256) { throw "FAIL_ALTERED_RESOURCE $Name is $found, not $($about.SHA256)." }
     $System.Cache[$Name] = $bytes; , $bytes
 }
-function Get-KokorokuPath($System, $About) { [IO.Path]::Combine($System.Root, ($System.Packed ? $About.File.Split('/')[-1] : $About.In -ceq 'Repository' ? $About.File : [IO.Path]::Combine($System.Assets, $About.File))) }
+function Get-PowerMLPath($System, $About) { [IO.Path]::Combine($System.Root, ($System.Packed ? $About.File.Split('/')[-1] : $About.In -ceq 'Repository' ? $About.File : [IO.Path]::Combine($System.Assets, $About.File))) }
 # Whether a resource can be opened: Here, Missing, or with Check also Altered.
-function Test-KokorokuResource($System, [string] $Name, [bool] $Check = $false) {
-    $path = Get-KokorokuPath $System $System.Manifest.Resources[$Name]; $stream = $System.Packed ? (Open-KokorokuPackage $System).GetManifestResourceStream($Name) : $null
+function Test-PowerMLResource($System, [string] $Name, [bool] $Check = $false) {
+    $path = Get-PowerMLPath $System $System.Manifest.Resources[$Name]; $stream = $System.Packed ? (Open-PowerMLPackage $System).GetManifestResourceStream($Name) : $null
     if (!$stream) { if (![IO.File]::Exists($path)) { return 'Missing' }; $stream = [IO.File]::OpenRead($path) }
     try { $Check -and [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -cne $System.Manifest.Resources[$Name].SHA256 ? 'Altered' : 'Here' } finally { $stream.Dispose() }
 }
 
 # A kernel compiled by PSC, from its own file or from inside the package.
-function Open-KokorokuKernel($System, [string] $Name, [string] $Type) {
-    $kernels = $System.Cache['kernels']; if (!$kernels) { $kernels = $System.Cache['kernels'] = @{} }; if (!$kernels.ContainsKey($Name)) { $kernels[$Name] = Import-StudentKernel ($System.Manifest.Resources.ContainsKey($Name) ? (Read-KokorokuResource $System $Name) : (Read-HeartResource (Open-KokorokuPackage $System) "$Name.dll")) }
+function Open-PowerMLKernel($System, [string] $Name, [string] $Type) {
+    $kernels = $System.Cache['kernels']; if (!$kernels) { $kernels = $System.Cache['kernels'] = @{} }; if (!$kernels.ContainsKey($Name)) { $kernels[$Name] = Import-StudentKernel ($System.Manifest.Resources.ContainsKey($Name) ? (Read-PowerMLResource $System $Name) : (Read-HeartResource (Open-PowerMLPackage $System) "$Name.dll")) }
     $kernels[$Name].GetType($Type, $true)
 }
-function Open-KokorokuPackage($System) {
-    if (!$System.Cache.ContainsKey('package')) { if ((Test-KokorokuResource $System 'Package' $true) -cne 'Here') { throw "FAIL_PACKAGE $(Get-KokorokuPath $System $System.Manifest.Resources['Package'])" }; $System.Cache['package'] = [Reflection.Assembly]::LoadFile((Get-KokorokuPath $System $System.Manifest.Resources['Package'])) }
+function Open-PowerMLPackage($System) {
+    if (!$System.Cache.ContainsKey('package')) { if ((Test-PowerMLResource $System 'Package' $true) -cne 'Here') { throw "FAIL_PACKAGE $(Get-PowerMLPath $System $System.Manifest.Resources['Package'])" }; $System.Cache['package'] = [Reflection.Assembly]::LoadFile((Get-PowerMLPath $System $System.Manifest.Resources['Package'])) }
     $System.Cache['package']
 }
 # Of: which one, where a part comes in several.
-function Use-KokorokuPart($System, [string] $Key, [scriptblock] $Open, [string] $Of) {
+function Use-PowerMLPart($System, [string] $Key, [scriptblock] $Open, [string] $Of) {
     $shelf = $System.Cache; if ($Of) { $shelf = $shelf[$Key]; if (!$shelf) { $shelf = $System.Cache[$Key] = @{} }; $Key = $Of }
     if (!$shelf.ContainsKey($Key)) { $shelf[$Key] = & $Open }; , $shelf[$Key]
 }
 
 # Pronunciation, each layer over the one before: the released reader, retained readings, names, words as objects, words from
 # their parts, and numbers.
-function Open-KokorokuPronunciation($System, [string] $Name) {
-    Use-KokorokuPart $System 'Pronunciations' -Of $Name {
-        $package = Open-KokorokuPackage $System; $front = Open-StudentPronunciation $package; if ($Name -ceq 'Shipping') { return $front }
-        $lexicon = $front.Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true); $lines = { param($r) , [Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System $r)).TrimStart([char]0xFEFF).Split("`n").ForEach({ $_.TrimEnd("`r") }) }
+function Open-KokoroPronunciation($System, [string] $Name) {
+    Use-PowerMLPart $System 'Pronunciations' -Of $Name {
+        $package = Open-PowerMLPackage $System; $front = Open-StudentPronunciation $package; if ($Name -ceq 'Shipping') { return $front }
+        $lexicon = $front.Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true); $lines = { param($r) , [Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System $r)).TrimStart([char]0xFEFF).Split("`n").ForEach({ $_.TrimEnd("`r") }) }
         $table = Read-StudentReadings ([Text.Encoding]::UTF8.GetString((Read-HeartResource $package 'HeartReadings.tsv'))); if ($Name -cne 'Readings') { foreach ($l in (& $lines 'WordCorrections')) { if ($l -and $l[0] -cne '#') { $c = $l.Split(','); $table.Corrections[$c[0]] = [string[]]($c[1], $c[2]) } }; $table | Add-Member -NotePropertyName Frames -NotePropertyValue (Read-StudentFrames (& $lines 'WordFrames')) }; if ($Name -ceq 'Readings') { return Open-StudentReadings $front $table 'ʒ' }
-        $speller = (Open-KokorokuKernel $System 'SpellerKernel' 'StudentSpeller')::new($lexicon.GetMethod('Find').CreateDelegate([Func[string, int]]), $lexicon.GetMethod('Capabilities').CreateDelegate([Func[int, int]])); $front = Open-StudentReadings $front $table '' 0.7 $speller
+        $speller = (Open-PowerMLKernel $System 'SpellerKernel' 'StudentSpeller')::new($lexicon.GetMethod('Find').CreateDelegate([Func[string, int]]), $lexicon.GetMethod('Capabilities').CreateDelegate([Func[int, int]])); $front = Open-StudentReadings $front $table '' 0.7 $speller
         $front = Open-StudentOccurrences (Open-StudentNames $front) $lexicon (& $lines 'NameBook')
-        $front = Open-StudentWordParts $front $lexicon (Open-KokorokuKernel $System 'WordPartsKernel' 'StudentWordParts') (& $lines 'WordPieces') (& $lines 'ShortForms') (& $lines 'WordStress') (Use-KokorokuPart $System 'Learned' { $l = (Open-KokorokuKernel $System 'LearnerKernel' 'StudentLearner')::new(); $null = $l.Load([string[]](& $lines 'ReadingRules')); $l })
+        $front = Open-StudentWordParts $front $lexicon (Open-PowerMLKernel $System 'WordPartsKernel' 'StudentWordParts') (& $lines 'WordPieces') (& $lines 'ShortForms') (& $lines 'WordStress') (Use-PowerMLPart $System 'Learned' { $l = (Open-PowerMLKernel $System 'LearnerKernel' 'StudentLearner')::new(); $null = $l.Load([string[]](& $lines 'ReadingRules')); $l })
         $front = Open-StudentNumbers $front
         $front = Open-StudentMarks (Open-StudentPhrases (Open-StudentSoundLaws $front $speller) $lexicon) $lexicon
-        $front | Add-Member -NotePropertyName Passage -NotePropertyValue (Open-StudentPassage $front $table ([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'PassageClues')))); $front
+        $front | Add-Member -NotePropertyName Passage -NotePropertyValue (Open-StudentPassage $front $table ([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'PassageClues')))); $front
     }
 }
 
 # The generator in its own module, because its operations keep their weights and delegates in script variables.
-function Open-KokorokuGenerator($System) {
-    Use-KokorokuPart $System 'Generator:Cpu' {
-        New-Module -ArgumentList $System.Source, (Open-KokorokuPackage $System) -ScriptBlock {
+function Open-KokoroGenerator($System) {
+    Use-PowerMLPart $System 'Generator:Cpu' {
+        New-Module -ArgumentList $System.Source, (Open-PowerMLPackage $System) -ScriptBlock {
             param($Source, $Package)
             . $Source; $ErrorActionPreference = 'Stop'; $Mode = 'Library'; $Threads = 4; $Convolution = 'Direct'; $ConvolutionTileFrames = 1024; $Seed = 17
             $assembly = [Reflection.Assembly]::Load((Read-HeartResource $Package 'Kokoro.OfflineRender.dll')); $profile = [Collections.Generic.List[object]]::new()
@@ -8333,43 +8333,43 @@ function Open-KokorokuGenerator($System) {
 }
 
 # The 510 rows of 128 acoustic numbers a voice gives the generator. One recovered row serves every length.
-function Open-KokorokuVoice($System, [string] $Name) {
-    Use-KokorokuPart $System 'Voices' -Of $Name {
-        $about = $System.Manifest.Voices[$Name]; if (!$about) { throw "Kokoroku.psd1 names no voice $Name." }
-        if ($about.Form -ceq 'Package') { return , (Open-KokorokuPronunciation $System 'Shipping').Styles }
-        if ($about.Form -ceq 'Pack') { $state = Test-KokorokuResource $System $about.Resource $true; if ($state -cne 'Here') { throw "FAIL_VOICE_PACK $Name is $($state.ToLowerInvariant()) at $(Get-KokorokuPath $System $System.Manifest.Resources[$about.Resource])" }; return , (Read-KokoroVoicePack (Get-KokorokuPath $System $System.Manifest.Resources[$about.Resource])) }
-        $row = Read-StudentVector (Read-KokorokuResource $System $about.Resource); $rows = [float[]]::new(65280); for ($i = 0; $i -lt 510; $i++) { [Array]::Copy($row, 0, $rows, 128 * $i, 128) }; , $rows
+function Open-KokoroVoice($System, [string] $Name) {
+    Use-PowerMLPart $System 'Voices' -Of $Name {
+        $about = $System.Manifest.Voices[$Name]; if (!$about) { throw "PowerML.psd1 names no voice $Name." }
+        if ($about.Form -ceq 'Package') { return , (Open-KokoroPronunciation $System 'Shipping').Styles }
+        if ($about.Form -ceq 'Pack') { $state = Test-PowerMLResource $System $about.Resource $true; if ($state -cne 'Here') { throw "FAIL_VOICE_PACK $Name is $($state.ToLowerInvariant()) at $(Get-PowerMLPath $System $System.Manifest.Resources[$about.Resource])" }; return , (Read-KokoroVoicePack (Get-PowerMLPath $System $System.Manifest.Resources[$about.Resource])) }
+        $row = Read-StudentVector (Read-PowerMLResource $System $about.Resource); $rows = [float[]]::new(65280); for ($i = 0; $i -lt 510; $i++) { [Array]::Copy($row, 0, $rows, 128 * $i, 128) }; , $rows
     }
 }
 
 # The original Kokoro in its own module, from tools/Invoke-KokoroPrecomputedDecoder.ps1. Any of its stages runs on what the
 # stages before it made, whoever made that: no durations gives its timing, durations give its pitch and energy, and all three
 # give its field. A voice pack brings its own delivery. Any other voice has Heart's.
-function Invoke-KokorokuStock($System, [string] $Phones, [float[]] $Style, [int[]] $Durations, [float[]] $Pitch, [float[]] $Energy) {
-    $stock = Use-KokorokuPart $System 'Stock' {
-        foreach ($name in 'StockCheckpoint', 'StockConfig', 'StockList', 'StockKernel') { $state = Test-KokorokuResource $System $name $true; if ($state -cne 'Here') { throw "FAIL_STOCK $name is $($state.ToLowerInvariant())." } }
+function Invoke-KokoroStock($System, [string] $Phones, [float[]] $Style, [int[]] $Durations, [float[]] $Pitch, [float[]] $Energy) {
+    $stock = Use-PowerMLPart $System 'Stock' {
+        foreach ($name in 'StockCheckpoint', 'StockConfig', 'StockList', 'StockKernel') { $state = Test-PowerMLResource $System $name $true; if ($state -cne 'Here') { throw "FAIL_STOCK $name is $($state.ToLowerInvariant())." } }
         $packs = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal); foreach ($name in $System.Manifest.VoicePacks.SHA256.Keys) { $packs[$name] = $System.Manifest.VoicePacks.SHA256[$name] }
-        New-Module -ArgumentList "$($System.Root)/tools/Invoke-KokoroPrecomputedDecoder.ps1", ([IO.Path]::GetFullPath("$(Get-KokorokuPath $System $System.Manifest.Resources.StockList)/../..")), (Get-KokorokuPath $System $System.Manifest.Resources.StockKernel), "$($System.Root)/build/stock", $packs -ScriptBlock {
+        New-Module -ArgumentList "$($System.Root)/tools/Invoke-KokoroPrecomputedDecoder.ps1", ([IO.Path]::GetFullPath("$(Get-PowerMLPath $System $System.Manifest.Resources.StockList)/../..")), (Get-PowerMLPath $System $System.Manifest.Resources.StockKernel), "$($System.Root)/build/stock", $packs -ScriptBlock {
             param($Script, $Files, $Kernel, $Work, $Packs)
             . $Script -Mode Library -InputRepository $Files -CompiledAssembly $Kernel -OutputDirectory $Work -VoicePins $Packs -Threads 8 -Seed 17
-            Set-StrictMode -Off; $readRow = ${function:Read-OfflineVoiceRow}; $script:KokorokuAcoustic = $null
-            function Read-OfflineVoiceRow([string] $Voice, [int] $PhonemeCount) { $row = & $readRow $Voice $PhonemeCount; if ($null -ne $script:KokorokuAcoustic) { $row.Acoustic = $script:KokorokuAcoustic }; $row }
+            Set-StrictMode -Off; $readRow = ${function:Read-OfflineVoiceRow}; $script:KokoroAcoustic = $null
+            function Read-OfflineVoiceRow([string] $Voice, [int] $PhonemeCount) { $row = & $readRow $Voice $PhonemeCount; if ($null -ne $script:KokoroAcoustic) { $row.Acoustic = $script:KokoroAcoustic }; $row }
         }
     }
     $named = $System.Composition.Voice; $voice = $System.Manifest.VoicePacks.SHA256.ContainsKey($named) ? $named : 'af_heart'
-    & $stock { param($p, $v, $s, $d, $f, $n) $script:KokorokuAcoustic = $s; $profile.Clear(); $more = @{}; if ($null -ne $d) { $more.SuppliedDurations = $d }; if ($null -ne $f) { $more.SuppliedF0 = $f; $more.SuppliedN = $n; $more.SkipGenerator = $true } else { $more.SkipDecoder = $true }; Invoke-OfflineSpeech -Phonemes $p -Voice $v @more } $Phones $voice $Style $Durations $Pitch $Energy
+    & $stock { param($p, $v, $s, $d, $f, $n) $script:KokoroAcoustic = $s; $profile.Clear(); $more = @{}; if ($null -ne $d) { $more.SuppliedDurations = $d }; if ($null -ne $f) { $more.SuppliedF0 = $f; $more.SuppliedN = $n; $more.SkipGenerator = $true } else { $more.SkipDecoder = $true }; Invoke-OfflineSpeech -Phonemes $p -Voice $v @more } $Phones $voice $Style $Durations $Pitch $Energy
 }
 
 # One stretch of text to generator input, a stage at a time. With the shipping choices it is ConvertTo-StudentHeartInput, and
 # with the baseline's it is Invoke-StudentTimingCandidate, number for number. Clock receives milliseconds by stage.
 # The Hexagon generator's host coefficients, prepared where the text is read. -Tables are the generator's own tables, for
 # each channel's S. -Interpreted runs the kernel from this script instead of its compiled realization, to compare the two.
-function Open-KokorokuGeneratorStyle($System, [byte[]] $Tables, [switch] $Interpreted) {
-    Use-KokorokuPart $System 'GeneratorStyle' {
-        $package = Open-KokorokuPackage $System; $names = [Collections.Generic.HashSet[string]]::new([string[]]@($package.GetManifestResourceNames().ForEach({ $_ -creplace '\.br$', '' })))
+function Open-KokoroGeneratorStyle($System, [byte[]] $Tables, [switch] $Interpreted) {
+    Use-PowerMLPart $System 'GeneratorStyle' {
+        $package = Open-PowerMLPackage $System; $names = [Collections.Generic.HashSet[string]]::new([string[]]@($package.GetManifestResourceNames().ForEach({ $_ -creplace '\.br$', '' })))
         $tensor = { param([string] $Name) $bytes = Read-HeartResource $package $Name; $from = 4 * (1 + [BitConverter]::ToInt32($bytes, 0)); $values = [float[]]::new(($bytes.Length - $from) / 4); [Buffer]::BlockCopy($bytes, $from, $values, 0, $bytes.Length - $from); , $values }
-        $kernel = $Interpreted ? [StudentGeneratorStyle] : (Open-KokorokuKernel $System 'GeneratorStyleKernel' 'StudentGeneratorStyle')
-        $lines = @([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'GeneratorSites')).Split("`n").Where({ $_ -and !$_.StartsWith('#') }))
+        $kernel = $Interpreted ? [StudentGeneratorStyle] : (Open-PowerMLKernel $System 'GeneratorStyleKernel' 'StudentGeneratorStyle')
+        $lines = @([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'GeneratorSites')).Split("`n").Where({ $_ -and !$_.StartsWith('#') }))
         $fc = [float[][]]::new($lines.Count); $bias = [float[][]]::new($lines.Count); $alpha = [float[][]]::new($lines.Count); $normWeight = [float[][]]::new($lines.Count); $normBias = [float[][]]::new($lines.Count)
         $sites = [int[]]::new(3 * $lines.Count); $steps = [Collections.Generic.List[int]]::new()
         for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -8381,14 +8381,14 @@ function Open-KokorokuGeneratorStyle($System, [byte[]] $Tables, [switch] $Interp
             $sites[3 * $i] = [int]$width; $sites[3 * $i + 1] = [int]$record; $sites[3 * $i + 2] = [int]$km
             for ($ch = 0; $ch -lt [int]$width; $ch++) { $steps.Add([BitConverter]::ToInt32($Tables, [int]$record + 32 * $ch + 12)) }
         }
-        $raw = Read-KokorokuResource $System 'PitchLevels'; $slopes = [float[]]::new($raw.Length / 4); [Buffer]::BlockCopy($raw, 0, $slopes, 0, $raw.Length)
+        $raw = Read-PowerMLResource $System 'PitchLevels'; $slopes = [float[]]::new($raw.Length / 4); [Buffer]::BlockCopy($raw, 0, $slopes, 0, $raw.Length)
         [pscustomobject]@{ Kernel = $kernel; Fc = $fc; Bias = $bias; Alpha = $alpha; NormWeight = $normWeight; NormBias = $normBias; Sites = $sites; Steps = $steps.ToArray(); Slopes = $slopes; Voices = [Collections.Generic.Dictionary[string, long[]]]::new([StringComparer]::Ordinal) }
     }
 }
 # The levels a voice speaks with: one steady set, measured for that voice, whatever it says. With -Follow they move from there with the
 # running pitch and its spread, starting at the voice's middle ones. Neither knows a passage's length or where the text is cut.
-function Get-KokorokuVoiceLevels($System, $Style, [string] $Voice, [switch] $Follow, [double] $Middle, [double] $Wide) {
-    $name = $System.Manifest.VoicePacks.Levels.ContainsKey($Voice) ? $Voice : 'Heart'; $raw = Read-KokorokuResource $System "VoiceLevels:$name"; $slopes = $Style.Slopes; $size = [int]($slopes.Length / 2)
+function Get-KokoroVoiceLevels($System, $Style, [string] $Voice, [switch] $Follow, [double] $Middle, [double] $Wide) {
+    $name = $System.Manifest.VoicePacks.Levels.ContainsKey($Voice) ? $Voice : 'Heart'; $raw = Read-PowerMLResource $System "VoiceLevels:$name"; $slopes = $Style.Slopes; $size = [int]($slopes.Length / 2)
     if ($raw.Length -ne 4 * $size) { throw "FAIL_VOICE_LEVELS $name has levels for another generator." }
     # The kernel's table: the levels themselves, then what a length, a voiced share, the pitch and its spread add. The first three of those add nothing.
     $table = [float[]]::new(6 * $size); [Buffer]::BlockCopy($raw, 0, $table, 0, $raw.Length)
@@ -8396,8 +8396,8 @@ function Get-KokorokuVoiceLevels($System, $Style, [string] $Voice, [switch] $Fol
     , $table
 }
 
-# 110,592 bytes of K/M/S for a voice row and its table (Get-KokorokuVoiceLevels). The pitch counts only in a table that follows it.
-function Get-KokorokuGeneratorCoefficients($Style, [float[]] $VoiceRow, [float[]] $Levels, [float[]] $Pitch = @(200)) {
+# 110,592 bytes of K/M/S for a voice row and its table (Get-KokoroVoiceLevels). The pitch counts only in a table that follows it.
+function Get-KokoroGeneratorCoefficients($Style, [float[]] $VoiceRow, [float[]] $Levels, [float[]] $Pitch = @(200)) {
     # A voice row's share is 2.4 million products that no passage changes, so it is worked out once and kept. The commas keep the
     # kernel's arrays whole: the pipeline would otherwise unroll 110,592 bytes into an object[] of boxed bytes.
     $row = [byte[]]::new(4 * $VoiceRow.Length); [Buffer]::BlockCopy($VoiceRow, 0, $row, 0, $row.Length); $key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($row))
@@ -8407,15 +8407,15 @@ function Get-KokorokuGeneratorCoefficients($Style, [float[]] $VoiceRow, [float[]
 
 # The small decoder. Its numbers are read once and shared by every worker in the process, so that they share the processor's cache
 # too. What a worker writes, the parts settled for a passage and the work buffers, is its own.
-function Open-KokorokuDecoder($System, [string] $Field) {
+function Open-KokoroDecoder($System, [string] $Field) {
     $names = @("Decoder$($Field -ceq 'Streaming' ? 'Balanced' : $Field)") + @($Field -ceq 'Streaming' ? 'DecoderLevels' : @()) + 'SmallDecoderKernel', 'TextKernel'
     $process = [AppDomain]::CurrentDomain; $key = "Kokoroku.Decoder.$($names.ForEach({ $System.Manifest.Resources[$_].SHA256 }) -join '.')"
     [Threading.Monitor]::Enter($process)
     try {
         $shared = $process.GetData($key)
         if ($null -eq $shared) {
-            $shared = Open-StudentSmallDecoder (Open-KokorokuKernel $System 'SmallDecoderKernel' 'StudentSmallDecoder') (Open-KokorokuKernel $System 'TextKernel' 'StudentTextOperation') (Read-KokorokuResource $System $names[0])
-            if ($Field -ceq 'Streaming') { Set-StudentSteadyLevels $shared (Read-KokorokuResource $System 'DecoderLevels'); if ([Runtime.Intrinsics.Arm.AdvSimd+Arm64]::IsSupported -or $env:KOKOROKU_BRAIDS) { Set-StudentTextBraids $shared.Text } }
+            $shared = Open-StudentSmallDecoder (Open-PowerMLKernel $System 'SmallDecoderKernel' 'StudentSmallDecoder') (Open-PowerMLKernel $System 'TextKernel' 'StudentTextOperation') (Read-PowerMLResource $System $names[0])
+            if ($Field -ceq 'Streaming') { Set-StudentSteadyLevels $shared (Read-PowerMLResource $System 'DecoderLevels'); if ([Runtime.Intrinsics.Arm.AdvSimd+Arm64]::IsSupported -or $env:KOKOROKU_BRAIDS) { Set-StudentTextBraids $shared.Text } }
             $process.SetData($key, $shared)
         }
         [pscustomobject]@{ Kernel = $shared.Kernel; Parts = [float[][]]$shared.Parts.Clone(); Shape = $shared.Shape; Directions = $shared.Directions; Levels = $shared.Levels; Shares = $shared.Shares; Hold = [float[][]]::new(16); Work = [float[][]]::new(14); Desks = $null; Tiled = $shared.Tiled; Steady = $shared.Steady; Sounds = $shared.Sounds; Text = $shared.Text }
@@ -8426,23 +8426,23 @@ function Open-KokorokuDecoder($System, [string] $Field) {
 # Haste is for the first words after a silence: Threads spreads this one passage over that many, Shaped is called with the pitch
 # and the style as soon as they are settled, before the field, and Early with the field and how many of its ticks are made, first at
 # Lead ticks and again at the end. The result is the same without it.
-function Invoke-KokorokuStages($System, [string] $Text, $Clock = @{}, $Hesitations = $null, [bool] $Measure = $false, $Reading = $null, $Haste = $null, $Place = $null) {
+function Invoke-KokoroStages($System, [string] $Text, $Clock = @{}, $Hesitations = $null, [bool] $Measure = $false, $Reading = $null, $Haste = $null, $Place = $null) {
     $choose = $System.Composition; $watch = [Diagnostics.Stopwatch]::StartNew(); $lap = { param($n) $Clock[$n] += $watch.Elapsed.TotalMilliseconds; $watch.Restart() }
-    $front = Open-KokorokuPronunciation $System $choose.Pronunciation; $package = Open-KokorokuPackage $System
-    $kernel = Open-KokorokuKernel $System 'StudentProsody' 'StudentAcousticField'; $model = Use-KokorokuPart $System 'Model' { Open-StudentHeart $package }
-    $split = if ($choose.Pitch -ceq 'Steady' -or $choose.Field -ceq 'Split') { Use-KokorokuPart $System 'Split' { Open-StudentFieldSplit (Open-KokorokuKernel $System 'StudentFieldSplit' 'StudentFieldSplit') $model } }
-    $decoder = if ($choose.Field -cnotin 'Shipping', 'Split', 'Stock') { Use-KokorokuPart $System 'Fields' -Of $choose.Field { Open-KokorokuDecoder $System $choose.Field } }
-    $styles = Open-KokorokuVoice $System $choose.Voice; & $lap 'Opening'
+    $front = Open-KokoroPronunciation $System $choose.Pronunciation; $package = Open-PowerMLPackage $System
+    $kernel = Open-PowerMLKernel $System 'StudentProsody' 'StudentAcousticField'; $model = Use-PowerMLPart $System 'Model' { Open-StudentHeart $package }
+    $split = if ($choose.Pitch -ceq 'Steady' -or $choose.Field -ceq 'Split') { Use-PowerMLPart $System 'Split' { Open-StudentFieldSplit (Open-PowerMLKernel $System 'StudentFieldSplit' 'StudentFieldSplit') $model } }
+    $decoder = if ($choose.Field -cnotin 'Shipping', 'Split', 'Stock') { Use-PowerMLPart $System 'Fields' -Of $choose.Field { Open-KokoroDecoder $System $choose.Field } }
+    $styles = Open-KokoroVoice $System $choose.Voice; & $lap 'Opening'
 
     $read = $front.Pronounce.Invoke($Text)
-    $lists = $choose.Pronunciation -ceq 'Objects' ? (Use-KokorokuPart $System 'Contexts' { Open-StudentContexts ([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'ContextTypes'))) }) : $null
-    $kinds = if ($lists) { Use-KokorokuPart $System 'Kinds' { $lexicon = (Open-StudentPronunciation $package).Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true); $kinds = (Open-KokorokuKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentKinds', $true); $known = $kinds::new($lexicon.GetMethod('Find').CreateDelegate([Func[string, int]]), $lexicon.GetMethod('Capabilities').CreateDelegate([Func[int, int]])); $kinds.GetMethod('Of').CreateDelegate([Func[string, int]], $known) } }
+    $lists = $choose.Pronunciation -ceq 'Objects' ? (Use-PowerMLPart $System 'Contexts' { Open-StudentContexts ([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'ContextTypes'))) }) : $null
+    $kinds = if ($lists) { Use-PowerMLPart $System 'Kinds' { $lexicon = (Open-StudentPronunciation $package).Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true); $kinds = (Open-PowerMLKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentKinds', $true); $known = $kinds::new($lexicon.GetMethod('Find').CreateDelegate([Func[string, int]]), $lexicon.GetMethod('Capabilities').CreateDelegate([Func[int, int]])); $kinds.GetMethod('Of').CreateDelegate([Func[string, int]], $known) } }
     # The words are listed once, compiled where the package has it, for every rule below.
-    if ($lists -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian') { $null = Get-StudentWords $read (Open-KokorokuKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentSpoken', $true) }
+    if ($lists -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian') { $null = Get-StudentWords $read (Open-PowerMLKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentSpoken', $true) }
     $turned = @(if ($lists -and $choose.Timing -ceq 'Context' -and $read.Complete) { $turns = $Reading ? $Reading.Turns : $null; if (!$turns) { $turns = [StudentTurns]::new($lists); $turns.Kind = $kinds; $turns.Reading = $Reading; if ($Reading) { $Reading.Turns = $turns } }; Read-StudentTurns $turns $read })
-    $commas = @(if ($lists -and $choose.Timing -ceq 'Context' -and $read.Complete) { Read-StudentCommas (Use-KokorokuPart $System 'Commas' { [StudentCommas]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'CommaRules')), $System.Manifest.Resources.CommaRules.SHA256.Substring(0, 12), $lists) }) $read })
+    $commas = @(if ($lists -and $choose.Timing -ceq 'Context' -and $read.Complete) { Read-StudentCommas (Use-PowerMLPart $System 'Commas' { [StudentCommas]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'CommaRules')), $System.Manifest.Resources.CommaRules.SHA256.Substring(0, 12), $lists) }) $read })
     if ($lists -and $choose.Timing -ceq 'Context' -and $read.Complete) {
-        $commas = @(@($commas) + @(Read-StudentBreaths (Use-KokorokuPart $System 'Breaths' { $made = [StudentBreaths]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'BreathRules')), $System.Manifest.Resources.BreathRules.SHA256.Substring(0, 12), $lists); $made.Settle((Open-KokorokuKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentBreathing', $true), $kinds); $made }) $read $Reading ([int[]]@($commas.Where({ $_.Rest -lt 100 }).ForEach({ $_.Word })))) | Sort-Object Word)
+        $commas = @(@($commas) + @(Read-StudentBreaths (Use-PowerMLPart $System 'Breaths' { $made = [StudentBreaths]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'BreathRules')), $System.Manifest.Resources.BreathRules.SHA256.Substring(0, 12), $lists); $made.Settle((Open-PowerMLKernel $System 'CurvesKernel' 'StudentCurves').Assembly.GetType('StudentBreathing', $true), $kinds); $made }) $read $Reading ([int[]]@($commas.Where({ $_.Rest -lt 100 }).ForEach({ $_.Word })))) | Sort-Object Word)
     }
     $phones = [string]$read.KokoroPhones; if (!$read.Complete -or !$phones -or $phones.Length -gt 510) { throw 'FAIL_PHONEMIZER' }; & $lap 'Pronunciation'
     $ours = $choose.Timing -cnotin 'Shipping', 'Stock'; $asks = $choose.Timing -ceq 'Shipping' -or $choose.Pitch -cne 'Stock' -or $choose.Field -cin 'Shipping', 'Split'
@@ -8468,41 +8468,41 @@ function Invoke-KokorokuStages($System, [string] $Text, $Clock = @{}, $Hesitatio
     # length, so where a text was cut could be heard.
     $style = [float[]]::new(128); [Array]::Copy($styles, 128 * ($ours -and $choose.Field -cnotin 'Shipping', 'Split' ? 120 : $phones.Length - 1), $style, 0, 128)
     $contexts = $null
-    if ($choose.Timing -ceq 'Stock') { $durations = [int[]](Invoke-KokorokuStock $System $phones $style).Durations }
-    elseif ($ours) { $table = Use-KokorokuPart $System 'Timings' -Of $choose.Timing { Read-StudentTimingTable (Read-HeartResource $package "Timing$($choose.Timing)") }; $durations = (Get-StudentTiming (Open-KokorokuKernel $System 'StudentTiming' 'StudentTiming') $table $phones $Place (Open-KokorokuKernel $System 'CurvesKernel' 'StudentCurves')).Durations; if ($choose.Pronunciation -ceq 'Objects') { $contexts = Find-StudentContexts $lists $read ([bool]$Place.Open) ([string[]]($Place.Before ?? @())); foreach ($w in $turned.Word) { $contexts.Types[$w] = $contexts.Types[$w] -band -bnot 1024 }; Set-StudentRests ([string]$read.KokoroPhones) $durations $contexts; if ($commas) { Set-StudentCommaRests $commas $phones $durations $contexts } } } else { $durations = $kernel::Duration($durationRows, $values, $model.Duration.Weights) }
-    $questions = @(if ($choose.Pronunciation -ceq 'Objects' -and $choose.Pitch -cne 'Stock' -and $phones.Contains('?')) { Find-StudentQuestions $read }); if ($questions) { $endings = if ($contexts -and $choose.Pitch -cin 'Learned', 'Lively') { Use-KokorokuPart $System 'QuestionEndings' { [StudentQuestionEndings]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'QuestionEndings'))) } }; if ($endings) { Set-StudentQuestionShapes $questions $endings $contexts $phones $Reading } else { Set-StudentQuestionEnds $questions $Reading }; Set-StudentTurnTime $questions $phones $durations }
+    if ($choose.Timing -ceq 'Stock') { $durations = [int[]](Invoke-KokoroStock $System $phones $style).Durations }
+    elseif ($ours) { $table = Use-PowerMLPart $System 'Timings' -Of $choose.Timing { Read-StudentTimingTable (Read-HeartResource $package "Timing$($choose.Timing)") }; $durations = (Get-StudentTiming (Open-PowerMLKernel $System 'StudentTiming' 'StudentTiming') $table $phones $Place (Open-PowerMLKernel $System 'CurvesKernel' 'StudentCurves')).Durations; if ($choose.Pronunciation -ceq 'Objects') { $contexts = Find-StudentContexts $lists $read ([bool]$Place.Open) ([string[]]($Place.Before ?? @())); foreach ($w in $turned.Word) { $contexts.Types[$w] = $contexts.Types[$w] -band -bnot 1024 }; Set-StudentRests ([string]$read.KokoroPhones) $durations $contexts; if ($commas) { Set-StudentCommaRests $commas $phones $durations $contexts } } } else { $durations = $kernel::Duration($durationRows, $values, $model.Duration.Weights) }
+    $questions = @(if ($choose.Pronunciation -ceq 'Objects' -and $choose.Pitch -cne 'Stock' -and $phones.Contains('?')) { Find-StudentQuestions $read }); if ($questions) { $endings = if ($contexts -and $choose.Pitch -cin 'Learned', 'Lively') { Use-PowerMLPart $System 'QuestionEndings' { [StudentQuestionEndings]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'QuestionEndings'))) } }; if ($endings) { Set-StudentQuestionShapes $questions $endings $contexts $phones $Reading } else { Set-StudentQuestionEnds $questions $Reading }; Set-StudentTurnTime $questions $phones $durations }
     # What is leaned on is also held: 175 ms at least, and a question word 250.
     foreach ($lean in $turned) { if (!$contexts) { break }; $have = 0; $vowel = -1; for ($i = $contexts.From[$lean.Word]; $i -le $contexts.To[$lean.Word]; $i++) { $have += $durations[$i + 1]; if ($vowel -lt 0 -and 'AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'.IndexOf($phones[$i]) -ge 0) { $vowel = $i } }; if ($vowel -ge 0 -and $have -lt $lean.Least) { $durations[$vowel + 1] += $lean.Least - $have } }
     $openings = @(if ($ours -and $contexts -and $choose.Pitch -cne 'Stock') { Find-StudentOpenings $contexts $phones }); if ($openings) { Set-StudentOpeningTime $openings $durations }; if ($ours -and $contexts) { Set-StudentTagTime $contexts $phones $durations }
-    $lone = if ($ours -and $contexts -and $Reading -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts.Types.Where({ $_ -band 4096 })) { Use-KokorokuPart $System 'LoneReplies' { [StudentLoneReplies]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'LoneReplies'))) } }; if ($lone) { Set-StudentLoneTime $lone $contexts $phones $durations $Reading }
+    $lone = if ($ours -and $contexts -and $Reading -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts.Types.Where({ $_ -band 4096 })) { Use-PowerMLPart $System 'LoneReplies' { [StudentLoneReplies]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'LoneReplies'))) } }; if ($lone) { Set-StudentLoneTime $lone $contexts $phones $durations $Reading }
     $spans = if ($Reading -and $contexts -and $contexts.Words.Count) { Set-StudentReadingTime $Reading $phones $durations $contexts }; if ($ours -and $contexts) { Set-StudentErTime $phones $durations }
     if ($Hesitations) { Set-StudentHesitations $Hesitations.Asked $Hesitations.Kinds $read $durations $Hesitations.Seen }; & $lap 'Timing'
     if ($Measure) { return [pscustomobject]@{ Read = $read; Phones = $phones; Durations = $durations; Questions = $questions; Contexts = $contexts; Commas = $commas } }
-    if ($choose.Pitch -ceq 'Stock') { $curves = Invoke-KokorokuStock $System $phones $style $durations; $pitch = [float[]]$curves.F0; $energy = [float[]]$curves.N }
+    if ($choose.Pitch -ceq 'Stock') { $curves = Invoke-KokoroStock $System $phones $style $durations; $pitch = [float[]]$curves.F0; $energy = [float[]]$curves.N }
     else {
         # Nor is a sound told how far through the passage it stands: 2 to 5 as in the middle of 150.
         if ($Place) { for ($at = 0; $at -lt $values.Length; $at += 23) { $values[$at + 2] = 0.5; $values[$at + 3] = 1.0 / 75; $values[$at + 4] = 1.0 / 75; $values[$at + 5] = [Math]::Log(151.0) / 5.0 } }
-        $motion = $Place ? (Open-KokorokuKernel $System 'CurvesKernel' 'StudentMotion') : $kernel
+        $motion = $Place ? (Open-PowerMLKernel $System 'CurvesKernel' 'StudentMotion') : $kernel
         $curves = $motion::Motion($durations, $values, $motionRows, $model.Motion.Weights); if ($null -ne $model.Calibration) { $kernel::Calibrate($curves, $model.Calibration) }
         $ticks = [int]($curves.Length / 2); $pitch = [float[]]::new($ticks); $energy = [float[]]::new($ticks); [Array]::Copy($curves, 0, $pitch, 0, $ticks); [Array]::Copy($curves, $ticks, $energy, 0, $ticks)
     }
     if ($choose.Pitch -ceq 'Steady') { $pitch = $split.Kernel::Smooth($pitch) }
-    if ($choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts) { $ticksKernel = Open-KokorokuKernel $System 'CurvesKernel' 'StudentCurves'; Set-StudentMelody (Use-KokorokuPart $System 'OpenMelody' { Open-StudentMelody $System }) $contexts $phones $durations $pitch $energy $System.Manifest.Stages.Pitch[$choose.Pitch].Range $ticksKernel $Place; Set-StudentDips (Use-KokorokuPart $System 'Dips' { Read-StudentDips ([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'EnergyDips'))) }) $phones $durations $energy $ticksKernel }
+    if ($choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts) { $ticksKernel = Open-PowerMLKernel $System 'CurvesKernel' 'StudentCurves'; Set-StudentMelody (Use-PowerMLPart $System 'OpenMelody' { Open-StudentMelody $System }) $contexts $phones $durations $pitch $energy $System.Manifest.Stages.Pitch[$choose.Pitch].Range $ticksKernel $Place; Set-StudentDips (Use-PowerMLPart $System 'Dips' { Read-StudentDips ([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'EnergyDips'))) }) $phones $durations $energy $ticksKernel }
     if ($spans) { Set-StudentReadingPitch $spans $durations $pitch 196.7 }
-    if ($contexts -and $System.Manifest.Stages.Pitch[$choose.Pitch].Accents) { Set-StudentAccents (Use-KokorokuPart $System 'Leans' { [StudentLeans]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'WordLeans'))) }) $contexts $phones $durations $pitch $energy $Reading $System.Manifest.Stages.Pitch[$choose.Pitch].Accents $ticksKernel }
+    if ($contexts -and $System.Manifest.Stages.Pitch[$choose.Pitch].Accents) { Set-StudentAccents (Use-PowerMLPart $System 'Leans' { [StudentLeans]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'WordLeans'))) }) $contexts $phones $durations $pitch $energy $Reading $System.Manifest.Stages.Pitch[$choose.Pitch].Accents $ticksKernel }
     if ($turned -and $contexts -and $choose.Pitch -cne 'Stock') { Set-StudentLeaned @($turned.Where({ ($contexts.Types[$_.Word] -band 64) -eq 0 })) $contexts $phones $durations $pitch $energy }
     if ($contexts -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian') { if ($lone) { Set-StudentLoneReplies $lone $contexts $phones $durations $pitch $Reading } else { Set-StudentLoneFalls $contexts $phones $durations $pitch } }
     if ($questions) { if ($endings) { Set-StudentQuestionVoice $questions $contexts $phones $durations $pitch $energy; $plain = $questions.Where({ !$_.Shape }); if ($plain) { Set-StudentAskingHeight $plain $phones $durations $pitch $Reading } } else { Set-StudentRises $questions $phones $durations $pitch $energy $contexts $Reading ($choose.Pitch -ceq 'Californian') } }
     if ($Hesitations) { Set-StudentClimbs $Hesitations.Asked.Where({ $_.At -ge 0 -and !$Hesitations.Done.Contains($_) }) $durations $pitch $energy; foreach ($h in $Hesitations.Asked) { if ($h.At -ge 0) { $null = $Hesitations.Done.Add($h) } } }
     if ($openings) { Set-StudentOpeningVoice $openings $durations $pitch $energy }
-    if ($choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts) { Set-StudentVoicing (Use-KokorokuPart $System 'Voicing' { [StudentVoicing]::new([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'VoiceRules'))) }) $phones $durations $pitch $ticksKernel }
+    if ($choose.Pitch -cin 'Learned', 'Lively', 'Californian' -and $contexts) { Set-StudentVoicing (Use-PowerMLPart $System 'Voicing' { [StudentVoicing]::new([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'VoiceRules'))) }) $phones $durations $pitch $ticksKernel }
     # Every rule above speaks at Heart's height. Another voice says the same melody at its own, by the ratio of the two middles.
     $height = $System.Manifest.VoicePacks.Height ? $System.Manifest.VoicePacks.Height[$choose.Voice] : $null; if ($height -and $choose.Pitch -cin 'Learned', 'Lively', 'Californian') { for ($t = 0; $t -lt $pitch.Length; $t++) { if ($pitch[$t] -ge 40) { $pitch[$t] *= $height } } }; & $lap 'Pitch'
     if ($Haste.Shaped) { & $Haste.Shaped $pitch $style }
     # Bare: everything but the field, for the window, which makes the field on a grid of its own.
     if ($Haste.Bare) { return [pscustomobject]@{ Read = $read; Phones = $phones; Tokens = $tokens; Durations = $durations; F0 = $pitch; N = $energy; Contexts = $contexts } }
     if ($decoder) { $field = $Haste ? (Invoke-StudentSmallDecoder $decoder $tokens $durations $pitch $energy ([Math]::Max(1, [int]$Haste.Threads)) ([int]$Haste.Lead) $Haste.Early) : (Invoke-StudentSmallDecoder $decoder $tokens $durations $pitch $energy) }
-        elseif ($choose.Field -ceq 'Stock') { $field = [float[]](Invoke-KokorokuStock $System $phones $style $durations $pitch $energy).Features }
+        elseif ($choose.Field -ceq 'Stock') { $field = [float[]](Invoke-KokoroStock $System $phones $style $durations $pitch $energy).Features }
         elseif ($choose.Field -ceq 'Split') { $field = $split.Kernel::Play($tokens, $durations, $split.Kernel::Add($rows, $factors, $split.Rows), $pitch, $energy, $split.Steady, $split.Columns) }
         else { $field = $kernel::Predict($tokens, $durations, $kernel::Encode($rows, $factors, $model.Coefficients), $pitch, $energy, $model.Mean, $model.Scale, $model.Bias, $model.Indices, $model.Weights) }
     & $lap 'Field'
@@ -8511,27 +8511,27 @@ function Invoke-KokorokuStages($System, [string] $Text, $Clock = @{}, $Hesitatio
 
 # Says a few sentences to nobody, so that the rules are compiled before the first words that count. Nothing in them is remembered:
 # what is said afterwards is the same as without. Between them they have a quotation, numbers, a question, stops of every kind and long runs.
-function Start-KokorokuStages($System, [int] $From = 0, [int] $To = 6) {
+function Start-KokoroStages($System, [int] $From = 0, [int] $To = 6) {
     $lines = 'Yes.', 'Well, she said, "Is it really 1984 already?" and he laughed.', 'He gave the red book to her, and she gave the blue one to him; that was all.',
         'It was cold, and the wind had been blowing since morning, but nobody in the house seemed to mind it very much.', '"No!" cried Anna. "Leave me here, then, if you must go."',
         'When they reached the bridge at half past ten, the water was so high that they had to turn back.'
     for ($i = $From; $i -le $To; $i++) {
-        if ($i -lt 6) { $null = Invoke-KokorokuStages $System $lines[$i] }
-        else { $null = Invoke-KokorokuStages $System 'It was cold, and the wind had been blowing since morning.' @{} $null $false $null @{ Threads = 2; Lead = 96; Shaped = { }; Early = { } } }
+        if ($i -lt 6) { $null = Invoke-KokoroStages $System $lines[$i] }
+        else { $null = Invoke-KokoroStages $System 'It was cold, and the wind had been blowing since morning.' @{} $null $false $null @{ Threads = 2; Lead = 96; Shaped = { }; Early = { } } }
     }
 }
 
 # What workers that read from one queue share: a turn to warm up, for all but one of them, so that one is always free for text, and how many are at rest.
-function New-KokorokuCrew([int] $Workers) { @{ Turn = [Threading.SemaphoreSlim]::new([Math]::Max(1, $Workers - 1)); Rest = [Threading.SemaphoreSlim]::new($Workers); Workers = $Workers } }
+function New-KokoroCrew([int] $Workers) { @{ Turn = [Threading.SemaphoreSlim]::new([Math]::Max(1, $Workers - 1)); Rest = [Threading.SemaphoreSlim]::new($Workers); Workers = $Workers } }
 
-# The next job for a worker that has said Start-KokorokuStages' first line, or nothing once the queue has ended. While no worker has text it says
+# The next job for a worker that has said Start-KokoroStages' first line, or nothing once the queue has ended. While no worker has text it says
 # the other lines, one at a time, so text that comes meanwhile goes to the worker that is free. Own is the worker's: @{ Next = 1; Busy = $false }.
-function Receive-KokorokuJob($System, $Jobs, $Crew, $Own) {
+function Receive-KokoroJob($System, $Jobs, $Crew, $Own) {
     if ($Own.Busy) { $Own.Busy = $false; $null = $Crew.Rest.Release() }
     $job = $null; $found = $false
     while (!$found -and $Own.Next -le 6 -and !$Jobs.IsCompleted) {
         $found = $Jobs.TryTake([ref]$job, 0); if ($found) { break }
-        if ($Crew.Rest.CurrentCount -eq $Crew.Workers -and $Crew.Turn.Wait(0)) { try { Start-KokorokuStages $System $Own.Next $Own.Next; $Own.Next++ } finally { $null = $Crew.Turn.Release() } }
+        if ($Crew.Rest.CurrentCount -eq $Crew.Workers -and $Crew.Turn.Wait(0)) { try { Start-KokoroStages $System $Own.Next $Own.Next; $Own.Next++ } finally { $null = $Crew.Turn.Release() } }
         else { $found = $Jobs.TryTake([ref]$job, 5) }
     }
     if (!$found) { $found = $Jobs.TryTake([ref]$job, -1) }
@@ -8539,20 +8539,20 @@ function Receive-KokorokuJob($System, $Jobs, $Crew, $Own) {
 }
 
 # Text to speech with everything that was decided on the way. Without Sound it stops before the generator.
-function Invoke-KokorokuSpeech($System, [string] $Text, [bool] $Sound = $true, $Hold = $null, $Reading = $null) {
+function Invoke-KokoroSpeech($System, [string] $Text, [bool] $Sound = $true, $Hold = $null, $Reading = $null) {
     $hesitations = $null
     if ($Hold) {
-        $kinds = Use-KokorokuPart $System 'Hesitations' { Read-StudentHesitations ([Text.Encoding]::UTF8.GetString((Read-KokorokuResource $System 'Hesitations'))) }
+        $kinds = Use-PowerMLPart $System 'Hesitations' { Read-StudentHesitations ([Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System 'Hesitations'))) }
         $asked = [StudentHesitation[]]@(foreach ($h in @($Hold)) { $made = [StudentHesitation]@{ Kind = $h.Kind ?? 'Hesitation'; Word = $h.Word; Nth = $h.Nth ?? 1; Amount = $h.Amount ?? 1 }; if (!$kinds.ContainsKey($made.Kind)) { throw "No hesitation $($made.Kind). The kinds are $(@($kinds.Keys | Sort-Object) -join ', ')." }; if ($made.Amount -lt 0 -or $made.Amount -gt 4) { throw 'Amount goes from 0 to 4.' }; $made })
         $hesitations = @{ Asked = $asked; Kinds = $kinds; Seen = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal); Done = [Collections.Generic.HashSet[object]]::new() }
     }
-    $clock = [ordered]@{}; $pieces = [Collections.Generic.List[object]]::new(); $speak = { param($t) $p = Invoke-KokorokuStages $System $t $clock $hesitations $false $Reading; $pieces.Add($p); $p }.GetNewClosure()
-    $laughs = if ($System.Composition.Gestures -ceq 'Laughs') { Use-KokorokuPart $System 'Laughs' { @{ Short = Read-StudentGestureInput (Read-KokorokuResource $System 'LaughShort'); Long = Read-StudentGestureInput (Read-KokorokuResource $System 'LaughLong'); Style = [float[]](Open-KokorokuVoice $System $System.Composition.Voice)[0..127] } } }
+    $clock = [ordered]@{}; $pieces = [Collections.Generic.List[object]]::new(); $speak = { param($t) $p = Invoke-KokoroStages $System $t $clock $hesitations $false $Reading; $pieces.Add($p); $p }.GetNewClosure()
+    $laughs = if ($System.Composition.Gestures -ceq 'Laughs') { Use-PowerMLPart $System 'Laughs' { @{ Short = Read-StudentGestureInput (Read-PowerMLResource $System 'LaughShort'); Long = Read-StudentGestureInput (Read-PowerMLResource $System 'LaughLong'); Style = [float[]](Open-KokoroVoice $System $System.Composition.Voice)[0..127] } } }
     $made = if ($laughs) { ConvertTo-StudentGesturedInput $Text $speak $laughs } else { & $speak $Text }
     foreach ($h in $hesitations.Asked) { if ($h -and $h.At -lt 0) { throw "'$($h.Word)' is not in the text $($h.Nth) time$($h.Nth -gt 1 ? 's' : '')." } }
     $audio = $null
     if ($Sound) {
-        $generator = Open-KokorokuGenerator $System; $watch = [Diagnostics.Stopwatch]::StartNew()
+        $generator = Open-KokoroGenerator $System; $watch = [Diagnostics.Stopwatch]::StartNew()
         $audio = & $generator { param($f, $s, $p) $profile.Clear(); $draw = New-OfflineDraws (300 * $p.Length); [float[]] $pcm = Invoke-OfflineGenerator $f $s $p $draw.Uniform $draw.Harmonic $draw.Extra; , $pcm } $made.Field $made.Style $made.F0
         if ($made.PSObject.Properties['Gain']) { Set-StudentGain $audio $made.Gain }; $clock['Generator'] = $watch.Elapsed.TotalMilliseconds
     }
@@ -8563,7 +8563,7 @@ function Invoke-KokorokuSpeech($System, [string] $Text, [bool] $Sound = $true, $
     }
     $hash = { param($v) if ($null -ne $v) { $b = [byte[]]::new(4 * $v.Length); [Buffer]::BlockCopy($v, 0, $b, 0, $b.Length); [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($b)) } }
     [pscustomobject]@{
-        PSTypeName = 'Kokoroku.Speech'; Text = $Text; Phones = ($pieces.Phones -join ' '); Words = @(@($pieces).ForEach({ & $have $_ 'Words' })); Pronunciations = $said.ToArray(); Numbers = @(@($pieces).ForEach({ & $have $_ 'Numbers' }))
+        PSTypeName = 'Kokoro.Speech'; Text = $Text; Phones = ($pieces.Phones -join ' '); Words = @(@($pieces).ForEach({ & $have $_ 'Words' })); Pronunciations = $said.ToArray(); Numbers = @(@($pieces).ForEach({ & $have $_ 'Numbers' }))
         Gestures = @(if ($made.PSObject.Properties['Gestures']) { $made.Gestures }); Hesitations = @(if ($hesitations) { $hesitations.Asked }); Questions = @(@($pieces).ForEach({ $_.Questions })); Contexts = @(@($pieces).ForEach({ $_.Contexts })); Timing = $timing.ToArray(); Pitch = $made.F0; Energy = [float[]]@(@($pieces).ForEach({ $_.N })); Field = $made.Field; Style = $made.Style; Audio = $audio; Seconds = $made.F0.Length / 80
         Status = ($pieces | Measure-Object { $_.Unsupported.Length } -Sum).Sum ? 'PROVISIONAL_CONTEXT_BACKOFF' : 'PROVISIONAL_SUPPORTED'; Milliseconds = $clock
         Provenance = [pscustomobject]@{ Text = $Text; Hesitations = @(if ($hesitations) { $hesitations.Asked | Select-Object Kind, Word, Nth, Amount }); Composition = [ordered]@{} + $System.Composition; Source = $System.SourceSHA256; Package = $System.Manifest.Resources.Package.SHA256; Field = & $hash $made.Field; Audio = & $hash $audio }
@@ -8628,15 +8628,15 @@ class StudentParagraph {
     [int] $Made                          # frames given out
     [int] $Frames                        # frames settled
 }
-# Before: the forty words said before this talk, for one that is part of a longer one (Split-KokorokuTalk).
-function Open-KokorokuTalk($System, [string[]] $Before = [string[]]::new(0)) {
-    $talk = [StudentTalk]::new(); $talk.Before = $Before; $talk.System = $System; $talk.Decoder = Open-KokorokuDecoder $System $System.Composition.Field; $d = $talk.Decoder
+# Before: the forty words said before this talk, for one that is part of a longer one (Split-KokoroTalk).
+function Open-KokoroTalk($System, [string[]] $Before = [string[]]::new(0)) {
+    $talk = [StudentTalk]::new(); $talk.Before = $Before; $talk.System = $System; $talk.Decoder = Open-KokoroDecoder $System $System.Composition.Field; $d = $talk.Decoder
     # One level and one row of the voice for all of it, as for 120 sounds.
     $sounds = $d.Sounds -gt 0 ? $d.Sounds : 120; for ($i = 0; $i -lt 20; $i++) { $d.Parts[54 + $i] = $d.Kernel::Settle($d.Levels, $i, $d.Directions, $d.Shares, ($sounds - 3) * $d.Directions) }
-    $talk.Style = [float[]]::new(128); [Array]::Copy((Open-KokorokuVoice $System $System.Composition.Voice), 128 * 120, $talk.Style, 0, 128); $talk
+    $talk.Style = [float[]]::new(128); [Array]::Copy((Open-KokoroVoice $System $System.Composition.Voice), 128 * 120, $talk.Style, 0, 128); $talk
 }
 # More text. -End: nothing comes after it.
-function Add-KokorokuTalk([StudentTalk] $Talk, [string] $Text, [switch] $End) {
+function Add-KokoroTalk([StudentTalk] $Talk, [string] $Text, [switch] $End) {
     if ($Talk.Ended) { throw 'The talk has ended.' }
     foreach ($m in [regex]::Matches($Text, '\n|[^\s]+|[^\S\n]+')) {
         $c = $m.Value[0]; $now = $Talk.Paragraphs.Count ? $Talk.Paragraphs[-1] : $null
@@ -8646,7 +8646,7 @@ function Add-KokorokuTalk([StudentTalk] $Talk, [string] $Text, [switch] $End) {
             continue
         }
         if (!$now -or $now.Whole) {
-            if ($now) { $Talk.Before = Get-KokorokuLastWords $now.Buffer.ToString() $now.Buffer.Length $now.Before }
+            if ($now) { $Talk.Before = Get-KokoroLastWords $now.Buffer.ToString() $now.Buffer.Length $now.Before }
             $now = [StudentParagraph]::new(); $now.Before = $Talk.Before; $now.Stream = New-StudentTextStream $Talk.Decoder.Text; $Talk.Paragraphs.Add($now) }
         if ($now.Buffer.Length -and $now.Buffer[$now.Buffer.Length - 1] -ceq [char]10) { $now.Buffer.Length--; $null = $now.Buffer.Append([char]32) }; $null = $now.Buffer.Append($m.Value)
     }
@@ -8654,28 +8654,28 @@ function Add-KokorokuTalk([StudentTalk] $Talk, [string] $Text, [switch] $End) {
 }
 # The last forty words before character At, with those of Before where there aren't as many. Only the text decides them, so whoever
 # reads a paragraph can know them without having read what comes before it.
-function Get-KokorokuLastWords([string] $Text, [int] $At, [string[]] $Before) {
+function Get-KokoroLastWords([string] $Text, [int] $At, [string[]] $Before) {
     $words = [string[]]::new(40); $n = 40
     $m = [regex]::new("[\p{L}\p{Nd}](?:[\p{L}\p{Nd}]|['\u2019](?=\p{L}))*", 'CultureInvariant, RightToLeft').Match($Text, 0, $At); while ($m.Success -and $n) { $words[--$n] = $m.Value; $m = $m.NextMatch() }
     for ($i = $Before.Length - 1; $i -ge 0 -and $n; $i--) { $words[--$n] = $Before[$i] }
     , [string[]]$words[$n..39].Where({ $_ })
 }
 # Settles that a sentence, or a part of one, ends before character End.
-function Add-KokorokuSentence([StudentParagraph] $In, [int] $End, [bool] $Whole = $true) {
+function Add-KokoroSentence([StudentParagraph] $In, [int] $End, [bool] $Whole = $true) {
     $n = $In.Ends.Count; $from = $n ? $In.Ends[-1] : 0; $open = $n ? $In.Open[-1] : $In.Quoted; $mark = 0; $last = 0; $text = $In.Text
     for ($i = $from; $i -lt $End; $i++) { switch ([int]$text[$i]) { 0x201C { $open = $true } 0x201D { $open = $false } 34 { $open = !$open } 46 { $mark = 3 } 33 { $mark = 4 } 63 { $mark = 5 } 44 { $last = 1 } 58 { $last = 2 } 59 { $last = 2 } default { if ([char]::IsLetterOrDigit($text[$i])) { $last = 0 } } } }
     $In.Ends.Add($End); $In.Marks.Add($Whole ? ($mark ? $mark : 3) : $last); $In.Open.Add($open); $In.Counts.Add(($n ? $In.Counts[-1] : $In.Past) + [int]$Whole)
 }
 # A sentence too long to be read at once ends in parts: at its last comma, colon or dash that leaves a third, else between words.
-function Split-KokorokuSentence([StudentParagraph] $In, [int] $To, [int] $Longest) {
+function Split-KokoroSentence([StudentParagraph] $In, [int] $To, [int] $Longest) {
     while ($true) {
         $from = $In.Ends.Count ? $In.Ends[-1] : 0; if ($To - $from -le $Longest) { return }; $text = $In.Text; $at = 0; $word = 0
         for ($i = $from + $Longest - 1; $i -gt $from -and !$at; $i--) { if ($text[$i] -cne [char]32) { continue }; if (!$word) { $word = $i }; if ($i - $from -lt $Longest / 3) { break }; if (',;:'.Contains($text[$i - 1]) -or $text[$i - 1] -ceq [char]0x2014) { $at = $i } }
-        if (!$at) { $at = $word ? $word : $from + $Longest - 1 }; Add-KokorokuSentence $In ($at + 1) $false
+        if (!$at) { $at = $word ? $word : $from + $Longest - 1 }; Add-KokoroSentence $In ($at + 1) $false
     }
 }
 # Finds the sentences whose end is sure: the next word is here and begins with a capital, or nothing comes after.
-function Find-KokorokuSentences([StudentParagraph] $In, [int] $Longest) {
+function Find-KokoroSentences([StudentParagraph] $In, [int] $Longest) {
     if ($In.Buffer.Length -ne $In.Text.Length) { $In.Text = $In.Buffer.ToString() }; $text = $In.Text; $from = $In.Ends.Count ? $In.Ends[-1] : 0
     foreach ($m in [regex]::Matches($text.Substring($In.Looked), '[.!?\u2026]+["\u201D\u2019'')\]]*(?=\s)')) {
         $at = $In.Looked + $m.Index; $end = $at + $m.Length; $n = $end; while ($n -lt $text.Length -and !([char]::IsLetterOrDigit($text[$n]))) { $n++ }
@@ -8683,22 +8683,22 @@ function Find-KokorokuSentences([StudentParagraph] $In, [int] $Longest) {
         if ($text[$at] -ceq [char]46) { $back = [Math]::Max(0, $at - 8); if ([regex]::IsMatch($text.Substring($back, $at - $back), '(?:^|[^\p{L}])(?:Mr|Mrs|Ms|Dr|Prof|Rev|Hon|Capt|Cmdr|Cdr|Lt|Col|Gen|Maj|Sgt|Cpl|Adm|Ens|St|Gov|Sen|Rep|Messrs|Mme|Mlle|vs|\p{Lu})$')) { continue } }
         # Marks without a word belong to what follows.
         $spoken = $false; for ($i = $from; $i -lt $end -and !$spoken; $i++) { $spoken = [char]::IsLetterOrDigit($text[$i]) }; if (!$spoken) { continue }
-        Split-KokorokuSentence $In $end $Longest; Add-KokorokuSentence $In ($end + 1); $from = $end + 1
+        Split-KokoroSentence $In $end $Longest; Add-KokoroSentence $In ($end + 1); $from = $end + 1
     }
     # Forty more characters than a part has: by then a sentence that ends within it has been found, whatever the pieces were.
-    $rest = $text.Length - $from; if (!$In.Whole) { if ($rest -ge $Longest + 40) { Split-KokorokuSentence $In ($text.Length - 40) $Longest }; $In.Looked = $In.Ends.Count ? $In.Ends[-1] : 0; return }
+    $rest = $text.Length - $from; if (!$In.Whole) { if ($rest -ge $Longest + 40) { Split-KokoroSentence $In ($text.Length - 40) $Longest }; $In.Looked = $In.Ends.Count ? $In.Ends[-1] : 0; return }
     $spoken = $false; for ($i = $from; $i -lt $text.Length -and !$spoken; $i++) { $spoken = [char]::IsLetterOrDigit($text[$i]) }
-    if ($spoken) { Split-KokorokuSentence $In $text.Length $Longest; Add-KokorokuSentence $In $text.Length } elseif ($rest -gt 0 -and $In.Ends.Count -gt $In.Read) { $In.Ends[$In.Ends.Count - 1] = $text.Length }; $In.Looked = $text.Length
+    if ($spoken) { Split-KokoroSentence $In $text.Length $Longest; Add-KokoroSentence $In $text.Length } elseif ($rest -gt 0 -and $In.Ends.Count -gt $In.Read) { $In.Ends[$In.Ends.Count - 1] = $text.Length }; $In.Looked = $text.Length
 }
 # Reads the next sentences that have enough in view. -Now: also those that have not, for a voice about to run dry. When only the
 # beginning of a sentence is here, its whole words are read as if a comma followed: she holds on, and the rest is read as its
 # continuation. Gives how many.
-function Read-KokorokuTalk([StudentTalk] $Talk, [StudentParagraph] $In, [switch] $Now, [int] $Threads = 1) {
-    Find-KokorokuSentences $In $Talk.Longest; $all = $In.Ends.Count; $a = $In.Read; $held = $false
+function Read-KokoroTalk([StudentTalk] $Talk, [StudentParagraph] $In, [switch] $Now, [int] $Threads = 1) {
+    Find-KokoroSentences $In $Talk.Longest; $all = $In.Ends.Count; $a = $In.Read; $held = $false
     if ($a -ge $all -and $Now -and !$In.Whole) {
         $from = $all ? $In.Ends[-1] : 0; $stop = $In.Text.Length - 1; while ($stop -ge $from -and ![char]::IsWhiteSpace($In.Text[$stop])) { $stop-- }
         for ($i = $from; $i -lt $stop -and !$held; $i++) { $held = [char]::IsLetterOrDigit($In.Text[$i]) }
-        if ($held) { Add-KokorokuSentence $In ($stop + 1) $false; $In.Looked = $stop + 1; $all++ }
+        if ($held) { Add-KokoroSentence $In ($stop + 1) $false; $In.Looked = $stop + 1; $all++ }
     }
     if ($a -ge $all) { if ($In.Whole) { $In.Settled = $true }; return 0 }
     $ready = $In.Whole -or $Now ? $all : $all - $Talk.Near; if ($a -ge $ready) { return 0 }
@@ -8709,12 +8709,12 @@ function Read-KokorokuTalk([StudentTalk] $Talk, [StudentParagraph] $In, [switch]
     while ($true) {
         $first = [Math]::Max(0, $a - $near); $last = [Math]::Min($all - 1, $to + $near); $at = & $begin $first; $long = $In.Ends[$last] - $at
         if ($long -gt $Talk.Most -and $to -gt $a) { $to--; continue }; if ($long -gt $Talk.Most -and $near) { $near--; continue }
-        $place = @{ Before = (Get-KokorokuLastWords $In.Text $at $In.Before); Sentences = $first ? $In.Counts[$first - 1] : $In.Past; Mark = $first ? $In.Marks[$first - 1] : $In.Mark; Open = $first ? $In.Open[$first - 1] : $In.Quoted }
+        $place = @{ Before = (Get-KokoroLastWords $In.Text $at $In.Before); Sentences = $first ? $In.Counts[$first - 1] : $In.Past; Mark = $first ? $In.Marks[$first - 1] : $In.Mark; Open = $first ? $In.Open[$first - 1] : $In.Quoted }
         $view = $In.Text.Substring($at, $long).Trim()
         # What ends without a mark of its own goes on.
         $goes = $In.Counts[$last] -eq ($last ? $In.Counts[$last - 1] : $In.Past) -and !$In.Marks[$last]
         if ($goes) { $view = [Text.StringBuilder]::new($view).Append([char]44).ToString() }
-        $read = Invoke-KokorokuStages $Talk.System $view @{} $null $false $null @{ Bare = $true } $place; break
+        $read = Invoke-KokoroStages $Talk.System $view @{} $null $false $null @{ Bare = $true } $place; break
     }
     # Where each sentence's first word is, by counting letters and figures, which no rule for marks changes.
     $said = $read.Read.Spoken; $written = [string]$read.Read.Written; $cut = [int[]]::new($last - $first + 2); $cut[-1] = $goes ? $said.To[-1] + 1 : $read.Phones.Length; $w = 0; $seen = 0; $p = 0
@@ -8732,27 +8732,27 @@ function Read-KokorokuTalk([StudentTalk] $Talk, [StudentParagraph] $In, [switch]
     else { $In.Numbers.AddRange([float[]](Step-StudentTextStream $In.Stream ([int[]]$read.Tokens[$i0..($i1 - 1)]) -End:$ends)) }; $In.Read = $to + 1; $In.Settled = $ends
     # What is out of view goes, some sentences at a time.
     $k = $In.Read - $Talk.Near; if ($k -ge 8 -and !$ends) {
-        $gone = $In.Ends[$k - 1]; $In.Before = Get-KokorokuLastWords $In.Text $gone $In.Before; $In.Mark = $In.Marks[$k - 1]; $In.Quoted = $In.Open[$k - 1]; $In.Past = $In.Counts[$k - 1]
+        $gone = $In.Ends[$k - 1]; $In.Before = Get-KokoroLastWords $In.Text $gone $In.Before; $In.Mark = $In.Marks[$k - 1]; $In.Quoted = $In.Open[$k - 1]; $In.Past = $In.Counts[$k - 1]
         $null = $In.Buffer.Remove(0, $gone); $In.Text = $In.Buffer.ToString(); $In.Looked -= $gone; $In.Read -= $k
         $In.Ends.RemoveRange(0, $k); $In.Marks.RemoveRange(0, $k); $In.Open.RemoveRange(0, $k); $In.Counts.RemoveRange(0, $k); for ($i = 0; $i -lt $In.Ends.Count; $i++) { $In.Ends[$i] -= $gone }
     }
     $to - $a + 1
 }
 # Text that is all here, for several workers: its paragraphs, each with the forty words before it. A worker reads one as a talk of its own,
-# Open-KokorokuTalk $system $part.Before, and its pieces are those the whole talk gives. Only At begins at zero in each.
-function Split-KokorokuTalk([string] $Text) {
-    $before = [string[]]::new(0); foreach ($part in [regex]::Split($Text, '\n[^\S\n]*\n\s*')) { if ([string]::IsNullOrWhiteSpace($part)) { continue }; [pscustomobject]@{ Text = $part; Before = $before }; $before = Get-KokorokuLastWords $part $part.Length $before }
+# Open-KokoroTalk $system $part.Before, and its pieces are those the whole talk gives. Only At begins at zero in each.
+function Split-KokoroTalk([string] $Text) {
+    $before = [string[]]::new(0); foreach ($part in [regex]::Split($Text, '\n[^\S\n]*\n\s*')) { if ([string]::IsNullOrWhiteSpace($part)) { continue }; [pscustomobject]@{ Text = $part; Before = $before }; $before = Get-KokoroLastWords $part $part.Length $before }
 }
 # The next piece of field, or nothing when what is settled doesn't reach far enough. In order: Field, 512 channels by ticks, F0, Style, At, the
 # tick of the talk it begins on, and Rest, whether she comes to rest after it. -Now: the voice is about to run dry, so give what there is
 # here, an unfinished sentence up to its last whole word too, so ask only then. A piece given out is never changed. One call at a time on a talk.
-function Step-KokorokuTalk([StudentTalk] $Talk, [switch] $Now, [int] $Threads = 1) {
+function Step-KokoroTalk([StudentTalk] $Talk, [switch] $Now, [int] $Threads = 1) {
     while ($Talk.Paragraphs.Count) {
         $in = $Talk.Paragraphs[0]; $to = 0
         while ($true) {
             $have = 0; $tokens = [int]($in.Numbers.Count / 512); $sum = $in.Frame; for ($i = 0; $i -lt $tokens; $i++) { $sum += $in.Durations[$i] }; $have = $in.Settled ? $in.Frames : $sum - 12
             $to = [Math]::Min($in.Made + $Talk.Span, $have); if ($to -eq $in.Made + $Talk.Span -or ($in.Settled -and $in.Stream.Ended)) { break }
-            if ($in.Settled -or !(Read-KokorokuTalk $Talk $in -Now:$Now -Threads $Threads)) {
+            if ($in.Settled -or !(Read-KokoroTalk $Talk $in -Now:$Now -Threads $Threads)) {
                 # The last sentence can be read before it is known to be the last. Then what the text step held back comes now.
                 if ($in.Settled) { if (!$in.Stream.Ended) { $in.Numbers.AddRange([float[]](Step-StudentTextStream $in.Stream ([int[]]::new(0)) -End)) } }
                 elseif (!$Now -or $in.Frames -le $in.Made) { return }
@@ -8775,7 +8775,7 @@ function Step-KokorokuTalk([StudentTalk] $Talk, [switch] $Now, [int] $Threads = 
         if ($made.Rest) { $Talk.Paragraphs.RemoveAt(0) }; return $made
     }
 }
-function Split-KokorokuText($System, [string] $Text, [int] $Limit = 942) {
+function Split-KokoroText($System, [string] $Text, [int] $Limit = 942) {
     $breaks = [Collections.Generic.List[object]]::new(); $close = '["\u201D\u2019'')\]]*'
     foreach ($m in [regex]::Matches($Text, "[.!?\u2026]+$close(?=\s)|\n\s*\n|[,;:]$close(?=\s)|\u2014$close|\s(?=\S)")) {
         $end = $m.Index + $m.Length; $c = $m.Value[0]; $rank = $c -cin ',', ';', ':', [char]0x2014 ? 2 : [char]::IsWhiteSpace($c) ? ($m.Value.Contains([char]10) -and $m.Length -gt 1 ? 3 : 1) : 3
@@ -8786,7 +8786,7 @@ function Split-KokorokuText($System, [string] $Text, [int] $Limit = 942) {
     }
     $breaks.Add([pscustomobject]@{ End = $Text.Length; Rank = 4 })
     $measure = { param($from, $to) $said = ($Text.Substring($from, $to - $from) -replace '\s+', ' ').Trim(); if ($said -cnotmatch '[\p{L}\p{N}]') { return }
-        $r = Invoke-KokorokuStages $System $said @{} $null $true; $ticks = 0; foreach ($d in $r.Durations) { $ticks += 2 * $d }
+        $r = Invoke-KokoroStages $System $said @{} $null $true; $ticks = 0; foreach ($d in $r.Durations) { $ticks += 2 * $d }
         # Silence outside the first and last sounds, and the edges with it.
         $open = 0; while (' "().,!?;:'.IndexOf($r.Phones[$open]) -ge 0) { $open++ }; $lead = 0; for ($i = 0; $i -le $open; $i++) { $lead += 2 * $r.Durations[$i] }
         $shut = $r.Phones.Length - 1; while (' "().,!?;:'.IndexOf($r.Phones[$shut]) -ge 0) { $shut-- }; $tail = 0; for ($i = $shut + 2; $i -lt $r.Durations.Length; $i++) { $tail += 2 * $r.Durations[$i] }
@@ -8820,8 +8820,8 @@ function Split-KokorokuText($System, [string] $Text, [int] $Limit = 942) {
 }
 
 # Two realizations of one stage on the same text, with every other stage alike.
-function Compare-KokorokuStage($System, [string] $Stage, [string] $Left, [string] $Right, [string] $Text, [bool] $Sound = $false) {
-    $a = Invoke-KokorokuSpeech (Select-Kokoroku $System @{ $Stage = $Left }) $Text $Sound; $b = Invoke-KokorokuSpeech (Select-Kokoroku $System @{ $Stage = $Right }) $Text $Sound
+function Compare-KokoroStage($System, [string] $Stage, [string] $Left, [string] $Right, [string] $Text, [bool] $Sound = $false) {
+    $a = Invoke-KokoroSpeech (Select-Kokoro $System @{ $Stage = $Left }) $Text $Sound; $b = Invoke-KokoroSpeech (Select-Kokoro $System @{ $Stage = $Right }) $Text $Sound
     $same = { param($x, $y) $x.Length -eq $y.Length -and [Linq.Enumerable]::SequenceEqual[float]([float[]]$x, [float[]]$y) }; $clock = ($a.Timing.Ticks -join ' ') -ceq ($b.Timing.Ticks -join ' '); $cents = $null; $off = $null
     if ($clock) {
         $sum = 0.0; $n = 0; for ($i = 0; $i -lt $a.Pitch.Length; $i++) { if ($a.Pitch[$i] -gt 40 -and $b.Pitch[$i] -gt 40) { $d = 1200 * [Math]::Log2($b.Pitch[$i] / $a.Pitch[$i]); $sum += $d * $d; $n++ } }; $cents = $n ? [Math]::Sqrt($sum / $n) : 0
@@ -8832,73 +8832,73 @@ function Compare-KokorokuStage($System, [string] $Stage, [string] $Left, [string
 }
 
 # The same system with some stages changed. What is already open is shared.
-function Select-Kokoroku($System, $Change) {
+function Select-Kokoro($System, $Change) {
     $next = [ordered]@{}; foreach ($s in $System.Composition.Keys) { $next[$s] = $System.Composition[$s] }
     foreach ($s in $Change.Keys) { if (!$next.Contains($s)) { throw "No stage $s. The stages are $($next.Keys -join ', ')." }; $names = $s -ceq 'Voice' ? $System.Manifest.Voices.Keys : $System.Manifest.Stages[$s].Keys; if ($Change[$s] -cnotin $names) { throw "$s has no $($Change[$s]). It has $(@($names | Sort-Object) -join ', ')." }; $next[$s] = [string]$Change[$s] }
-    New-KokorokuSystem $System.Manifest $System.Root $System.Assets $System.Source $System.SourceSHA256 $next $System.Cache $System.Packed
+    New-KokoroSystem $System.Manifest $System.Root $System.Assets $System.Source $System.SourceSHA256 $next $System.Cache $System.Packed
 }
 
-function New-KokorokuSystem($Manifest, [string] $Root, [string] $Assets, [string] $Source, [string] $SourceSHA256, $Composition, $Cache, [bool] $Packed) {
-    $made = [pscustomobject]@{ PSTypeName = 'Kokoroku.System'; Composition = $Composition; Manifest = $Manifest; Root = $Root; Assets = $Assets; Source = $Source; SourceSHA256 = $SourceSHA256; Cache = $Cache; Packed = $Packed; Voices = [ordered]@{} }
+function New-KokoroSystem($Manifest, [string] $Root, [string] $Assets, [string] $Source, [string] $SourceSHA256, $Composition, $Cache, [bool] $Packed) {
+    $made = [pscustomobject]@{ PSTypeName = 'Kokoro.System'; Composition = $Composition; Manifest = $Manifest; Root = $Root; Assets = $Assets; Source = $Source; SourceSHA256 = $SourceSHA256; Cache = $Cache; Packed = $Packed; Voices = [ordered]@{} }
     foreach ($name in $Manifest.Voices.Keys | Sort-Object) {
-        $voice = [pscustomobject]@{ PSTypeName = 'Kokoroku.Voice'; Name = $name; Status = $Manifest.Voices[$name].Status; About = $Manifest.Voices[$name].About; System = $made }
-        $voice | Add-Member ScriptMethod Speak { param([string] $Text) Invoke-KokorokuSpeech (Select-Kokoroku $this.System @{ Voice = $this.Name }) $Text $true }
+        $voice = [pscustomobject]@{ PSTypeName = 'Kokoro.Voice'; Name = $name; Status = $Manifest.Voices[$name].Status; About = $Manifest.Voices[$name].About; System = $made }
+        $voice | Add-Member ScriptMethod Speak { param([string] $Text) Invoke-KokoroSpeech (Select-Kokoro $this.System @{ Voice = $this.Name }) $Text $true }
         # Speech with some starts held: $voice.Hesitate('Is it safe?', @{ Kind = 'Hesitation'; Word = 'it'; Amount = 1 })
         # The next part of a longer reading. Reading remembers what was read so far; $system.Reading(seed) begins one.
-        $voice | Add-Member ScriptMethod Read { param([string] $Text, $Reading, [bool] $Sound = $true) Invoke-KokorokuSpeech (Select-Kokoroku $this.System @{ Voice = $this.Name }) $Text $Sound $null $Reading }
-        $voice | Add-Member ScriptMethod Hesitate { param([string] $Text, $Hold, [bool] $Sound = $true) Invoke-KokorokuSpeech (Select-Kokoroku $this.System @{ Voice = $this.Name }) $Text $Sound $Hold }
-        $voice | Add-Member ScriptMethod Analyze { param([string] $Text) Invoke-KokorokuSpeech (Select-Kokoroku $this.System @{ Voice = $this.Name }) $Text $false }; $made.Voices[$name] = $voice
+        $voice | Add-Member ScriptMethod Read { param([string] $Text, $Reading, [bool] $Sound = $true) Invoke-KokoroSpeech (Select-Kokoro $this.System @{ Voice = $this.Name }) $Text $Sound $null $Reading }
+        $voice | Add-Member ScriptMethod Hesitate { param([string] $Text, $Hold, [bool] $Sound = $true) Invoke-KokoroSpeech (Select-Kokoro $this.System @{ Voice = $this.Name }) $Text $Sound $Hold }
+        $voice | Add-Member ScriptMethod Analyze { param([string] $Text) Invoke-KokoroSpeech (Select-Kokoro $this.System @{ Voice = $this.Name }) $Text $false }; $made.Voices[$name] = $voice
     }
-    $made | Add-Member ScriptMethod With { param($Change) if ($Change -is [string]) { $Change = $this.Manifest.Compositions[$Change] ?? $(throw "No composition $Change.") }; Select-Kokoroku $this $Change }
-    $made | Add-Member ScriptMethod Compare { param([string] $Stage, [string] $Left, [string] $Right, [string] $Text, [bool] $Sound = $false) Compare-KokorokuStage $this $Stage $Left $Right $Text $Sound }
+    $made | Add-Member ScriptMethod With { param($Change) if ($Change -is [string]) { $Change = $this.Manifest.Compositions[$Change] ?? $(throw "No composition $Change.") }; Select-Kokoro $this $Change }
+    $made | Add-Member ScriptMethod Compare { param([string] $Stage, [string] $Left, [string] $Right, [string] $Text, [bool] $Sound = $false) Compare-KokoroStage $this $Stage $Left $Right $Text $Sound }
     $made | Add-Member ScriptMethod Explain { param($Speech, [string] $Word) $Speech.Pronunciations.Where({ $_.Word -ceq $Word }); $Speech.Words.Where({ $_.Text -ceq $Word }) | Select-Object Text, Types, Pronunciations, Evidence, Status; $Speech.Numbers.Where({ $_.Written -ceq $Word }) | Select-Object Written, Role, Said, Evidence }
-    $made | Add-Member ScriptMethod Read { param([string[]] $Sentences) & (Open-KokorokuPronunciation $this 'Objects').Passage.Read $Sentences }
-    $made | Add-Member ScriptMethod Passages { param([string] $Text, [int] $Limit = 942) Split-KokorokuText $this $Text $Limit }
-    $made | Add-Member ScriptMethod Save { param($Speech, [string] $Path) & (Open-KokorokuGenerator $this) { param($p, $a) Write-OfflineWave $p $a } $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) $Speech.Audio }
+    $made | Add-Member ScriptMethod Read { param([string[]] $Sentences) & (Open-KokoroPronunciation $this 'Objects').Passage.Read $Sentences }
+    $made | Add-Member ScriptMethod Passages { param([string] $Text, [int] $Limit = 942) Split-KokoroText $this $Text $Limit }
+    $made | Add-Member ScriptMethod Save { param($Speech, [string] $Path) & (Open-KokoroGenerator $this) { param($p, $a) Write-OfflineWave $p $a } $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) $Speech.Audio }
     $made | Add-Member ScriptMethod Reading { param([long] $Seed = 1) [StudentReading]::new($Seed) }
-    $made | Add-Member ScriptMethod Replay { param($Provenance) $again = Invoke-KokorokuSpeech (Select-Kokoroku $this $Provenance.Composition) $Provenance.Text ($null -ne $Provenance.Audio) $Provenance.Hesitations; [pscustomobject]@{ SameField = $again.Provenance.Field -ceq $Provenance.Field; SameAudio = $again.Provenance.Audio -ceq $Provenance.Audio; SameSource = $again.Provenance.Source -ceq $Provenance.Source; Speech = $again } }
-    $made | Add-Member ScriptMethod Check { param([string] $Name) Test-KokorokuResource $this $Name $true }
-    $made | Add-Member ScriptMethod Stock { param([string] $Phones, [float[]] $Style, [int[]] $Durations, [float[]] $Pitch, [float[]] $Energy) Invoke-KokorokuStock $this $Phones $Style $Durations $Pitch $Energy }
-    $made | Add-Member ScriptMethod Open { param([string] $Name) , (Read-KokorokuResource $this $Name) }
-    $made | Add-Member ScriptMethod Where { param([string] $Name) Get-KokorokuPath $this $this.Manifest.Resources[$Name] }
-    $made | Add-Member ScriptMethod Parts { Get-KokorokuParts $this }
+    $made | Add-Member ScriptMethod Replay { param($Provenance) $again = Invoke-KokoroSpeech (Select-Kokoro $this $Provenance.Composition) $Provenance.Text ($null -ne $Provenance.Audio) $Provenance.Hesitations; [pscustomobject]@{ SameField = $again.Provenance.Field -ceq $Provenance.Field; SameAudio = $again.Provenance.Audio -ceq $Provenance.Audio; SameSource = $again.Provenance.Source -ceq $Provenance.Source; Speech = $again } }
+    $made | Add-Member ScriptMethod Check { param([string] $Name) Test-PowerMLResource $this $Name $true }
+    $made | Add-Member ScriptMethod Stock { param([string] $Phones, [float[]] $Style, [int[]] $Durations, [float[]] $Pitch, [float[]] $Energy) Invoke-KokoroStock $this $Phones $Style $Durations $Pitch $Energy }
+    $made | Add-Member ScriptMethod Open { param([string] $Name) , (Read-PowerMLResource $this $Name) }
+    $made | Add-Member ScriptMethod Where { param([string] $Name) Get-PowerMLPath $this $this.Manifest.Resources[$Name] }
+    $made | Add-Member ScriptMethod Parts { Get-PowerMLParts $this }
     $made
 }
 
 # Every realization of every stage, what is known about it, and whether its resources are here.
-function Get-KokorokuParts($System) {
-    $here = { param($needs) $gone = @(foreach ($n in $needs) { if ((Test-KokorokuResource $System $n) -cne 'Here') { $n } }); $gone.Count ? "missing $($gone -join ', ')" : 'here' }
+function Get-PowerMLParts($System) {
+    $here = { param($needs) $gone = @(foreach ($n in $needs) { if ((Test-PowerMLResource $System $n) -cne 'Here') { $n } }); $gone.Count ? "missing $($gone -join ', ')" : 'here' }
     foreach ($stage in $System.Manifest.Stages.Keys | Sort-Object) { foreach ($name in $System.Manifest.Stages[$stage].Keys | Sort-Object) { $a = $System.Manifest.Stages[$stage][$name]; [pscustomobject]@{ Stage = $stage; Name = $name; Status = $a.Status; Resources = & $here $a.Needs; InUse = $System.Composition[$stage] -ceq $name; Open = $a.Open } } }
     foreach ($name in $System.Manifest.Voices.Keys | Sort-Object) { $a = $System.Manifest.Voices[$name]; [pscustomobject]@{ Stage = 'Voice'; Name = $name; Status = $a.Status; Resources = & $here @($a.Resource).Where({ $_ }); InUse = $System.Composition.Voice -ceq $name; Open = $a.Open } }
 }
 
-function Open-Kokoroku([string] $Source, [string] $Assets, [string] $Composition = 'Preferred') {
-    $root = [IO.Path]::GetDirectoryName($Source); $packed = ![IO.File]::Exists("$root/Kokoroku.psd1")
+function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition = 'Preferred') {
+    $root = [IO.Path]::GetDirectoryName($Source); $packed = ![IO.File]::Exists("$root/PowerML.psd1")
     $cache = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     if ($packed) {
-        # Packed: Kokoroku.ps1 beside Kokoroku.dll, which holds the manifest. Nothing outside the assembly can vouch for it, so
+        # Packed: PowerML.ps1 beside Kokoroku.dll, which holds the manifest. Nothing outside the assembly can vouch for it, so
         # its digest is what it was found to be.
-        $file = "$root/Kokoroku.dll"; if (![IO.File]::Exists($file)) { throw "FAIL_MISSING_PACKAGE Neither Kokoroku.psd1 nor Kokoroku.dll is beside $Source." }
+        $file = "$root/Kokoroku.dll"; if (![IO.File]::Exists($file)) { throw "FAIL_MISSING_PACKAGE Neither PowerML.psd1 nor Kokoroku.dll is beside $Source." }
         $cache['package'] = [Reflection.Assembly]::LoadFile($file); $text = [Text.Encoding]::UTF8.GetString((Read-HeartResource $cache['package'] 'Kokoroku.psd1')).TrimStart([char]0xFEFF)
         $manifest = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null).Find({ $args[0] -is [Management.Automation.Language.HashtableAst] }, $false).SafeGetValue()
         $manifest.Resources['Package'].SHA256 = (Get-FileHash -LiteralPath $file).Hash
-    } else { $manifest = Import-PowerShellDataFile "$root/Kokoroku.psd1" }
-    if (!$Assets) { $Assets = $env:KOKOROKU_ASSETS ? $env:KOKOROKU_ASSETS : [IO.Path]::Combine($root, '..', $manifest.Assets) }
+    } else { $manifest = Import-PowerShellDataFile "$root/PowerML.psd1" }
+    if (!$Assets) { $Assets = $env:POWERML_ASSETS ? $env:POWERML_ASSETS : $env:KOKOROKU_ASSETS ? $env:KOKOROKU_ASSETS : [IO.Path]::Combine($root, '..', $manifest.Assets) }
     if (!$manifest.Compositions.ContainsKey($Composition)) { throw "No composition $Composition. There are $(@($manifest.Compositions.Keys | Sort-Object) -join ', ')." }
     foreach ($name in $manifest.VoicePacks.Levels.Keys) { $manifest.Resources["VoiceLevels:$name"] = @{ Pack = $true; In = 'Repository'; File = "student/voice-levels/$name.f32"; SHA256 = $manifest.VoicePacks.Levels[$name]; Kind = 'Relationship' } }
     foreach ($name in $manifest.VoicePacks.SHA256.Keys) { $manifest.Resources["Pack:$name"] = @{ In = 'Assets'; File = "$($manifest.VoicePacks.Folder)/$name.pt"; SHA256 = $manifest.VoicePacks.SHA256[$name]; Kind = 'Voice' }; $manifest.Voices[$name] = @{ Form = 'Pack'; Resource = "Pack:$name"; Status = $manifest.VoicePacks.Status; About = "Kokoro $name"; Open = $manifest.VoicePacks.Open } }
     $all = [ordered]@{}; foreach ($s in 'Pronunciation', 'Timing', 'Pitch', 'Field', 'Voice', 'Generator', 'Gestures') { $all[$s] = $manifest.Compositions[$Composition][$s] }
-    New-KokorokuSystem $manifest $root ([IO.Path]::GetFullPath($Assets)) $Source (Get-FileHash -LiteralPath $Source).Hash $all $cache $packed
+    New-KokoroSystem $manifest $root ([IO.Path]::GetFullPath($Assets)) $Source (Get-FileHash -LiteralPath $Source).Hash $all $cache $packed
 }
-# END KOKOROKU
+# END KOKORO
 
-if ($KokorokuMode -cne 'Library') {
+if ($PowerMLMode -cne 'Library') {
     # A module of its own holds everything, so the objects keep working after this script returns.
     $holder = New-Module -ArgumentList $PSCommandPath -ScriptBlock { param($Source) . $Source; $ErrorActionPreference = 'Stop' }
-    $kokoroku = & $holder { param($s, $a, $c) Open-Kokoroku $s $a $c } $PSCommandPath $KokorokuAssets $KokorokuComposition
-    switch ($KokorokuMode) {
-        'Api' { $kokoroku }
-        'Speak' { if (!$KokorokuText) { throw 'Speak needs -Text.' }; $speech = $kokoroku.Voices[$kokoroku.Composition.Voice].Speak($KokorokuText); if ($KokorokuOut) { $kokoroku.Save($speech, $KokorokuOut) }; $speech }
-        'Qualify' { if (![IO.File]::Exists("$PSScriptRoot/Test-Kokoroku.ps1")) { throw 'The checks are in the repository. Run Test-Kokoroku.ps1 from there with -Package naming this folder.' }; & "$PSScriptRoot/Test-Kokoroku.ps1" -System $kokoroku; exit $LASTEXITCODE }
+    $kokoro = & $holder { param($s, $a, $c) Open-Kokoro $s $a $c } $PSCommandPath $PowerMLAssets $PowerMLComposition
+    switch ($PowerMLMode) {
+        'Api' { $kokoro }
+        'Speak' { if (!$PowerMLText) { throw 'Speak needs -Text.' }; $speech = $kokoro.Voices[$kokoro.Composition.Voice].Speak($PowerMLText); if ($PowerMLOut) { $kokoro.Save($speech, $PowerMLOut) }; $speech }
+        'Qualify' { if (![IO.File]::Exists("$PSScriptRoot/Test-PowerML.ps1")) { throw 'The checks are in the repository. Run Test-PowerML.ps1 from there with -Package naming this folder.' }; & "$PSScriptRoot/Test-PowerML.ps1" -System $kokoro; exit $LASTEXITCODE }
     }
 }

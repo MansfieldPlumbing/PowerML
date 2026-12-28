@@ -36,7 +36,7 @@ foreach($times in 1000,2072,2073,4200){ & $case 0 $times (2048*$actTiles) $weigh
 if($cases.Count -ge $most){ throw "Too many cases: $($cases.Count)." }
 
 if(!$Again){
-    . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/Kokoro.ResBlockRun.ps1"; . "$PowerML/src/jobs/Kokoro.ResidentPayload.ps1"
+    . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/PowerML.ResBlockRun.ps1"; . "$PowerML/src/jobs/PowerML.ResidentPayload.ps1"
     # ---- The program. The wrapper gives r18 fast memory, r20 the activations, r21 the cases and weights, r22 the tables, r23 what comes back.
     & $label 'connected_job'; & $enter 0; & $op @{Op='hwticks';d=0}; & $op @{Op='store-d';s=23;t=0;Offset=0}
     & $place 0 18 $fast.Tables; & $op @{Op='addi';d=1;s=22;i=0}; & $imm 2 4096; & $copy

@@ -4,8 +4,8 @@
 Hexagon V73 development: instruction records, encoding, assembly text and layout for emitted DSP code.
 
 .DESCRIPTION
-One owning file for Hexagon work in Kokoroku. The instructions, their encoding, packets and the library writer are PSC's
-(src/hexagon/Kokoro.Psc.ps1); this file has the kernel list and builds a library from a kernel's steps.
+One owning file for Hexagon work in PowerML. The instructions, their encoding, packets and the library writer are PSC's
+(src/hexagon/PowerML.Psc.ps1); this file has the kernel list and builds a library from a kernel's steps.
 
 Commands: Instructions lists PSC's instructions; Kernels lists the kernel records; Emit manufactures a library from
 -Parameters @{Kernel='Probe'; OutputDirectory='<directory>'}. Dot-sourcing retains the existing builder API.
@@ -20,8 +20,8 @@ param(
 
 # Relative to tools, as the paths of the kernel list below are.
 $script:HexagonToolsRoot=Join-Path $PSScriptRoot 'tools'
-. (Join-Path $PSScriptRoot 'src/hexagon/Kokoro.Psc.ps1')
-$script:Psc=Import-KokoroPsc -Root $PSScriptRoot
+. (Join-Path $PSScriptRoot 'src/hexagon/PowerML.Psc.ps1')
+$script:Psc=Import-PowerMLPsc -Root $PSScriptRoot
 $script:Hexagon=[HexagonCatalog]::V73()
 
 function Get-InstructionSet {
@@ -312,8 +312,8 @@ $script:Kernels=@(
     Write-NewOrIdenticalFile (Join-Path $OutputDirectory 'runner-layout.json') ([Text.Encoding]::UTF8.GetBytes(($run.Layout | ConvertTo-Json -Depth 6))) -AllowOverwrite:$Force
 } }
     @{ Names=@('KokoroResBlockRun'); Build={
-    . (Join-Path $script:HexagonToolsRoot '..\src\jobs\Kokoro.ResBlockRun.ps1')
-    $run=New-KokoroResBlockRunSteps -Frames $ResBlockFrames -Kernel $ResBlockKernel
+    . (Join-Path $script:HexagonToolsRoot '..\src\jobs\PowerML.ResBlockRun.ps1')
+    $run=New-PowerMLResBlockRunSteps -Frames $ResBlockFrames -Kernel $ResBlockKernel
     $steps=@($run.Steps)
     $symbol='kokoro_resblock_run_skel_handle_invoke'; $soname='libkokoro_resblock_run_skel.so'
     Write-NewOrIdenticalFile (Join-Path $OutputDirectory 'runner-layout.json') ([Text.Encoding]::UTF8.GetBytes(($run.Layout | ConvertTo-Json))) -AllowOverwrite:$Force
@@ -398,8 +398,8 @@ $script:Kernels=@(
     $symbol=$Definition.Symbol; $soname=$Definition.Soname
 } }
     @{ Names=@('KokoroDmaCopy'); Build={
-    . (Join-Path $script:HexagonToolsRoot '..\src\hexagon\Kokoro.DmaCopy.ps1')
-    $steps=@(New-KokoroDmaCopySteps)
+    . (Join-Path $script:HexagonToolsRoot '..\src\hexagon\PowerML.DmaCopy.ps1')
+    $steps=@(New-PowerMLDmaCopySteps)
     $symbol='kokoro_dma_copy'; $soname='libkokoro_dma_copy.so'
 } }
     @{ Names=@('Probe'); Build={
@@ -580,8 +580,8 @@ $kernelRecord=$script:KernelByName[$Kernel]
 . $kernelRecord.Build
 if ($ResidentPayloads) {
     if (($Kernel -cne 'KokoroDecoderGenerator16Run' -and -not ($Kernel -ceq 'KokoroGeneratorTemplate1Run' -and $TemplateConnectedMain)) -or $ResidentPmuEvents) { throw 'Resident payload adapter requires the combined job or connected generator main without PMU telemetry.' }
-    . (Join-Path $script:HexagonToolsRoot '../src/jobs/Kokoro.ResidentPayload.ps1')
-    $steps=@(Add-KokoroResidentPayloadEntry -Steps $steps -Layout $run.Layout)
+    . (Join-Path $script:HexagonToolsRoot '../src/jobs/PowerML.ResidentPayload.ps1')
+    $steps=@(Add-PowerMLResidentPayloadEntry -Steps $steps -Layout $run.Layout)
     $run.Layout | Add-Member -NotePropertyName ResidentPayloads -NotePropertyValue $true -Force
 }
 if ($RegionBody) {

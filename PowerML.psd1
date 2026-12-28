@@ -1,9 +1,9 @@
-# What Kokoroku is made of. Kokoroku.ps1 reads this file, and every resource is checked against its digest when it is opened.
+# What Kokoro, the speech model, is made of. PowerML.ps1 reads this file, and every resource is checked against its digest when it is opened.
 # Status is Production (the default, Preferred), Candidate (can be chosen, not the default) or Reference (kept to compare against).
 # Open says what is still unqualified. Nothing here is a default because it is newer.
 @{
     Schema = 'Kokoroku/1'
-    # Where resources marked Assets live, beside this checkout. -Assets or KOKOROKU_ASSETS names another place.
+    # Where resources marked Assets live, beside this checkout. -Assets or POWERML_ASSETS (or the older KOKOROKU_ASSETS) names another place.
     Assets = 'Kokoroku-Heart-release-assets'
 
     # One choice for every stage.
@@ -179,23 +179,23 @@
         }
     }
 
-    # Kind is Observation, Relationship, Voice, Machinery, Realization or Investigation. Pack is what Build-Kokoroku.ps1 puts in
+    # Kind is Observation, Relationship, Voice, Machinery, Realization or Investigation. Pack is what Build-PowerML.ps1 puts in
     # the assembly beside the released package. Everything else is found beside the packed pair, voice packs included.
     Resources = @{
         Package = @{ In = 'Assets'; File = 'heart-baseline/package/Kokoroku.dll'; Kind = 'Realization'; SHA256 = '16DE4727CE313AC1019B68DE71E72E9D1BC0CC427403488FBA5F8AADB41E3A50'
             Source = 'Released Heart package: phonemizer, tables, timing tables, readings and the CPU generator of Kokoro 82M v1.0 (Apache-2.0)'
             Producer = 'student/percepts/Build-HeartPercepts.ps1' }
         WordPartsKernel = @{ Pack = $true; In = 'Assets'; File = 'word-parts/build/StudentWordParts-tables.dll'; Kind = 'Realization'; SHA256 = 'CC938C8FCAF566A5B9D524C265B12812CFD634A9959689597E5CD0E9127B31F5'
-            Source = 'StudentWordParts in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentWordParts in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         LearnerKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-ratchet/build/StudentLearner.dll'; Kind = 'Realization'; SHA256 = '69CAE3A53E3BFC2ED1517F321382DFFE7D35801C1C49E83E0F8D71D484E4C437'
-            Source = 'StudentRule and StudentLearner in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentRule and StudentLearner in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         SmallDecoderKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentSmallDecoder.dll'; Kind = 'Realization'; SHA256 = 'F68D60DA070EB4729B6C97423ABD5113D12F97FBA4007DB4A04D1F52275BE61A'
-            Source = 'StudentSmallDecoder in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentSmallDecoder in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         TextKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentTextOperation.dll'; Kind = 'Realization'; SHA256 = 'E1D429DDA8682FE30829693636BDAE92C9A1A0AEE23B93E53D6B143FFF369460'
-            Source = 'StudentTextOperation in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentTextOperation in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         DecoderFidelity = @{ In = 'Assets'; File = 'small-decoder/HeartDecoderFidelity.bin'; Kind = 'Machinery'; SHA256 = '441987B791F00F61B125E7CF81032AE22D96DE8B83DDA02395FF1508039388B3'
             Source = 'Narrowed copy of the original decoder, fitted to its output on 46 sentences, with the compact text encoder'
@@ -216,13 +216,13 @@
             Source = 'Moby word lists, public domain. A star marks a name that is also an ordinary word'
             Producer = 'student/Read-NameBook.ps1' }
         SpellerKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentSpeller.dll'; Kind = 'Realization'; SHA256 = 'E9D8E980BABD73D832C96C08474A7B8F59AF3FED09CFF15C9DD6B34D2AAFE526'
-            Source = 'StudentSpelling and StudentSpeller in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentSpelling and StudentSpeller in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         CurvesKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentCurves.dll'; Kind = 'Realization'; SHA256 = 'E2B05C5DF49AD54B9B47BCA7994A7B4BFD2AED342AC642081F567C8C821E7297'
-            Source = 'StudentCurves in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentCurves in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         MelodyKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentMelody.dll'; Kind = 'Realization'; SHA256 = '536700BA7789EB92B8D54FB4145448FE53D79E216F2F67B0FAE74A96A2D4E067'
-            Source = 'StudentMelody in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentMelody in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         Melody = @{ Pack = $true; In = 'Repository'; File = 'student/melody/heart.bin'; Kind = 'Relationship'; SHA256 = 'B1F87FD5C65C27EA33408E429101FACA57B47A897DD1E6AA57FB97F7C82C9473'
             Source = 'Decision trees fitted to the original Heart reading stretches of 14 novels. See student/ContextTypes.md' }
@@ -275,7 +275,7 @@
             Source = 'How each level inside the Hexagon generator moves with the pitch and its spread, for the FollowPitch switch. From the CPU generator on 164 sentences in the Preferred voice'
             Producer = 'The last third of student/heart-levels.f32 at 22f0f0f. Assets hexagon-sound, Learn.ps1, Short.ps1, Fit.ps1 and Pack.ps1' }
         GeneratorStyleKernel = @{ Pack = $true; In = 'Assets'; File = 'generator-style/StudentGeneratorStyle.dll'; Kind = 'Realization'; SHA256 = 'F8B4B43C43F19A25F522CD09CE8CDAB991DA3539914F2E98035A4628D32182EF'
-            Source = 'StudentGeneratorStyle in Kokoroku.ps1, compiled by PSC'
+            Source = 'StudentGeneratorStyle in PowerML.ps1, compiled by PSC'
             Producer = './student/Build-StudentAcousticField.ps1 -ClassName StudentGeneratorStyle -OutputPath <assets>/generator-style/StudentGeneratorStyle.dll' }
         GeneratorSites = @{ Pack = $true; In = 'Repository'; File = 'student/heart-generator-sites.txt'; Kind = 'Machinery'; SHA256 = '9688933136E02045518DA24562AF8BE3A28CF0ED4301CB939D1DB43DD94BEC82'
             Source = 'The Hexagon generator''s 48 AdaIN sites in coefficient order, from android-reference/packing.json'

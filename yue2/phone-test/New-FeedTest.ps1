@@ -30,7 +30,7 @@ foreach($round in 1..$Rounds){ foreach($passes in 1,2,4,8){ foreach($s in 0..2){
 $random=[Random]::new(73); $pieces=[Collections.Generic.List[int[]]]::new(); while($pieces.Count -lt $blocks){ [int[]]$four=foreach($i in 0..3){ $random.Next(2) }; if(($four|Measure-Object -Sum).Sum -in 1..3){ $pieces.Add($four) } }
 
 if(!$Again){
-    . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/Kokoro.ResBlockRun.ps1"; . "$PowerML/src/jobs/Kokoro.ResidentPayload.ps1"
+    . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/PowerML.ResBlockRun.ps1"; . "$PowerML/src/jobs/PowerML.ResidentPayload.ps1"
     # ---- The program. The wrapper gives r18 fast memory, r20 the activations, r21 the tasks, r22 the tables, r23 what comes back.
     $masked={ param([int]$d,[int]$s,[int]$mask,[int]$shift) & $op @{Op='imm';d=$d;i=$mask}; & $op @{Op='and';d=$d;s=$s;t=$d}; & $op @{Op='asl-i';d=$d;s=$d;i=$shift} }
     # The stack: 48 cycles waited, 56 tally, 60 the last request, 64 the engine runs, 72 to 104 the task's words 0 to 8

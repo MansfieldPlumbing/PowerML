@@ -18,7 +18,7 @@ param(
     [switch]$FoldGroups,
     # Needs -OnePass.
     [switch]$TallBlocks,
-    # Uses PSC's scheduler (src/hexagon/Kokoro.Psc.ps1).
+    # Uses PSC's scheduler (src/hexagon/PowerML.Psc.ps1).
     [switch]$ContinuousFill,
     # Use it with -SpinLimitMs.
     [switch]$MatrixThread,
@@ -65,8 +65,8 @@ if ($ProfileTiming) { $options.PmuEvents = @(0,0,0,0,0,0,0,0) }
 $job = New-KokoroGenerator60x16RunSteps @options
 $steps = $job.Steps
 if ($ResidentPayloads) {
-    . (Join-Path $Checkout 'src/jobs/Kokoro.ResidentPayload.ps1')
-    $steps = Add-KokoroResidentPayloadEntry -Steps $steps -Layout $job.Layout -DocumentStream:$DocumentStream
+    . (Join-Path $Checkout 'src/jobs/PowerML.ResidentPayload.ps1')
+    $steps = Add-PowerMLResidentPayloadEntry -Steps $steps -Layout $job.Layout -DocumentStream:$DocumentStream
 }
 $definition = @{
     Steps = $steps

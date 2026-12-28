@@ -427,18 +427,18 @@ try {
     if ($liveMode) {
         # Text to sound in one generator call from start to stop (Kokoro.LiveSession.ps1): the text several times over, then a talk
         # with pauses, an interruption and a stop. Everything is timed from the moment the text is given.
-        . ([IO.Path]::Combine($dir, 'Kokoro.LiveSession.ps1')); $systemScript = [IO.Path]::Combine($dir, 'system', 'Kokoroku.ps1'); . $systemScript
+        . ([IO.Path]::Combine($dir, 'Kokoro.LiveSession.ps1')); $systemScript = [IO.Path]::Combine($dir, 'system', 'PowerML.ps1'); . $systemScript
         $numbers = Import-Clixml -LiteralPath ([IO.Path]::Combine($dir, 'live-ring.clixml'))
         $scaleBytes = [IO.File]::ReadAllBytes([IO.Path]::Combine($dir, 'scales.bin')); $scales = [double[]]::new(512); [Buffer]::BlockCopy($scaleBytes, 0, $scales, 0, 4096)
         $text = [IO.File]::ReadAllLines([IO.Path]::Combine($dir, 'heart.txt')); $line = $text[0]; $long = @($text | Sort-Object Length)[-1]
         $watch = [Diagnostics.Stopwatch]::StartNew(); $live = Open-KokoroLive @{ Abi = $abi; Native = $native; Invoke = $invoke; Handle = $handle; Weights = [IO.File]::ReadAllBytes([IO.Path]::Combine($dir, 'weights.bin')); Tables = [IO.File]::ReadAllBytes([IO.Path]::Combine($dir, 'tables.bin')); Payloads = $sharedPayloads; Ring = $numbers
             InputType = [Reflection.Assembly]::LoadFile([IO.Path]::Combine($dir, 'KokoroLiveInput.dll')).GetType('KokoroLiveInput', $true); System = $systemScript; Composition = $kv.Composition; Scales = $scales; Workers = [int]$kv.Workers; FollowPitch = $kv.ContainsKey('FollowPitch') }
         try {
-            $lines.Add("LiveOpenMs=$($watch.Elapsed.TotalMilliseconds.ToString('F1', $inv)) LiveScript=$($live.Kokoroku.SourceSHA256) Workers=$($kv.Workers) Passages=$($text.Length)"); $first = $null
+            $lines.Add("LiveOpenMs=$($watch.Elapsed.TotalMilliseconds.ToString('F1', $inv)) LiveScript=$($live.Kokoro.SourceSHA256) Workers=$($kv.Workers) Passages=$($text.Length)"); $first = $null
             # LivePlan, a letter a pass: N as usual, P prepared, S the first 40 s of the text, prepared, as long as the generator's short
             # tests, R ten seconds' rest. Without one, the -Runs passes and then P, N, P. A prepared pass has its whole front end done beforehand: what the generator and the feeding side do by themselves.
             $plan = $kv.ContainsKey('LivePlan') ? $kv.LivePlan : 'N' * $runs + 'PNP'; $brief = $null; $briefText = $text[0..($text.Length - 1)]; $whole = $null
-            if ($plan.Contains('S')) { $n = 0; $sum = 0; while ($sum -lt 3200) { $sum += (Invoke-KokorokuStages $live.Kokoroku $text[$n]).F0.Length; $n++ }; $briefText = $text[0..($n - 1)] }
+            if ($plan.Contains('S')) { $n = 0; $sum = 0; while ($sum -lt 3200) { $sum += (Invoke-KokoroStages $live.Kokoro $text[$n]).F0.Length; $n++ }; $briefText = $text[0..($n - 1)] }
             for ($pass = 0; $pass -lt $plan.Length; $pass++) {
                 $kind = $plan[$pass]; if ($kind -ceq 'R') { [Threading.Thread]::Sleep(10000); continue }; $say = $kind -ceq 'S' ? $briefText : $text
                 $ahead = $kind -cne 'N'; if ($ahead) { Add-KokoroLiveText $live $say; $limit = [Diagnostics.Stopwatch]::StartNew(); while (@($live.Waiting).Where({ !$_.Done }).Count) { if ($limit.ElapsedMilliseconds -gt 60000) { throw 'The front end took over a minute.' }; [Threading.Thread]::Sleep(5) } }
@@ -486,17 +486,17 @@ try {
         # Composition: the two packed files, with every stage before the generator chosen by name.
         $heartSystem = $null
         if ($kv.ContainsKey('Composition')) {
-            $systemScript = [IO.Path]::Combine($dir, 'system', 'Kokoroku.ps1')
+            $systemScript = [IO.Path]::Combine($dir, 'system', 'PowerML.ps1')
             . $systemScript
             $openClock = [Diagnostics.Stopwatch]::StartNew()
-            $heartSystem = Open-Kokoroku $systemScript '' $kv.Composition
+            $heartSystem = Open-Kokoro $systemScript '' $kv.Composition
             if ($kv.ContainsKey('VoiceHeight')) { $heartSystem.Manifest.VoicePacks.Height[$kv.VoiceHeight.Split('=')[0]] = [double]$kv.VoiceHeight.Split('=')[1] }
             # A passage tagged [voice:name] is said in that voice (VoiceTags), its pack beside the system.
             $taggedVoices = @{}
             $tagged = { param($text, $clock) $one = $heartSystem
-                if ($kv.ContainsKey('VoiceTags') -and $text -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $text = $Matches[2]; if (!$taggedVoices.ContainsKey($Matches[1])) { $taggedVoices[$Matches[1]] = Select-Kokoroku $heartSystem @{ Voice = $Matches[1] } }; $one = $taggedVoices[$Matches[1]] }
-                if ($null -ne $clock) { Invoke-KokorokuStages $one $text $clock } else { Invoke-KokorokuStages $one $text } }
-            $heartKernel = Open-KokorokuKernel $heartSystem 'StudentProsody' 'StudentAcousticField'
+                if ($kv.ContainsKey('VoiceTags') -and $text -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $text = $Matches[2]; if (!$taggedVoices.ContainsKey($Matches[1])) { $taggedVoices[$Matches[1]] = Select-Kokoro $heartSystem @{ Voice = $Matches[1] } }; $one = $taggedVoices[$Matches[1]] }
+                if ($null -ne $clock) { Invoke-KokoroStages $one $text $clock } else { Invoke-KokoroStages $one $text } }
+            $heartKernel = Open-PowerMLKernel $heartSystem 'StudentProsody' 'StudentAcousticField'
             $lines.Add("Composition=$($kv.Composition) OpenMs=$($openClock.Elapsed.TotalMilliseconds.ToString('F3',$inv)) Script=$($heartSystem.SourceSHA256) Package=$($heartSystem.Manifest.Resources.Package.SHA256) Vector512=$([Runtime.Intrinsics.Vector512]::IsHardwareAccelerated) Processors=$([Environment]::ProcessorCount)")
         } else {
         . ([IO.Path]::Combine($dir, 'Open-StudentHeart.ps1'))
@@ -516,10 +516,10 @@ try {
                 $styleClock = [Diagnostics.Stopwatch]::StartNew()
                 $tableStream = $generator.GetMethod('OpenTables').Invoke($null, $null)
                 try { $phoneTables = [byte[]]::new($tableStream.Length); $tableStream.ReadExactly($phoneTables, 0, $phoneTables.Length) } finally { $tableStream.Dispose() }
-                $generatorStyle = Open-KokorokuGeneratorStyle $heartSystem $phoneTables; $styleOpenMs = $styleClock.Elapsed.TotalMilliseconds; $styleClock.Restart()
+                $generatorStyle = Open-KokoroGeneratorStyle $heartSystem $phoneTables; $styleOpenMs = $styleClock.Elapsed.TotalMilliseconds; $styleClock.Restart()
                 $firstMade = & $tagged $heartText[0] $null; $firstStagesMs = $styleClock.Elapsed.TotalMilliseconds; $styleClock.Restart()
                 $firstVoice = $heartText[0] -cmatch '^\[voice:([a-z_]+)\] ' ? $Matches[1] : [string]$heartSystem.Composition.Voice
-                $firstKms = Get-KokorokuGeneratorCoefficients $generatorStyle $firstMade.Style (Get-KokorokuVoiceLevels $heartSystem $generatorStyle $firstVoice)
+                $firstKms = Get-KokoroGeneratorCoefficients $generatorStyle $firstMade.Style (Get-KokoroVoiceLevels $heartSystem $generatorStyle $firstVoice)
                 $firstDigest = [byte[]]::new(512); [Buffer]::BlockCopy($firstMade.Style, 0, $firstDigest, 0, 512)
                 $heartStyle = [byte[]]::new(110624); [Security.Cryptography.SHA256]::HashData($firstDigest).CopyTo($heartStyle, 0); $firstKms.CopyTo($heartStyle, 32)
                 $lines.Add("PhoneStyle=True OpenMs=$($styleOpenMs.ToString('F3',$inv)) FirstStagesMs=$($firstStagesMs.ToString('F3',$inv)) FirstCoefficientsMs=$($styleClock.Elapsed.TotalMilliseconds.ToString('F3',$inv)) FirstCoefficientsSHA256=$([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($firstKms)))")
@@ -895,7 +895,7 @@ try {
         # The workers open as the app starts, before any text: each opens the front end and speaks one short word it throws
         # away, so its first passage pays only for itself. The document's clock starts once all are ready.
         $ready = [Threading.CountdownEvent]::new($workers); $readyClock = [Diagnostics.Stopwatch]::StartNew()
-        $crewTurns = (Get-Command New-KokorokuCrew -ErrorAction Ignore) ? (New-KokorokuCrew $workers) : $null    # a package from before has none
+        $crewTurns = (Get-Command New-KokoroCrew -ErrorAction Ignore) ? (New-KokoroCrew $workers) : $null    # a package from before has none
         $crew = @(for ($i = 0; $i -lt $workers; $i++) {
         $worker = [powershell]::Create(); $workerSpace = [runspacefactory]::CreateRunspace($workerState); $workerSpace.Open(); $worker.Runspace = $workerSpace
         $null = $worker.AddScript({
@@ -903,21 +903,21 @@ try {
             $voices = @{}
             $ErrorActionPreference = 'Stop'
             try {
-                . $Script; $system = Open-Kokoroku $Script '' $Composition; if ($VoiceHeight) { $system.Manifest.VoicePacks.Height[$VoiceHeight.Split('=')[0]] = [double]$VoiceHeight.Split('=')[1] }; $kernel = Open-KokorokuKernel $system 'StudentProsody' 'StudentAcousticField'
+                . $Script; $system = Open-Kokoro $Script '' $Composition; if ($VoiceHeight) { $system.Manifest.VoicePacks.Height[$VoiceHeight.Split('=')[0]] = [double]$VoiceHeight.Split('=')[1] }; $kernel = Open-PowerMLKernel $system 'StudentProsody' 'StudentAcousticField'
                 # A package made before the decoder's kernel could lay out tiles is packed one number at a time. The bytes are the same.
-                $tiles = $kernel; $pack = 'PackHeart'; try { $small = Open-KokorokuKernel $system 'SmallDecoderKernel' 'StudentSmallDecoder'; if ($small.GetMethod('Tile')) { $tiles = $small; $pack = 'Tile' } } catch { }
-                if ($Crew) { Start-KokorokuStages $system 0 0 } else { $null = Invoke-KokorokuStages $system 'Yes.' }; $own = @{ Next = 1; Busy = $false }; if ($Tables) { $null = Open-KokorokuGeneratorStyle $system $Tables }
+                $tiles = $kernel; $pack = 'PackHeart'; try { $small = Open-PowerMLKernel $system 'SmallDecoderKernel' 'StudentSmallDecoder'; if ($small.GetMethod('Tile')) { $tiles = $small; $pack = 'Tile' } } catch { }
+                if ($Crew) { Start-KokoroStages $system 0 0 } else { $null = Invoke-KokoroStages $system 'Yes.' }; $own = @{ Next = 1; Busy = $false }; if ($Tables) { $null = Open-KokoroGeneratorStyle $system $Tables }
             } finally { $null = $Ready.Signal() }
-            $job = $null; while ($Crew ? ($job = Receive-KokorokuJob $system $Jobs $Crew $own) : $Jobs.TryTake([ref]$job, -1)) {
+            $job = $null; while ($Crew ? ($job = Receive-KokoroJob $system $Jobs $Crew $own) : $Jobs.TryTake([ref]$job, -1)) {
                 try {
                     # The thread's own time on a core (schedstat, ns), against the wall clock: waiting for a core shows as the gap.
                     $cpu0 = try { [long]([IO.File]::ReadAllText('/proc/thread-self/schedstat').Split(' ')[0]) } catch { -1L }
                     $watch = [Diagnostics.Stopwatch]::StartNew(); [Buffer]::BlockCopy($Blank, 0, $job.Target, 0, $Blank.Length)
                     $clock = @{}; $said = $system; $text = $job.Text
-                    if ($VoiceTags -and $text -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $text = $Matches[2]; if (!$voices.ContainsKey($Matches[1])) { $voices[$Matches[1]] = Select-Kokoroku $system @{ Voice = $Matches[1] } }; $said = $voices[$Matches[1]] }
-                    $made = Invoke-KokorokuStages $said $text $clock; $stage = [Diagnostics.Stopwatch]::StartNew()
+                    if ($VoiceTags -and $text -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $text = $Matches[2]; if (!$voices.ContainsKey($Matches[1])) { $voices[$Matches[1]] = Select-Kokoro $system @{ Voice = $Matches[1] } }; $said = $voices[$Matches[1]] }
+                    $made = Invoke-KokoroStages $said $text $clock; $stage = [Diagnostics.Stopwatch]::StartNew()
                     $tiles::($pack)($made.Field, $made.F0, $Scales, $job.Target, 0); $clock['Pack'] = $stage.Elapsed.TotalMilliseconds; $stage.Restart()
-                    if ($Tables) { $levelStyle = Open-KokorokuGeneratorStyle $system $Tables; $job.Kms = Get-KokorokuGeneratorCoefficients $levelStyle $made.Style (Get-KokorokuVoiceLevels $system $levelStyle ([string]$said.Composition.Voice)); $clock['Levels'] = $stage.Elapsed.TotalMilliseconds; if ($job.Kms -isnot [byte[]] -or $job.Kms.Length -ne 110592) { throw "The coefficients came back as $($job.Kms.GetType().Name) of $($job.Kms.Length), not byte[110592]" } }
+                    if ($Tables) { $levelStyle = Open-KokoroGeneratorStyle $system $Tables; $job.Kms = Get-KokoroGeneratorCoefficients $levelStyle $made.Style (Get-KokoroVoiceLevels $system $levelStyle ([string]$said.Composition.Voice)); $clock['Levels'] = $stage.Elapsed.TotalMilliseconds; if ($job.Kms -isnot [byte[]] -or $job.Kms.Length -ne 110592) { throw "The coefficients came back as $($job.Kms.GetType().Name) of $($job.Kms.Length), not byte[110592]" } }
                     if ($cpu0 -ge 0) { try { $job.CpuMs = ([long]([IO.File]::ReadAllText('/proc/thread-self/schedstat').Split(' ')[0]) - $cpu0) / 1e6 } catch { } }
                     $job.Ticks = $made.F0.Length; $job.Style = $made.Style; $job.F0 = $made.F0; $job.Clock = $clock; $job.Ms = $watch.Elapsed.TotalMilliseconds
                     # The core this passage finished on (field 39 of the thread's stat), for the profile by core.
@@ -1053,11 +1053,11 @@ try {
         if ($frontOnly -and (Get-Command Invoke-StudentParts -ErrorAction Ignore)) {
             $replies = [ordered]@{ Short = 'Yes, I can do that for you now.'; Middle = 'It was cold, and the wind had been blowing since morning, but nobody in the house seemed to mind it very much.'
                 Long = 'When they reached the bridge at half past ten, the water was so high that they had to turn back, and the road behind them, which had been dry an hour before, was already under the river, so they left the cart where it stood and went on over the hill on foot.' }
-            Start-KokorokuStages $heartSystem; $took = @{}; $same = @{}; $long = @{}
+            Start-KokoroStages $heartSystem; $took = @{}; $same = @{}; $long = @{}
             for ($round = 0; $round -lt 12; $round++) {
                 foreach ($reply in $replies.Keys) { foreach ($n in 1, 2, 3, 4, 5, 6) {
                     $replyAt = @{ Shaped = 0.0; Early = 0.0 }; $clock = @{}; $replyWatch = [Diagnostics.Stopwatch]::StartNew()
-                    $made = Invoke-KokorokuStages $heartSystem $replies[$reply] $clock $null $false $null @{ Threads = $n; Lead = 384; Shaped = { $replyAt.Shaped = $replyWatch.Elapsed.TotalMilliseconds }; Early = { if (!$replyAt.Early) { $replyAt.Early = $replyWatch.Elapsed.TotalMilliseconds } } }
+                    $made = Invoke-KokoroStages $heartSystem $replies[$reply] $clock $null $false $null @{ Threads = $n; Lead = 384; Shaped = { $replyAt.Shaped = $replyWatch.Elapsed.TotalMilliseconds }; Early = { if (!$replyAt.Early) { $replyAt.Early = $replyWatch.Elapsed.TotalMilliseconds } } }
                     $all = $replyWatch.Elapsed.TotalMilliseconds; $bytes = [byte[]]::new(4 * $made.Field.Length); [Buffer]::BlockCopy($made.Field, 0, $bytes, 0, $bytes.Length); $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
                     if (!$same[$reply]) { $same[$reply] = $digest; $long[$reply] = $made.F0.Length }; if ($same[$reply] -cne $digest) { throw "Shared by $n, the field of $reply differs." }
                     if ($round -lt 3) { continue }

@@ -1,6 +1,6 @@
 # Adapter around the unchanged combined synthesis body. No model arithmetic,
 # weights, parameter tables or runtime-frame implementation is transformed.
-function Add-KokoroResidentPayloadEntry {
+function Add-PowerMLResidentPayloadEntry {
     param([hashtable[]]$Steps, [object]$Layout, [switch]$DocumentStream)
     $s = [Collections.Generic.List[hashtable]]::new()
     $imm = { param([int]$Register, [long]$Value)
@@ -69,7 +69,7 @@ function Add-KokoroResidentPayloadEntry {
     $s.ToArray()
 }
 
-function Add-KokoroDocumentStreamBodies {
+function Add-PowerMLDocumentStreamBodies {
     param([Collections.Generic.List[hashtable]]$Steps, [int]$ValidPcmOffset, [long]$PcmOffset,
         [int]$MaxSamples, [long]$CoefficientsOffset, [int]$CoefficientsBytes, [long]$TablesOffset)
     $imm = { param([int]$Register, [long]$Value)

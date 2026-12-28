@@ -3,7 +3,7 @@
 # checks the style digest before submitting the request on its resident handle.
 param(
     [Parameter(Mandatory)][string[]] $Text,
-    # The frontend package with scales.bin. With -Composition, the two files from Build-Kokoroku.ps1 are used instead.
+    # The frontend package with scales.bin. With -Composition, the two files from Build-PowerML.ps1 are used instead.
     [Parameter(Mandatory)][string] $HeartDirectory,
     [Parameter(Mandatory)][string] $CpuPackage,
     [ValidatePattern('^[A-Za-z]*$')][string] $Composition,
@@ -35,7 +35,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (@($Text).Where({ !$_.Trim() -or $_ -match '[\r\n]' }).Count -or ($Text.Count -gt 1 -and !$Document)) { throw 'Expected one utterance' }
 $dest = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-. "$PSScriptRoot/../Kokoroku.ps1"
+. "$PSScriptRoot/../PowerML.ps1"
 if (!$PackingPath) {
     $PackingPath = "$dest/packing.json"
     & {
@@ -73,13 +73,13 @@ function Read-OfflineWeight([string] $Name) {
     [Buffer]::BlockCopy($bytes,$offset,$values,0,$bytes.Length-$offset)
     return ,$values
 }
-$kokoroku = $Composition ? (& (Resolve-Path "$HeartDirectory/Kokoroku.ps1").Path -Mode Api).With($Composition) : $null
-$speaker = $Composition ? $kokoroku.Voices.$Voice : $null
+$kokoro = $Composition ? (& (Resolve-Path "$HeartDirectory/PowerML.ps1","$HeartDirectory/Kokoroku.ps1" -ErrorAction Ignore)[0].Path -Mode Api).With($Composition) : $null
+$speaker = $Composition ? $kokoro.Voices.$Voice : $null
 $onPhone = $Composition -and !$PreparedOnPc
 $payloads = foreach ($Passage in ($onPhone ? @() : $Text)) {
 if ($Composition) {
     $said = $speaker; $spoken = $Passage
-    if ($Passage -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $said = $kokoroku.Voices[$Matches[1]]; $spoken = $Matches[2] }
+    if ($Passage -cmatch '^\[voice:([a-z_]+)\] (.*)$') { $said = $kokoro.Voices[$Matches[1]]; $spoken = $Matches[2] }
     if ($VoiceHeight) { $said.System.Manifest.VoicePacks.Height[$VoiceHeight.Split('=')[0]] = [double]$VoiceHeight.Split('=')[1] }
     $made = $said.Analyze($spoken)
     if ($made.Pitch.Length -gt 942) { throw "The generator takes 942 ticks and this is $($made.Pitch.Length)." }
@@ -97,7 +97,7 @@ $styleBytes = [byte[]]::new(512)
 [Buffer]::BlockCopy($style,0,$styleBytes,0,512)
 Set-OfflineGeneratorStyle $tables $packing.MomentSites $style
 # The voice's steady levels, made as the phone makes them. Without a composition the generator keeps its own fixed ones.
-if ($Composition) { $levelStyle = Open-KokorokuGeneratorStyle $said.System $tables; $kms = Get-KokorokuGeneratorCoefficients $levelStyle $style (Get-KokorokuVoiceLevels $said.System $levelStyle $said.Name) }
+if ($Composition) { $levelStyle = Open-KokoroGeneratorStyle $said.System $tables; $kms = Get-KokoroGeneratorCoefficients $levelStyle $style (Get-KokoroVoiceLevels $said.System $levelStyle $said.Name) }
 else { $kms = ConvertTo-KokoroGeneratorStageCoefficients $tables $layout }
 # One row is the generator's own, so a document may hold a passage that changes nothing.
 if (!$Document -and [Linq.Enumerable]::SequenceEqual[byte]($kms,$original)) { throw 'Style failed to change coefficients' }
@@ -109,7 +109,7 @@ $kms.CopyTo($payload,32)
 if (!$onPhone) { [IO.File]::WriteAllBytes("$dest/heart-style.bin",[byte[]]@(@($payloads).ForEach({ $_ }))) }
 [IO.File]::WriteAllText("$dest/heart.txt",($Text -join "`n"))
 Copy-Item -LiteralPath "$HeartDirectory/Kokoroku.dll",$ScalesPath -Destination $dest
-if ($Composition) { Copy-Item -LiteralPath "$HeartDirectory/Kokoroku.ps1" -Destination $dest }
+if ($Composition) { Copy-Item -LiteralPath (Resolve-Path "$HeartDirectory/PowerML.ps1","$HeartDirectory/Kokoroku.ps1" -ErrorAction Ignore)[0].Path -Destination $dest }
 Get-FileHash -LiteralPath (@($CpuPackage,$GeneratorAssembly,$PackingPath) + @($onPhone ? @() : "$dest/heart-style.bin") + @("$dest/heart.txt","$dest/Kokoroku.dll","$dest/scales.bin")) | Export-Csv "$dest/inputs.csv"
 $probeOptions = @{
     EmissionDirectory = $dest; FixtureDirectory = $dest; GeneratorAssembly = (Resolve-Path $GeneratorAssembly).Path

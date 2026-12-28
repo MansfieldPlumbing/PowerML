@@ -339,10 +339,10 @@ function New-KokoroGenerator60x16RunSteps {
     }
     if($DocumentStream){
         if(!$ValidPcmSpans -or !$HostCoefficients -or $PmuEvents){throw 'Document stream needs supplied coefficients and valid PCM spans.'}
-        . (Join-Path $PSScriptRoot 'Kokoro.ResidentPayload.ps1')
+        . (Join-Path $PSScriptRoot 'PowerML.ResidentPayload.ps1')
     }
-    . (Join-Path $PSScriptRoot 'Kokoro.ResBlockRun.ps1')
-    foreach($file in '../kernels/Kokoro.GeneratorFront16.ps1','Kokoro.GeneratorTail16Run.ps1','../kernels/Kokoro.LeakyRelu16.ps1','../kernels/Kokoro.TailSpectrum16.ps1','../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.AdaInMoments16.ps1','../kernels/Kokoro.AdaInTurnsCoefficients.ps1','../kernels/Kokoro.AdaInSnakeTurns.ps1','../kernels/Kokoro.AdaInSnakeContinuous.ps1','../kernels/Kokoro.PlaneCombineContinuous.ps1','../kernels/Kokoro.BranchMean16.ps1','../hexagon/Kokoro.DmaCopy.ps1','../kernels/Kokoro.StftWindow16.ps1','../kernels/Kokoro.StftPolar16.ps1','Kokoro.HarmonicStft16Run.ps1','../kernels/Kokoro.HarmonicSource16.ps1','Kokoro.HarmonicSource16Run.ps1','../kernels/Kokoro.HarPhaseMajor16.ps1','../kernels/Kokoro.AdaInLeaky16.ps1','../kernels/Kokoro.Decoder16.ps1','Kokoro.DecoderRun16.ps1') { . (Join-Path $PSScriptRoot $file) }
+    . (Join-Path $PSScriptRoot 'PowerML.ResBlockRun.ps1')
+    foreach($file in '../kernels/Kokoro.GeneratorFront16.ps1','Kokoro.GeneratorTail16Run.ps1','../kernels/Kokoro.LeakyRelu16.ps1','../kernels/Kokoro.TailSpectrum16.ps1','../kernels/Kokoro.HmxConvPlanes.ps1','../kernels/Kokoro.PlaneCombine.ps1','../kernels/Kokoro.AdaInMoments16.ps1','../kernels/Kokoro.AdaInTurnsCoefficients.ps1','../kernels/Kokoro.AdaInSnakeTurns.ps1','../kernels/Kokoro.AdaInSnakeContinuous.ps1','../kernels/Kokoro.PlaneCombineContinuous.ps1','../kernels/Kokoro.BranchMean16.ps1','../hexagon/PowerML.DmaCopy.ps1','../kernels/Kokoro.StftWindow16.ps1','../kernels/Kokoro.StftPolar16.ps1','Kokoro.HarmonicStft16Run.ps1','../kernels/Kokoro.HarmonicSource16.ps1','Kokoro.HarmonicSource16Run.ps1','../kernels/Kokoro.HarPhaseMajor16.ps1','../kernels/Kokoro.AdaInLeaky16.ps1','../kernels/Kokoro.Decoder16.ps1','Kokoro.DecoderRun16.ps1') { . (Join-Path $PSScriptRoot $file) }
     if($Whole){
         if($StopAfterStage -ge 0 -or $Kernels.Count -ne 3){throw '-Whole runs both whole sections'}
         $upFramesWhole=[int](($Frames-1)/6); if(6*$upFramesWhole+1 -ne $Frames){throw 'Frames is not 6 m + 1'}
@@ -1122,7 +1122,7 @@ function New-KokoroGenerator60x16RunSteps {
         if($dmaQueue.InFlight){throw 'A synchronous DMA would start while queued transfers are in flight.'}
         & $ledgerAdd (& $dmaClass $destBase $destOff $srcBase $srcOff) $length
         & $ptr 1 $srcBase $srcOff; & $ptr 2 $destBase $destOff; & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0})
-        foreach($step in @(New-KokoroDmaCopySteps -NoReturn)){$s.Add($step)}
+        foreach($step in @(New-PowerMLDmaCopySteps -NoReturn)){$s.Add($step)}
         & $mark 'Dma'
     }
     # Queued DMA: start a transfer behind those in flight (slot pair k of the queue area), and wait for all of them.
@@ -1131,7 +1131,7 @@ function New-KokoroGenerator60x16RunSteps {
         if($dmaQueue.InFlight -ge 4){throw 'At most four queued DMA transfers.'}
         & $ledgerAdd (& $dmaClass $destBase $destOff $srcBase $srcOff) $length
         & $ptr 1 $srcBase $srcOff; & $ptr 2 $destBase $destOff; & $imm 3 $length; & $ptr 0 25 ($queueOffset+64L*$dmaQueue.InFlight)
-        foreach($step in @(New-KokoroDmaCopySteps -NoReturn -NoWait -Linked:($dmaQueue.InFlight -gt 0))){$s.Add($step)}
+        foreach($step in @(New-PowerMLDmaCopySteps -NoReturn -NoWait -Linked:($dmaQueue.InFlight -gt 0))){$s.Add($step)}
         $dmaQueue.InFlight++
     }
     $dmaWait={ if($dmaQueue.InFlight){ $s.Add(@{Op='dmwait';d=0}); $dmaQueue.InFlight=0; & $mark 'Dma' } }
@@ -1171,9 +1171,9 @@ function New-KokoroGenerator60x16RunSteps {
 
     # Checked resource wrapper of the frozen K=11 resblock runner (as the resident stage), with admission
     # sizes and the VTCM request changed.
-    # The admitted config tile count (Kokoro.ResBlockRun.ps1) is the last section's: the harness passes the layout's Tiles.
+    # The admitted config tile count (PowerML.ResBlockRun.ps1) is the last section's: the harness passes the layout's Tiles.
     $power=@{PowerContext=$PowerContext}; if($PowerVotes){ $power.PowerVotes=$PowerVotes }
-    $wrapperSource=New-KokoroResBlockRunSteps -Frames $sections[-1].Frames -Kernel 11 -WrapperOnly @power
+    $wrapperSource=New-PowerMLResBlockRunSteps -Frames $sections[-1].Frames -Kernel 11 -WrapperOnly @power
     $base=@($wrapperSource.Steps);$start=-1
     for($i=0;$i -lt $base.Count;$i++){if($base[$i].Op -eq 'label' -and $base[$i].Name -eq 'connected_job'){$start=$i;break}}
     if($start -lt 0){throw 'Connected wrapper anchor changed'}
@@ -1437,7 +1437,7 @@ function New-KokoroGenerator60x16RunSteps {
         $s.Add(@{Op='addi';d=$r;s=17;i=$delta}); $s.Add(@{Op='asl-i';d=$r;s=$r;i=($batchShift+2)})
         & $imm 15 ($tileRegions.Controller+4L*$within); $s.Add(@{Op='add';d=$r;s=$r;t=15}); $s.Add(@{Op='add';d=$r;s=$r;t=18})
     }
-    $dmaRegisters={param([long]$length) if($dmaQueue.InFlight){throw 'A synchronous DMA would start while queued transfers are in flight.'}; & $ledgerAdd 'Tensor' $length; & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0}); foreach($step in @(New-KokoroDmaCopySteps -NoReturn)){$s.Add($step)} }
+    $dmaRegisters={param([long]$length) if($dmaQueue.InFlight){throw 'A synchronous DMA would start while queued transfers are in flight.'}; & $ledgerAdd 'Tensor' $length; & $imm 3 $length; $s.Add(@{Op='addi';d=0;s=24;i=0}); foreach($step in @(New-PowerMLDmaCopySteps -NoReturn)){$s.Add($step)} }
     # Level banks. A leveled fill takes the switch table in r2 (the fills read no low window) and in r5 the position tile
     # its first tile holds; body_levels moves r3 from bank 0 to that tile's bank.
     $levelTile={param([int]$r,$block,[int]$within)
@@ -2424,7 +2424,7 @@ function New-KokoroGenerator60x16RunSteps {
             $s.Add(@{Op='asl-i';d=1;s=1;i=$blockShift}); & $imm 15 $r0Offset; $s.Add(@{Op='add';d=1;s=1;t=15}); $s.Add(@{Op='add';d=1;s=1;t=$r0Base}); & $ptr 2 18 ($tileRegions.Input+$tileBytes) }
         $blockOut={ $s.Add(@{Op='addi';d=2;s=17;i=-1}); & $imm 15 $j; $s.Add(@{Op='max';d=2;s=2;t=15}); $s.Add(@{Op='asl-i';d=2;s=2;i=$blockShift}); & $imm 15 ($finalOffset-3L*$tileBytes); $s.Add(@{Op='add';d=2;s=2;t=15}); $s.Add(@{Op='add';d=2;s=2;t=25}); & $ptr 1 18 $tileRegions.Mean }
         $queue={ if($dmaQueue.InFlight -ge 4){throw 'At most four queued DMA transfers.'}; & $ledgerAdd 'Tensor' $blockBytes; & $imm 3 $blockBytes; & $ptr 0 25 ($queueOffset+64L*$dmaQueue.InFlight)
-            foreach($step in @(New-KokoroDmaCopySteps -NoReturn -NoWait -Linked:($dmaQueue.InFlight -gt 0))){ $s.Add($step) }; $dmaQueue.InFlight++ }
+            foreach($step in @(New-PowerMLDmaCopySteps -NoReturn -NoWait -Linked:($dmaQueue.InFlight -gt 0))){ $s.Add($step) }; $dmaQueue.InFlight++ }
         & $imm 17 $j; & $dmaWait
         & $blockIn 0; & $dmaRegisters $blockBytes; & $mark 'Dma'
         $src=& $fillSource 0; $segments=[Collections.Generic.List[object]]::new()
@@ -3118,7 +3118,7 @@ function New-KokoroGenerator60x16RunSteps {
     }
 
     if($DocumentStream){
-        Add-KokoroDocumentStreamBodies -Steps $s -ValidPcmOffset $validPcmOffset -PcmOffset $streamPcmOffset -TablesOffset $streamTablesOffset `
+        Add-PowerMLDocumentStreamBodies -Steps $s -ValidPcmOffset $validPcmOffset -PcmOffset $streamPcmOffset -TablesOffset $streamTablesOffset `
             -MaxSamples (5*($sections[1].Frames-1)) -CoefficientsOffset $hostCoefficientsOffset -CoefficientsBytes $kmsAt
     }
 

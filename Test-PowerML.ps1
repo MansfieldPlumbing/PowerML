@@ -1,14 +1,14 @@
 ﻿#requires -Version 7.7
 <#
 .SYNOPSIS
-Every check Kokoroku has, and what they do not settle. Run it as ./Kokoroku.ps1 -Mode Qualify
+Every check Kokoro has, and what they do not settle. Run it as ./PowerML.ps1 -Mode Qualify
 .DESCRIPTION
 Resources against their digests, the entry point against the launcher it replaces, each stage changed alone, refusals, a replay,
-and the older checks Kokoroku.psd1 names. -Package names the folder of a packed Kokoroku to check instead. Ends with what is still open. A check
+and the older checks PowerML.psd1 names. -Package names the folder of a packed Kokoro to check instead. Ends with what is still open. A check
 whose optional files are not here says NOT RUN and is counted apart. Exit code 1 when anything failed.
 #>
 param($System, [string] $Package, [switch] $Quick)
-$ErrorActionPreference = 'Stop'; if ($Package) { $System = & (Join-Path $Package 'Kokoroku.ps1') -Mode Api }; $script:failed = 0; $script:skipped = 0; $pwsh = [Environment]::ProcessPath; $manifest = $System.Manifest
+$ErrorActionPreference = 'Stop'; if ($Package) { $System = & (Join-Path $Package 'PowerML.ps1') -Mode Api }; $script:failed = 0; $script:skipped = 0; $pwsh = [Environment]::ProcessPath; $manifest = $System.Manifest
 function Assert-Case([string] $Name, [bool] $Pass, [string] $Seen = '') { if (!$Pass) { $script:failed++ }; "$($Pass ? 'PASS' : 'FAIL') $Name$($Seen ? ": $Seen" : '')" }
 function Skip-Case([string] $Name, [string] $Why) { $script:skipped++; "NOT RUN ${Name}: $Why" }
 function Get-Refusal([scriptblock] $Act) { try { $null = & $Act; 'nothing refused' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $e.Message } }
@@ -61,7 +61,7 @@ if (!$Quick) {
         $f = ($m.Front | Sort-Object)[1]; $a = ($m.All | Sort-Object)[1]; '{0}: {1:n2} s of speech, front end {2:n0} ms, text to sound {3:n0} ms, {4:n2} times real time on this processor, warm' -f $name, $s.Seconds, $f, $a, (1000 * $s.Seconds / $a)
     }
     # The older checks take files, so a packed system lends its assembly and the repository lends the rest.
-    $repository = $System.Packed ? (& "$PSScriptRoot/Kokoroku.ps1" -Mode Api) : $System
+    $repository = $System.Packed ? (& "$PSScriptRoot/PowerML.ps1" -Mode Api) : $System
     foreach ($check in $manifest.Checks) {
         $needs = @(foreach ($a in $check.Arguments.Values) { if ($manifest.Resources.ContainsKey($a) -and !$manifest.Resources[$a].Pack -and $System.Check($a) -ceq 'Missing') { $a } }); if ($needs.Count) { Skip-Case "$($check.Name) ($($check.Covers))" "not here: $($needs -join ', ')"; continue }
         $more = @(foreach ($a in $check.Arguments.Keys) { "-$a"; ($check.Arguments[$a] -ceq 'Package' ? $System : $repository).Where($check.Arguments[$a]) })
