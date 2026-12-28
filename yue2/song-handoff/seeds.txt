@@ -32,3 +32,6 @@ NO PLAN, NO SCORE (np.ps1, gsing.ps1): seeds 71, 72, 73, 1,600 codes.
 EARLIER (dub.ps1, prompts2.ps1, gsing.ps1)
 Dubstep: seeds 51 and 52, with the score at guidance 2, without it at 1.5 and 3.
 Fast rap: seeds 21 and 22, without the score at guidance off and 2, with it off.
+
+LIGHTS LOW (solo.ps1): seed 91 for YuE2's score and for both songs, 1,453 codes, lyric guidance 2, no band, no Avoid. Style line:
+  English, dark moody late night pop R&B, 96 BPM, young female pop star, breathy and close, tight on the beat, natural phrasing, simple catchy hook, bright doubled vocals on the chorus, 808 bass, slow trap beat, hazy synth pads, melancholy, minor key

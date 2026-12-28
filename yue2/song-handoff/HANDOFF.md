@@ -33,7 +33,7 @@ Not in any file: matching syllables or melody between lines, a pre-chorus, a mel
 
 ## 2. What we tried on melody, and what Scott said
 
-**We never tested a real vocal melody.** No result below isolates the tune, and Scott gave no verdict on melody itself.
+**None of the songs below tested a real vocal melody.** No result below isolates the tune, and Scott gave no verdict on melody itself.
 
 | Tried | Her tune | Scott |
 |---|---|---|
@@ -57,7 +57,7 @@ That was a rhythm placeholder I wrote and never replaced. In F minor the A is A 
 
 ## 4. What I would do next
 
-Make one chorus twice, with the same words, seed and style and no band feed, once with this two-note tune and once with a real melody in ABC, and let Scott pick blind.
+That test is now under way, as a whole song and not one chorus: the same words, seed, style and chords, YuE2's own tune against a written melody. After Scott's pick, put a real tune in the plan's `Score()` in place of the placeholder.
 
 ## The engine, now in PowerShell
 
@@ -75,6 +75,8 @@ Checked against the C# on the same 4-core cloud machine, one run each:
 | The same latents to samples | same bytes | 9.1 s | 5.2 s |
 
 `perform.ps1` also sang the last four bars of the full form again and gave the same 160 codes. No whole song has been made with it yet. The singer is quicker because it reads the band once for all three prompts, not because PowerShell is.
+
+`solo.ps1` makes one song from a lyrics file, a style line and a score, with no plan and no band. Given no score, YuE2 writes its own first (`Compose`), saved to be read before singing. First use: `lights-low`, the same words, chords and seed with YuE2's own tune and with a written melody (`scores/lights-low-yue2.abc`, `scores/lights-low-melody.abc`). No verdict yet.
 
 `live.ps1` runs on it too, and its mid-song changes now come from a PowerShell data file, `knobs-NAME.psd1`, not JSON.
 

@@ -27,3 +27,8 @@ function toks([string]$Text) {
     }
     , $ids.ToArray()
 }
+
+function untoks([int[]]$Ids) {
+    if (-not $script:TokenText) { $script:TokenText = @{}; foreach ($pair in $TokenRank.GetEnumerator()) { $script:TokenText[$pair.Value] = $pair.Key } }
+    [Text.Encoding]::UTF8.GetString($Latin.GetBytes(-join ($Ids | ForEach-Object { $script:TokenText[$_] })))
+}

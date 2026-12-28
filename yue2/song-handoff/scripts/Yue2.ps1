@@ -37,7 +37,7 @@ class Yue2Net {
 
 class Yue2Writer : Yue2Net {
     static [int]$Wide = 2048; static [int]$Layers = 28; static [int]$End = 151852; static [int]$Choices = 32769
-    [double[]]$Pull; [double[]]$Voice
+    [double[]]$Pull; [double[]]$Voice; [int]$FirstRow = 151852; [int]$Rows = 32769   # the odds asked for: codes, or text while composing
     Yue2Writer([string]$file) : base($file, 'model_weights/') { if (!$this.Has('lm_head.weight')) { $this.Prefix = '' } }
 
     [IntPtr] Mul([IntPtr]$c, [string]$name, [IntPtr]$x) { return [Yue2Net]::Lib::ggml_mul_mat($c, $this.T("$name.weight"), $x) }
@@ -113,7 +113,7 @@ class Yue2Writer : Yue2Net {
             $x = $this.Mlp($c, [Yue2Net]::Lib::ggml_add($c, $x, $this.Mul($c, "${a}o_proj", [Yue2Net]::Lib::ggml_reshape_2d($c, $o, 2048, 1))), $p, 'post_attention_layernorm')
         }
         $w = $this.T('lm_head.weight'); $row = [Yue2Net]::Lib::ggml_nbytes($w) / [Yue2Net]::Lib::ggml_nrows($w)
-        return [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_view_2d($c, $w, 2048, [Yue2Writer]::Choices, $row, $row * [Yue2Writer]::End), $this.Norm($c, $x, 'model.norm'))
+        return [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_view_2d($c, $w, 2048, $this.Rows, $row, $row * $this.FirstRow), $this.Norm($c, $x, 'model.norm'))
     }
 
     # Sampling: codes from the last 2 seconds cost more, then the best 100, then 95% of the odds. $cost is minus the score; place 0 is the end mark, never drawn.
@@ -157,6 +157,24 @@ class Yue2Writer : Yue2Net {
             [Yue2Net]::Lib::ggml_free($c)
         }
         [Yue2Net]::Lib::ggml_free($room); $new = [int[]]::new($stop - $sung); [Array]::Copy($codes, $sung, $new, 0, $new.Length); return $new
+    }
+
+    # Lets YuE2 write its own score. $prompt ends with the score mark 151847; the score ends with 151848. Best 30, then 90% of the odds, at temperature 0.7.
+    [int[]] Compose([int[]]$prompt, [int]$most, [int]$seed) {
+        $room = $this.Keep([Yue2Writer]::CacheBytes($prompt.Length + $most)); $own = $this.Cache($room, $prompt.Length + $most, 0, $prompt.Length - 1, 0); $this.Listen($prompt[0..($prompt.Length - 2)], @($own))
+        $this.FirstRow = 0; $this.Rows = 151849; $cost = [float[]]::new($this.Rows); $luck = [Random]::new($seed); $score = [Collections.Generic.List[int]]::new(); $last = $prompt[-1]
+        while ($score.Count -lt $most) {
+            $c = $this.Begin(); $g = [Yue2Net]::Lib::ggml_new_graph_custom($c, 16384, 0)
+            $pick = [Yue2Net]::Lib::ggml_neg($c, $this.Token($c, $g, $own, $null, 0, [IntPtr]::Zero, $prompt.Length - 1 + $score.Count, $last)); [Yue2Net]::Lib::ggml_build_forward_expand($g, $pick)
+            $this.Compute($c, $g); [Runtime.InteropServices.Marshal]::Copy([Yue2Net]::Lib::ggml_get_data($pick), $cost, 0, $cost.Length); [Yue2Net]::Lib::ggml_free($c)
+            for ($i = 151643; $i -lt 151848; $i++) { $cost[$i] = [float]::PositiveInfinity }
+            [int[]]$id = [Linq.Enumerable]::ToArray([Linq.Enumerable]::Range(0, $cost.Length)); [Array]::Sort($cost, $id)
+            $p = [double[]]::new(30); $sum = 0.0; for ($i = 0; $i -lt 30; $i++) { $p[$i] = [Math]::Exp(($cost[0] - $cost[$i]) / 0.7); $sum += $p[$i] }
+            $kept = 0; $left = 0.0; while ($kept -lt 30 -and ($kept -eq 0 -or $left / $sum -le 0.9)) { $left += $p[$kept]; $kept++ }
+            $u = $luck.NextDouble() * $left; $run = 0.0; $i = 0; for (; $i -lt $kept - 1; $i++) { $run += $p[$i]; if ($u -lt $run) { break } }
+            $last = $id[$i]; if ($last -eq 151848) { break }; $score.Add($last)
+        }
+        [Yue2Net]::Lib::ggml_free($room); $this.FirstRow = [Yue2Writer]::End; $this.Rows = [Yue2Writer]::Choices; return $score.ToArray()
     }
 
     static [float[]] Noise([int]$n, [int]$seed) { $r = [Random]::new($seed); $o = [float[]]::new($n); for ($i = 0; $i -lt $n; $i++) { $o[$i] = [float]([Math]::Sqrt(-2 * [Math]::Log(1 - $r.NextDouble())) * [Math]::Cos(2 * [Math]::PI * $r.NextDouble())) }; return $o }
