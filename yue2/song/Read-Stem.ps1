@@ -7,6 +7,8 @@ Plain arithmetic, no model. Give it 16-bit WAV files:
 
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc bass.abc -Beat drums.txt
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Song song.wav -Clip clip.wav -ClipStart 48 -ClipSeconds 27
+    ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc riff.abc -FirstBar 37 -Bars 16 -Lift 36
+    ./Read-Stem.ps1 -Take take.wav -Score riff.abc
     ./Read-Stem.ps1 -Practice 16
 
 1. Tempo and beat: loudness jumps in the drums, and the tempo whose clicks line up with them best.
@@ -23,9 +25,13 @@ Plain arithmetic, no model. Give it 16-bit WAV files:
 A separator smears a bass into the "other" stem: often its low end stays in one and its overtones go to the other. With -Other the
 pitch is read and graded from the two together, while the bass stem says where the bass plays. Both grades are printed.
 
--Lift writes the notes higher. YuE2's own scores don't go as low as a real bass, so -Lift 24 puts it where YuE2 writes.
+-Lift writes the notes higher. YuE2's own scores put a melody there, around the B above middle C, and never go as low as a bass.
+Three octaves up, -Lift 36, puts a bass in their usual range.
 -Clip plays a stretch of the untouched song (-Song), then the score alone with plain bass and drum sounds. No stem is heard. Putting
 the score in place of one stem sounds bad: the real part's overtones are still in the other stems, and their damage is laid bare.
+-FirstBar and -Bars write only those bars to -Abc.
+-Take asks whether a recording plays a score, in any octave. It needs no separated stems: at each note it asks whether the written
+name is the strongest of the twelve. "Fight Back" against its own score gets 90%, and 1 to 3% when the score is moved off by a semitone or more.
 -Practice makes that many drum patterns with known answers, reads them and counts what it got right.
 
 PSC compiles every class here as it stands. In PowerShell 7.7, with PSC beside this checkout:
@@ -52,7 +58,11 @@ param(
     [Parameter(ParameterSetName = 'Read')][double] $ClipStart = 0,
     [Parameter(ParameterSetName = 'Read')][double] $ClipSeconds = 30,
     [Parameter(ParameterSetName = 'Read')][ValidateSet(0, 12, 24, 36)][int] $Lift = 0,
-    [Parameter(Mandatory, ParameterSetName = 'Practice')][int] $Practice
+    [Parameter(ParameterSetName = 'Read')][int] $FirstBar = 1,
+    [Parameter(ParameterSetName = 'Read')][int] $Bars = 0,
+    [Parameter(Mandatory, ParameterSetName = 'Practice')][int] $Practice,
+    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Take,
+    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Score
 )
 $ErrorActionPreference = 'Stop'
 
@@ -273,12 +283,21 @@ class StemGrid {
         # twice as fast is the same song counted another way. Count fast only when hits land where the slow count has no line, or it would be under 75
         if ($best -lt 90 -and ($best -lt 75 -or $this.OnLines($best * 2, 4, 0, $turn, $flat) -gt $this.OnLines($best, 4, 0, $turn, $flat) + 0.015)) { $best *= 2 }
         elseif ($best -ge 150 -and $this.OnLines($best, 4, 0, $turn, $flat) -le $this.OnLines($best / 2, 4, 0, $turn, $flat) + 0.015) { $best /= 2 }
-        [double] $own = $this.Pull($flat, $best, $turn); [double] $beatTurn = $turn[0]; [double] $other = 1e-9
+        [double] $own = $this.Pull($flat, $best, $turn); [double] $other = 1e-9
         for ([int] $i = 0; $i -lt $count; $i++) { [double] $ratio = 8 * (70 + 0.15 * $i) / $best; if ([Math]::Abs($ratio - [Math]::Round($ratio)) -gt 0.03) { $other = [Math]::Max($other, $pulls[$i]) } }
-        $this.Tempo = [Math]::Round($best, 2); $this.Sure = $own / $other
-        # the sixteenths say exactly where the lines are, the beats say which line is a beat
+        $this.Sure = $own / $other
+        $this.Place($best)
+    }
+    # the sixteenths say exactly where the lines are, the beats say which line is a beat
+    [void] Place([double] $best) {
+        [double] $sum = 0; [int] $n = $this.Hits.Length; for ([int] $f = 0; $f -lt $n; $f++) { $sum += $this.Hits[$f] }; [double[]] $flat = [double[]]::new($n); for ([int] $f = 0; $f -lt $n; $f++) { $flat[$f] = $this.Hits[$f] - $sum / $n }
+        [double[]] $turn = [double[]]::new(1); $null = $this.Pull($flat, $best, $turn); [double] $beatTurn = $turn[0]; $this.Tempo = [Math]::Round($best, 2)
         $null = $this.Pull($flat, $best * 4, $turn); [double] $fine = $turn[0] / 4; $fine += [Math]::Round(($beatTurn - $fine) * 4) / 4
         $this.Beat = $fine * 60.0 / $best - $this.Frame / 2; while ($this.Beat -lt 0) { $this.Beat += 60.0 / $best }
+    }
+    # a tempo close to the one that was asked for, where the hits line up best
+    [void] Near([double] $asked) {
+        [double[]] $turn = [double[]]::new(1); [double] $best = $asked; [double] $score = -1; for ([int] $j = -30; $j -le 30; $j++) { [double] $bpm = $asked * (1 + 0.001 * $j); [double] $v = $this.Lines($this.Hits, $bpm, $turn); if ($v -gt $score) { $score = $v; $best = $bpm } }; $this.Place($best)
     }
     # how alike the hits are to themselves this many readings later: 1 is the same, 0 is no more than chance
     [double] Again([double[]] $flat, [double] $later) {
@@ -615,6 +634,33 @@ class StemGrader {
 }
 
 # A drum kit made of arithmetic. It plays the drum score back, and it plays practice patterns whose right answer is known
+# Does a recording play a score at all? It works on a whole mix, with nothing separated. For each written note it asks which of the
+# twelve names is strongest in the note's own octave while the note lasts. By chance one in twelve agrees.
+class StemFollow {
+    [float[]] $Sound; [double] $Rate; [StemGrid] $Grid
+    StemFollow([StemSound] $mix, [StemGrid] $beats) { [int] $by = [int][Math]::Round($mix.Rate / 2756.25); $this.Sound = $mix.Thin($by).Data; $this.Rate = $mix.Rate / [double]$by; $this.Grid = $beats }
+    [double] Tone([double] $hertz, [int] $a, [int] $b) {
+        [double] $step = 2 * [Math]::PI * $hertz / $this.Rate; [double] $cs = [Math]::Cos($step); [double] $sn = [Math]::Sin($step); [double] $c = 1; [double] $s = 0; [double] $re = 0; [double] $im = 0; [double] $w = 2 * [Math]::PI / ($b - $a)
+        for ([int] $i = $a; $i -lt $b; $i++) { [double] $v = $this.Sound[$i] * (1 - [Math]::Cos($w * ($i - $a + 0.5))); $re += $v * $c; $im -= $v * $s; [double] $t = $c * $cs - $s * $sn; $s = $s * $cs + $c * $sn; $c = $t }
+        return [Math]::Sqrt($re * $re + $im * $im)
+    }
+    # is the written name the strongest of the twelve around it: 1 yes, 0 no, -1 outside the recording or too short to tell
+    [int] Ask([int] $midi, [int] $from, [int] $steps) {
+        [int] $a = [int](($this.Grid.At($from) + 0.02) * $this.Rate); [int] $b = [int](($this.Grid.At($from + $steps) - 0.01) * $this.Rate); $b = [Math]::Min($b, $a + [int](0.8 * $this.Rate)); if ($a -lt 0 -or $b -ge $this.Sound.Length -or $steps -lt 2) { return -1 }
+        [double] $best = -1; [int] $who = 0
+        for ([int] $up = -6; $up -le 5; $up++) {
+            [double] $f0 = 440 * [Math]::Pow(2, ($midi + $up - 69) / 12.0); [double] $sum = 0
+            for ([int] $h = 1; $h -le 4; $h++) { if ($f0 * $h -lt 0.42 * $this.Rate) { $sum += $this.Tone($f0 * $h, $a, $b) / $h } }
+            if ($sum -gt $best) { $best = $sum; $who = $up }
+        }
+        if ($who -eq 0) { return 1 }; return 0
+    }
+    # agreed and asked, with the score moved this many semitones and sixteenths, over the notes from step $lo to $hi
+    [int[]] Count([System.Collections.Generic.List[StemNote]] $notes, [int] $up, [int] $later, [int] $lo, [int] $hi) {
+        [int[]] $t = [int[]]::new(2); foreach ($note in $notes) { if ($note.From -lt $lo -or $note.From -ge $hi) { continue }; [int] $said = $this.Ask($note.Midi + $up, $note.From + $later, $note.Length); if ($said -ge 0) { $t[1]++; $t[0] += $said } }; return $t
+    }
+}
+
 class StemKit {
     [double] $KickLow = 48; [double] $KickHigh = 150; [double] $KickFade = 0.22; [double] $Click = 0.25
     [double] $SnareTone = 190; [double] $SnareFade = 0.13; [double] $HatFade = 0.045; [double] $HatEdge = 0.75
@@ -718,6 +764,22 @@ class StemScore {
         if ($octave -ge 1) { return $mark + $letter.ToLowerInvariant() + [string]::new([char]39, $octave - 1) }
         return $mark + $letter + [string]::new([char]44, -$octave)
     }
+    # some bars of the song as a score of their own. A note that is cut at either end keeps the part inside
+    static [System.Collections.Generic.List[StemNote]] Bars([System.Collections.Generic.List[StemNote]] $notes, [int] $first, [int] $count) {
+        [System.Collections.Generic.List[StemNote]] $out = [System.Collections.Generic.List[StemNote]]::new(); [int] $lo = 16 * ($first - 1); [int] $hi = $lo + 16 * $count
+        foreach ($note in $notes) { [int] $a = [Math]::Max($lo, $note.From); [int] $b = [Math]::Min($hi, $note.From + $note.Length); if ($b -gt $a) { $out.Add([StemNote]::new($note.Midi, $a - $lo, $b - $a)) } }; return $out
+    }
+    # YuE2's own scores name a chord in every bar. A bass gives the root, the name that sounds longest. Major or minor is only what the
+    # key would have there. A silent bar keeps the chord before it
+    static [string[]] Chords([System.Collections.Generic.List[StemNote]] $notes, [int] $key, [int] $bars) {
+        [string[]] $names = @('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'); [string[]] $out = [string[]]::new($bars); [string] $now = $names[$key] + 'm'
+        for ([int] $b = 0; $b -lt $bars; $b++) {
+            [double[]] $w = [double[]]::new(12); foreach ($note in $notes) { [int] $in = [Math]::Min(16 * $b + 16, $note.From + $note.Length) - [Math]::Max(16 * $b, $note.From); if ($in -gt 0) { $w[$note.Midi % 12] += $in } }
+            [int] $root = 0; for ([int] $k = 1; $k -lt 12; $k++) { if ($w[$k] -gt $w[$root]) { $root = $k } }
+            if ($w[$root] -gt 0) { [int] $step = ($root - $key + 12) % 12; $now = $names[$root]; if ($step -eq 0 -or $step -eq 5 -or $step -eq 7) { $now = $now + 'm' } }; $out[$b] = $now
+        }
+        return $out
+    }
     static [string] Write([System.Collections.Generic.List[StemNote]] $notes, [StemGrid] $grid, [int] $lift) {
         [int] $key = [StemScore]::Key($notes); [int] $bars = 0; if ($notes.Count -gt 0) { [StemNote] $final = $notes[$notes.Count - 1]; $bars = [int][Math]::Ceiling(($final.From + $final.Length) / 16.0) }
         [string[]] $text = [string[]]::new($bars); [int] $i = 0; [int] $at = 0
@@ -734,9 +796,9 @@ class StemScore {
             }
             $text[$b] = $line.ToString() + '|'
         }
-        [Text.StringBuilder] $out = [Text.StringBuilder]::new()
-        $null = $out.Append("X:1`nT:`nM:4/4`nL:1/16`nQ:1/4=$([int][Math]::Round($grid.Tempo))`nV: Vocal clef=treble name=`"Vocal Melody`" snm=`"Vocal`"`nV: Ins clef=treble name=`"Ins Melody`" snm=`"Inst.`"`nK:$([StemScore]::Sharps[$key].TrimStart([char]94))$(if ([StemScore]::Sharps[$key].Length -eq 2) { '#' })m`n")
-        for ([int] $b = 0; $b -lt $bars; $b += 4) { [int] $n = [Math]::Min(4, $bars - $b); [string] $rests = ''; for ([int] $k = 0; $k -lt $n; $k++) { $rests += 'z16|' }; $null = $out.Append("V: Vocal`n" + $rests + "`nV: Ins`n" + [string]::Join('', $text, $b, $n) + "`n") }
+        [Text.StringBuilder] $out = [Text.StringBuilder]::new(); [string[]] $chords = [StemScore]::Chords($notes, $key, $bars)
+        $null = $out.Append("X:1`nT:`nM:4/4`nL:1/16`nQ:1/4=$([int][Math]::Round($grid.Tempo))`nV: Vocal clef=treble name=`"Vocal Melody`" snm=`"Vocal`"`nV: Ins clef=treble name=`"Ins Melody`" snm=`"Inst.`"`nK:$([StemScore]::Sharps[$key].TrimStart([char]94))$(if ([StemScore]::Sharps[$key].Length -eq 2) { '#' })m`n% interlude`n")
+        for ([int] $b = 0; $b -lt $bars; $b += 4) { [int] $n = [Math]::Min(4, $bars - $b); [string] $rests = ''; for ([int] $k = 0; $k -lt $n; $k++) { $rests += '"' + $chords[$b + $k] + '"z16|' }; $null = $out.Append("V: Vocal`n" + $rests + "`nV: Ins`n" + [string]::Join('', $text, $b, $n) + "`n") }
         return $out.ToString()
     }
 
@@ -818,7 +880,27 @@ function Test-Practice([int] $Songs) {
 function Get-Stretch([StemSound] $Sound) { $n = [int]($ClipSeconds * $Sound.Rate); $a = [int]($ClipStart * $Sound.Rate); $out = [float[]]::new($n); [Array]::Copy($Sound.Data, $a, $out, 0, [Math]::Max(0, [Math]::Min($n, $Sound.Data.Length - $a))); return , $out }
 function Get-FullPath([string] $Path) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
 
+# Does a take play its score? The take may start late and may play the line in another octave, so both are tried.
+# A score a semitone off gets a few percent on a recording that plays it, so the gap between the two is the answer
+function Test-Take([string] $Take, [string] $Score) {
+    $mix = [StemSound]::Read((Resolve-Path $Take).Path); $drums = [StemDrums]::new($mix); $grid = [StemGrid]::new($drums); $follow = [StemFollow]::new($mix, $grid)
+    $text = [IO.File]::ReadAllText((Resolve-Path $Score).Path); $notes = [StemScore]::Read($text, 0); $asked = [int]([regex]::Match($text, 'Q:1/4=(\d+)').Groups[1].Value); $end = 0; foreach ($note in $notes) { $end = [Math]::Max($end, $note.From + $note.Length) }
+    # half a minute is short for finding a tempo, so a take that seems to ignore the tempo is also held against the one it was asked for
+    "Tempo asked $asked, heard $($grid.Tempo)"; if ($asked -and [Math]::Abs($grid.Tempo / $asked - 1) -gt 0.03) { $grid.Near($asked); "Graded at $($grid.Tempo)" }; $drums.Read($grid)
+    "$([Math]::Round($drums.Kick.Length / 16.0, 1)) bars in the take, $($end / 16) in the score"
+    $best = @(-1.0, 0, 0)
+    foreach ($up in -36, -24, -12, 0, 12) {
+        if (($notes | Measure-Object Midi -Minimum).Minimum + $up -lt 24) { continue }
+        foreach ($later in -8, -4, 0, 4, 8, 12, 16) { $t = $follow.Count($notes, $up, $later, 0, $end); $v = $t[0] / [Math]::Max(1, $t[1]); if ($t[1] -ge 0.35 * $notes.Count -and $v -gt $best[0] + 0.02) { $best = @($v, $up, $later) } }
+    }
+    $up = $best[1]; $later = $best[2]
+    'Best fit: {0} octaves from the score, starting {1} sixteenths late' -f ($up / 12), $later
+    foreach ($row in @('as written', 0), @('a semitone up', 1), @('a semitone down', -1), @('two semitones up', 2), @('five semitones up', 5)) { $t = $follow.Count($notes, $up + $row[1], $later, 0, $end); '  {0,-18} {1,3} of {2} notes, {3:p0}' -f $row[0], $t[0], $t[1], ($t[0] / [Math]::Max(1, $t[1])) }
+    for ($b = 0; $b -lt $end; $b += 64) { $t = $follow.Count($notes, $up, $later, $b, $b + 64); '  bars {0} to {1}: {2} of {3}' -f ($b / 16 + 1), ($b / 16 + 4), $t[0], $t[1] }
+    $drums.Write($grid)
+}
 if ($Practice -gt 0) { Test-Practice $Practice; return }
+if ($Take) { Test-Take $Take $Score; return }
 
 $clock = [Diagnostics.Stopwatch]::StartNew(); $marks = [System.Collections.Generic.List[string]]::new()
 $drum = [StemSound]::Read((Resolve-Path $Drums).Path); $real = [StemSound]::Read((Resolve-Path $Bass).Path); $smear = $null; $both = $real
@@ -844,7 +926,7 @@ foreach ($pass in 0..[int][bool]$Other) {
     Show-Grade '  a sixteenth late' $grader.Tally((Move-Score $back 0 1)); Show-Grade '  a beat late' $grader.Tally((Move-Score $back 0 4)); Show-Grade '  half as long' $grader.Tally((Move-Score $back 0 0 0.5))
 }
 'Drums: {0} kicks, {1} snares, {2} hats' -f @($beats.Kick -eq $true).Count, @($beats.Snare -eq $true).Count, @($beats.Hat -eq $true).Count
-if ($Abc) { [IO.File]::WriteAllText((Get-FullPath $Abc), $text) }
+if ($Abc) { if ($Bars -gt 0) { $text = [StemScore]::Write([StemScore]::Bars($back, $FirstBar, $Bars), $grid, $Lift) }; [IO.File]::WriteAllText((Get-FullPath $Abc), $text) }
 if ($Beat) { [IO.File]::WriteAllText((Get-FullPath $Beat), $beats.Write($grid)) }
 if ($Clip) {
     $n = [int]($ClipSeconds * $real.Rate); $rate = $real.Rate
