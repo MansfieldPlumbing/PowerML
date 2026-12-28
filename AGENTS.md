@@ -18,6 +18,7 @@ This page names the current way to do each job. If a file, a result or your memo
 | Phone run | `tools/Invoke-GeneratorTailProbe.ps1 -Live -Composition Preferred -Silent`. |
 | Build the pair | `./Restore-PowerMLAssets.ps1`, then `./Build-PowerML.ps1 -OutputDirectory <folder>`. |
 | Tests | `./Test-PowerML.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
+| Reading a lyric: beats, rhymes, words that trip a singer | `yue2/song/Read-Lyric.ps1`, on the sounds from the front end in `PowerML.ps1`. `-Practice` scores it against written answers. Don't build a second one. |
 | Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
 | Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
 | Repository checks | `./Invoke-PowerMLDevelopment.ps1`, whose default is `Verify`. |
