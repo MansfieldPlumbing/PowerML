@@ -59,7 +59,7 @@ $ErrorActionPreference = 'Stop'
 class StemSound {
     [float[]] $Data
     [int] $Rate
-    StemSound([float[]] $data, [int] $rate) { $this.Data = $data; $this.Rate = $rate }
+    StemSound([float[]] $samples, [int] $speed) { $this.Data = $samples; $this.Rate = $speed }
 
     static [StemSound] Read([string] $path) {
         [StemSound[]] $side = [StemSound]::Sides($path); if ($side[0] -eq $side[1]) { return $side[0] }
@@ -239,10 +239,10 @@ class StemGrid {
     [double] Start() { return $this.Beat + $this.One * 60.0 / $this.Tempo }
     [double] At([double] $step) { return $this.Start() + $step * $this.Sixteenth() }
 
-    [double] Pull([double[]] $hits, [double] $bpm, [double[]] $turn) {
+    [double] Pull([double[]] $jumps, [double] $bpm, [double[]] $turn) {
         [double] $step = 2 * [Math]::PI * $bpm / 60 * $this.Frame; [double] $cs = [Math]::Cos($step); [double] $sn = [Math]::Sin($step)
         [double] $c = 1; [double] $s = 0; [double] $re = 0; [double] $im = 0
-        for ([int] $i = 0; $i -lt $hits.Length; $i++) { $re += $hits[$i] * $c; $im += $hits[$i] * $s; [double] $t = $c * $cs - $s * $sn; $s = $s * $cs + $c * $sn; $c = $t }
+        for ([int] $i = 0; $i -lt $jumps.Length; $i++) { $re += $jumps[$i] * $c; $im += $jumps[$i] * $s; [double] $t = $c * $cs - $s * $sn; $s = $s * $cs + $c * $sn; $c = $t }
         $turn[0] = [Math]::Atan2($im, $re) / (2 * [Math]::PI)
         return [Math]::Sqrt($re * $re + $im * $im)
     }
@@ -319,7 +319,7 @@ class StemNote {
     [int] $Midi
     [int] $From           # raw: frame. written: sixteenth, counted from the first bar
     [int] $Length
-    StemNote([int] $midi, [int] $from, [int] $length) { $this.Midi = $midi; $this.From = $from; $this.Length = $length }
+    StemNote([int] $pitch, [int] $start, [int] $steps) { $this.Midi = $pitch; $this.From = $start; $this.Length = $steps }
 }
 
 class StemReader {
@@ -437,12 +437,12 @@ class StemGrader {
     [bool[]] $Sounds      # does the stem sound during this sixteenth
     [System.Collections.Generic.Dictionary[string, int]] $Known = [System.Collections.Generic.Dictionary[string, int]]::new()
 
-    StemGrader([StemReader] $stem, [StemGrid] $grid) {
-        $this.Stem = $stem; $this.Grid = $grid
-        $this.Steps = [int][Math]::Floor(($stem.Sound.Length / $stem.Rate - $grid.Start()) / $grid.Sixteenth()) - 1; $this.Sounds = [bool[]]::new($this.Steps)
+    StemGrader([StemReader] $reader, [StemGrid] $beats) {
+        $this.Stem = $reader; $this.Grid = $beats
+        $this.Steps = [int][Math]::Floor(($reader.Sound.Length / $reader.Rate - $beats.Start()) / $beats.Sixteenth()) - 1; $this.Sounds = [bool[]]::new($this.Steps)
         for ([int] $k = 0; $k -lt $this.Steps; $k++) {
-            [int] $a = [int]($grid.At($k + 0.1) / $stem.Second()); [int] $b = [int]($grid.At($k + 0.9) / $stem.Second()); [int] $on = 0
-            for ([int] $f = $a; $f -le $b; $f++) { if ($this.Loud($f) -ge $stem.Quiet) { $on++ } }; $this.Sounds[$k] = 2 * $on -gt $b - $a + 1
+            [int] $a = [int]($beats.At($k + 0.1) / $reader.Second()); [int] $b = [int]($beats.At($k + 0.9) / $reader.Second()); [int] $on = 0
+            for ([int] $f = $a; $f -le $b; $f++) { if ($this.Loud($f) -ge $reader.Quiet) { $on++ } }; $this.Sounds[$k] = 2 * $on -gt $b - $a + 1
         }
     }
     [double] Loud([int] $f) { if ($f -lt 0 -or $f -ge $this.Stem.Level.Length) { return -90 }; return $this.Stem.Level[$f] }
@@ -621,8 +621,8 @@ class StemKit {
     [uint32] $Seed = 1
     [double] Noise() { [uint64] $x = [uint64]$this.Seed * 1664525 + 1013904223; $this.Seed = [uint32]($x -band 4294967295); return $this.Seed / 2147483648.0 - 1 }
     [double] Between([double] $a, [double] $b) { $null = $this.Noise(); return $a + ($b - $a) * ($this.Noise() + 1) / 2 }
-    static [StemKit] Any([uint32] $seed) {
-        [StemKit] $k = [StemKit]::new(); $k.Seed = $seed * 7919 + 17; for ([int] $i = 0; $i -lt 5; $i++) { $null = $k.Noise() }
+    static [StemKit] Any([uint32] $number) {
+        [StemKit] $k = [StemKit]::new(); $k.Seed = $number * 7919 + 17; for ([int] $i = 0; $i -lt 5; $i++) { $null = $k.Noise() }
         $k.KickLow = $k.Between(42, 60); $k.KickHigh = $k.Between(110, 230); $k.KickFade = $k.Between(0.10, 0.40); $k.Click = $k.Between(0.05, 0.5); $k.SnareTone = $k.Between(165, 240); $k.SnareFade = $k.Between(0.07, 0.2); $k.HatFade = $k.Between(0.025, 0.09); $k.HatEdge = $k.Between(0.6, 0.85)
         return $k
     }
@@ -681,10 +681,10 @@ class StemKit {
         return $out
     }
     # eight bars: a common beat, changed at random, played by a human hand, with some bass bleeding in
-    static [StemSound] Practice([uint32] $seed, [double[]] $tempo, [bool[][]] $answer) {
+    static [StemSound] Practice([uint32] $number, [double[]] $tempo, [bool[][]] $answer) {
         [string[]] $beats = @('x.......x.......|....x.......x...|x.x.x.x.x.x.x.x.', 'x.....x...x.....|........x.......|x.x.x.x.x.xxx.x.', 'x...x...x...x...|....x.......x...|..x...x...x...x.', 'x..x....x.x.....|....x.......x..x|x.x.x.x.x.x.x.x.', 'x.......x.x.....|....x..x.x..x...|xxxxxxxxxxxxxxxx', 'x.........x.....|....x.......x...|x...x...x...x...')
-        [StemKit] $kit = [StemKit]::Any($seed); [int] $rate = 44100; $tempo[0] = [Math]::Round($kit.Between(72, 168), 1); [double] $step = 15 / $tempo[0]; [double] $lead = $kit.Between(0.02, 0.4); [int] $n = 128
-        [float[]] $out = [float[]]::new([int](($lead + $n * $step + 0.6) * $rate)); [string[]] $rows = $beats[[int]$seed % $beats.Length].Split('|')
+        [StemKit] $kit = [StemKit]::Any($number); [int] $rate = 44100; $tempo[0] = [Math]::Round($kit.Between(72, 168), 1); [double] $step = 15 / $tempo[0]; [double] $lead = $kit.Between(0.02, 0.4); [int] $n = 128
+        [float[]] $out = [float[]]::new([int](($lead + $n * $step + 0.6) * $rate)); [string[]] $rows = $beats[[int]$number % $beats.Length].Split('|')
         for ([int] $w = 0; $w -lt 3; $w++) {
             [bool[]] $a = [bool[]]::new($n); [double[]] $base = @(0.8, 0.8, 0.7)
             for ([int] $k = 0; $k -lt $n; $k++) {
