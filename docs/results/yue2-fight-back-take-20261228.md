@@ -1,8 +1,8 @@
 # YuE2 plays a score read from a recording: the recipe
 
-Recipe written December 28, 2026. The take itself has not been made yet; its hashes and results go in the last section.
+December 28, 2026. The recipe and the pass mark were written before the take was made.
 
-Question: when YuE2 is handed the bass line that `yue2/song/Read-Stem.ps1` read from "Fight Back", does it play that line?
+Question: when YuE2 is handed the bass line that `yue2/song/Read-Stem.ps1` read from "Fight Back", does it play that line? It does: 80% of the notes, against 0 to 4% for the same line moved by a semitone or more. It did not follow the drums that were asked for.
 
 "Fight Back" is by NEFFEX, CC BY 3.0. The score below is adapted from it: bars 37 to 52, the riff, written three octaves up.
 
@@ -91,8 +91,30 @@ At each written note it asks whether that name is the strongest of the twelve in
 | An unrelated YuE2 song | 7% | 4%, 4% |
 | Another unrelated YuE2 song | 7% | 26%, 0% |
 
-So the line counts as played from about 70%, and as ignored under about 30%. The drums are reported, not graded.
+So the line counts as played from about 70%, and as ignored under about 30%. The drums are reported, not graded. Both marks were set before the take.
 
 ## The take
 
-Not made yet.
+One take, one seed, nothing picked from several. The writer ran in 32-bit float on a processor, in our own copy of the released model's arithmetic and not in `yue2_infer` itself. The codes are 0 to 32767 (offset 151853 removed), separated by spaces. The audio is not in this repository.
+
+| File | SHA-256 |
+| --- | --- |
+| the 686 codes | `b820c249cafa5d8da225a8101ef50efeec2abf3fa7af5abfe35d2bf2396f50ce` |
+| the 497 tokens before them | `d674fc5541a8d094596fc17c9e6b43099eb1083bef0df3a03de6274d64c4b512` |
+| `take.flac`, 48 kHz stereo, 27.4 s | `cbcac91d07c58ca772de69d329a8ec77630cb3e276f833e8e21d9404fc924ddf` |
+
+Seven samples of 2.6 million touched the limit when the file was written. For listening they were redrawn from their neighbours and the whole take turned down 2 dB, so it peaks at 0.85. No run of samples sits flat at the top.
+
+| Score | Notes that agree |
+| --- | --- |
+| as written, one octave down | 20 of 25, 80% |
+| a semitone up | 1 of 25, 4% |
+| a semitone down, two or five up | 0 of 25 |
+| bars 1 to 4, 5 to 8, 9 to 12, 13 to 16 | 7 of 7, 7 of 8, 3 of 6, 3 of 4 |
+
+- Pitch: it plays the line one octave under the score, which is two octaves above the song's own bass. In the first 13.4 s only 2% of the sound's energy is under 120 Hz, so a guitar has the line alone. After that 54% is, and the line is there in the bass's octaves too.
+- Tempo: 137.6 where 140 was asked, 1.7% slow.
+- Drums: hats only for the first half, then kick and snare come in with a pattern of their own. The style line asked for the kick on one and the snare on three, from the start.
+- Some of the missed notes are the grader's. It only tries starts a beat apart. Afterwards, with the start moved in steps of 0.05 s and the tempo in steps of 0.5, all 26 notes it could judge agreed, while the same search on the line moved by a semitone or more never got past 23%. The 80% above is the result; this says the misses are timing, not wrong notes.
+
+One take from one song does not show how often YuE2 does this.
