@@ -46,6 +46,10 @@ Text to WAV for one take of 30 s, lyric guidance 2, 8 sound passes, on December 
 
 At 4 bits: 196 s singing, 296 s sound passes, 48 s decoding. Four takes sing in about 2.7 times the time of one, but each needs its own sound passes, so four takes of 30 s come to about half an hour. Fewer sound passes is the biggest saving, and changes the sound.
 
-It ran on Windows at GitHub (`windows-latest`, PowerShell 7, 4-bit weights): three-second rounds with a pasted score and with none, ranking and marks included. It hasn't run on Scott's laptop. The other precisions and "She writes it" ran on Linux only. The same seed can give a different take on another kind of processor, because the math library rounds differently there.
+It ran on Windows at GitHub (`windows-latest`, PowerShell 7, 4-bit weights): three-second rounds with a pasted score and with none, ranking and marks included.
+
+On December 28, 2026, the Latitude 5320 completed a three-second page smoke test and one 30-second Q4 take. Queue submission to the first observed ready WAV took 753.8 s. Peak sampled maker-tree working set was 8.75 GB. See the [measurement and settings](results/2026-12-28-latitude-5320.md) for the scope and weight identity.
+
+The other precisions and "She writes it" have run on Linux only. The same seed can give a different take on another kind of processor, because the math library rounds differently there.
 
 Plan on about 9 GB of free memory at 4 bits: 2.7 GB of weights and 5.5 GB while a take is decoded.
