@@ -13,9 +13,12 @@ Writes phone-result.txt after every step, so a stop loses nothing.
 ./Test-OnPhone.ps1 -PowerML C:\src\PowerML
 .EXAMPLE
 ./Test-OnPhone.ps1 -PowerML C:\src\PowerML -Parts writer -Times 15
+.EXAMPLE
+./Test-OnPhone.ps1 -PowerML C:\src\PowerML -Parts writer -Times 5 -Builds now,row,row-and-back
+Builds of the writer against each other, in turn: folders in library/writer, each with its own front.bin, plain, song and kept. They share one copy of the weights on the phone.
 #>
-param([Parameter(Mandatory)][string]$PowerML,[ValidateSet('probe','writer')][string[]]$Parts=@('probe','writer'),[ValidateRange(1,50)][int]$Times=1,[ValidateSet('SM8550')][string]$Soc='SM8550',[string]$Adb)
-$ErrorActionPreference='Stop'; $library=Join-Path $PSScriptRoot 'library'; $runner=Join-Path $PowerML 'tools/Invoke-GeneratorTailProbe.ps1'; $culture=[Globalization.CultureInfo]::InvariantCulture
+param([Parameter(Mandatory)][string]$PowerML,[ValidateSet('probe','writer')][string[]]$Parts=@('probe','writer'),[ValidateRange(1,50)][int]$Times=1,[string[]]$Builds=@(''),[ValidateSet('SM8550')][string]$Soc='SM8550',[string]$Adb)
+$ErrorActionPreference='Stop'; $Builds=@($Builds -split ','); $library=Join-Path $PSScriptRoot 'library'; $runner=Join-Path $PowerML 'tools/Invoke-GeneratorTailProbe.ps1'; $culture=[Globalization.CultureInfo]::InvariantCulture
 if(!(Test-Path -LiteralPath $runner)){ throw "There is no checkout of PowerML in $PowerML." }
 if(!$Adb){ Import-Module (Join-Path $PowerML 'tools/Kokoro.Evaluator.psm1') -Force; $Adb=Get-KokoroAdbClient }
 $numbers=Import-PowerShellDataFile -LiteralPath (Join-Path $library 'test.psd1'); $file=Join-Path $PSScriptRoot 'phone-result.txt'; $lines=[Collections.Generic.List[string]]::new()
@@ -86,6 +89,11 @@ function Send-Weights([string]$Path){
     try{ while(($g=$in.Read($buffer,0,$buffer.Length)) -gt 0){ $o=[IO.File]::Create($piece); $o.Write($buffer,0,$g); $o.Dispose(); $null=& $Adb push -Api -Device $script:phone $piece $temp; $null=Invoke-Phone "run-as $app sh -c 'cat $temp >> $folder/weights.bin.yue2'"; Write-Host "    $([int](100*$in.Position/$bytes))%" } }finally{ $in.Dispose(); Remove-Item -LiteralPath $piece -ErrorAction Ignore; $null=Invoke-Phone "rm -f $temp" }
     if((Invoke-Phone "run-as $app stat -c %s $folder/weights.bin.yue2") -ne "$bytes"){ throw 'The copy on the phone has another length.' }; $null=Invoke-Phone "run-as $app mv $folder/weights.bin.yue2 $folder/weights.bin"
 }
+# Another build's first bytes (its tables and lists of steps) over the ones in the weights, here and on the phone. The rest is the same for every build, and the runner finds the file unchanged.
+function Set-Front([string]$Path,[string]$From){ $front="$From/front.bin"; [byte[]]$bytes=[IO.File]::ReadAllBytes($front); if($bytes.Length -ne $numbers.Weights.Front){ throw "$front has another length." }
+    $file_=[IO.File]::OpenWrite($Path); try{ $file_.Write($bytes,0,$bytes.Length) }finally{ $file_.Dispose() }; $temp='/data/local/tmp/yue2-front'
+    try{ $null=& $Adb push -Api -Device $script:phone $front $temp; $null=Invoke-Phone "run-as $app sh -c 'cat $temp | dd of=$folder/weights.bin bs=65536 conv=notrunc 2>/dev/null'" }finally{ $null=Invoke-Phone "rm -f $temp" }
+    $hash=(Get-FileHash -LiteralPath $front).Hash; if((Invoke-Phone "run-as $app head -c $($bytes.Length) $folder/weights.bin | sha256sum").Split(' ')[0] -ne $hash){ throw 'The first bytes on the phone are not this build''s.' } }
 function Remove-Weights{ if($script:ours){ $null=Invoke-Phone "run-as $app rm -f $folder/weights.bin $folder/weights.bin.yue2"; $null=Invoke-Phone "run-as $app sh -c 'if test -f $folder/weights.bin.before-yue2; then mv $folder/weights.bin.before-yue2 $folder/weights.bin; fi'"; $script:ours=$false; Say '  The weights are off the phone again.' } }
 
 function Read-Writer([byte[]]$got,[hashtable]$m){
@@ -102,9 +110,13 @@ function Read-Writer([byte[]]$got,[hashtable]$m){
 }
 function Invoke-Writer{
     Say ''; Say '== 2. YuE2''s token writer, 4-bit weights, vector unit only'; $weights=Get-Weights; $script:ours=$false
-    try{ Send-Weights $weights; $rates=[Collections.Generic.List[double]]::new()
-        foreach($name in 'plain','song','kept'){ $m=$numbers.Writer[$name]; foreach($time in 1..($name -eq 'plain' ? 1 : $Times)){ Say "  -- $($m.Title)$(if($Times -gt 1 -and $name -ne 'plain'){ ", run $time of $Times" })"; $got=Invoke-Job "$library/writer/$name" "$library/writer" 600; if($got){ $rate=Read-Writer $got $m; if($name -eq 'song'){ $rates.Add($rate) }; $load=[regex]::Match($script:said,'MappingMs=([\d.]+)'); if($load.Success){ Say (Show '  Loading the weights into shared memory: {0:0.0} s' ([double]::Parse($load.Groups[1].Value,$culture)/1000)) } } } }
-        if($rates.Count){ $s=[double[]]($rates|Sort-Object); Say (Show '  750 tokens, {0} run(s): median {1:0.0} tokens a second, slowest {2:0.0}, first run {3:0.0}. The music plays at 25. The mark to beat is 33.0 (published, Snapdragon 8 Gen 3).' $s.Length $s[[int][Math]::Floor($s.Length/2)] $s[0] $rates[0]) }
+    try{ Send-Weights $weights; $rates=@{}; foreach($build in $Builds){ $rates[$build]=@{song=[Collections.Generic.List[double]]::new();kept=[Collections.Generic.List[double]]::new()} }
+        foreach($time in 1..$Times){ foreach($build in $Builds){ [string]$place=$build ? "$library/writer/$build" : "$library/writer"; if($build){ Set-Front $weights $place }; [string]$which=($build ? ", build '$build'" : '')+($Times -gt 1 ? ", run $time of $Times" : '')
+            foreach($name in 'plain','song','kept'){ if($name -eq 'plain' -and $time -gt 1){ continue }; $m=$numbers.Writer[$name]; Say "  -- $($m.Title)$which"; $got=Invoke-Job "$place/$name" "$library/writer" 600; if(!$got){ continue }
+                $rate=Read-Writer $got $m; if($name -ne 'plain'){ $rates[$build][$name].Add($rate) }; $load=[regex]::Match($script:said,'MappingMs=([\d.]+)'); if($load.Success){ Say (Show '  Loading the weights into shared memory: {0:0.0} s' ([double]::Parse($load.Groups[1].Value,$culture)/1000)) }
+                $back=[regex]::Match($script:said,'StartupRestored=\w+'); if($back.Success){ Say "  $($back.Value)" } } } }
+        foreach($build in $Builds){ foreach($name in 'song','kept'){ $s=[double[]]($rates[$build][$name]|Sort-Object); if($s.Length){ Say (Show '  {0}{1}, {2} run(s): median {3:0.0} tokens a second, slowest {4:0.0}, first run {5:0.0}.' ($build ? "$build, " : '') ($name -eq 'song' ? '750 tokens' : 'near the end of a full song') $s.Length $s[[int][Math]::Floor($s.Length/2)] $s[0] $rates[$build][$name][0]) } } }
+        Say '  The music plays at 25. llama.cpp on a OnePlus 11 (measured December 26, 2026, median of 15): 40.6, and 15.8 near the end of a full song.'
     }finally{ try{ Remove-Weights }catch{ Say "  The weights may still be on the phone: $($_.Exception.Message)" } }
 }
 foreach($part in $Parts){ try{ if($part -eq 'probe'){ Invoke-Probe }else{ Invoke-Writer } }catch{ Say "  Part '$part' stopped: $($_.Exception.Message)" } }
