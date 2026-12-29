@@ -209,23 +209,23 @@ function Start-QwenSweep([string] $Folder, [string[]] $Name = '*', [int] $Thread
         for ($i = 0; $i -lt $tiles; $i++) { $n = [Math]::Min(32, $rows - 32 * $i); [Array]::Copy($inputs[$i], $m.Flow, 81920); $m.Answers = $key[$i]; Step-Qwen $m $n; for ($r = 0; $r -lt $n; $r++) { $sum += $m.Drifts[2 * $r]; $same += $m.Drifts[2 * $r + 1] } }; $m.Answers = $null
         @{ Drift = $sum / $rows; Same = $same / $rows } }
     $base = & $run 0 $into[0]; Write-Host ('All at 8 bits: drift {0:n5}, same choice {1:p1}' -f $base.Drift, $base.Same)
-    if (!(Test-Path -LiteralPath $csv)) { [IO.File]::WriteAllText($csv, "Piece,Weights,Bits,Reach,Drift,Added,SameChoice`n") }
-    $had = Import-Csv -LiteralPath $csv; if (!$had.Where({ $_.Piece -eq 'all' })) { [IO.File]::AppendAllText($csv, [string]::Format([cultureinfo]::InvariantCulture, "all,4204789760,8,1,{0:g6},0,{1:g4}`n", $base.Drift, $base.Same)) }
+    if (!(Test-Path -LiteralPath $csv)) { [IO.File]::WriteAllText($csv, "Piece,Weights,Bits,Rule,Drift,Added,SameChoice`n") }
+    $had = Import-Csv -LiteralPath $csv; if (!$had.Where({ $_.Piece -eq 'all' })) { [IO.File]::AppendAllText($csv, [string]::Format([cultureinfo]::InvariantCulture, "all,4204789760,8,step,{0:g6},0,{1:g4}`n", $base.Drift, $base.Same)) }
     $pieces = @(foreach ($l in 0..31) { $kind = $l % 4 -eq 3 ? [ordered]@{ 'self_attn.q_proj' = 'Query'; 'self_attn.k_proj' = 'Keys'; 'self_attn.v_proj' = 'Values'; 'self_attn.o_proj' = 'Join' } : [ordered]@{ 'linear_attn.in_proj_qkv' = 'Mixed'; 'linear_attn.in_proj_z' = 'Side'; 'linear_attn.out_proj' = 'Join' }
             foreach ($k in $kind.Keys) { @{ Name = "layers.$l.$k"; Layer = $l; Part = $kind[$k] } }; @{ Name = "layers.$l.mlp.gate_proj"; Layer = $l; Part = 'Gate' }; @{ Name = "layers.$l.mlp.up_proj"; Layer = $l; Part = 'Up' }; @{ Name = "layers.$l.mlp.down_proj"; Layer = $l; Part = 'Down' } }; @{ Name = 'embed_tokens'; Layer = -1 })
     $pieces = @($pieces.Where({ $piece = $_.Name; $Name.Where({ $piece -like $_ }) })); $clock = [Diagnostics.Stopwatch]::StartNew(); $did = 0
     foreach ($p in $pieces) {
         $holder = $p.Layer -lt 0 ? $m : $m.Layers[$p.Layer]; $part = $p.Part ?? 'Head'; $was = $holder.$part
-        # A few reaches at each small size: a lower one gives the many small weights finer steps and cuts the few large ones.
-        foreach ($size in @(6, 1.0), @(5, 1.0), @(4, 1.0, 0.7), @(3, 0.55, 0.4), @(2, 0.35, 0.25)) {
+        # The sizes that the phone's matrix unit reads. Each has one fixed rule (QwenMatrix.Take), so the drift measures it and never chooses a step.
+        foreach ($size in @(4, 'step'), @(2, 'halves', 'thirds'), @(1, 'signs')) {
             $best = [double]::PositiveInfinity
-            foreach ($reach in $size[1..($size.Length - 1)]) {
-                $old = $had.Where({ $_.Piece -eq $p.Name -and [int]$_.Bits -eq $size[0] -and [double]$_.Reach -eq $reach }, 'First'); if ($old) { $best = [Math]::Min($best, [double]$old[0].Added); continue }
-                $holder.$part = Read-QwenMatrix $Folder $p.Name $size[0] $reach $Threads
+            foreach ($rule in $size[1..($size.Length - 1)]) {
+                $old = $had.Where({ $_.Piece -eq $p.Name -and [int]$_.Bits -eq $size[0] -and $_.Rule -eq $rule }, 'First'); if ($old) { $best = [Math]::Min($best, [double]$old[0].Added); continue }
+                $holder.$part = Read-QwenMatrix $Folder $p.Name $size[0] ($rule -eq 'thirds') $Threads
                 if ($p.Layer -lt 0) { $x = @(for ($i = 0; $i -lt $rows; $i += 32) { $y = [float[]]::new(81920); for ($r = 0; $r -lt [Math]::Min(32, $rows - $i); $r++) { $m.Head.Row($ids[$i + $r], $y, 2560 * $r) }; , $y }); $got = & $run 0 $x } else { $got = & $run $p.Layer $into[$p.Layer] }
                 $holder.$part = $was; $added = $got.Drift - $base.Drift; $best = [Math]::Min($best, $added); $did++
-                [IO.File]::AppendAllText($csv, [string]::Format([cultureinfo]::InvariantCulture, "{0},{1},{2},{3},{4:g6},{5:g6},{6:g4}`n", $p.Name, [long]$was.Inputs * $was.Outputs, $size[0], $reach, $got.Drift, $added, $got.Same))
-                Write-Host ('{0,4}/{1}  {2,-36} {3} bits, reach {4}: adds {5:n5}   {6:n0} s a try' -f ($pieces.IndexOf($p) + 1), $pieces.Count, $p.Name, $size[0], $reach, $added, ($clock.Elapsed.TotalSeconds / $did))
+                [IO.File]::AppendAllText($csv, [string]::Format([cultureinfo]::InvariantCulture, "{0},{1},{2},{3},{4:g6},{5:g6},{6:g4}`n", $p.Name, [long]$was.Inputs * $was.Outputs, $size[0], $rule, $got.Drift, $added, $got.Same))
+                Write-Host ('{0,4}/{1}  {2,-36} {3} bits, {4,-6}: adds {5:n5}   {6:n0} s a try' -f ($pieces.IndexOf($p) + 1), $pieces.Count, $p.Name, $size[0], $rule, $added, ($clock.Elapsed.TotalSeconds / $did))
             }
             if ($best -gt $Enough) { break }
         }
@@ -233,10 +233,10 @@ function Start-QwenSweep([string] $Folder, [string[]] $Name = '*', [int] $Thread
     }
     Write-Host "Done. Results in $csv"
 }
-function Read-QwenMatrix([string] $Folder, [string] $Name, [int] $size, [double] $reach, [int] $Threads) {
+function Read-QwenMatrix([string] $Folder, [string] $Name, [int] $size, [bool] $thirds, [int] $Threads) {
     foreach ($file in $script:QwenFiles.Keys.Where({ $_ -like '*.safetensors' })) {
         $path = (Resolve-Path -LiteralPath "$Folder/$file").Path; $f = ([type]'Safetensors')::Open($path)
-        try { $t = $f.Find("model.language_model.$Name.weight"); if (!$t) { continue }; $m = ([type]'QwenMatrix')::Create([int]$t.Dimensions[0], [int]$t.Dimensions[1], $size, $false); $m.Reach = $reach
+        try { $t = $f.Find("model.language_model.$Name.weight"); if (!$t) { continue }; $m = ([type]'QwenMatrix')::Create([int]$t.Dimensions[0], [int]$t.Dimensions[1], $size, $false); $m.Thirds = $thirds
             Start-QwenThreads @(for ($n = 0; $n -lt $Threads; $n++) { $one = ([type]'QwenThread')::new(); $one.Me = $n; $one.Of = $Threads; $one.Path = $path; $one.Start = $t.Start; $one.Matrix = $m; $one }); return $m } finally { $f.Close() }
     }
     throw "The weights have no $Name."

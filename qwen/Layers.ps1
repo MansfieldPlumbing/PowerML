@@ -15,7 +15,7 @@ class QwenMatrix {
     [int] $Outputs
     [int] $Wide          # outputs up to the next 32
     [int] $Bits          # 16 is the answer key: the released weights as they are
-    [double] $Reach      # the largest whole number stands for this much of the output's largest weight; what lies beyond is cut
+    [bool] $Thirds       # at 2 bits: -1, 0 and 1 in place of -3, -1, 1 and 3
     [bool] $Carry        # what rounding leaves over goes on to the row's next weight
     [sbyte[]] $Panels
     [ushort[]] $Key
@@ -28,14 +28,16 @@ class QwenMatrix {
         $m.Wide = ($made + 31) -band -32
         $m.Bits = $size
         $m.Carry = $hand
-        $m.Reach = 1
         $m.Scale = [float[]]::new($m.Wide)
         # A read of 8-bit weights takes 64 bytes and uses 32, so there is room after the last panel.
         if ($size -eq 16) { $m.Key = [ushort[]]::new($m.Wide * $from) } else { $m.Panels = [sbyte[]]::new($m.Wide * $from + 32) }
         return $m
     }
 
-    # Rows of released weights, bf16, from row $first on. An output's step is its largest weight, times Reach, over the largest whole number.
+    # Rows of released weights, bf16, from row $first on. From 3 bits up an output's step is its largest weight over the largest whole number.
+    # At 1 and 2 bits every code is used equally and the step then makes the output as loud as it was: 1 bit is the sign; at 2 bits the smaller
+    # half of the weights is 1 and the larger half 3, each with its sign; in thirds the smallest third is 0 and the rest is its sign.
+    # Nothing is fitted to an error at any size.
     [void] Take([byte[]] $raw, [int] $first, [int] $rows) {
         [int] $most = (1 -shl ($this.Bits - 1)) - 1
         for ([int] $r = 0; $r -lt $rows; $r++) {
@@ -47,10 +49,11 @@ class QwenMatrix {
                 $this.Scale[$row] = [float]1
                 continue
             }
+            if ($this.Bits -lt 3) { $this.Few($raw, $at, $row, $to); continue }
             [float] $top = 0
             for ([int] $i = 0; $i -lt $this.Inputs; $i++) { $top = [MathF]::Max($top, [MathF]::Abs([BitConverter]::Int32BitsToSingle([int][BitConverter]::ToUInt16($raw, $at + 2 * $i) -shl 16))) }
             if ($top -eq [float]0) { continue }
-            [double] $step = [double]$top * $this.Reach / [double]$most
+            [double] $step = [double]$top / [double]$most
             [double] $over = 0
             for ([int] $i = 0; $i -lt $this.Inputs; $i++) {
                 [double] $v = [double][BitConverter]::Int32BitsToSingle([int][BitConverter]::ToUInt16($raw, $at + 2 * $i) -shl 16) / $step + $over
@@ -62,6 +65,35 @@ class QwenMatrix {
             }
             $this.Scale[$row] = [float]$step
         }
+    }
+
+    [void] Few([byte[]] $raw, [int] $at, [int] $row, [int] $to) {
+        [int] $n = $this.Inputs
+        [long[]] $order = [long[]]::new($n)
+        [double] $loud = 0
+        for ([int] $i = 0; $i -lt $n; $i++) {
+            [int] $one = [int][BitConverter]::ToUInt16($raw, $at + 2 * $i)
+            # Size first, then place, so that equal weights always sort the same way.
+            $order[$i] = ([long]($one -band 0x7fff) -shl 32) -bor [long]$i
+            [double] $v = [double][BitConverter]::Int32BitsToSingle($one -shl 16)
+            $loud += $v * $v
+        }
+        if ($loud -eq [double]0) { return }
+        [int] $low = 1
+        [int] $high = 1
+        [int] $cut = 0
+        if ($this.Bits -eq 2) {
+            [Array]::Sort($order)
+            if ($this.Thirds) { $low = 0; $cut = [int][Math]::Floor([double]$n / [double]3) } else { $high = 3; $cut = $n -shr 1 }
+        }
+        for ([int] $i = 0; $i -lt $n; $i++) {
+            [int] $place = [int]($order[$i] -band [long]0x7fffffff)
+            [int] $code = $high
+            if ($i -lt $cut) { $code = $low }
+            if (([int][BitConverter]::ToUInt16($raw, $at + 2 * $place) -band 0x8000) -ne 0) { $code = -$code }
+            $this.Panels[$to + 32 * $place] = [sbyte]$code
+        }
+        $this.Scale[$row] = [float][Math]::Sqrt($loud / [double]($cut * $low * $low + ($n - $cut) * $high * $high))
     }
 
     # One output's weights as numbers: a token's row, when the head's matrix is also the table of tokens.
