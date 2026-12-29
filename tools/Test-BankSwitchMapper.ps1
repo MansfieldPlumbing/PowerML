@@ -11,6 +11,7 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'BankSwitch.Reference.ps1')
 
 class SyntheticWeightBacking {
     [long] $Handle
@@ -102,21 +103,13 @@ function Assert-BankMapperRefusal([string] $Name, [string] $ExpectedMessage, [sc
 }
 
 # Small host fixture. Handles identify distinct backing arrays in this test only.
-# Each 2048-byte crouton holds 64 by 32 signed-byte values in HMX order.
+# Each 2048-byte panel holds two 32 by 32 signed-byte weight halves.
 [int] $bankBytes = 16384
 [byte[][]] $storage = [byte[][]]::new(4)
 [SyntheticWeightBacking[]] $backings = [SyntheticWeightBacking[]]::new(4)
 for ([int] $bank = 0; $bank -lt 4; $bank++) {
     $storage[$bank] = [byte[]]::new($bankBytes)
-    for ([int] $tile = 0; $tile -lt $bankBytes / 2048; $tile++) {
-        for ([int] $i = 0; $i -lt 64; $i++) {
-            for ([int] $c = 0; $c -lt 32; $c++) {
-                [int] $position = $tile * 2048 + 128 * ($i -shr 2) + 4 * $c + ($i -band 3)
-                [int] $tileBit = ($tile -shr (($i + 3 * $c) -band 31)) -band 1
-                $storage[$bank][$position] = [byte](1 + (($bank * 3 + $tileBit * 4 + $i * 2 + $c * 3 + ($i -shr 2)) % 7))
-            }
-        }
-    }
+    Set-BankSwitchWeights -Destination $storage[$bank] -Bank $bank -ByteOffset 0
     $backings[$bank] = [SyntheticWeightBacking]::new($bank, $bankBytes)
 }
 
@@ -136,8 +129,8 @@ function Invoke-BankMapperFixture([SyntheticWeightMapper] $Mapper, [byte[][]] $S
         for ([int] $n = 0; $n -lt $Length; $n++) {
             [int] $index = $Offset + $n
             $actual += [long] $Storage[$lease.Backing.Handle][$index] * (1 + ($n % 7))
-            [int] $tile = $index -shr 11
-            [int] $withinTile = $index -band 2047
+            [int] $tile = 2 * ($index -shr 11) + (($index -shr 10) -band 1)
+            [int] $withinTile = $index -band 1023
             [int] $row = (($withinTile -shr 7) * 4) + ($withinTile -band 3)
             [int] $column = ($withinTile -band 127) -shr 2
             [int] $bit = ($tile -shr (($row + 3 * $column) -band 31)) -band 1
