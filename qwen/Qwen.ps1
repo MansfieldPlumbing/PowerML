@@ -15,8 +15,8 @@ are, which is the answer key that the arithmetic is checked against, not a way t
 ./qwen/Qwen.ps1 -Weights ../qwen3.5-4b -Fetch -Prompt 'Why is the sky blue?'
 .EXAMPLE
 . ./qwen/Qwen.ps1
-$model = Open-Qwen ../qwen3.5-4b
-Write-Qwen $model 'The capital of France is' -Most 20 -Plain
+$qwen = Open-Qwen ../qwen3.5-4b
+Write-Qwen $qwen 'The capital of France is' -Most 20 -Plain
 #>
 param(
     [string] $Weights,           # the folder with the released files
@@ -173,6 +173,6 @@ function Measure-Qwen($Qwen, [string] $Tokens, [string] $Logits, [int] $Rows = 1
 
 if ($Weights) {
     if ($Fetch) { Get-QwenFiles $Weights }
-    $model = Open-Qwen $Weights $Bits $Threads
-    if ($Prompt) { Write-Qwen $model $Prompt $Most -Think:$Think -Show } else { $model }
+    $open = Open-Qwen $Weights $Bits $Threads
+    if ($Prompt) { Write-Qwen $open $Prompt $Most -Think:$Think -Show } else { $open }
 }

@@ -20,16 +20,16 @@ class QwenMatrix {
     [ushort[]] $Key
     [float[]] $Scale     # one step size for each output
 
-    static [QwenMatrix] Create([int] $made, [int] $from, [int] $bits, [bool] $carry) {
+    static [QwenMatrix] Create([int] $made, [int] $from, [int] $size, [bool] $hand) {
         [QwenMatrix] $m = [QwenMatrix]::new()
         $m.Outputs = $made
         $m.Inputs = $from
         $m.Wide = ($made + 31) -band -32
-        $m.Bits = $bits
-        $m.Carry = $carry
+        $m.Bits = $size
+        $m.Carry = $hand
         $m.Scale = [float[]]::new($m.Wide)
         # A read of 8-bit weights takes 64 bytes and uses 32, so there is room after the last panel.
-        if ($bits -eq 16) { $m.Key = [ushort[]]::new($m.Wide * $from) } else { $m.Panels = [sbyte[]]::new($m.Wide * $from + 32) }
+        if ($size -eq 16) { $m.Key = [ushort[]]::new($m.Wide * $from) } else { $m.Panels = [sbyte[]]::new($m.Wide * $from + 32) }
         return $m
     }
 
@@ -462,8 +462,8 @@ class QwenModel {
     [float[]] $Logits
     [float[]] $Ones
 
-    [void] Ready([int] $room) {
-        $this.Room = ($room + 15) -band -16
+    [void] Ready([int] $space) {
+        $this.Room = ($space + 15) -band -16
         [int] $wide = [Math]::Max(8192, 2 * $this.Heads * $this.HeadWidth)
         $this.Flow = [float[]]::new(32 * $this.Width); $this.Normed = [float[]]::new(32 * $this.Width)
         $this.WorkA = [float[]]::new(35 * $wide); $this.WorkB = [float[]]::new(32 * $wide); $this.WorkC = [float[]]::new(32 * $wide); $this.WorkD = [float[]]::new(32 * $wide)
@@ -688,7 +688,7 @@ class QwenWords {
 
     # Tokens follow from the joins: the 256 bytes, those that print first, then each join that makes a new piece. A few numbers in
     # between belong to tokens that no join makes, so no text turns into them. They are left out by number.
-    static [QwenWords] Create([string[]] $pairs, [int[]] $unmade, [string[]] $signs) {
+    static [QwenWords] Create([string[]] $pairs, [int[]] $unmade, [string[]] $named) {
         [QwenWords] $w = [QwenWords]::new()
         $w.Pieces = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
         $w.Joins = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
@@ -721,7 +721,7 @@ class QwenWords {
             $w.Spelled[$id] = $piece
             $id++
         }
-        $w.Signs = $signs
+        $w.Signs = $named
         $w.FirstSign = $id
         return $w
     }
