@@ -216,7 +216,7 @@ function Get-Weights {
 function Get-Card {
     if (-not $script:Card) {
         $file = Join-Path $PSScriptRoot 'directml/Demucs.ps1'
-        $script:Card = New-Module -ArgumentList $file { param($file) . $file }
+        $script:Card = New-Module -ArgumentList $file { param($file) . $file; Export-ModuleMember }
         $script:Card | Add-Member -NotePropertyName Binder -NotePropertyValue (& $script:Card { [NativeBinder] })
         $script:Card | Add-Member -NotePropertyName Arena -NotePropertyValue (& $script:Card { [NativeArena] })
     }
@@ -228,6 +228,7 @@ $Card = $null
 function Open-Graphics([string] $Path, [string[]] $CutAfter) {
     $name = & (Get-Card) { param($path, $index, $cut)
         $script:gpu = [D3D12Context]::new($index)
+        if ($index -lt 0 -and $script:gpu.AdapterInfo.VendorId -eq 0x1414) { throw 'Windows only has its software renderer' }
         if (-not (Get-Variable table -Scope Script -ErrorAction Ignore)) { $script:table = Get-DemucsData (Import-DemucsWeights $path) }
         $script:chain = [DemucsChain]::new($script:gpu, $script:table, [DemucsModel]::BranchSteps(), [string[]]@(if ($cut) { [DemucsModel]::BranchSteps() | ForEach-Object { $_[0] } }), [string[]]@(), [uint]0)
         $script:gpu.AdapterInfo.Name
@@ -248,10 +249,13 @@ function Open-Engine([string] $Path) {
     if ($Device -ne 'Processor') {
         if (-not $IsWindows) { if ($Device -eq 'Graphics') { throw 'The graphics card is only used on Windows. Leave out -Device Graphics.' } }
         else {
-            $why = ''
+            $why = ''; $slow = $false
             foreach ($cut in $false, $true) {      # one graph is fastest; a small or slow card may only manage it in pieces
-                $e = $null
-                try { $e = Open-Graphics $Path $cut; if (& $e.Check) { return $e }; $why = "$($e.Name) gives wrong answers" } catch { $why = $_.Exception.Message }
+                if ($slow) { break }
+                try {
+                    $e = Open-Graphics $Path $cut; $clock = [Diagnostics.Stopwatch]::StartNew(); $right = & $e.Check; $took = $clock.Elapsed.TotalSeconds
+                    if (-not $right) { $why = "$($e.Name) gives wrong answers" } elseif ($took -gt 7.8 -and $Device -eq 'Auto') { $why = "$($e.Name) is slower than the music"; $slow = $true } else { return $e }
+                } catch { $why = $_.Exception.Message }
                 try { & (Get-Card) { if ($script:chain) { $script:chain.Dispose() }; if ($script:gpu) { $script:gpu.Dispose() } } } catch { }
                 & (Get-Card) { $script:chain = $null; $script:gpu = $null }
             }
@@ -584,5 +588,5 @@ $paths = @(foreach ($s in $Song) {
 $weightPath = Get-Weights
 . (Join-Path $PSScriptRoot 'directml/Demucs-Cpu.ps1')
 Write-Host 'Getting the model ready'
-$Session = $null; $engine = Open-Engine $weightPath
+$Session = $null; $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"
 try { foreach ($p in $paths) { Split-Song $p $engine } } finally { & $engine.Close }
