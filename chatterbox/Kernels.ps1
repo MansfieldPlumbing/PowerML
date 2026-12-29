@@ -51,11 +51,11 @@ class ChatterboxMatrix {
     }
 }
 
-# A matrix again, in whole numbers of 8 bits, in pairs of panels: for drafts, which the matrix itself then checks.
+# A matrix again, in whole numbers of 8 bits, in pairs of panels and pairs of inputs: for drafts, which the matrix itself then checks.
 class ChatterboxDraft {
     [int] $Inputs
     [int] $Wide          # up to the next 64
-    [sbyte[]] $Panels
+    [sbyte[]] $Panels    # for each 64 outputs and two inputs: each output's two weights together
     [float[]] $Steps     # one for each output: its largest weight over 127
     [float[]] $Bias
 
@@ -69,16 +69,50 @@ class ChatterboxDraft {
         $d.Steps = [float[]]::new($d.Wide)
         for ([int] $o = 0; $o -lt $m.Wide; $o++) {
             [int] $from = ($o -shr 5) * 32 * $m.Inputs + ($o -band 31)
-            [int] $to = ($o -shr 6) * 64 * $m.Inputs + ($o -band 63)
+            [int] $to = ($o -shr 6) * 64 * $m.Inputs + 2 * ($o -band 63)
             [float] $top = 0
             for ([int] $i = 0; $i -lt $m.Inputs; $i++) { $top = [MathF]::Max($top, [MathF]::Abs($m.Panels[$from + 32 * $i])) }
             if ($top -eq [float]0) { continue }
             $d.Steps[$o] = [float]([double]$top / [double]127)
             [double] $by = [double]127 / [double]$top
-            for ([int] $i = 0; $i -lt $m.Inputs; $i++) { $d.Panels[$to + 64 * $i] = [sbyte][int][Math]::Round([double]$m.Panels[$from + 32 * $i] * $by) }
+            for ([int] $i = 0; $i -lt $m.Inputs; $i++) { $d.Panels[$to + 128 * ($i -shr 1) + ($i -band 1)] = [sbyte][int][Math]::Round([double]$m.Panels[$from + 32 * $i] * $by) }
         }
         return $d
     }
+
+    # A row in whole numbers up to 2,047, two to an int, as the kernels take it; gives the step. Sums of 4,096 products stay below 2^31.
+    static [float] Halve([float[]] $x, [int] $count, [int[]] $y) {
+        [float] $top = 0
+        for ([int] $i = 0; $i -lt $count; $i++) { $top = [MathF]::Max($top, [MathF]::Abs($x[$i])) }
+        if ($top -eq [float]0) { [Array]::Clear($y, 0, $count -shr 1); return [float]0 }
+        [float] $by = [float]([float]2047 / $top)
+        for ([int] $i = 0; $i -lt $count; $i += 2) { $y[$i -shr 1] = ([int][MathF]::Round([float]($x[$i] * $by)) -band 65535) -bor ([int][MathF]::Round([float]($x[$i + 1] * $by)) -shl 16) }
+        return [float]([float]1 / $by)
+    }
+}
+
+# Where threads wait for each other between steps. Steps are short, so a thread looks again and again before it lets another have the processor.
+class ChatterboxGate {
+    [int[]] $Steps                   # how many steps each thread has done, far enough apart that none disturbs another
+
+    static [ChatterboxGate] Create([int] $threads) { [ChatterboxGate] $g = [ChatterboxGate]::new(); $g.Steps = [int[]]::new(32 * $threads); return $g }
+    [void] Wait([int] $me) {
+        [int[]] $s = $this.Steps
+        [int] $mine = $s[32 * $me] + 1
+        [System.Threading.Interlocked]::MemoryBarrier()
+        $s[32 * $me] = $mine
+        [System.Threading.Interlocked]::MemoryBarrier()
+        for ([int] $t = 0; $t -lt $s.Length; $t += 32) {
+            [int] $turns = 0
+            while ($s[$t] -lt $mine) {
+                $turns++
+                if ($turns -lt 4000) { [System.Threading.Thread]::SpinWait(8) } elseif ($turns -lt 8000) { $null = [System.Threading.Thread]::Yield() } else { [System.Threading.Thread]::Sleep(1) }
+            }
+        }
+        [System.Threading.Interlocked]::MemoryBarrier()
+    }
+    # A thread that failed never holds the others up.
+    [void] Leave([int] $me) { $this.Steps[32 * $me] = 2000000000 }
 }
 
 # Work for many threads at the start: reading tensors of a safetensors file in 32-bit floating point, straight into their matrices.
@@ -435,28 +469,53 @@ class ChatterboxMath {
         [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::Add($a02, [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first + 16)), $y, $to + 16)
         [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::Add($a03, [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first + 24)), $y, $to + 24)
     }
-    # One row by a pair of 8-bit panels, 64 whole numbers for each input together; each output's step goes on at the end.
-    static [void] Eight([float[]] $x, [int] $at, [sbyte[]] $w, [int] $from, [int] $columns, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
-        [System.Runtime.Intrinsics.Vector512[float]] $a0 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
-        [System.Runtime.Intrinsics.Vector512[float]] $a1 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
-        [System.Runtime.Intrinsics.Vector512[float]] $a2 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
-        [System.Runtime.Intrinsics.Vector512[float]] $a3 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
+    # A row of whole numbers by a pair of 8-bit panels, two inputs at a time; the steps go on at the end. Near takes half the outputs.
+    static [void] Eight([int[]] $x, [sbyte[]] $w, [int] $from, [int] $pairs, [float] $step, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
+        [System.Runtime.Intrinsics.Vector512[int]] $a0 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a1 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a2 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a3 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
         [int] $j = $from
-        for ([int] $i = 0; $i -lt $columns; $i++) {
-            [System.Runtime.Intrinsics.Vector512[float]] $u = [System.Runtime.Intrinsics.Vector512]::Create($x[$at + $i])
-            [System.Runtime.Intrinsics.Vector512[sbyte]] $b = [System.Runtime.Intrinsics.Vector512]::Create($w, $j)
-            [System.Runtime.Intrinsics.Vector512[int16]] $c = [System.Runtime.Intrinsics.Vector512]::WidenLower($b)
-            [System.Runtime.Intrinsics.Vector512[int16]] $d = [System.Runtime.Intrinsics.Vector512]::WidenUpper($b)
-            $a0 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($u, [System.Runtime.Intrinsics.Vector512]::ConvertToSingle([System.Runtime.Intrinsics.Vector512]::WidenLower($c)), $a0)
-            $a1 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($u, [System.Runtime.Intrinsics.Vector512]::ConvertToSingle([System.Runtime.Intrinsics.Vector512]::WidenUpper($c)), $a1)
-            $a2 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($u, [System.Runtime.Intrinsics.Vector512]::ConvertToSingle([System.Runtime.Intrinsics.Vector512]::WidenLower($d)), $a2)
-            $a3 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($u, [System.Runtime.Intrinsics.Vector512]::ConvertToSingle([System.Runtime.Intrinsics.Vector512]::WidenUpper($d)), $a3)
-            $j += 64
+        for ([int] $i = 0; $i -lt $pairs; $i++) {
+            [System.Runtime.Intrinsics.Vector512[int16]] $u = [System.Runtime.Intrinsics.Vector512]::AsInt16([System.Runtime.Intrinsics.Vector512]::Create($x[$i]))
+            $a0 = [System.Runtime.Intrinsics.Vector512]::Add($a0, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j))))
+            $a1 = [System.Runtime.Intrinsics.Vector512]::Add($a1, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j + 32))))
+            $a2 = [System.Runtime.Intrinsics.Vector512]::Add($a2, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j + 64))))
+            $a3 = [System.Runtime.Intrinsics.Vector512]::Add($a3, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j + 96))))
+            $j += 128
         }
-        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($a0, [System.Runtime.Intrinsics.Vector512]::Create($steps, $first), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first)), $y, $to)
-        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($a1, [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 16), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 16)), $y, $to + 16)
-        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($a2, [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 32), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 32)), $y, $to + 32)
-        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($a3, [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 48), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 48)), $y, $to + 48)
+        [System.Runtime.Intrinsics.Vector512[float]] $s = [System.Runtime.Intrinsics.Vector512]::Create($step)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a0), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first)), $y, $to)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a1), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 16), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 16)), $y, $to + 16)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a2), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 32), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 32)), $y, $to + 32)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a3), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 48), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 48)), $y, $to + 48)
+    }
+    static [void] EightNear([int[]] $x, [sbyte[]] $w, [int] $from, [int] $pairs, [float] $step, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
+        [System.Runtime.Intrinsics.Vector256[int]] $a0 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
+        [System.Runtime.Intrinsics.Vector256[int]] $a1 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
+        [System.Runtime.Intrinsics.Vector256[int]] $a2 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
+        [System.Runtime.Intrinsics.Vector256[int]] $a3 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
+        [int] $j = $from
+        for ([int] $i = 0; $i -lt $pairs; $i++) {
+            [System.Runtime.Intrinsics.Vector256[int16]] $u = [System.Runtime.Intrinsics.Vector256]::AsInt16([System.Runtime.Intrinsics.Vector256]::Create($x[$i]))
+            $a0 = [System.Runtime.Intrinsics.Vector256]::Add($a0, [System.Runtime.Intrinsics.X86.Avx2]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx2]::ConvertToVector256Int16([System.Runtime.Intrinsics.Vector128]::Create($w, $j))))
+            $a1 = [System.Runtime.Intrinsics.Vector256]::Add($a1, [System.Runtime.Intrinsics.X86.Avx2]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx2]::ConvertToVector256Int16([System.Runtime.Intrinsics.Vector128]::Create($w, $j + 16))))
+            $a2 = [System.Runtime.Intrinsics.Vector256]::Add($a2, [System.Runtime.Intrinsics.X86.Avx2]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx2]::ConvertToVector256Int16([System.Runtime.Intrinsics.Vector128]::Create($w, $j + 32))))
+            $a3 = [System.Runtime.Intrinsics.Vector256]::Add($a3, [System.Runtime.Intrinsics.X86.Avx2]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx2]::ConvertToVector256Int16([System.Runtime.Intrinsics.Vector128]::Create($w, $j + 48))))
+            $j += 128
+        }
+        [System.Runtime.Intrinsics.Vector256[float]] $s = [System.Runtime.Intrinsics.Vector256]::Create($step)
+        [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::ConvertToSingle($a0), $s), [System.Runtime.Intrinsics.Vector256]::Create($steps, $first), [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first)), $y, $to)
+        [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::ConvertToSingle($a1), $s), [System.Runtime.Intrinsics.Vector256]::Create($steps, $first + 8), [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first + 8)), $y, $to + 8)
+        [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::ConvertToSingle($a2), $s), [System.Runtime.Intrinsics.Vector256]::Create($steps, $first + 16), [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first + 16)), $y, $to + 16)
+        [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::ConvertToSingle($a3), $s), [System.Runtime.Intrinsics.Vector256]::Create($steps, $first + 24), [System.Runtime.Intrinsics.Vector256]::Create($offsets, $first + 24)), $y, $to + 24)
+    }
+    static [void] EightPlain([int[]] $x, [sbyte[]] $w, [int] $from, [int] $pairs, [float] $step, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
+        for ([int] $o = 0; $o -lt 64; $o++) {
+            [int] $sum = 0
+            for ([int] $i = 0; $i -lt $pairs; $i++) { $sum += (($x[$i] -shl 16) -shr 16) * [int]$w[$from + 128 * $i + 2 * $o] + ($x[$i] -shr 16) * [int]$w[$from + 128 * $i + 2 * $o + 1] }
+            $y[$to + $o] = [float]([float]([float]$sum * $step) * $steps[$first + $o] + $offsets[$first + $o])
+        }
     }
 
     # Rows from $x, $step apart, by a matrix, to rows of $y that are $m.Wide apart. Panels $first up to $last only.
@@ -492,13 +551,13 @@ class ChatterboxMath {
         }
     }
 
-    # Queries of 64 numbers by keys in panels: $wide scores for each.
-    static [void] Panels([float[]] $x, [int] $at, [int] $step, [int] $rows, [float[]] $w, [int] $from, [int] $inputs, [float[]] $offsets, [float[]] $y, [int] $to, [int] $wide) {
-        for ([int] $p = 0; $p -lt ($wide -shr 5); $p += 2) { [ChatterboxMath]::Pair($x, $at, $step, $rows, $w, $from + 32 * $p * $inputs, 32 * $inputs, $inputs, $offsets, $y, $to + 32 * $p, $wide) }
+    # Queries of 64 numbers by the first $seen keys in panels, a whole number of 64: rows of scores, $wide apart.
+    static [void] Panels([float[]] $x, [int] $at, [int] $step, [int] $rows, [float[]] $w, [int] $from, [int] $inputs, [float[]] $offsets, [float[]] $y, [int] $to, [int] $wide, [int] $seen) {
+        for ([int] $p = 0; $p -lt ($seen -shr 5); $p += 2) { [ChatterboxMath]::Pair($x, $at, $step, $rows, $w, $from + 32 * $p * $inputs, 32 * $inputs, $inputs, $offsets, $y, $to + 32 * $p, $wide) }
     }
-    # Shares, $wide apart, by the values of a head in two panels that lie $size apart: 64 numbers for each row, 512 apart.
-    static [void] Hear([float[]] $x, [int] $wide, [int] $rows, [float[]] $w, [int] $from, [int] $size, [int] $count, [float[]] $offsets, [float[]] $y, [int] $to) {
-        [ChatterboxMath]::Pair($x, 0, $wide, $rows, $w, $from, $size, $count, $offsets, $y, $to, 512)
+    # Shares, $wide apart, by the values of a head in two panels that lie $size apart: 64 numbers for each row, $apart from each other.
+    static [void] Hear([float[]] $x, [int] $wide, [int] $rows, [float[]] $w, [int] $from, [int] $size, [int] $count, [float[]] $offsets, [float[]] $y, [int] $to, [int] $apart) {
+        [ChatterboxMath]::Pair($x, 0, $wide, $rows, $w, $from, $size, $count, $offsets, $y, $to, $apart)
     }
     static [void] Pair([float[]] $x, [int] $at, [int] $step, [int] $rows, [float[]] $w, [int] $from, [int] $size, [int] $inputs, [float[]] $offsets, [float[]] $y, [int] $to, [int] $wide) {
         [int] $r = 0
@@ -517,10 +576,18 @@ class ChatterboxMath {
         for (; $r -lt $rows; $r++) { [ChatterboxMath]::One($x, $at + $r * $step, $step, $w, $from, $size, 1, $inputs, 0, $offsets, 0, $y, $to + $r * $wide, $wide) }
     }
 
-    # One row by the pairs of panels from $first up to $last of a draft matrix.
-    static [void] Guess([float[]] $x, [ChatterboxDraft] $m, [float[]] $y, [int] $first, [int] $last) {
+    # One row by the pairs of panels from $first up to $last of a draft matrix. $half has room for half as many ints as inputs.
+    static [void] Guess([float[]] $x, [ChatterboxDraft] $m, [float[]] $y, [int] $first, [int] $last, [int[]] $half) {
+        [float] $step = [ChatterboxDraft]::Halve($x, $m.Inputs, $half)
+        [int] $pairs = $m.Inputs -shr 1
         for ([int] $p = $first; $p -lt $last; $p++) {
-            [ChatterboxMath]::Eight($x, 0, $m.Panels, 64 * $p * $m.Inputs, $m.Inputs, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p)
+            [int] $from = 64 * $p * $m.Inputs
+            if ([System.Runtime.Intrinsics.X86.Avx512BW]::IsSupported) { [ChatterboxMath]::Eight($half, $m.Panels, $from, $pairs, $step, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p) }
+            elseif ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported) {
+                [ChatterboxMath]::EightNear($half, $m.Panels, $from, $pairs, $step, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p)
+                [ChatterboxMath]::EightNear($half, $m.Panels, $from + 64, $pairs, $step, $m.Steps, $m.Bias, 64 * $p + 32, $y, 64 * $p + 32)
+            }
+            else { [ChatterboxMath]::EightPlain($half, $m.Panels, $from, $pairs, $step, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p) }
         }
     }
 

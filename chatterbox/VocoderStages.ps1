@@ -19,7 +19,7 @@ class ChatterboxTube {
 
 class ChatterboxVocoder {
     [int] $Threads
-    [System.Threading.Barrier] $Gate
+    [ChatterboxGate] $Gate
     [ChatterboxMatrix[]] $Pitch      # five convolutions over three frames
     [float[]] $PitchEnd              # 512 weights and an offset
     [float[]] $Mix                   # nine harmonics' weights and an offset
@@ -106,7 +106,7 @@ class ChatterboxVocoder {
             $this.Bell[$i] = [float]([double]0.5 * ([double]1 - [Math]::Cos($turn)))
             for ([int] $k = 0; $k -lt 9; $k++) { $this.Cos[16 * $k + $i] = [float][Math]::Cos($turn * [double]$k); $this.Sin[16 * $k + $i] = [float][Math]::Sin($turn * [double]$k) }
         }
-        $this.Gate = [System.Threading.Barrier]::new($this.Threads)
+        $this.Gate = [ChatterboxGate]::Create($this.Threads)
     }
 
     [int] Low([int] $me, [int] $count) { if ($me -eq $this.Threads) { return $count }; return 6 * [int][Math]::Floor([double]$count * $me / $this.Threads / 6) }
@@ -135,21 +135,21 @@ class ChatterboxVocoder {
         [int] $at = $channels * (32 + $low)
         for ([int] $s = 0; $s -lt 3; $s++) {
             [ChatterboxMath]::Snake($this.State, $at, $count, $channels, $t.RateOne[$s], $t.TurnOne[$s], $this.BufferA, $at)
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             $this.Convolve($me, $t.One[$s], $t.Taps, 1 + 2 * $s, $this.BufferA, $channels, $this.BufferB, $rows)
             [ChatterboxMath]::Snake($this.BufferB, $at, $count, $channels, $t.RateTwo[$s], $t.TurnTwo[$s], $this.BufferC, $at)
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             $this.Convolve($me, $t.Two[$s], $t.Taps, 1, $this.BufferC, $channels, $this.BufferB, $rows)
             [ChatterboxMath]::Add($this.BufferB, $at, $this.State, $at, $channels * $count)
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # The pitch of each frame, in hertz.
     [void] Listen([int] $me) {
         [int] $n = $this.Frames
         if ($me -eq 0) { [Array]::Clear($this.BufferA, 0, $this.BufferA.Length); [Array]::Copy($this.Mel, 0, $this.BufferA, 80 * 32, 80 * $n) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [int] $low = $this.Low($me, $n)
         [int] $high = $this.Low($me + 1, $n)
         [float[]] $x = $this.BufferA
@@ -159,9 +159,9 @@ class ChatterboxVocoder {
             $this.Convolve($me, $this.Pitch[$l], 3, 1, $x, $channels, $y, $n)
             [ChatterboxMath]::Elu($y, 512 * (32 + $low), 512 * ($high - $low))
             $channels = 512
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             if ($me -eq 0) { [ChatterboxVocoder]::Blank($y, 512, $n) }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             [float[]] $swap = $x; $x = $y; $y = $swap
         }
         for ([int] $r = $low; $r -lt $high; $r++) {
@@ -169,7 +169,7 @@ class ChatterboxVocoder {
             for ([int] $c = 0; $c -lt 512; $c++) { $sum = [float]($sum + $x[512 * (32 + $r) + $c] * $this.PitchEnd[$c]) }
             $this.F0[$r] = [MathF]::Abs($sum)
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # Nine harmonics of the pitch and a little noise, mixed to one sound; a frame without a voice is noise only. Then its transform, 16
@@ -179,7 +179,7 @@ class ChatterboxVocoder {
         if ($me -eq 0) {
             for ([int] $r = 1; $r -lt $n; $r++) { for ([int] $h = 0; $h -lt 9; $h++) { $this.Turns[9 * $r + $h] = $this.Turns[9 * $r - 9 + $h] + [double]480 * [double][float]([float]($this.F0[$r - 1] * [float]($h + 1)) / [float]24000) } }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         for ([int] $r = $this.Low($me, $n); $r -lt $this.Low($me + 1, $n); $r++) {
             [bool] $voiced = $this.F0[$r] -gt [float]10
             [float] $amount = [float]([float]0.1 / [float]3)
@@ -202,7 +202,7 @@ class ChatterboxVocoder {
                 $this.Source[$t] = [MathF]::Tanh([float]($level + $this.Mix[9]))
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [float[]] $piece = [float[]]::new(16)
         [int] $end = 480 * $n
         for ([int] $s = $this.Low($me, $this.Slices); $s -lt $this.Low($me + 1, $this.Slices); $s++) {
@@ -221,7 +221,7 @@ class ChatterboxVocoder {
                 $this.Waves[18 * (32 + $s) + 9 + $k] = $other
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # From logarithms of levels and angles to sound: each slice's 16 samples, then for each sample the slices that reach it.
@@ -246,7 +246,7 @@ class ChatterboxVocoder {
                 $this.Pieces[16 * $s + $i] = [float]([float]($sum / [float]16) * $this.Bell[$i])
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         for ([int] $t = $this.Low($me, $this.Sound.Length); $t -lt $this.Low($me + 1, $this.Sound.Length); $t++) {
             [int] $at = $t + 8
             [float] $wave = 0
@@ -259,7 +259,7 @@ class ChatterboxVocoder {
             }
             $this.Sound[$t] = [MathF]::Max([float]-0.99, [MathF]::Min([float]0.99, [float]($wave / $weight)))
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     [void] Run([int] $me) {
@@ -267,11 +267,11 @@ class ChatterboxVocoder {
         if ($null -eq $this.Hertz) { $this.Listen($me) } elseif ($me -eq 0) { [Array]::Copy($this.Hertz, 0, $this.F0, 0, $n) }
         $this.Hum($me)
         if ($me -eq 0) { [Array]::Clear($this.BufferA, 0, 80 * ($n + 64)); [Array]::Copy($this.Mel, 0, $this.BufferA, 80 * 32, 80 * $n) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [float[]] $x = $this.Field
         [float[]] $y = $this.Spare
         $this.Convolve($me, $this.Front, 7, 1, $this.BufferA, 80, $x, $n)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [int] $rows = $n
         [int] $channels = 512
         [int] $rate = 120
@@ -284,19 +284,19 @@ class ChatterboxVocoder {
             if ($s -eq 2) { $next++; $late = 1 }
             $channels = $channels -shr 1
             $rate = [int]($rate / $stride)
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             if ($me -eq 0) {
                 [ChatterboxVocoder]::Blank($x, 2 * $channels, $rows)
                 foreach ($one in $this.State, $this.BufferA, $this.BufferB, $this.BufferC) { [ChatterboxVocoder]::Blank($one, $channels, $next) }
             }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             # The source at this step's rate, through its own tube.
             $low = $this.Low($me, $next)
             [int] $count = $this.Low($me + 1, $next) - $low
             [int] $at = $channels * (32 + $low)
             [ChatterboxMatrix] $m = $this.Down[$s]
             [ChatterboxMath]::Times($this.Waves, 18 * (32 + $low * $rate - ($rate -shr 1)), 18 * $rate, $count, $m, $this.State, $at, 0, $channels -shr 5)
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             $this.Pass($me, $this.DownTubes[$s], $channels, $next)
             # The step up: the threads share the frames it comes from.
             [int] $past = ($this.Taps[$s] - $stride) -shr 1
@@ -307,10 +307,10 @@ class ChatterboxVocoder {
                 [int] $back = [int]($u.Inputs / (2 * $channels)) - 1 - [int][Math]::Floor([double]($p + $past) / [double]$stride)
                 [ChatterboxMath]::Reach($x, 2 * $channels * (32 + $from - $back), 2 * $channels, $many, $u.Panels, $u.Inputs, 1, 0, $u.Bias, $y, $channels * (32 + $late + $from * $stride + $p), $channels * $stride, 0, $channels -shr 5)
             }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             # The last step has one row more: the second one again, in front.
             if ($me -eq 0 -and $late -eq 1) { [Array]::Copy($y, $channels * 34, $y, $channels * 32, $channels) }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             [ChatterboxMath]::Add($this.State, $at, $y, $at, $channels * $count)
             for ([int] $b = 0; $b -lt 3; $b++) {
                 [Array]::Copy($y, $at, $this.State, $at, $channels * $count)
@@ -318,19 +318,19 @@ class ChatterboxVocoder {
                 if ($b -eq 0) { [Array]::Copy($this.State, $at, $this.Total, $at, $channels * $count) } else { [ChatterboxMath]::Add($this.State, $at, $this.Total, $at, $channels * $count) }
             }
             for ([int] $i = $at; $i -lt $at + $channels * $count; $i++) { $y[$i] = [float]($this.Total[$i] / [float]3) }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             [float[]] $swap = $x; $x = $y; $y = $swap
             $rows = $next
         }
         [int] $first = $this.Low($me, $rows)
         [ChatterboxMath]::Leaky($x, 64 * (32 + $first), 64 * ($this.Low($me + 1, $rows) - $first), [float]0.01)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         if ($me -eq 0) { [ChatterboxVocoder]::Blank($x, 64, $rows) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Convolve($me, $this.Leave, 7, 1, $x, 64, $y, $rows)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Speak($me, $y)
     }
     # One thread, by its number.
-    [void] Enter([object] $me) { $this.Run([int]$me) }
+    [void] Enter([object] $me) { try { $this.Run([int]$me) } finally { $this.Gate.Leave([int]$me) } }
 }

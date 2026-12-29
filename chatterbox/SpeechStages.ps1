@@ -15,7 +15,7 @@
 # numbers for a row are the same to the last bit whether it is read alone or with others. What was read of the voice is kept for the next text.
 class ChatterboxTokens {
     [int] $Threads
-    [System.Threading.Barrier] $Gate
+    [ChatterboxGate] $Gate
     [ChatterboxMatrix[]] $Query      # queries, keys and values in one
     [ChatterboxMatrix[]] $Join
     [ChatterboxMatrix[]] $Widen
@@ -56,7 +56,8 @@ class ChatterboxTokens {
     [float[]] $AllChances
     [float[]] $Hidden        # with Forced: the last layer's rows of what was read first
 
-    [int] $Room
+    [int] $Room                      # rows that the keys and values have room for, in whole 64s
+    [float[]] $Zero
     [int] $Past
     [int] $Rows
     [bool] $Done
@@ -86,12 +87,12 @@ class ChatterboxTokens {
         [int] $first = $this.Prompt.Length + $this.Text.Length + 2
         [int] $more = $this.Limit
         if ($null -ne $this.Forced) { $more = $this.Forced.Length + 1 }
-        [int] $need = $first + $more + $this.Ahead
-        if (1024 * $need -gt $this.Places.Length) { throw [ArgumentException]::new('More positions than the model has.') }
+        [int] $need = ($first + $more + $this.Ahead + 63) -band -64
+        if ($first + $more + $this.Ahead -gt ($this.Places.Length -shr 10)) { throw [ArgumentException]::new('More positions than the model has.') }
         # The voice's rows stay from the last text, unless this one needs more room or another voice.
         [int] $kept = 0
         if ($need -gt $this.Room) {
-            $this.Room = $need
+            $this.Room = $need; $this.Zero = [float[]]::new($need)
             $this.Keys = [float[][]]::new($this.Query.Length); $this.Values = [float[][]]::new($this.Query.Length)
             for ([int] $l = 0; $l -lt $this.Query.Length; $l++) { $this.Keys[$l] = [float[]]::new(1024 * $need); $this.Values[$l] = [float[]]::new(1024 * $need) }
         } elseif ($null -eq $this.Forced -and $this.Same()) { $kept = 1 + $this.Prompt.Length }
@@ -115,61 +116,71 @@ class ChatterboxTokens {
         $at += $this.Text.Length
         [Array]::Copy($this.SpeechTable, 1024 * 6561, $this.X, 1024 * $at, 1024)
         [ChatterboxMath]::Add($this.Places, 1024 * $kept, $this.X, 0, 1024 * $new)
-        $this.Gate = [System.Threading.Barrier]::new($this.Threads)
+        $this.Gate = [ChatterboxGate]::Create($this.Threads)
     }
 
     [int] Low([int] $me, [int] $count) { return [int][Math]::Floor([double]$count * $me / $this.Threads) }
 
     # A matrix over the rows, or its draft over the only one. The threads share its panels, so each weight is read once.
-    [void] Apply([int] $me, [ChatterboxMatrix] $m, [ChatterboxDraft] $d, [float[]] $from, [int] $step, [float[]] $to, [int] $then) {
+    [void] Apply([int] $me, [ChatterboxMatrix] $m, [ChatterboxDraft] $d, [float[]] $from, [int] $step, [float[]] $to, [int] $then, [int[]] $half) {
         [int] $first = 2 * $this.Low($me, $d.Wide -shr 6)
         [int] $last = [Math]::Min(2 * $this.Low($me + 1, $d.Wide -shr 6), $m.Wide -shr 5)
-        if ($this.Drafting) { [ChatterboxMath]::Guess($from, $d, $to, $first -shr 1, ($last + 1) -shr 1) }
+        if ($this.Drafting) { [ChatterboxMath]::Guess($from, $d, $to, $first -shr 1, ($last + 1) -shr 1, $half) }
         else { [ChatterboxMath]::Times($from, 0, $step, $this.Rows, $m, $to, 0, $first, $last) }
         for ([int] $r = 0; $r -lt $this.Rows; $r++) {
             [int] $place = $r * $m.Wide + 32 * $first
             if ($then -eq 1) { [ChatterboxMath]::GeluTanh($to, $place, 32 * ($last - $first)) }
             if ($then -eq 2) { [ChatterboxMath]::Add($to, $place, $this.X, $place, 32 * ($last - $first)) }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     [void] Level([int] $me, [float[]] $numbers) {
         [int] $low = $this.Low($me, $this.Rows)
         [ChatterboxMath]::Norm($this.X, 1024 * $low, $this.Low($me + 1, $this.Rows) - $low, 1024, $numbers, [double]0.00001, $this.Normed, 1024 * $low)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
+    # The new rows' keys and values join those of all rows before, head by head: keys in panels of 32 rows, values in two panels, so that
+    # attention is two products of matrices. A row sees itself and what came before.
     [void] Attend([int] $me, [int] $layer, [float[]] $scores) {
         [float[]] $k = $this.Keys[$layer]
         [float[]] $v = $this.Values[$layer]
         for ([int] $h = $this.Low($me, 16); $h -lt $this.Low($me + 1, 16); $h++) {
             [int] $base = 64 * $this.Room * $h
             for ([int] $r = 0; $r -lt $this.Rows; $r++) {
-                [Array]::Copy($this.Wide3, 3072 * $r + 1024 + 64 * $h, $k, $base + 64 * ($this.Past + $r), 64)
-                [Array]::Copy($this.Wide3, 3072 * $r + 2048 + 64 * $h, $v, $base + 64 * ($this.Past + $r), 64)
+                [int] $place = $this.Past + $r
+                [int] $from = 3072 * $r + 1024 + 64 * $h
+                [int] $to = $base + 64 * ($place -band -32) + ($place -band 31)
+                for ([int] $i = 0; $i -lt 64; $i++) { $k[$to] = $this.Wide3[$from + $i]; $to += 32 }
+                [Array]::Copy($this.Wide3, $from + 1024, $v, $base + 32 * $place, 32)
+                [Array]::Copy($this.Wide3, $from + 1056, $v, $base + 32 * ($this.Room + $place), 32)
             }
-            for ([int] $r = 0; $r -lt $this.Rows; $r++) {
-                [int] $seen = $this.Past + $r + 1
-                [Array]::Clear($scores, 0, $seen)
-                [ChatterboxMath]::Dots($this.Wide3, 3072 * $r + 64 * $h, $k, $base, 64, $seen, $scores, 0)
-                [ChatterboxMath]::Softmax($scores, 0, $seen, [float]0.125)
-                [ChatterboxMath]::Gather($scores, $v, $base, $seen, $this.Mixed, 1024 * $r + 64 * $h)
+            for ([int] $r = 0; $r -lt $this.Rows; $r += 6) {
+                [int] $six = [Math]::Min(6, $this.Rows - $r)
+                [int] $most = $this.Past + $r + $six
+                [ChatterboxMath]::Panels($this.Wide3, 3072 * $r + 64 * $h, 3072, $six, $k, $base, 64, $this.Zero, $scores, 0, $this.Room, ($most + 63) -band -64)
+                for ([int] $n = 0; $n -lt $six; $n++) {
+                    [int] $seen = $this.Past + $r + $n + 1
+                    [ChatterboxMath]::Softmax($scores, $this.Room * $n, $seen, [float]0.125)
+                    [Array]::Clear($scores, $this.Room * $n + $seen, $most - $seen)
+                }
+                [ChatterboxMath]::Hear($scores, $this.Room, $six, $v, $base, 32 * $this.Room, $most, $this.Zero, $this.Mixed, 1024 * $r + 64 * $h, 1024)
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # All layers over the rows in $this.X, to logits: for the last row only, or for every row.
-    [void] Read([int] $me, [float[]] $scores, [bool] $every) {
+    [void] Read([int] $me, [float[]] $scores, [bool] $every, [int[]] $half) {
         for ([int] $l = 0; $l -lt $this.Query.Length; $l++) {
             $this.Level($me, $this.NormOne[$l])
-            $this.Apply($me, $this.Query[$l], $this.QueryDraft[$l], $this.Normed, 1024, $this.Wide3, 0)
+            $this.Apply($me, $this.Query[$l], $this.QueryDraft[$l], $this.Normed, 1024, $this.Wide3, 0, $half)
             $this.Attend($me, $l, $scores)
-            $this.Apply($me, $this.Join[$l], $this.JoinDraft[$l], $this.Mixed, 1024, $this.Added, 2)
+            $this.Apply($me, $this.Join[$l], $this.JoinDraft[$l], $this.Mixed, 1024, $this.Added, 2, $half)
             $this.Level($me, $this.NormTwo[$l])
-            $this.Apply($me, $this.Widen[$l], $this.WidenDraft[$l], $this.Normed, 1024, $this.Wide4, 1)
-            $this.Apply($me, $this.Narrow[$l], $this.NarrowDraft[$l], $this.Wide4, 4096, $this.Added, 2)
+            $this.Apply($me, $this.Widen[$l], $this.WidenDraft[$l], $this.Normed, 1024, $this.Wide4, 1, $half)
+            $this.Apply($me, $this.Narrow[$l], $this.NarrowDraft[$l], $this.Wide4, 4096, $this.Added, 2, $half)
         }
         $this.Level($me, $this.NormEnd)
         if ($me -eq 0 -and !$every) {
@@ -178,39 +189,40 @@ class ChatterboxTokens {
             $this.Past += $this.Rows
             $this.Rows = 1
         }
-        $this.Gate.SignalAndWait()
-        $this.Apply($me, $this.Head, $this.HeadDraft, $this.Normed, 1024, $this.Logits, 0)
+        $this.Gate.Wait($me)
+        $this.Apply($me, $this.Head, $this.HeadDraft, $this.Normed, 1024, $this.Logits, 0, $half)
     }
 
     # One thread, by its number.
-    [void] Enter([object] $me) { $this.Run([int]$me) }
+    [void] Enter([object] $me) { try { $this.Run([int]$me) } finally { $this.Gate.Leave([int]$me) } }
 
     # One thread's way through. $this.Past is how many rows are read for good; the last token said is always still to be read.
     [void] Run([int] $me) {
-        [float[]] $scores = [float[]]::new($this.Room + 16)
-        $this.Read($me, $scores, $false)
+        [float[]] $scores = [float[]]::new(6 * $this.Room)
+        [int[]] $half = [int[]]::new(2048)
+        $this.Read($me, $scores, $false, $half)
         if ($me -eq 0) { $this.Take($this.Choose(0, 0)) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         while (!$this.Done) {
             if ($me -eq 0) { $this.Rounds++; $this.Drafted = 0; $this.Drafting = $null -eq $this.Forced -and $this.Ahead -gt 0; $this.Rows = 1; $this.Row(0) }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
             while ($this.Drafting) {
-                $this.Read($me, $scores, $true)
+                $this.Read($me, $scores, $true, $half)
                 if ($me -eq 0) {
                     [int] $token = $this.Choose(0, $this.Drafted)
                     if ($token -ne 6562) { $this.Said[$this.Count + $this.Drafted] = $token; $this.Drafted++ }
                     if ($token -eq 6562 -or $this.Drafted -eq $this.Ahead) { $this.Drafting = $false; $this.Past -= $this.Drafted - 1; if ($token -eq 6562) { $this.Past-- } }
                     else { $this.Past++; $this.Row(0) }
                 }
-                $this.Gate.SignalAndWait()
+                $this.Gate.Wait($me)
             }
             if ($me -eq 0) {
                 if ($null -ne $this.Forced) { $this.Drafted = [Math]::Min($this.Ahead, $this.Forced.Length - $this.Count); [Array]::Copy($this.Forced, $this.Count, $this.Said, $this.Count, $this.Drafted) }
                 $this.Rows = 1 + $this.Drafted
                 for ([int] $r = 0; $r -lt $this.Rows; $r++) { $this.Row($r) }
             }
-            $this.Gate.SignalAndWait()
-            $this.Read($me, $scores, $true)
+            $this.Gate.Wait($me)
+            $this.Read($me, $scores, $true, $half)
             if ($me -eq 0) {
                 [int] $read = 0
                 while ($read -lt $this.Rows) {
@@ -223,7 +235,7 @@ class ChatterboxTokens {
                 }
                 $this.Past += $read
             }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
         }
     }
 
@@ -358,7 +370,7 @@ class ChatterboxBlock {
 # each, which goes from noise to the mel in two steps. The voice's own tokens and mel stand in front and are cut off at the end.
 class ChatterboxMel {
     [int] $Threads
-    [System.Threading.Barrier] $Gate
+    [ChatterboxGate] $Gate
     [float[]] $TokenTable
     [ChatterboxMatrix] $Speaker
     [ChatterboxMatrix] $EnterOne
@@ -434,7 +446,7 @@ class ChatterboxMel {
             if ($i -lt $this.PromptTokens.Length) { $one = $this.PromptTokens[$i] } else { $one = $this.Tokens[$i - $this.PromptTokens.Length] }
             [Array]::Copy($this.TokenTable, 512 * $one, $this.WorkA, 512 * (4 + $i), 512)
         }
-        $this.Gate = [System.Threading.Barrier]::new($this.Threads)
+        $this.Gate = [ChatterboxGate]::Create($this.Threads)
     }
 
     # Where a thread's share starts, in whole sixes of rows, which is what a kernel takes.
@@ -455,13 +467,13 @@ class ChatterboxMel {
         [ChatterboxMath]::Norm($y, 512 * (4 + $low), $count, 512, $norm, [double]0.00001, $y, 512 * (4 + $low))
         [float] $scale = [float][Math]::Sqrt([double]512)
         for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $count); $i++) { $y[$i] = [float]($y[$i] * $scale) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # Sines and cosines of the distance from one row to another, from rows - 1 down to 1 - rows. The threads share them.
     [void] Distances([int] $me, [int] $rows) {
         if ($me -eq 0) { $this.Wave = [float[]]::new(512 * (2 * $rows - 1)) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [float[]] $rate = [float[]]::new(256)
         for ([int] $i = 0; $i -lt 256; $i++) { $rate[$i] = [MathF]::Exp([float]([float](2 * $i) * [float](-[Math]::Log([double]10000) / [double]512))) }
         [float[]] $w = $this.Wave
@@ -473,7 +485,7 @@ class ChatterboxMel {
                 $w[512 * $n + 2 * $i + 1] = [MathF]::Cos($turn)
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # Attention of all rows to all rows and a feed forward, both added to $x. $size is 512 in the encoder and 256 in the decoder.
@@ -493,7 +505,7 @@ class ChatterboxMel {
             [int] $a = $this.Low($me, 2 * $rows - 1)
             [ChatterboxMath]::Times($this.Wave, 512 * $a, 512, $this.Low($me + 1, 2 * $rows - 1) - $a, $l.Place, $this.WorkG, 512 * $a, 0, 16)
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         # Keys and values head by head, in panels, so that attention is two products of matrices.
         [int] $wide = ($rows + 63) -band -64
         [float[]] $k = $this.KeyPanels
@@ -507,7 +519,7 @@ class ChatterboxMel {
                 [Array]::Copy($this.WorkE, $from + 32, $v, 64 * $wide * $h + 32 * ($wide + $r), 32)
             }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         # Scores for keys that aren't there come from what an earlier, longer turn left; the shares leave them out.
         for ([int] $r = $low; $r -lt $high; $r += 6) {
             [int] $six = [Math]::Min(6, $high - $r)
@@ -516,11 +528,11 @@ class ChatterboxMel {
                 [int] $of = 64 * $wide * $h
                 if ($first) {
                     for ([int] $n = 0; $n -lt $six; $n++) { for ([int] $i = 0; $i -lt 64; $i++) { $near[64 * $n + $i] = [float]($this.WorkC[$q + 512 * $n + $i] + $l.BiasU[64 * $h + $i]); $near[384 + 64 * $n + $i] = [float]($this.WorkC[$q + 512 * $n + $i] + $l.BiasV[64 * $h + $i]) } }
-                    [ChatterboxMath]::Panels($near, 0, 64, $six, $k, $of, 64, $this.Zero, $scores, 0, $wide)
+                    [ChatterboxMath]::Panels($near, 0, 64, $six, $k, $of, 64, $this.Zero, $scores, 0, $wide, $wide)
                     for ([int] $n = 0; $n -lt $six; $n++) { [ChatterboxMath]::Dots($near, 384 + 64 * $n, $this.WorkG, 512 * ($rows - 1 - $r - $n) + 64 * $h, 512, $rows, $scores, $wide * $n) }
-                } else { [ChatterboxMath]::Panels($this.WorkC, $q, 512, $six, $k, $of, 64, $this.Zero, $scores, 0, $wide) }
+                } else { [ChatterboxMath]::Panels($this.WorkC, $q, 512, $six, $k, $of, 64, $this.Zero, $scores, 0, $wide, $wide) }
                 for ([int] $n = 0; $n -lt $six; $n++) { [ChatterboxMath]::Softmax($scores, $wide * $n, $rows, [float]0.125) }
-                [ChatterboxMath]::Hear($scores, $wide, $six, $v, $of, 32 * $wide, $rows, $this.Zero, $this.WorkF, $q)
+                [ChatterboxMath]::Hear($scores, $wide, $six, $v, $of, 32 * $wide, $rows, $this.Zero, $this.WorkF, $q, 512)
             }
         }
         # From here on a frame needs only itself: 24 at a time, so that what is between stays near.
@@ -536,7 +548,7 @@ class ChatterboxMel {
             [ChatterboxMath]::Times($near, 0, $many, $here, $l.Narrow, $near, 24 * 2048, 0, $size -shr 5)
             [ChatterboxMath]::Add($near, 24 * 2048, $x, $at, $size * $here)
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # A block's convolutions: $x, $channels wide, to $this.WorkA, 256 wide. $x is not $this.WorkA.
@@ -550,16 +562,16 @@ class ChatterboxMel {
         [ChatterboxMath]::Norm($this.WorkC, $at, $count, 256, $b.NormOne, [double]0.00001, $this.WorkB, $at)
         [ChatterboxMath]::Mish($this.WorkB, $at, 256 * $count)
         for ([int] $r = 0; $r -lt $count; $r++) { [ChatterboxMath]::Add($this.Shift, 256 * $block, $this.WorkB, $at + 256 * $r, 256) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Apply($me, $b.Two, $this.WorkB, 256, 3, 0, $this.WorkC, $this.T)
         [ChatterboxMath]::Norm($this.WorkC, $at, $count, 256, $b.NormTwo, [double]0.00001, $this.WorkC, $at)
         [ChatterboxMath]::Mish($this.WorkC, $at, 256 * $count)
         $this.Apply($me, $b.Past, $x, $channels, 1, 0, $this.WorkD, $this.T)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [ChatterboxMath]::Add($this.WorkD, $at, $this.WorkC, $at, 256 * $count)
         [Array]::Copy($this.WorkC, $at, $this.WorkA, $at, 256 * $count)
         if ($me -eq 0) { [Array]::Clear($this.WorkA, 0, 1024) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # Where the decoder is on its way, and where it is going, as numbers: 1,024 of them.
@@ -596,26 +608,26 @@ class ChatterboxMel {
         # Three tokens ahead and two back.
         $this.Apply($me, $this.AheadOne, $this.WorkB, 512, 4, 3, $this.WorkC, $rows)
         for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $count); $i++) { if ($this.WorkC[$i] -lt [float]0) { $this.WorkC[$i] = [float]($this.WorkC[$i] * [float]0.01) } }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Apply($me, $this.AheadTwo, $this.WorkC, 512, 3, 0, $this.WorkA, $rows)
         [ChatterboxMath]::Add($this.WorkB, 512 * (4 + $low), $this.WorkA, 512 * (4 + $low), 512 * $count)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         foreach ($l in $this.Slow) { $this.Layer($me, $l, $this.WorkA, 512, $rows, $scores, $near) }
         # Every row twice, then a convolution over five.
         for ([int] $r = 2 * $low; $r -lt 2 * ($low + $count); $r++) { [Array]::Copy($this.WorkA, 512 * (4 + ($r -shr 1)), $this.WorkB, 512 * (4 + $r), 512) }
         if ($me -eq 0) { [Array]::Clear($this.WorkB, 0, 2048) }
         $this.Distances($me, $this.T)
         $this.Apply($me, $this.Double, $this.WorkB, 512, 5, 0, $this.WorkC, $this.T)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Begin($me, $this.EnterTwo, $this.EnterTwoNorm, $this.WorkC, $this.WorkA, $this.T)
         foreach ($l in $this.Fast) { $this.Layer($me, $l, $this.WorkA, 512, $this.T, $scores, $near) }
         $low = $this.Low($me, $this.T)
         $count = $this.Low($me + 1, $this.T) - $low
         [ChatterboxMath]::Norm($this.WorkA, 512 * (4 + $low), $count, 512, $this.EncoderNorm, [double]0.00001, $this.WorkB, 512 * (4 + $low))
         $this.Apply($me, $this.ToMel, $this.WorkB, 512, 1, 0, $this.Mu, $this.T)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         if ($me -eq 0 -and $this.Keep) { $this.Encoded = [float[]]::new(512 * $this.T); [Array]::Copy($this.WorkB, 2048, $this.Encoded, 0, 512 * $this.T) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # One step of the decoder: the state, the encoder's mel, the voice and the voice's own mel, side by side.
@@ -631,7 +643,7 @@ class ChatterboxMel {
             if (80 * $r -lt $this.PromptMel.Length) { [Array]::Copy($this.PromptMel, 80 * $r, $this.WorkG, $at + 240, 80) } else { [Array]::Clear($this.WorkG, $at + 240, 80) }
         }
         if ($me -eq 0) { [Array]::Clear($this.WorkG, 0, 1280) }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         [int] $last = $this.Blocks.Length - 1
         for ([int] $b = 0; $b -le $last; $b++) {
             if ($b -eq 0) { $this.Convolve($me, 0, $this.WorkG, 320) }
@@ -642,7 +654,7 @@ class ChatterboxMel {
             foreach ($l in $this.Blocks[$b].Layers) {
                 $this.Layer($me, $l, $this.WorkA, 256, $this.T, $scores, $near)
                 if ($b -eq 0 -and $me -eq 0 -and $this.Keep -and $null -eq $this.FirstBlock) { $this.FirstBlock = [float[]]::new(256 * $this.T); [Array]::Copy($this.WorkA, 1024, $this.FirstBlock, 0, 256 * $this.T) }
-                $this.Gate.SignalAndWait()
+                $this.Gate.Wait($me)
             }
             if ($b -eq 0) {
                 [Array]::Copy($this.WorkA, 256 * (4 + $low), $this.Skip, 256 * (4 + $low), 256 * ($high - $low))
@@ -653,11 +665,11 @@ class ChatterboxMel {
                 for ([int] $r = $low; $r -lt $high; $r++) { [Array]::Copy($this.WorkA, 256 * (4 + $r), $this.WorkG, 512 * (4 + $r), 256); [Array]::Copy($this.Skip, 256 * (4 + $r), $this.WorkG, 512 * (4 + $r) + 256, 256) }
                 if ($me -eq 0) { [Array]::Clear($this.WorkG, 0, 2048) }
             }
-            $this.Gate.SignalAndWait()
+            $this.Gate.Wait($me)
         }
         if ($me -eq 0) { [Array]::Clear($this.WorkB, 0, 1024) }
         $this.Apply($me, $this.UpEnd, $this.WorkA, 256, 3, 0, $this.WorkB, $this.T)
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         $this.Apply($me, $this.Final, $this.WorkB, 256, 3, 0, $this.WorkC, $this.T)
         [int] $place = 256 * (4 + $low)
         [ChatterboxMath]::Norm($this.WorkC, $place, $high - $low, 256, $this.FinalNorm, [double]0.00001, $this.WorkC, $place)
@@ -665,16 +677,16 @@ class ChatterboxMel {
         $this.Apply($me, $this.Out, $this.WorkC, 256, 1, 0, $this.WorkD, $this.T)
         [float] $far = [float]($to - $from)
         for ([int] $r = $low; $r -lt $high; $r++) { for ([int] $c = 0; $c -lt 80; $c++) { $this.State[80 * $r + $c] = [float]($this.State[80 * $r + $c] + [float]($far * $this.WorkD[96 * (4 + $r) + $c])) } }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
         if ($me -eq 0 -and $this.Keep -and $null -eq $this.FirstStep) {
             $this.FirstStep = [float[]]::new(80 * $this.T)
             for ([int] $r = 0; $r -lt $this.T; $r++) { [Array]::Copy($this.WorkD, 96 * (4 + $r), $this.FirstStep, 80 * $r, 80) }
         }
-        $this.Gate.SignalAndWait()
+        $this.Gate.Wait($me)
     }
 
     # One thread, by its number.
-    [void] Enter([object] $me) { $this.Run([int]$me) }
+    [void] Enter([object] $me) { try { $this.Run([int]$me) } finally { $this.Gate.Leave([int]$me) } }
     [void] Run([int] $me) {
         [float[]] $scores = [float[]]::new(6 * $this.Across)
         [float[]] $near = [float[]]::new(24 * 2560)

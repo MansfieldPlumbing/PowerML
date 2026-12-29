@@ -17,7 +17,7 @@ param()
 # The arithmetic, compiled by PSC once for each version of it and of PSC, about a minute, and kept in build/. A package brings it compiled, and then PSC is not
 # needed. Kernels.ps1 comes first, for the others are compiled on top of it; those are compiled side by side.
 $script:ChatterboxParts = [ordered]@{
-    Kernels = 'ChatterboxMath', 'ChatterboxMatrix', 'ChatterboxDraft', 'ChatterboxLoad'
+    Kernels = 'ChatterboxMath', 'ChatterboxMatrix', 'ChatterboxDraft', 'ChatterboxGate', 'ChatterboxLoad'
     SpeechStages = 'ChatterboxTokens', 'ChatterboxLayer', 'ChatterboxBlock', 'ChatterboxMel', 'ChatterboxWords'
     VocoderStages = 'ChatterboxVocoder', 'ChatterboxTube'
     VoiceStages = 'ChatterboxEar', 'ChatterboxFourier', 'ChatterboxRecording', 'ChatterboxHearing', 'ChatterboxPrint', 'ChatterboxSpeaker'
@@ -147,9 +147,7 @@ function Start-ChatterboxThreads($Stage) {
     $Stage.Ready(); $one = [Action[object]][Delegate]::CreateDelegate([Action[object]], $Stage, 'Enter')
     # Threads of their own: they wait for each other, so all must run at once.
     $tasks = [Threading.Tasks.Task[]]@(for ($n = 0; $n -lt $Stage.Threads; $n++) { [Threading.Tasks.Task]::Factory.StartNew($one, [object]$n, [Threading.CancellationToken]::None, [Threading.Tasks.TaskCreationOptions]::LongRunning, [Threading.Tasks.TaskScheduler]::Default) })
-    # A thread that fails would leave the others waiting for it: let them go, and say what it was.
-    $left = [Collections.Generic.List[Threading.Tasks.Task]]::new($tasks)
-    while ($left.Count) { $done = $left[[Threading.Tasks.Task]::WaitAny($left.ToArray())]; if ($done.IsFaulted) { try { $Stage.Gate.RemoveParticipants([Math]::Max(1, $Stage.Gate.ParticipantsRemaining)) } catch { }; throw $done.Exception.GetBaseException() }; $null = $left.Remove($done) }
+    try { [Threading.Tasks.Task]::WaitAll($tasks) } catch { throw $tasks.Where({ $_.IsFaulted }, 'First')[0].Exception.GetBaseException() }
 }
 
 # Speech tokens for text tokens, in a voice: Speaker (256 numbers) and Prompt (its own tokens). The same seed says the same.
