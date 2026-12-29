@@ -47,14 +47,30 @@ class Yue2Writer : Yue2Net {
     [double[]]$Pull; [double[]]$Voice; [int]$FirstRow = 151852; [int]$Rows = 32769   # the odds asked for: codes, or text while composing
     # Optional differential test input, in row-major F32 order. Only this AR matrix may be replaced.
     [float[]]$ProjectionOverride14
+    [bool]$RotateProjection14
     Yue2Writer([string]$file) : base($file, 'model_weights/') { if (!$this.Has('lm_head.weight')) { $this.Prefix = '' } }
 
     [IntPtr] Mul([IntPtr]$c, [string]$name, [IntPtr]$x) {
         if ($name -ceq 'model.layers.14.self_attn.o_proj' -and $null -ne $this.ProjectionOverride14) {
             if ($this.ProjectionOverride14.Length -ne 2048 * 2048) { throw 'Invalid layer 14 projection override' }
+            if ($this.RotateProjection14) { $x = $this.RotateProjectionInput($c, $x) }
             return [Yue2Net]::Lib::ggml_mul_mat($c, $this.In($c, $this.ProjectionOverride14, 2048), $x)
         }
         return [Yue2Net]::Lib::ggml_mul_mat($c, $this.T("$name.weight"), $x)
+    }
+    # Normalized Walsh-Hadamard transform within each 128-channel block.
+    [IntPtr] RotateProjectionInput([IntPtr]$c, [IntPtr]$x) {
+        [long]$frameCount = [Yue2Net]::Lib::ggml_nrows($x)
+        for ([int]$span=2; $span -le 128; $span*=2) {
+            [int]$half = $span / 2
+            $shape = [Yue2Net]::Lib::ggml_reshape_4d($c, $x, $span, (128 / $span), 16, $frameCount)
+            $left = [Yue2Net]::Lib::ggml_view_4d($c, $shape, $half, (128 / $span), 16, $frameCount, (4L * $span), 512, 8192, 0)
+            $right = [Yue2Net]::Lib::ggml_view_4d($c, $shape, $half, (128 / $span), 16, $frameCount, (4L * $span), 512, 8192, (4L * $half))
+            $plus = [Yue2Net]::Lib::ggml_add($c, $left, $right)
+            $minus = [Yue2Net]::Lib::ggml_sub($c, $left, $right)
+            $x = [Yue2Net]::Lib::ggml_reshape_2d($c, [Yue2Net]::Lib::ggml_concat($c, $plus, $minus, 0), 2048, $frameCount)
+        }
+        return [Yue2Net]::Lib::ggml_scale($c, $x, [float](1 / [Math]::Sqrt(128)))
     }
     [IntPtr] Norm([IntPtr]$c, [IntPtr]$x, [string]$name) { return [Yue2Net]::Lib::ggml_mul($c, [Yue2Net]::Lib::ggml_rms_norm($c, $x, 1e-6), $this.F32($c, "$name.weight")) }
     [IntPtr] Turn([IntPtr]$c, [IntPtr]$x, [IntPtr]$at) { return [Yue2Net]::Lib::ggml_rope_ext($c, $x, $at, [IntPtr]::Zero, 128, 2, 0, 1e6, 1, 0, 1, 32, 1) }

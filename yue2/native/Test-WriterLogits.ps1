@@ -1,7 +1,8 @@
 #requires -Version 7.7
 param(
     [Parameter(Mandatory)][string]$Gguf,
-    [Parameter(Mandatory)][string]$Ggml
+    [Parameter(Mandatory)][string]$Ggml,
+    [switch]$Hadamard
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/WriterProjection.ps1"
@@ -68,7 +69,11 @@ $matrixHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($r
 if ($matrixHash -ne $expectedMatrix) { throw 'Projection digest mismatch' }
 
 # Two disjoint synthetic sequences. No tokenizer, lyrics, or generated content is used.
-$sequences = @([int[]]@(151853,151857,151861), [int[]]@(151854,151858,151862))
+$sequences = if ($Hadamard) {
+    foreach ($base in @(152000,152128,152256,152384)) {
+        ,([int[]]@(for ($i=0; $i -lt 8; $i++) { $base + (($i*17) % 127) }))
+    }
+} else { ,([int[]]@(151853,151857,151861)); ,([int[]]@(151854,151858,151862)) }
 $embedding = $reader.Tensors['model.embed_tokens.weight']
 if ($embedding.Type -ne 1) { throw 'Expected F16 embeddings' }
 foreach ($sequence in $sequences) {
@@ -87,9 +92,24 @@ $fixture = ($sequences | ForEach-Object { $_ -join ',' }) -join '|'
 $fixtureHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($fixture)))
 $weights = ConvertFrom-Yue2Q4Rows $raw 2048 2048
 $overrides = @{ F32=$weights }
+$algebra = $null
+$group = $Hadamard ? 128 : 32
+if ($Hadamard) {
+    . "$PSScriptRoot/Hadamard.ps1"
+    $rotated = [float[]]$weights.Clone()
+    Set-Yue2Hadamard128 $rotated
+    $algebra = Test-Yue2HadamardProjection $weights $rotated
+    $overrides.RotatedF32 = $rotated
+}
 foreach ($mode in @('Binary','Ternary','Uniform4')) {
-    $packed = ConvertTo-Yue2LowBitRows $weights 2048 32 $mode FP16
+    $packed = ConvertTo-Yue2LowBitRows $weights 2048 $group $mode FP16 -TernaryTiesToSign:$Hadamard
     $overrides[$mode] = Expand-Yue2LowBitRows $packed
+}
+if ($Hadamard) {
+    foreach ($mode in @('Ternary','Uniform4')) {
+        $packed = ConvertTo-Yue2LowBitRows $rotated 2048 128 $mode FP16 -TernaryTiesToSign
+        $overrides["Rotated$mode"] = Expand-Yue2LowBitRows $packed
+    }
 }
 
 $previousGgml = $env:YUE2_GGML
@@ -101,6 +121,27 @@ try {
     $writer.Threads = 1
     $arms = @('Q4','F32','Binary','Ternary','Uniform4')
     $comparisons = @(@('Q4','F32'), @('F32','Binary'), @('F32','Ternary'), @('F32','Uniform4'), @('Q4','Binary'), @('Q4','Ternary'), @('Q4','Uniform4'))
+    $graphCheck = $null
+    if ($Hadamard) {
+        $arms += @('RotatedF32','RotatedTernary','RotatedUniform4')
+        $comparisons += @(@('F32','RotatedF32'), @('RotatedF32','RotatedTernary'), @('RotatedF32','RotatedUniform4'), @('F32','RotatedTernary'), @('F32','RotatedUniform4'))
+        $v = [float[]]::new(2048)
+        for ($i=0; $i -lt $v.Length; $i++) { $v[$i] = [float](($i % 17 - 8) / 8.0) }
+        $expected = [float[]]$v.Clone()
+        Set-Yue2Hadamard128 $expected
+        $ctx = $writer.Begin()
+        try {
+            $graph = [Yue2Net]::Lib::ggml_new_graph_custom($ctx, 4096, 0)
+            $out = $writer.RotateProjectionInput($ctx, $writer.In($ctx, $v, 2048))
+            [Yue2Net]::Lib::ggml_build_forward_expand($graph, $out)
+            $writer.Compute($ctx, $graph)
+            $actual = $writer.Read($out)
+            [double]$errorMax = 0
+            for ($i=0; $i -lt $v.Length; $i++) { $errorMax = [Math]::Max($errorMax, [Math]::Abs([double]$actual[$i]-$expected[$i])) }
+            if ($errorMax -gt 2e-6) { throw "ggml Hadamard input differs by $errorMax" }
+            $graphCheck = @{ MaxAbsError=$errorMax; Tolerance=2e-6 }
+        } finally { [Yue2Net]::Lib::ggml_free($ctx) }
+    }
     $results = [Collections.Generic.List[object]]::new()
     for ($s=0; $s -lt $sequences.Count; $s++) {
         $length = $sequences[$s].Length
@@ -112,6 +153,7 @@ try {
                 $logits = @{}
                 $summaries = @{}
                 foreach ($arm in $arms) {
+                    $writer.RotateProjection14 = $arm.StartsWith('Rotated')
                     $writer.ProjectionOverride14 = $arm -eq 'Q4' ? $null : $overrides[$arm]
                     $ctx = $writer.Begin()
                     try {
@@ -131,5 +173,5 @@ try {
             }
         } finally { [Yue2Net]::Lib::ggml_free($hold) }
     }
-    [pscustomobject]@{ ModelSHA256=$modelHash; MatrixSHA256=$matrixHash; FixtureSHA256=$fixtureHash; Fixture=$fixture; SemanticFirstRow=151852; SemanticRows=32769; Group=32; Scale='FP16'; Threads=1; PowerShell=$PSVersionTable.PSVersion.ToString(); Execution='Interpreted PowerShell and existing CPU ggml'; Results=$results }
+    [pscustomobject]@{ ModelSHA256=$modelHash; MatrixSHA256=$matrixHash; FixtureSHA256=$fixtureHash; Fixture=$fixture; SemanticFirstRow=151852; SemanticRows=32769; Group=$group; Scale='FP16'; Hadamard=[bool]$Hadamard; Algebra=$algebra; GraphCheck=$graphCheck; Threads=1; PowerShell=$PSVersionTable.PSVersion.ToString(); Execution='Interpreted PowerShell and existing CPU ggml'; Results=$results }
 } finally { $env:YUE2_GGML = $previousGgml }

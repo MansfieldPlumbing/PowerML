@@ -23,7 +23,7 @@ function ConvertFrom-Yue2Q4Rows {
 function ConvertTo-Yue2LowBitRows {
     param([float[]]$Values, [int]$Width, [int]$Group = 128,
         [ValidateSet('Binary','Ternary','Uniform4')][string]$Mode,
-        [ValidateSet('FP16','FP32')][string]$ScaleType = 'FP16')
+        [ValidateSet('FP16','FP32')][string]$ScaleType = 'FP16', [switch]$TernaryTiesToSign)
     if ($Width -le 0 -or $Group -le 0 -or $Width % $Group -ne 0 -or $Values.Length -eq 0 -or $Values.Length % $Width -ne 0) { throw 'Invalid quantization shape' }
     $bits = $Mode -eq 'Binary' ? 1 : 2
     $perByte = 8 / $bits
@@ -47,7 +47,9 @@ function ConvertTo-Yue2LowBitRows {
             # Uniform4 ties choose the inner magnitude, and zero chooses +1.
             if ($Mode -eq 'Binary') { $code = $v -lt 0 ? 1 : 0 }
             elseif ($Mode -eq 'Ternary') {
-                $code = [Math]::Abs($v) -le ($scale / 2) ? 0 : ($v -lt 0 ? 3 : 1)
+                $magnitude = [Math]::Abs($v)
+                $zero = $TernaryTiesToSign ? ($magnitude -lt ($scale / 2)) : ($magnitude -le ($scale / 2))
+                $code = $zero ? 0 : ($v -lt 0 ? 3 : 1)
             } else {
                 $outer = [Math]::Abs($v) -gt (2 * $scale)
                 # HMX signed codes -2,-1,0,1 map to levels -3,-1,+1,+3.

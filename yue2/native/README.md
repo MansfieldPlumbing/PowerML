@@ -137,3 +137,44 @@ top-1 differences. This small synthetic check does not establish held-out
 quality, rollout behavior, or HMX execution. The differential harness is
 interpreted PowerShell with CPU ggml. The separate PSC projection probe is
 described above and is not used to compute these logits.
+
+## Group-128 Hadamard diagnostic
+
+The local experimental -Hadamard mode of Test-WriterLogits.ps1 compares four
+8-position synthetic sequences with independent caches and one CPU ggml thread.
+It uses the same group size (128) and FP16 scales for the rotated and
+unrotated candidates. The rotation is a normalized block Walsh-Hadamard
+transform on both weights and activations. The graph transform is checked
+against a PowerShell butterfly and an unquantized projection check runs first.
+
+The local receipt SHA-256 is
+DA0D98A404959F02EF08776A1EB5693512E1B70A7B65C2778E761E8A3DF2AAE4.
+Mean KL / top-1 changes against matched F32 were 0.001949 / 0 for Q4,
+0.000251 / 0 for rotated F32, 2.084471 / 29 for binary,
+0.665460 / 14 for ternary, 0.477454 / 8 for uniform4,
+0.852199 / 13 for rotated ternary and 0.554566 / 13 for rotated uniform4.
+Rotation did not improve mean KL on this fixture. Keep Q4 pending a
+representative held-out and rollout test. These are CPU diagnostic results.
+
+Run with the matching authorized checkpoint and CPU libraries in PowerShell 7.7.
+
+    ./yue2/native/Test-WriterLogits.ps1 -Gguf <checkpoint> -Ggml <ggml-folder> -Hadamard
+
+The test returns objects. Store any raw receipt outside the repository.
+
+### Matched comparison results
+
+The fixture is 4 synthetic sequences of 8 positions, group 128, with
+absmax scale stored in FP16. These results do not settle any bit width.
+
+| Reference → candidate | Mean KL | Max KL | Top-1 changes / 32 |
+|---|---:|---:|---:|
+| Q4 → F32 | 0.001949 | 0.005962 | 0 |
+| F32 → rotated F32 | 0.000251 | 0.001314 | 0 |
+| F32 → binary | 2.084471 | 3.398321 | 29 |
+| F32 → ternary | 0.665460 | 1.444359 | 14 |
+| F32 → uniform4 | 0.477454 | 1.869221 | 8 |
+| F32 → rotated ternary | 0.852199 | 3.398920 | 13 |
+| F32 → rotated uniform4 | 0.554566 | 3.371353 | 13 |
+
+Result file SHA-256 `DA0D98A404959F02EF08776A1EB5693512E1B70A7B65C2778E761E8A3DF2AAE4`.
