@@ -74,4 +74,4 @@ $results = foreach ($kind in @('Pattern','Constant','Impulse')) {
     }
 }
 $sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($raw))
-[pscustomobject]@{ Tensor=$name; Shape=$tensor.Dims; FirstRow=$FirstRow; Rows=$Rows; RowBytesSHA256=$sha; Group=$Group; Scale=$ScaleType; Input='Synthetic'; Results=@($results) } | ConvertTo-Json -Depth 5
+[pscustomobject]@{ Tensor=$name; Shape=$tensor.Dims; FirstRow=$FirstRow; Rows=$Rows; RowBytesSHA256=$sha; Group=$Group; Scale=$ScaleType; Input='Synthetic'; Results=@($results) }
