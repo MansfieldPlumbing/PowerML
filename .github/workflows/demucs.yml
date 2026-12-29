@@ -32,15 +32,18 @@ jobs:
           $null = [Runtime.InteropServices.NativeLibrary]::Load("$env:RUNNER_TEMP\directml\bin\x64-win\DirectML.dll")
           ./demucs/directml/Test-Demucs.ps1 -Software -Split
 
-  # Split-Song.ps1 with a stand-in for the model: reading, joining, writing and the mixer's files.
+  # Split-Song.ps1 with a stand-in for the model: reading, joining, writing and the mixer's files. Then the processor's model against the
+  # textbook formulas, with made-up weights.
   split-song:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-11-arm, ubuntu-latest]
+        os: [windows-latest, windows-11-arm, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - shell: pwsh
-        run: ./demucs/Test-SplitSong.ps1 -Runtime
+        run: ./demucs/Test-SplitSong.ps1
+      - shell: pwsh
+        run: ./demucs/processor/Test-Processor.ps1

@@ -2,14 +2,10 @@
 .SYNOPSIS
 Checks everything in Split-Song.ps1 but the model: reading songs, cutting them into chunks, joining the chunks, the WAV files and the mixer's files.
 Needs no weights, no song and no graphics card. A stand-in model hands back six known shares of what it is given, so the right answer is known.
-.PARAMETER Runtime
-Also downloads ONNX Runtime the way Split-Song.ps1 does (7 to 14 MB), into its downloads folder, and runs a model of one sum with it.
 .EXAMPLE
 pwsh -ExecutionPolicy Bypass -File .\Test-SplitSong.ps1
 #>
-#requires -Version 7.4
-param([switch] $Runtime)
-$withRuntime = $Runtime
+#requires -Version 7.5
 . (Join-Path $PSScriptRoot 'Split-Song.ps1')
 $ErrorActionPreference = 'Stop'
 
@@ -114,15 +110,6 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $work 'not a song.mp3'), 'words'); $said = try { Split-Song (Join-Path $work 'not a song.mp3') $standIn 6>$null; '' } catch { $_.Exception.Message }
     if ($said -notlike 'Could not read not a song.mp3.*') { $bad++; "  WRONG   a file with no sound: $said" } else { "  ok      a file with no sound is refused: $said" }
-    if ($withRuntime) {
-        try {
-            . (Join-Path $PSScriptRoot 'directml/Demucs-Cpu.ps1'); Import-Runtime $Downloads
-            $g = [OnnxGraph]::new(); $n = [OnnxNode]::new(); $n.Name = 'twice'; $n.Op = 'Add'; $n.In = 'mix', 'mix'; $n.Out = , 'stems'; $g.Nodes.Add($n)
-            foreach ($p in @($g.Inputs, 'mix'), @($g.Outputs, 'stems')) { $v = [OnnxValue]::new(); $v.Name = $p[1]; $v.Type = 1; $v.Dims = 1, 2, 3; $p[0].Add($v) }
-            Write-Onnx $g (Join-Path $work 'twice.onnx'); $made = New-Session (Join-Path $work 'twice.onnx') 1; $got = Invoke-DemucsProcessor $made ([float[]](1, 2, 3, 4, 5, 6)) 3; Close-DemucsProcessor $made
-            if ("$got" -ne '2 4 6 8 10 12') { $bad++; "  WRONG   ONNX Runtime: $got" } else { '  ok      ONNX Runtime comes, is what it should be, and adds' }
-        } catch { $bad++; "  WRONG   ONNX Runtime: $($_.Exception.Message)" }
-    }
     ''; if ($bad) { "$bad WRONG" } else { 'ALL RIGHT' }
 } finally { Remove-Item -LiteralPath $work -Recurse -Force }
 if ($bad) { exit 1 }

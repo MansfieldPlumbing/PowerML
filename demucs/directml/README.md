@@ -1,13 +1,12 @@
 # The model behind Split-Song
 
-To split songs, use [`Split-Song.ps1`](../README.md) one folder up. This page is about the model itself.
+To split songs, use [`Split-Song.ps1`](../README.md) one folder up. This page is about the model on a graphics card; the one for processors is [`Demucs-Processor.ps1`](../processor/Demucs-Processor.ps1).
 
 It splits a song into drums, bass, other, vocals, guitar and piano with Demucs v4 (`htdemucs_6s`, by Alexandre Défossez and others at Meta). The model is written here in PowerShell, operator by operator, and runs as one graph: sound in, six stems out. No Python, no PyTorch, no TensorRT.
 
 | File | What it is |
 |---|---|
 | `Demucs.ps1` | The model on any DirectX 12 graphics card. Calls DirectML itself, with no ONNX Runtime. One file that runs alone |
-| `Demucs-Cpu.ps1` | The same model on a processor: writes an ONNX file and runs it with ONNX Runtime, which comes from nuget.org (7 to 14 MB). `Split-Song.ps1` loads it; it does nothing by itself |
 | `Test-Demucs.ps1` | Checks `Demucs.ps1` on a real DirectML with no weights. GitHub runs it on Microsoft's software renderer |
 | `Write-DemucsReference.ps1` | Writes the full right answer of all 35 steps, 349 MB, for `-Reference` |
 
@@ -26,7 +25,6 @@ Error is how far below the sound it lies, so more is better. Inputs are made-up 
 | Where | Right? | Time for 7.8 s of music |
 |---|---|---|
 | Radeon Pro V340L, either chip, core held at 300 MHz, DirectML 1.15.4 | stems 124 dB, every step 92 dB or better, five runs the same to the last bit | about 1.0 s, one graph of 1,600 operators |
-| Processor, 4 cores, ONNX Runtime 1.32 | stems 87 dB or better against `Demucs.ps1`'s operators, worked out on a processor, on a 12 s song | about 1.0 s |
 
 The V340L gave changing and wrong answers at higher clocks (up to 769 MHz core, 645 MHz memory, on a custom power table). That was the card: a healthy one gives the same bits every time. To check one:
 

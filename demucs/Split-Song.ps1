@@ -32,7 +32,7 @@ Leaves only the six WAV files.
 .PARAMETER NoOpen
 Makes the mixer page but doesn't open it.
 #>
-#requires -Version 7.4
+#requires -Version 7.5
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, ValueFromRemainingArguments)][string[]] $Song,
@@ -240,11 +240,13 @@ function Open-Graphics([string] $Path, [string[]] $CutAfter) {
                 (Get-Match (Get-SavedAnswers)['stems'] (Get-Sample $script:chain.Read('stems'))) -ge 45 } }
         Close = { & (Get-Card) { if ($script:chain) { $script:chain.Dispose(); $script:chain = $null }; if ($script:gpu) { $script:gpu.Dispose(); $script:gpu = $null } } } }
 }
-function Open-Processor([string] $Path) {
-    $script:Session = Open-DemucsProcessor $Path $Downloads
-    return [pscustomobject]@{ Name = "processor, $([Environment]::ProcessorCount) threads"
-        Run = { param($mix) , (Invoke-DemucsProcessor $script:Session $mix) }; Check = { $true }; Close = { Close-DemucsProcessor $script:Session } }
+function Open-Processor([string] $Path) {      # in a module of its own too
+    if (-not $script:Processor) { $script:Processor = New-Module -ArgumentList (Join-Path $PSScriptRoot 'processor/Demucs-Processor.ps1') { param($file) . $file; Export-ModuleMember } }
+    & $script:Processor { param($path, $folder) $script:m = Open-DemucsProcessor $path $folder } $Path $Downloads
+    return [pscustomobject]@{ Name = "the processor, $([Environment]::ProcessorCount) threads"
+        Run = { param($mix) , (& $script:Processor { param($mix) , (Invoke-DemucsProcessor $mix) } $mix) }; Check = { $true }; Close = { & $script:Processor { $script:m = $null; [Grid]::Spare.Clear() } } }
 }
+$Processor = $null
 function Open-Engine([string] $Path) {
     if ($Device -ne 'Processor') {
         if (-not $IsWindows) { if ($Device -eq 'Graphics') { throw 'The graphics card is only used on Windows. Leave out -Device Graphics.' } }
@@ -587,9 +589,8 @@ try {
             $p = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($s)
             if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "Song not found: $p" }; $p })
     $weightPath = Get-Weights
-    . (Join-Path $PSScriptRoot 'directml/Demucs-Cpu.ps1')
     Write-Host 'Getting the model ready'
-    $Session = $null; $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"; $failed = 0
+    $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"; $failed = 0
     try { foreach ($p in $paths) { try { Split-Song $p $engine } catch { $failed++; Write-Host $_.Exception.Message -ForegroundColor Red } } } finally { & $engine.Close }
     if ($failed) { exit 1 }
 } catch {
