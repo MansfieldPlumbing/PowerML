@@ -9,6 +9,8 @@ Splits a song into drums, bass, other, vocals, guitar and piano with Demucs v4 (
 | `Test-Demucs.ps1` | Checks `Demucs.ps1` on a real DirectML with no weights. GitHub runs it on Microsoft's software renderer |
 | `Write-DemucsReference.ps1` | Writes the full right answer of all 35 steps, 349 MB, for `-Reference` |
 
+The [native encoder front investigation](native-front.md) records the shape correction and its verification limits.
+
 ```powershell
 pwsh -ExecutionPolicy Bypass -File .\Demucs.ps1 -Song song.mp3 -Weights 5c90dfd2.safetensors
 pwsh -ExecutionPolicy Bypass -File .\Demucs.ps1 -SelfTest -Weights 5c90dfd2.safetensors
