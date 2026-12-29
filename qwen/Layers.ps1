@@ -15,6 +15,7 @@ class QwenMatrix {
     [int] $Outputs
     [int] $Wide          # outputs up to the next 32
     [int] $Bits          # 16 is the answer key: the released weights as they are
+    [double] $Reach      # the largest whole number stands for this much of the output's largest weight; what lies beyond is cut
     [bool] $Carry        # what rounding leaves over goes on to the row's next weight
     [sbyte[]] $Panels
     [ushort[]] $Key
@@ -27,13 +28,14 @@ class QwenMatrix {
         $m.Wide = ($made + 31) -band -32
         $m.Bits = $size
         $m.Carry = $hand
+        $m.Reach = 1
         $m.Scale = [float[]]::new($m.Wide)
         # A read of 8-bit weights takes 64 bytes and uses 32, so there is room after the last panel.
         if ($size -eq 16) { $m.Key = [ushort[]]::new($m.Wide * $from) } else { $m.Panels = [sbyte[]]::new($m.Wide * $from + 32) }
         return $m
     }
 
-    # Rows of released weights, bf16, from row $first on. An output's step is its largest weight over the largest whole number.
+    # Rows of released weights, bf16, from row $first on. An output's step is its largest weight, times Reach, over the largest whole number.
     [void] Take([byte[]] $raw, [int] $first, [int] $rows) {
         [int] $most = (1 -shl ($this.Bits - 1)) - 1
         for ([int] $r = 0; $r -lt $rows; $r++) {
@@ -48,7 +50,7 @@ class QwenMatrix {
             [float] $top = 0
             for ([int] $i = 0; $i -lt $this.Inputs; $i++) { $top = [MathF]::Max($top, [MathF]::Abs([BitConverter]::Int32BitsToSingle([int][BitConverter]::ToUInt16($raw, $at + 2 * $i) -shl 16))) }
             if ($top -eq [float]0) { continue }
-            [double] $step = [double]$top / [double]$most
+            [double] $step = [double]$top * $this.Reach / [double]$most
             [double] $over = 0
             for ([int] $i = 0; $i -lt $this.Inputs; $i++) {
                 [double] $v = [double][BitConverter]::Int32BitsToSingle([int][BitConverter]::ToUInt16($raw, $at + 2 * $i) -shl 16) / $step + $over
@@ -375,18 +377,30 @@ class QwenMath {
         [int] $besta = 0
         [int] $bestb = 0
         for ([int] $i = 1; $i -lt $count; $i++) { if ($a[$at + $i] -gt $a[$at + $besta]) { $besta = $i }; if ($b[$from + $i] -gt $b[$from + $bestb]) { $bestb = $i } }
-        [double] $topa = [double]$a[$at + $besta]
-        [double] $topb = [double]$b[$from + $bestb]
-        [double] $suma = 0
-        [double] $sumb = 0
-        for ([int] $i = 0; $i -lt $count; $i++) { $suma += [Math]::Exp([double]$a[$at + $i] - $topa); $sumb += [Math]::Exp([double]$b[$from + $i] - $topb) }
-        [double] $la = [Math]::Log($suma)
-        [double] $lb = [Math]::Log($sumb)
-        [double] $kl = 0
-        for ([int] $i = 0; $i -lt $count; $i++) {
-            [double] $y = [double]$b[$from + $i] - $topb - $lb
-            if ($y -gt [double]-40) { $kl += [Math]::Exp($y) * ($y - ([double]$a[$at + $i] - $topa - $la)) }
+        [System.Runtime.Intrinsics.Vector512[double]] $topa = [System.Runtime.Intrinsics.Vector512]::Create([double]$a[$at + $besta])
+        [System.Runtime.Intrinsics.Vector512[double]] $topb = [System.Runtime.Intrinsics.Vector512]::Create([double]$b[$from + $bestb])
+        [System.Runtime.Intrinsics.Vector512[double]] $suma = [System.Runtime.Intrinsics.Vector512[double]]::Zero
+        [System.Runtime.Intrinsics.Vector512[double]] $sumb = [System.Runtime.Intrinsics.Vector512[double]]::Zero
+        [System.Runtime.Intrinsics.Vector512[double]] $gap = [System.Runtime.Intrinsics.Vector512[double]]::Zero
+        # With p the original's chances: the sum of p (log p - log q), where each log is a logit less its largest and less the log of its sum.
+        for ([int] $i = 0; $i -lt $count; $i += 16) {
+            [System.Runtime.Intrinsics.Vector512[float]] $u = [System.Runtime.Intrinsics.Vector512]::Create($a, $at + $i)
+            [System.Runtime.Intrinsics.Vector512[float]] $v = [System.Runtime.Intrinsics.Vector512]::Create($b, $from + $i)
+            for ([int] $half = 0; $half -lt 2; $half++) {
+                [System.Runtime.Intrinsics.Vector512[double]] $x = [System.Runtime.Intrinsics.Vector512]::WidenLower($u)
+                [System.Runtime.Intrinsics.Vector512[double]] $y = [System.Runtime.Intrinsics.Vector512]::WidenLower($v)
+                if ($half -eq 1) { $x = [System.Runtime.Intrinsics.Vector512]::WidenUpper($u); $y = [System.Runtime.Intrinsics.Vector512]::WidenUpper($v) }
+                $x = [System.Runtime.Intrinsics.Vector512]::Subtract($x, $topa)
+                $y = [System.Runtime.Intrinsics.Vector512]::Subtract($y, $topb)
+                [System.Runtime.Intrinsics.Vector512[double]] $p = [System.Runtime.Intrinsics.Vector512]::Exp($y)
+                $suma = [System.Runtime.Intrinsics.Vector512]::Add($suma, [System.Runtime.Intrinsics.Vector512]::Exp($x))
+                $sumb = [System.Runtime.Intrinsics.Vector512]::Add($sumb, $p)
+                $gap = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($p, [System.Runtime.Intrinsics.Vector512]::Subtract($y, $x), $gap)
+            }
         }
+        [double] $alla = [System.Runtime.Intrinsics.Vector512]::Sum($suma)
+        [double] $allb = [System.Runtime.Intrinsics.Vector512]::Sum($sumb)
+        [double] $kl = [System.Runtime.Intrinsics.Vector512]::Sum($gap) / $allb - [Math]::Log($allb) + [Math]::Log($alla)
         [double] $same = 0
         if ($besta -eq $bestb) { $same = 1 }
         return [double[]]@($kl, $same)
@@ -460,6 +474,8 @@ class QwenModel {
     [float[]] $WorkE                 # work: the feed forward
     [float[]] $WorkF
     [float[]] $Logits
+    [float[]] $Answers           # with these, the original's logits for the same rows, each thread also measures its rows' drift
+    [double[]] $Drifts           # for each row the drift, then 1 for the same choice
     [float[]] $Ones
 
     [void] Ready([int] $space) {
@@ -473,6 +489,7 @@ class QwenModel {
         $this.Gate = [System.Threading.Barrier]::new($this.Threads)
         $this.Since = 0
         $this.Until = $this.Layers.Length
+        $this.Drifts = [double[]]::new(64)
         $this.Fresh()
     }
     # Forget everything read so far.
@@ -642,6 +659,13 @@ class QwenModel {
         }
         $this.Gate.SignalAndWait()
         $this.Apply($me, $this.Head, $this.Normed, $this.Width, $this.Logits)
+        $this.Gate.SignalAndWait()
+        if ($null -eq $this.Answers) { return }
+        for ([int] $r = $me; $r -lt $this.Rows; $r += $this.Threads) {
+            [double[]] $d = [QwenMath]::Drift($this.Logits, $r * $this.Head.Wide, $this.Answers, $r * $this.Head.Outputs, $this.Head.Outputs)
+            $this.Drifts[2 * $r] = $d[0]
+            $this.Drifts[2 * $r + 1] = $d[1]
+        }
         $this.Gate.SignalAndWait()
     }
     [int] Likeliest([int] $row) {
