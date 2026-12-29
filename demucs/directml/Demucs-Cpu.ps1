@@ -467,26 +467,27 @@ if ($Report) { $Stat | Export-Csv $Report }
 "{0}: {1} operations, {2} tensors, {3:n1} billion multiplies, {4:n0} MB" -f (Split-Path $out -Leaf), $g.Nodes.Count, $g.Tensors.Count, (($Stat | Measure-Object Macs -Sum).Sum / 1e9), ((Get-Item $out).Length / 1e6)
 }
 # ---- running it ----
-# ONNX Runtime's two files, taken out of its packages on nuget.org without downloading the other platforms (185 MB): where the packed
+# ONNX Runtime's two files and the one of Microsoft's that it is built on, taken out of their packages on nuget.org without downloading the other platforms (185 MB): where the packed
 # file starts, how many bytes it is, and the SHA-256 of what must come out.
 $script:RuntimeFiles = @{
-    'managed'     = 'microsoft.ml.onnxruntime.managed', 'Microsoft.ML.OnnxRuntime.dll', 184257, 97874, 'E05BC3AF19364B5CB8DA143A3E0F295E1A277F035DB52DF6AA3FDA3CE4202158'
-    'win-x64'     = 'microsoft.ml.onnxruntime', 'onnxruntime.dll', 171375657, 7192376, '348C3D29D6995EEE37E3451825EADDB7EA7400BE3AFDA6CA2286B12BC775F042'
-    'win-arm64'   = 'microsoft.ml.onnxruntime', 'onnxruntime.dll', 159012461, 6884614, 'D9DB6113549A3BD1EAE55DBCB96BD95EE1F35C2823F39A42972664ABAB6517D2'
-    'linux-x64'   = 'microsoft.ml.onnxruntime', 'libonnxruntime.so', 132385594, 13161265, '4213D6D8C42AC4754865849CB139D31FC39127DB6A326BABF90BBC81A6EB52FC'
-    'linux-arm64' = 'microsoft.ml.onnxruntime', 'libonnxruntime.so', 121475244, 10908162, 'FD1DB07C49CB1AD11370EF4393A405EEF959FA9622FB5B2880F85D025757E719'
-    'osx-arm64'   = 'microsoft.ml.onnxruntime', 'libonnxruntime.dylib', 145548702, 13463688, '21FF304871400E846A30C8A1165D15173ADD56598AFB45F98227E2DFC716A497'
+    'tensors'     = 'system.numerics.tensors', '9.0.0', 'System.Numerics.Tensors.dll', 41955, 132042, '0E59EB423D5A7D82998A0537653565D05033B07C606D59ED0756C2FF028343DA'
+    'managed'     = 'microsoft.ml.onnxruntime.managed', '1.32.0', 'Microsoft.ML.OnnxRuntime.dll', 184257, 97874, 'E05BC3AF19364B5CB8DA143A3E0F295E1A277F035DB52DF6AA3FDA3CE4202158'
+    'win-x64'     = 'microsoft.ml.onnxruntime', '1.32.0', 'onnxruntime.dll', 171375657, 7192376, '348C3D29D6995EEE37E3451825EADDB7EA7400BE3AFDA6CA2286B12BC775F042'
+    'win-arm64'   = 'microsoft.ml.onnxruntime', '1.32.0', 'onnxruntime.dll', 159012461, 6884614, 'D9DB6113549A3BD1EAE55DBCB96BD95EE1F35C2823F39A42972664ABAB6517D2'
+    'linux-x64'   = 'microsoft.ml.onnxruntime', '1.32.0', 'libonnxruntime.so', 132385594, 13161265, '4213D6D8C42AC4754865849CB139D31FC39127DB6A326BABF90BBC81A6EB52FC'
+    'linux-arm64' = 'microsoft.ml.onnxruntime', '1.32.0', 'libonnxruntime.so', 121475244, 10908162, 'FD1DB07C49CB1AD11370EF4393A405EEF959FA9622FB5B2880F85D025757E719'
+    'osx-arm64'   = 'microsoft.ml.onnxruntime', '1.32.0', 'libonnxruntime.dylib', 145548702, 13463688, '21FF304871400E846A30C8A1165D15173ADD56598AFB45F98227E2DFC716A497'
 }
 function Get-RuntimeFile([string]$What, [string]$Folder) {
-    $package, $name, $from, $bytes, $hash = $script:RuntimeFiles[$What]; $path = Join-Path $Folder $name
+    $package, $version, $name, $from, $bytes, $hash = $script:RuntimeFiles[$What]; $path = Join-Path $Folder $name
     if (Test-Path -LiteralPath $path) { if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) { return $path }; Remove-Item -LiteralPath $path }
     $null = [IO.Directory]::CreateDirectory($Folder); $part = "$path.$PID.part"
     $web = [Net.Http.HttpClient]::new(); $web.Timeout = [TimeSpan]::FromMinutes(15)
     try {
-        $ask = [Net.Http.HttpRequestMessage]::new('Get', "https://api.nuget.org/v3-flatcontainer/$package/1.32.0/$package.1.32.0.nupkg")
+        $ask = [Net.Http.HttpRequestMessage]::new('Get', "https://api.nuget.org/v3-flatcontainer/$package/$version/$package.$version.nupkg")
         $ask.Headers.Range = [Net.Http.Headers.RangeHeaderValue]::new($from, $from + $bytes - 1)
         $said = $web.Send($ask)
-        if ([int]$said.StatusCode -ne 206) { throw "nuget.org answered $([int]$said.StatusCode) to a request for part of $package 1.32.0." }
+        if ([int]$said.StatusCode -ne 206) { throw "nuget.org answered $([int]$said.StatusCode) to a request for part of $package $version." }
         $flat = [IO.Compression.DeflateStream]::new($said.Content.ReadAsStream(), [IO.Compression.CompressionMode]::Decompress); $out = [IO.File]::Create($part)
         try { $flat.CopyTo($out) } finally { $out.Dispose(); $flat.Dispose() }
     } finally { $web.Dispose() }
@@ -495,31 +496,38 @@ function Get-RuntimeFile([string]$What, [string]$Folder) {
     return $path
 }
 
-# Folder: where the runtime and the written model stay for next time.
-function Open-DemucsProcessor([string]$Weights, [string]$Folder, [int]$Threads = 0) {
+function Import-Runtime([string]$Folder) {
     $system = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
     $what = "$system-$([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())"
     if (!$script:RuntimeFiles.ContainsKey($what)) { throw "ONNX Runtime 1.32 has no build for this computer ($what)." }
     $kept = Join-Path $Folder "onnxruntime-1.32.0-$what"
-    $managed = Get-RuntimeFile managed $kept; $native = Get-RuntimeFile $what $kept
+    $tensors = Get-RuntimeFile tensors $kept; $managed = Get-RuntimeFile managed $kept; $native = Get-RuntimeFile $what $kept
     if (-not ('Microsoft.ML.OnnxRuntime.InferenceSession' -as [type])) {
         $null = [Runtime.InteropServices.NativeLibrary]::Load($native)
-        $null = [Reflection.Assembly]::LoadFrom($managed)
+        $null = [Reflection.Assembly]::LoadFrom($tensors); $null = [Reflection.Assembly]::LoadFrom($managed)
     }
+}
+function New-Session([string]$Model, [int]$Threads) {
+    $o = [Microsoft.ML.OnnxRuntime.SessionOptions]::new()
+    $o.AddSessionConfigEntry('session.intra_op.allow_spinning', '0')      # the threads that finish the stems need the cores in between
+    $o.IntraOpNumThreads = $Threads; $o.GraphOptimizationLevel = 'ORT_ENABLE_ALL'; $o.LogSeverityLevel = 'ORT_LOGGING_LEVEL_ERROR'
+    return [Microsoft.ML.OnnxRuntime.InferenceSession]::new($Model, $o)
+}
+
+# Folder: where the runtime and the written model stay for next time.
+function Open-DemucsProcessor([string]$Weights, [string]$Folder, [int]$Threads = 0) {
+    Import-Runtime $Folder
     $model = Join-Path $Folder 'htdemucs_6s-1.onnx'          # a new number when New-DemucsGraph changes what it writes
     if (!(Test-Path -LiteralPath $model)) {
         $part = "$model.$PID.part"; $null = New-DemucsGraph -Weights $Weights -Out $part
         [IO.File]::Move($part, $model, $true)
     }
-    $o = [Microsoft.ML.OnnxRuntime.SessionOptions]::new()
-    $o.AddSessionConfigEntry('session.intra_op.allow_spinning', '0')      # the threads that finish the stems need the cores in between
-    $o.IntraOpNumThreads = $Threads; $o.GraphOptimizationLevel = 'ORT_ENABLE_ALL'; $o.LogSeverityLevel = 'ORT_LOGGING_LEVEL_ERROR'
-    return [Microsoft.ML.OnnxRuntime.InferenceSession]::new($model, $o)
+    return New-Session $model $Threads
 }
 # 343,980 numbers for the left channel and then for the right, at mean 0 and spread 1. Hands back the same for each of the six stems.
-function Invoke-DemucsProcessor($Session, [float[]]$Mix) {
+function Invoke-DemucsProcessor($Session, [float[]]$Mix, [int]$Size = 343980) {
     $in = [System.Collections.Generic.List[Microsoft.ML.OnnxRuntime.NamedOnnxValue]]::new()
-    $in.Add([Microsoft.ML.OnnxRuntime.NamedOnnxValue]::CreateFromTensor[float]('mix', [Microsoft.ML.OnnxRuntime.Tensors.DenseTensor[float]]::new([Memory[float]]::new($Mix), [int[]]@(1, 2, 343980), $false)))
+    $in.Add([Microsoft.ML.OnnxRuntime.NamedOnnxValue]::CreateFromTensor[float]('mix', [Microsoft.ML.OnnxRuntime.Tensors.DenseTensor[float]]::new([Memory[float]]::new($Mix), [int[]]@(1, 2, $Size), $false)))
     $got = $Session.Run($in)
     try { return , $got[0].AsTensor[float]().Buffer.ToArray() } finally { $got.Dispose() }
 }
