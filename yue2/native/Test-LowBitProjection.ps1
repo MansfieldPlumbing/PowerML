@@ -17,6 +17,10 @@ foreach ($case in @(
     $packed = ConvertTo-Yue2LowBitRows $sample 8 8 $case.Mode
     $value = (Invoke-Yue2LowBitRows $packed $ones)[0]
     if ([Math]::Abs($value - $case.Expected) -gt 1e-6) { throw "$($case.Mode) sum $value differs" }
+    $expanded = Expand-Yue2LowBitRows $packed
+    [double]$expandedSum = 0
+    foreach ($v in $expanded) { $expandedSum += [double]$v }
+    if ([Math]::Abs($expandedSum - $value) -gt 1e-6) { throw 'Expanded weights differ from packed projection' }
     for ($i=0; $i -lt 8; $i++) {
         $perByte = 8 / $packed.Bits
         $actual = ($packed.Codes[[int][Math]::Floor($i / $perByte)] -shr (($i % $perByte) * $packed.Bits)) -band ((1 -shl $packed.Bits) - 1)

@@ -88,3 +88,24 @@ function Invoke-Yue2LowBitRows {
     }
     return ,$out
 }
+
+# Expand logical codes for the CPU ggml differential test. This is not HMX packing.
+function Expand-Yue2LowBitRows {
+    [OutputType([float[]])]
+    param([hashtable]$Packed)
+    $values = [float[]]::new($Packed.Count)
+    $perByte = 8 / $Packed.Bits
+    $mask = (1 -shl $Packed.Bits) - 1
+    for ($i = 0; $i -lt $values.Length; $i++) {
+        $byteIndex = [int][Math]::Floor($i / $perByte)
+        $code = ([int]$Packed.Codes[$byteIndex] -shr (($i % $perByte) * $Packed.Bits)) -band $mask
+        if ($Packed.Mode -eq 'Binary') { $level = $code -eq 0 ? 1 : -1 }
+        elseif ($Packed.Mode -eq 'Ternary') {
+            if ($code -eq 2) { throw 'Unused ternary code' }
+            $level = $code -eq 3 ? -1 : $code
+        } else { $level = @(1,3,-3,-1)[$code] }
+        $groupIndex = [int][Math]::Floor($i / $Packed.Group)
+        $values[$i] = [float]($level * [float]$Packed.Scales[$groupIndex])
+    }
+    return ,$values
+}

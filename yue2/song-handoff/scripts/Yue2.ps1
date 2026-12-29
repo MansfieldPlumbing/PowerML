@@ -45,9 +45,17 @@ class Yue2Net {
 class Yue2Writer : Yue2Net {
     static [int]$Wide = 2048; static [int]$Layers = 28; static [int]$End = 151852; static [int]$Choices = 32769
     [double[]]$Pull; [double[]]$Voice; [int]$FirstRow = 151852; [int]$Rows = 32769   # the odds asked for: codes, or text while composing
+    # Optional differential test input, in row-major F32 order. Only this AR matrix may be replaced.
+    [float[]]$ProjectionOverride14
     Yue2Writer([string]$file) : base($file, 'model_weights/') { if (!$this.Has('lm_head.weight')) { $this.Prefix = '' } }
 
-    [IntPtr] Mul([IntPtr]$c, [string]$name, [IntPtr]$x) { return [Yue2Net]::Lib::ggml_mul_mat($c, $this.T("$name.weight"), $x) }
+    [IntPtr] Mul([IntPtr]$c, [string]$name, [IntPtr]$x) {
+        if ($name -ceq 'model.layers.14.self_attn.o_proj' -and $null -ne $this.ProjectionOverride14) {
+            if ($this.ProjectionOverride14.Length -ne 2048 * 2048) { throw 'Invalid layer 14 projection override' }
+            return [Yue2Net]::Lib::ggml_mul_mat($c, $this.In($c, $this.ProjectionOverride14, 2048), $x)
+        }
+        return [Yue2Net]::Lib::ggml_mul_mat($c, $this.T("$name.weight"), $x)
+    }
     [IntPtr] Norm([IntPtr]$c, [IntPtr]$x, [string]$name) { return [Yue2Net]::Lib::ggml_mul($c, [Yue2Net]::Lib::ggml_rms_norm($c, $x, 1e-6), $this.F32($c, "$name.weight")) }
     [IntPtr] Turn([IntPtr]$c, [IntPtr]$x, [IntPtr]$at) { return [Yue2Net]::Lib::ggml_rope_ext($c, $x, $at, [IntPtr]::Zero, 128, 2, 0, 1e6, 1, 0, 1, 32, 1) }
     [IntPtr] Mlp([IntPtr]$c, [IntPtr]$x, [string]$p, [string]$norm) {

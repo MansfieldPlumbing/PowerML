@@ -99,3 +99,41 @@ the softmax normalization across key blocks. Measure maximum absolute error and
 cosine similarity against the unchanged path, peak live intermediate bytes,
 first-tile latency and total layer time over warm repeats. Include scratch,
 cache and synchronization costs. No scheduler or generator change is made here.
+
+## Matched writer logits
+
+`Test-WriterLogits.ps1` runs the existing CPU ggml writer with a default Q4_0
+path and an optional F32 replacement of the one layer 14 `o_proj` matrix.
+The replacement is off by default. The test compares dequantized Q4_0 in F32
+with unchanged Q4_0, then compares the three low-bit candidates with both
+controls. This separates the effect of the F32 execution path from the
+requantization comparison. Each arm has its own K/V cache. Two disjoint
+three-token synthetic sequences use verified nonzero embedding rows. The test
+checks all 32,769 semantic logits at each position without sampling tokens.
+
+Run in a fresh PowerShell 7.7 session with an authorized matching checkpoint and
+the existing Windows CPU ggml libraries. The full-matrix preparation uses
+interpreted PowerShell and can take several minutes. The test returns objects.
+To save a JSON receipt outside the repository, run the following command.
+
+```powershell
+./yue2/native/Test-WriterLogits.ps1 -Gguf <checkpoint> -Ggml <ggml-folder> |
+    ConvertTo-Json -Depth 5 | Set-Content -LiteralPath <receipt-path> -Encoding utf8NoBOM
+```
+
+The verified run used PowerShell 7.7.0 and one CPU ggml thread. The checkpoint
+and target matrix hashes are checked by the script. The synthetic fixture hash
+is `B9934E2CD87F7297493B045B68D6BA4D3A8BFD40814DB07606D46793276EB97E`.
+The raw receipt SHA-256 is
+`2C4943CE782620F7530707448931C5B74464648FBB8150DA8BFA16099F9DEF0D`.
+The receipt is retained outside the repository because the repository JSON
+census does not include experiment receipts.
+
+Across six positions, mean and maximum KL and the number of top-1 differences
+against matched F32 were 0.840664 and 2.078903, 3 for binary, 0.352092 and
+0.785168, 2 for ternary, and 0.134246 and 0.255773, 1 for uniform4.
+Unchanged Q4_0 versus F32 had mean KL 0.002029, maximum KL 0.004753 and zero
+top-1 differences. This small synthetic check does not establish held-out
+quality, rollout behavior, or HMX execution. The differential harness is
+interpreted PowerShell with CPU ggml. The separate PSC projection probe is
+described above and is not used to compute these logits.
