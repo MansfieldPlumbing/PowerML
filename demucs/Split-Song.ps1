@@ -196,7 +196,7 @@ function Get-Weights {
     Write-Host ''
     Write-Host 'The model needs its weights: 55 MB, once, from huggingface.co/adefossez/HTDemucs-6s, the page of their author, Alexandre Défossez.'
     Write-Host 'They are not covered by this project''s licence. The author says that they were trained on data inside Meta, that this likely makes'
-    Write-Host 'them CC BY-NC (no commercial use), and that he can''t make it clearer: https://github.com/adefossez/demucs#license'
+    Write-Host 'them CC BY-NC (no commercial use), and that they can''t make it clearer: https://github.com/adefossez/demucs#license'
     Write-Host ''
     if (-not $AcceptWeightsTerms) {
         $said = try { Read-Host 'Download them on those terms? (y/n)' } catch { '' }
@@ -581,12 +581,19 @@ draw(); measure()
 
 # ---- running it ----
 if ($MyInvocation.InvocationName -eq '.') { return }      # loaded for its functions
-if (-not $Song) { Write-Host 'Drag a song into this window and press Enter.'; $Song = @((Read-Host 'Song').Trim().Trim('"', "'")) }
-$paths = @(foreach ($s in $Song) {
-        $p = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($s)
-        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "Song not found: $p" }; $p })
-$weightPath = Get-Weights
-. (Join-Path $PSScriptRoot 'directml/Demucs-Cpu.ps1')
-Write-Host 'Getting the model ready'
-$Session = $null; $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"
-try { foreach ($p in $paths) { Split-Song $p $engine } } finally { & $engine.Close }
+try {
+    if (-not $Song) { Write-Host 'Drag a song into this window and press Enter.'; $Song = @((Read-Host 'Song').Trim().Trim('"', "'")) }
+    $paths = @(foreach ($s in $Song) {
+            $p = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($s)
+            if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "Song not found: $p" }; $p })
+    $weightPath = Get-Weights
+    . (Join-Path $PSScriptRoot 'directml/Demucs-Cpu.ps1')
+    Write-Host 'Getting the model ready'
+    $Session = $null; $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"; $failed = 0
+    try { foreach ($p in $paths) { try { Split-Song $p $engine } catch { $failed++; Write-Host $_.Exception.Message -ForegroundColor Red } } } finally { & $engine.Close }
+    if ($failed) { exit 1 }
+} catch {
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Verbose ($_ | Out-String)      # where it happened, with -Verbose
+    exit 1
+}

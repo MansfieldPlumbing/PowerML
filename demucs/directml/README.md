@@ -1,18 +1,19 @@
-# Six stems, straight from PowerShell
+# The model behind Split-Song
 
-Splits a song into drums, bass, other, vocals, guitar and piano with Demucs v4 (`htdemucs_6s`, by Alexandre Défossez and others at Meta). The model is written here in PowerShell, operator by operator, and runs as one graph: sound in, six stems out. No Python, no PyTorch, no TensorRT.
+To split songs, use [`Split-Song.ps1`](../README.md) one folder up. This page is about the model itself.
+
+It splits a song into drums, bass, other, vocals, guitar and piano with Demucs v4 (`htdemucs_6s`, by Alexandre Défossez and others at Meta). The model is written here in PowerShell, operator by operator, and runs as one graph: sound in, six stems out. No Python, no PyTorch, no TensorRT.
 
 | File | What it is |
 |---|---|
 | `Demucs.ps1` | The model on any DirectX 12 graphics card. Calls DirectML itself, with no ONNX Runtime. One file that runs alone |
-| `Demucs-Cpu.ps1` | The same model on a processor. Writes an ONNX file and downloads ONNX Runtime from nuget.org to run it |
+| `Demucs-Cpu.ps1` | The same model on a processor: writes an ONNX file and runs it with ONNX Runtime, which comes from nuget.org (7 to 14 MB). `Split-Song.ps1` loads it; it does nothing by itself |
 | `Test-Demucs.ps1` | Checks `Demucs.ps1` on a real DirectML with no weights. GitHub runs it on Microsoft's software renderer |
 | `Write-DemucsReference.ps1` | Writes the full right answer of all 35 steps, 349 MB, for `-Reference` |
 
 ```powershell
 pwsh -ExecutionPolicy Bypass -File .\Demucs.ps1 -Song song.mp3 -Weights 5c90dfd2.safetensors
 pwsh -ExecutionPolicy Bypass -File .\Demucs.ps1 -SelfTest -Weights 5c90dfd2.safetensors
-pwsh -ExecutionPolicy Bypass -File .\Demucs-Cpu.ps1 -Song song.mp3 -Weights 5c90dfd2.safetensors
 ```
 
 **Weights are not here and are not covered by this repository's licence.** Use the author's `5c90dfd2.safetensors` (55 MB, `adefossez/HTDemucs-6s` on Hugging Face). They are likely for non-commercial use only: the [author says](https://github.com/adefossez/demucs#license) that the six-stem model was trained on Meta's internal data, which likely means a CC BY-NC licence, and that they can't clarify it further.

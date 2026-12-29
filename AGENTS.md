@@ -19,7 +19,7 @@ This page names the current way to do each job. If a file, a result or your memo
 | Build the pair | `./Restore-PowerMLAssets.ps1`, then `./Build-PowerML.ps1 -OutputDirectory <folder>`. |
 | Tests | `./Test-PowerML.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
 | Reading a lyric: beats, rhymes, words that trip a singer | `yue2/song/Read-Lyric.ps1`, on the sounds from the front end in `PowerML.ps1`. `-Practice` scores it against written answers. Don't build a second one. |
-| Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
+| Splitting a song into six stems | `demucs/Split-Song.ps1`: one command, on a Windows graphics card (`demucs/directml/Demucs.ps1`) or a processor (`Demucs-Cpu.ps1`), with a mixer page. `demucs/Test-SplitSong.ps1` checks all but the model. Its own page is `demucs/README.md`; no part of the speech system. |
 | Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
 | Language model: Qwen3.5-4B, text in, text out | `qwen/Qwen.ps1`, on a CPU, with its arithmetic in `qwen/Layers.ps1`, which PSC compiles. Weights are packed as they are read, 8 bits at most. Results in `docs/results/qwen3.5-4b-first-text-20261228.md`. |
 | Repository checks | `./Invoke-PowerMLDevelopment.ps1`, whose default is `Verify`. |
@@ -82,7 +82,7 @@ Kept on purpose, because files already built or installed depend on them:
 - Quality comes before speed. A speedup gives the same sound to the byte, or Scott hears it first.
 - Extend the existing path. Avoid parallel implementations and new harnesses.
 - Before every commit, stage the files and run `./Invoke-PowerMLDevelopment.ps1 Files`. It fails on weights, pictures, video, face-swap names, C# and Python. GitHub runs it too, but only after a push, when the file is already public.
-- C# and Python stay out of the whole repository, tests and experiments included. That covers C# text handed to `Add-Type` and workflow steps that run Python. Four older scripts still hold C#, listed in `Invoke-PowerMLDevelopment.ps1`; add none to them or to the list.
+- C# and Python stay out of the whole repository, tests and experiments included. That covers C# text handed to `Add-Type` and workflow steps that run Python. Three older scripts still hold C#, listed in `Invoke-PowerMLDevelopment.ps1`; add none to them or to the list.
 - For now, cross-device work lives only in the V340L-Enablement repository: Direct3D 12 between adapters, and WinUSB between a PC and attached devices. It is meant to move into PSC and PowerML later, when Scott says so. Until then, don't start that move or a second copy here. For reference only: `assets/android-reference/adb.ps1.1` is Scott's existing WinUSB client.
 
 ## The generator
