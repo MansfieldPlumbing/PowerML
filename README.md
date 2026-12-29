@@ -1,3 +1,5 @@
+<!-- Generated from docs/README.template.md by tools/Update-Readme.ps1. -->
+
 # PowerML
 
 > ***Intrinsically motivated insight learning through representational restructuring and analogical transfer.***
@@ -6,7 +8,7 @@ That is what PowerML is working towards. The speech model's front end has the fi
 
 **Machine learning models written out in PowerShell and compiled straight to the chip.**
 
-PowerML takes a published model, writes its arithmetic out in full, and compiles that for the hardware it runs on: the Hexagon DSP in a Snapdragon phone, or a PC's graphics card through DirectML. Nothing on the phone uses ONNX Runtime, QNN or PyTorch, and the DSP code doesn't come from a C++ compiler. The compiler is [PSC](https://github.com/MansfieldPlumbing/PSC), which is also written in PowerShell.
+PowerML expresses model arithmetic in typed PowerShell and compiles it through [PSC](https://github.com/MansfieldPlumbing/PSC). The native execution path targets the hardware directly. Existing Windows graphics results below used DirectML as a reference and do not establish native acceptance. Nothing on the phone uses ONNX Runtime, QNN or PyTorch, and the DSP code does not come from a C++ compiler.
 
 Speech is the furthest along. The other models are at different stages, and the table says which.
 
@@ -35,10 +37,10 @@ You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShe
 ```powershell
 git clone https://github.com/MansfieldPlumbing/PowerML.git
 Set-Location PowerML
-./Restore-KokorokuAssets.ps1                                 # model data, into ../Kokoroku-Heart-release-assets
-./Build-Kokoroku.ps1 -OutputDirectory ../Kokoroku-pair       # writes Kokoroku.ps1 and Kokoroku.dll
-./Test-Kokoroku.ps1 -Package ../Kokoroku-pair                # every check should pass
-../Kokoroku-pair/Kokoroku.ps1 -Mode Speak -Text 'The little bird flew home.' -Out ../hello.wav
+./Restore-PowerMLAssets.ps1                                 # model data, into ../Kokoroku-Heart-release-assets
+./Build-PowerML.ps1 -OutputDirectory ../PowerML-pair       # writes PowerML.ps1 and Kokoroku.dll
+./Test-PowerML.ps1 -Package ../PowerML-pair                # every check should pass
+../PowerML-pair/PowerML.ps1 -Mode Speak -Text 'The little bird flew home.' -Out ../hello.wav
 ```
 
 That speaks on the PC. To run it on a phone, follow [Speak on the phone from a fresh clone](student/HeartOnDevice.md#speak-on-the-phone-from-a-fresh-clone). You need a supported phone on USB with a debug build of the host app, which you build yourself.
@@ -59,17 +61,17 @@ These results are for the speech generator. Demucs and Chatterbox have only run 
 
 1. **Write the model out.** Every step becomes plain arithmetic, from input to output, and is checked against the original model.
 2. **Settle what never changes.** Tables, memory layout and the order of work are fixed when the model is built, so the chip doesn't work them out while it runs.
-3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Preparing Demucs for the phone still takes some Python on the PC. For a graphics card, the model is handed to DirectML as a graph.
+3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Preparing Demucs for the phone still takes some Python on the PC. Earlier graphics demonstrations used DirectML as a reference; native execution follows the PSC contract.
 4. **Check it on real hardware.** A simulator can miss faults. The first phone builds of Demucs and Chatterbox both had a memory fault that the simulator had passed.
 
-The [Kokoroku page](docs/Kokoroku.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.
+The [Kokoroku page](docs/Kokoro.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.
 
 ## Working on it
 
 Read [`AGENTS.md`](AGENTS.md) first. It names the current way to do each job. To run the repository checks, which need no phone:
 
 ```powershell
-./Invoke-KokoroDevelopment.ps1 Verify
+./Invoke-PowerMLDevelopment.ps1 Verify
 ```
 
 Dated measurements, including the failures, are in [`docs/results`](docs/results). Many files still carry the project's earlier name, Kokoroku, which is now the name of the speech model.
