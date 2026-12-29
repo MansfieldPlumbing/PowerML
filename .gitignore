@@ -17,6 +17,9 @@
 
 /scratch/
 
+# What demucs/Split-Song.ps1 downloads and writes for itself.
+/demucs/downloads/
+
 # Model weights, pictures, video and face swapping stay out of git. The repository check fails when a tracked file
 # matches any rule in this file. To keep one on purpose, add a ! line with its exact path under "Kept on purpose".
 *.onnx

@@ -1,469 +1,20 @@
 <#
 .SYNOPSIS
-Splits a song into six stems (drums, bass, other, vocals, guitar, piano) on the CPU. No Python, no TensorRT.
-.EXAMPLE
-pwsh -ExecutionPolicy Bypass -File .\Demucs-Cpu.ps1 -Song "song.mp3" -Weights ".\models\5c90dfd2.safetensors"
+Demucs v4, six stems, on a processor: writes the model as an ONNX file and runs it with ONNX Runtime. No Python.
 .DESCRIPTION
-The first run writes the model next to this script from the weights you point it at (6 s), and downloads ONNX Runtime 1.32 (about 185 MB)
-from nuget.org into an onnxruntime folder beside it. Nothing is installed system wide. Needs PowerShell 7.4 or later and about 6 GB of free memory.
-Weights: the author's 5c90dfd2.safetensors (55 MB, huggingface.co/adefossez/HTDemucs-6s).
+Split-Song.ps1 loads this file when there is no graphics card to use, or when it is asked for with -Device Processor. By itself it only
+defines functions: Open-DemucsProcessor gets everything ready, Invoke-DemucsProcessor runs one chunk, Close-DemucsProcessor lets go.
+ONNX Runtime 1.32 (MIT licence, by Microsoft) comes from nuget.org the first time, 7 to 14 MB, and is checked before it is used.
+Nothing is installed. Runs on Windows, Linux and macOS.
 #>
 #requires -Version 7.4
-param(
-    [Parameter(Mandatory)][string]$Song,
-    [string]$Weights,
-    [string]$OutDir,
-    [string]$Model,
-    [int]$Threads = 0
-)
-$ErrorActionPreference = 'Stop'
-# ---- native calls (from StableDiffusion.ps1) ----
-# ==============================================================================
-# 1. Native Interop (PSC LibraryImport / UnmanagedCallConv + V340L Binder)
-# ==============================================================================
-
-class NativeInterop {
-    [System.Runtime.InteropServices.LibraryImport('kernel32.dll', EntryPoint = 'GetCurrentThreadId')]
-    static [uint] GetCurrentThreadId() { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('kernel32.dll', EntryPoint = 'CreateEventW', SetLastError = $true)]
-    static [IntPtr] CreateEventW([IntPtr] $lpEventAttributes, [int] $bManualReset, [int] $bInitialState, [IntPtr] $lpName) { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('kernel32.dll', EntryPoint = 'WaitForSingleObject', SetLastError = $true)]
-    static [uint] WaitForSingleObject([IntPtr] $hHandle, [uint] $dwMilliseconds) { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('kernel32.dll', EntryPoint = 'CloseHandle', SetLastError = $true)]
-    static [int] CloseHandle([IntPtr] $hObject) { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('dxgi.dll', EntryPoint = 'CreateDXGIFactory1')]
-    static [int] CreateDXGIFactory1([IntPtr] $riid, [IntPtr] $ppFactory) { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('d3d12.dll', EntryPoint = 'D3D12CreateDevice')]
-    static [int] D3D12CreateDevice([IntPtr] $pAdapter, [int] $MinimumFeatureLevel, [IntPtr] $riid, [IntPtr] $ppDevice) { throw 'native' }
-
-    [System.Runtime.InteropServices.LibraryImport('DirectML.dll', EntryPoint = 'DMLCreateDevice')]
-    static [int] DMLCreateDevice([IntPtr] $d3d12Device, [uint] $flags, [IntPtr] $riid, [IntPtr] $ppDevice) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_P([IntPtr] $fn, [IntPtr] $a) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [uint] Call_U_P([IntPtr] $fn, [IntPtr] $a) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [ulong] Call_UL_P([IntPtr] $fn, [IntPtr] $a) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_P([IntPtr] $fn, [IntPtr] $a) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [IntPtr] Call_P_PP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_UP([IntPtr] $fn, [IntPtr] $a, [uint] $b, [IntPtr] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [IntPtr] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PPPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [IntPtr] $c, [IntPtr] $d) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PUPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [uint] $c, [IntPtr] $d, [IntPtr] $e) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_UPPP([IntPtr] $fn, [IntPtr] $a, [uint] $b, [IntPtr] $c, [IntPtr] $d, [IntPtr] $e) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_ULPP([IntPtr] $fn, [IntPtr] $a, [ulong] $b, [uint] $c, [IntPtr] $d, [IntPtr] $e) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_ULP([IntPtr] $fn, [IntPtr] $a, [ulong] $b, [IntPtr] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PUL([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [ulong] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_UUPPPP([IntPtr] $fn, [IntPtr] $a, [uint] $b, [uint] $c, [IntPtr] $d, [IntPtr] $e, [IntPtr] $f, [IntPtr] $g) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_PUPPPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [uint] $c, [IntPtr] $d, [int] $e, [IntPtr] $f, [IntPtr] $g, [IntPtr] $h) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [int] Call_I_UPP([IntPtr] $fn, [IntPtr] $a, [uint] $b, [IntPtr] $c, [IntPtr] $d) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_PP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_UP([IntPtr] $fn, [IntPtr] $a, [uint] $b, [IntPtr] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_PPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [IntPtr] $c) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_PPPP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [IntPtr] $c, [IntPtr] $d) { throw 'native' }
-
-    [System.Runtime.InteropServices.UnmanagedCallConv(CallConvs = [Runtime.CompilerServices.CallConvStdcall])]
-    static [void] Call_V_PUUP([IntPtr] $fn, [IntPtr] $a, [IntPtr] $b, [ulong] $c, [IntPtr] $d, [ulong] $e, [ulong] $f) { throw 'native' }
-}
-
-class NativeBinder {
-    hidden [System.Reflection.Emit.ModuleBuilder] $Module
-    hidden [System.Collections.Generic.Dictionary[string, Type]] $DelegateTypes = [System.Collections.Generic.Dictionary[string, Type]]::new()
-    hidden [System.Collections.Generic.Dictionary[string, Delegate]] $Calls = [System.Collections.Generic.Dictionary[string, Delegate]]::new()
-    hidden [System.Collections.Generic.Dictionary[string, IntPtr]] $Libraries = [System.Collections.Generic.Dictionary[string, IntPtr]]::new([StringComparer]::OrdinalIgnoreCase)
-    [bool] $IsCompiled = $false
-
-    NativeBinder() {
-        $compiled = $false
-        try {
-            $null = [NativeInterop]::GetCurrentThreadId()
-            $compiled = $true
-        } catch {
-            $compiled = $false
-        }
-        $this.IsCompiled = $compiled
-        if (-not $compiled) {
-            $asm = [System.Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly(
-                [System.Reflection.AssemblyName]::new('SdNativeBinder.' + [Guid]::NewGuid().ToString('N')),
-                [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
-            $this.Module = $asm.DefineDynamicModule('Native')
-        }
-    }
-
-    [IntPtr] LoadLib([string] $name) {
-        if (-not $this.Libraries.ContainsKey($name)) {
-            $this.Libraries[$name] = [System.Runtime.InteropServices.NativeLibrary]::Load($name)
-        }
-        return $this.Libraries[$name]
-    }
-
-    [IntPtr] GetExport([string] $lib, [string] $name) {
-        return [System.Runtime.InteropServices.NativeLibrary]::GetExport($this.LoadLib($lib), $name)
-    }
-
-    [Delegate] GetCall([IntPtr] $addr, [Type] $ret, [Type[]] $paramTypes) {
-        if ($addr -eq [IntPtr]::Zero) { throw 'Null native address.' }
-        $sb = [System.Text.StringBuilder]::new()
-        $null = $sb.Append($ret.FullName).Append(':')
-        for ($i = 0; $i -lt $paramTypes.Length; $i++) {
-            if ($i -gt 0) { $null = $sb.Append(',') }
-            $null = $sb.Append($paramTypes[$i].FullName)
-        }
-        $sig = $sb.ToString()
-        if (-not $this.DelegateTypes.ContainsKey($sig)) {
-            $tb = $this.Module.DefineType('Call_' + [Guid]::NewGuid().ToString('N'), 'Class,Public,Sealed', [MulticastDelegate])
-            $ctor = $tb.DefineConstructor('Public,HideBySig,RTSpecialName', [System.Reflection.CallingConventions]::Standard, [Type[]]@([object], [IntPtr]))
-            $ctor.SetImplementationFlags('Runtime,Managed')
-            $inv = $tb.DefineMethod('Invoke', 'Public,HideBySig,NewSlot,Virtual', $ret, $paramTypes)
-            $inv.SetImplementationFlags('Runtime,Managed')
-            $attr = [System.Reflection.Emit.CustomAttributeBuilder]::new(
-                [System.Runtime.InteropServices.UnmanagedFunctionPointerAttribute].GetConstructor([Type[]]@([System.Runtime.InteropServices.CallingConvention])),
-                [object[]]@([System.Runtime.InteropServices.CallingConvention]::StdCall))
-            $tb.SetCustomAttribute($attr)
-            $this.DelegateTypes[$sig] = $tb.CreateType()
-        }
-        $key = $addr.ToInt64().ToString() + ':' + $sig
-        if (-not $this.Calls.ContainsKey($key)) {
-            $this.Calls[$key] = [System.Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($addr, $this.DelegateTypes[$sig])
-        }
-        return $this.Calls[$key]
-    }
-
-    static [IntPtr] VtableSlot([IntPtr] $obj, [int] $slot) {
-        if ($obj -eq [IntPtr]::Zero) { throw 'Null COM pointer.' }
-        $vt = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($obj)
-        return [System.Runtime.InteropServices.Marshal]::ReadIntPtr($vt, $slot * [IntPtr]::Size)
-    }
-
-    [object] CallExport([string] $lib, [string] $name, [Type] $ret, [Type[]] $types, [object[]] $argv) {
-        $d = $this.GetCall($this.GetExport($lib, $name), $ret, $types)
-        return $d.DynamicInvoke($argv)
-    }
-
-    [object] CallCom([IntPtr] $obj, [int] $slot, [Type] $ret, [Type[]] $types, [object[]] $argv) {
-        $fullTypes = [Type[]]::new(1 + $types.Length)
-        $fullTypes[0] = [IntPtr]
-        for ($i = 0; $i -lt $types.Length; $i++) { $fullTypes[$i + 1] = $types[$i] }
-        $d = $this.GetCall([NativeBinder]::VtableSlot($obj, $slot), $ret, $fullTypes)
-        $fullArgs = [object[]]::new(1 + $argv.Length)
-        $fullArgs[0] = $obj
-        for ($i = 0; $i -lt $argv.Length; $i++) { $fullArgs[$i + 1] = $argv[$i] }
-        return $d.DynamicInvoke($fullArgs)
-    }
-
-    [int] CreateDXGIFactory1([IntPtr] $riid, [IntPtr] $ppFactory) {
-        if ($this.IsCompiled) { return [NativeInterop]::CreateDXGIFactory1($riid, $ppFactory) }
-        return [int]$this.CallExport('dxgi.dll', 'CreateDXGIFactory1', [int], [Type[]]@([IntPtr], [IntPtr]), [object[]]@($riid, $ppFactory))
-    }
-
-    [int] D3D12CreateDevice([IntPtr] $adapter, [int] $level, [IntPtr] $riid, [IntPtr] $ppDevice) {
-        if ($this.IsCompiled) { return [NativeInterop]::D3D12CreateDevice($adapter, $level, $riid, $ppDevice) }
-        return [int]$this.CallExport('d3d12.dll', 'D3D12CreateDevice', [int], [Type[]]@([IntPtr], [int], [IntPtr], [IntPtr]), [object[]]@($adapter, $level, $riid, $ppDevice))
-    }
-
-    [int] DMLCreateDevice([IntPtr] $d3d, [uint] $flags, [IntPtr] $riid, [IntPtr] $ppDevice) {
-        if ($this.IsCompiled) { return [NativeInterop]::DMLCreateDevice($d3d, $flags, $riid, $ppDevice) }
-        return [int]$this.CallExport('DirectML.dll', 'DMLCreateDevice', [int], [Type[]]@([IntPtr], [uint], [IntPtr], [IntPtr]), [object[]]@($d3d, $flags, $riid, $ppDevice))
-    }
-
-    [IntPtr] CreateEventW([IntPtr] $attr, [int] $manual, [int] $init, [IntPtr] $name) {
-        if ($this.IsCompiled) { return [NativeInterop]::CreateEventW($attr, $manual, $init, $name) }
-        return [IntPtr]$this.CallExport('kernel32.dll', 'CreateEventW', [IntPtr], [Type[]]@([IntPtr], [int], [int], [IntPtr]), [object[]]@($attr, $manual, $init, $name))
-    }
-
-    [uint] WaitForSingleObject([IntPtr] $h, [uint] $ms) {
-        if ($this.IsCompiled) { return [NativeInterop]::WaitForSingleObject($h, $ms) }
-        return [uint]$this.CallExport('kernel32.dll', 'WaitForSingleObject', [uint], [Type[]]@([IntPtr], [uint]), [object[]]@($h, $ms))
-    }
-
-    [int] CloseHandle([IntPtr] $h) {
-        if ($this.IsCompiled) { return [NativeInterop]::CloseHandle($h) }
-        return [int]$this.CallExport('kernel32.dll', 'CloseHandle', [int], [Type[]]@([IntPtr]), [object[]]@($h))
-    }
-
-    [uint] ReleaseCom([IntPtr] $obj) {
-        if ($obj -eq [IntPtr]::Zero) { return 0 }
-        if ($this.IsCompiled) { return [NativeInterop]::Call_U_P([NativeBinder]::VtableSlot($obj, 2), $obj) }
-        return [uint]$this.CallCom($obj, 2, [uint], [Type[]]@(), [object[]]@())
-    }
-
-    [void] Dispose() {
-        foreach ($lib in $this.Libraries.Values) {
-            if ($lib -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.NativeLibrary]::Free($lib) }
-        }
-        $this.Libraries.Clear()
-        $this.Calls.Clear()
-        $this.DelegateTypes.Clear()
-    }
-}
-
-class NativeArena {
-    [System.Collections.Generic.List[IntPtr]] $Blocks = [System.Collections.Generic.List[IntPtr]]::new()
-
-    [IntPtr] Alloc([int] $bytes) {
-        $sz = [Math]::Max(1, $bytes)
-        $p = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($sz)
-        [System.Runtime.InteropServices.Marshal]::Copy([byte[]]::new($sz), 0, $p, $sz)
-        $this.Blocks.Add($p)
-        return $p
-    }
-
-    [IntPtr] Guid([string] $g) {
-        $p = $this.Alloc(16)
-        [System.Runtime.InteropServices.Marshal]::Copy(([Guid]$g).ToByteArray(), 0, $p, 16)
-        return $p
-    }
-
-    [IntPtr] UInt32Array([uint[]] $vals) {
-        $p = $this.Alloc($vals.Length * 4)
-        for ($i = 0; $i -lt $vals.Length; $i++) { [NativeArena]::W32($p, $i * 4, $vals[$i]) }
-        return $p
-    }
-
-    static [void] W32([IntPtr] $p, [int] $off, [uint] $v) {
-        [System.Runtime.InteropServices.Marshal]::WriteInt32($p, $off, [BitConverter]::ToInt32([BitConverter]::GetBytes($v), 0))
-    }
-
-    static [void] WI32([IntPtr] $p, [int] $off, [int] $v) {
-        [System.Runtime.InteropServices.Marshal]::WriteInt32($p, $off, $v)
-    }
-
-    static [void] W64([IntPtr] $p, [int] $off, [ulong] $v) {
-        [System.Runtime.InteropServices.Marshal]::WriteInt64($p, $off, [BitConverter]::ToInt64([BitConverter]::GetBytes($v), 0))
-    }
-
-    static [void] WP([IntPtr] $p, [int] $off, [IntPtr] $v) {
-        [System.Runtime.InteropServices.Marshal]::WriteIntPtr($p, $off, $v)
-    }
-
-    static [void] WF32([IntPtr] $p, [int] $off, [float] $v) {
-        [System.Runtime.InteropServices.Marshal]::WriteInt32($p, $off, [BitConverter]::ToInt32([BitConverter]::GetBytes($v), 0))
-    }
-
-    static [uint] R32([IntPtr] $p, [int] $off) {
-        return [BitConverter]::ToUInt32([BitConverter]::GetBytes([System.Runtime.InteropServices.Marshal]::ReadInt32($p, $off)), 0)
-    }
-
-    static [ulong] R64([IntPtr] $p, [int] $off) {
-        return [BitConverter]::ToUInt64([BitConverter]::GetBytes([System.Runtime.InteropServices.Marshal]::ReadInt64($p, $off)), 0)
-    }
-
-    static [IntPtr] RP([IntPtr] $p, [int] $off) {
-        return [System.Runtime.InteropServices.Marshal]::ReadIntPtr($p, $off)
-    }
-
-    static [string] HResultHex([int] $hr) {
-        return '0x{0:X8}' -f [BitConverter]::ToUInt32([BitConverter]::GetBytes($hr), 0)
-    }
-
-    static [void] CheckHr([int] $hr, [string] $op) {
-        if ($hr -lt 0) { throw "$op failed: $([NativeArena]::HResultHex($hr))" }
-    }
-
-    static [ulong] Align4([ulong] $v) {
-        return [ulong]($v + ((4 - ($v % 4)) % 4))
-    }
-
-    static [ulong] Align256([ulong] $v) {
-        return [ulong]($v + ((256 - ($v % 256)) % 256))
-    }
-
-    [void] Dispose() {
-        for ($i = $this.Blocks.Count - 1; $i -ge 0; $i--) {
-            $p = $this.Blocks[$i]
-            if ($p -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::FreeHGlobal($p) }
-        }
-        $this.Blocks.Clear()
-    }
-}
-
-# ==============================================================================
-# 2. D3D12 / DirectML Execution Context (V340L + Subsystem Resource Semantics)
-# ==============================================================================
-
-# ---- reading songs ----
-# Reads any song Windows can decode (MP3, FLAC, M4A, WAV) through Media Foundation, or a WAV file directly.
-# Always hands back 44.1 kHz stereo as interleaved 32 bit floats.
-class SongFile {
-    static [float[]] Read([string] $Path) {
-        $head = [byte[]]::new(12)
-        $fs = [System.IO.File]::OpenRead($Path)
-        try { $null = $fs.Read($head, 0, 12) } finally { $fs.Dispose() }
-        if ([Text.Encoding]::ASCII.GetString($head, 0, 4) -eq 'RIFF') {
-            $wav = [SongFile]::ReadWav($Path)
-            if ($null -ne $wav) { return $wav }
-        }
-        if (-not $global:IsWindows) { throw "Only 44.1 kHz stereo WAV files can be read away from Windows: $Path" }
-        return [SongFile]::ReadMediaFoundation($Path)
-    }
-
-    # returns null when the file is a WAV that needs converting
-    static [float[]] ReadWav([string] $Path) {
-        $b = [System.IO.File]::ReadAllBytes($Path)
-        [long]$p = 12; [int]$format = 0; [int]$bits = 0; [int]$chan = 0; [int]$rate = 0
-        while ($p + 8 -le $b.Length) {
-            $id = [Text.Encoding]::ASCII.GetString($b, [int]$p, 4)
-            [long]$Len = [BitConverter]::ToUInt32($b, [int]$p + 4)
-            if ($id -eq 'fmt ') {
-                $format = [BitConverter]::ToUInt16($b, [int]$p + 8); $chan = [BitConverter]::ToUInt16($b, [int]$p + 10)
-                $rate = [int][BitConverter]::ToUInt32($b, [int]$p + 12); $bits = [BitConverter]::ToUInt16($b, [int]$p + 22)
-                if ($format -eq 0xFFFE) { $format = [BitConverter]::ToUInt16($b, [int]$p + 32) }
-            } elseif ($id -eq 'data') {
-                $at = [int]$p + 8
-                [long]$bytes = [Math]::Min($Len, $b.Length - $at)
-                if ($rate -ne 44100 -or $chan -ne 2) { return $null }
-                if ($format -eq 3 -and $bits -eq 32) {
-                    $x = [float[]]::new([int]([Math]::Floor($bytes / 8) * 2))
-                    [Buffer]::BlockCopy($b, $at, $x, 0, $x.Length * 4)
-                    return $x
-                }
-                if ($format -eq 1 -and $bits -eq 16) {
-                    $h = [short[]]::new([int]([Math]::Floor($bytes / 4) * 2))
-                    [Buffer]::BlockCopy($b, $at, $h, 0, $h.Length * 2)
-                    $x = [float[]]::new($h.Length)
-                    for ($i = 0; $i -lt $h.Length; $i++) { $x[$i] = $h[$i] / 32768 }
-                    return $x
-                }
-                return $null
-            }
-            $p += 8 + $Len + ($Len % 2)
-        }
-        throw "No audio found in $Path"
-    }
-
-    static [float[]] ReadMediaFoundation([string] $Path) {
-        $bind = [NativeBinder]::new()
-        $mem = [NativeArena]::new()
-        $tP = [IntPtr]; $tU = [uint]; $tI = [int]
-        $reader = [IntPtr]::Zero; $want = [IntPtr]::Zero; $got = [IntPtr]::Zero
-        try {
-            [NativeArena]::CheckHr([int]$bind.CallExport('mfplat.dll', 'MFStartup', $tI, [Type[]]@($tU, $tU), [object[]]@([uint]0x00020070, [uint]0)), 'MFStartup')
-            $out = $mem.Alloc(8)
-            $url = [System.Runtime.InteropServices.Marshal]::StringToHGlobalUni($Path)
-            try {
-                [NativeArena]::CheckHr([int]$bind.CallExport('mfreadwrite.dll', 'MFCreateSourceReaderFromURL', $tI, [Type[]]@($tP, $tP, $tP), [object[]]@($url, [IntPtr]::Zero, $out)), "Opening $Path")
-            } finally { [System.Runtime.InteropServices.Marshal]::FreeHGlobal($url) }
-            $reader = [NativeArena]::RP($out, 0)
-            [NativeArena]::CheckHr([int]$bind.CallExport('mfplat.dll', 'MFCreateMediaType', $tI, [Type[]]@($tP), [object[]]@($out)), 'MFCreateMediaType')
-            $want = [NativeArena]::RP($out, 0)
-            $kRate = $mem.Guid('5faeeae7-0290-4c31-9e8a-c534f68d9dba'); $kChan = $mem.Guid('37e48bf5-645e-4c5b-89de-ada9e29b696a')
-            $kBits = $mem.Guid('f2deb57f-40fa-4764-aa33-ed4f2d1ff669')
-            $guids = @(
-                @('48eba18e-f8c9-4687-bf11-0a74c9f96a8f', '73647561-0000-0010-8000-00aa00389b71'),   # major type: audio
-                @('f7e34c9a-42e8-4714-b74b-cb29d72c35e5', '00000003-0000-0010-8000-00aa00389b71'))   # subtype: 32 bit float
-            foreach ($g in $guids) { [NativeArena]::CheckHr([int]$bind.CallCom($want, 24, $tI, [Type[]]@($tP, $tP), [object[]]@($mem.Guid($g[0]), $mem.Guid($g[1]))), 'IMFMediaType::SetGUID') }
-            $track = [uint]4294967293L       # MF_SOURCE_READER_FIRST_AUDIO_STREAM
-            foreach ($pair in @(@($kRate, 44100), @($kChan, 2), @($kBits, 32))) { [NativeArena]::CheckHr([int]$bind.CallCom($want, 21, $tI, [Type[]]@($tP, $tU), [object[]]@($pair[0], [uint]$pair[1])), 'IMFMediaType::SetUINT32') }
-            $hr = [int]$bind.CallCom($reader, 7, $tI, [Type[]]@($tU, $tP, $tP), [object[]]@($track, [IntPtr]::Zero, $want))
-            if ($hr -lt 0) {                 # older Windows decodes but does not resample: take the song's own rate
-                foreach ($k in @($kRate, $kChan, $kBits)) { $null = $bind.CallCom($want, 19, $tI, [Type[]]@($tP), [object[]]@($k)) }
-                [NativeArena]::CheckHr([int]$bind.CallCom($reader, 7, $tI, [Type[]]@($tU, $tP, $tP), [object[]]@($track, [IntPtr]::Zero, $want)), 'IMFSourceReader::SetCurrentMediaType')
-            }
-            [NativeArena]::CheckHr([int]$bind.CallCom($reader, 6, $tI, [Type[]]@($tU, $tP), [object[]]@($track, $out)), 'IMFSourceReader::GetCurrentMediaType')
-            $got = [NativeArena]::RP($out, 0)
-            $num = $mem.Alloc(8)
-            [NativeArena]::CheckHr([int]$bind.CallCom($got, 7, $tI, [Type[]]@($tP, $tP), [object[]]@($kRate, $num)), 'reading the sample rate')
-            $rate = [int][NativeArena]::R32($num, 0)
-            [NativeArena]::CheckHr([int]$bind.CallCom($got, 7, $tI, [Type[]]@($tP, $tP), [object[]]@($kChan, $num)), 'reading the channel count')
-            $chan = [int][NativeArena]::R32($num, 0)
-            if ($rate -ne 44100 -or $chan -notin 1, 2) { throw "Windows decoded this song at $rate Hz with $chan channels. Save it as 44.1 kHz stereo and try again." }
-
-            $parts = [System.Collections.Generic.List[float[]]]::new(); [long]$total = 0
-            $actual = $mem.Alloc(8); $flags = $mem.Alloc(8); $time = $mem.Alloc(8); $sOut = $mem.Alloc(8); $bOut = $mem.Alloc(8); $dOut = $mem.Alloc(8)
-            while ($true) {
-                [NativeArena]::CheckHr([int]$bind.CallCom($reader, 9, $tI, [Type[]]@($tU, $tU, $tP, $tP, $tP, $tP), [object[]]@($track, [uint]0, $actual, $flags, $time, $sOut)), 'IMFSourceReader::ReadSample')
-                $sample = [NativeArena]::RP($sOut, 0)
-                if ($sample -ne [IntPtr]::Zero) {
-                    [NativeArena]::CheckHr([int]$bind.CallCom($sample, 41, $tI, [Type[]]@($tP), [object[]]@($bOut)), 'IMFSample::ConvertToContiguousBuffer')
-                    $buf = [NativeArena]::RP($bOut, 0)
-                    [NativeArena]::CheckHr([int]$bind.CallCom($buf, 3, $tI, [Type[]]@($tP, $tP, $tP), [object[]]@($dOut, [IntPtr]::Zero, $num)), 'IMFMediaBuffer::Lock')
-                    $f = [float[]]::new([int]([NativeArena]::R32($num, 0) / 4))
-                    if ($f.Length) { [System.Runtime.InteropServices.Marshal]::Copy([NativeArena]::RP($dOut, 0), $f, 0, $f.Length) }
-                    $null = $bind.CallCom($buf, 4, $tI, [Type[]]@(), [object[]]@())
-                    $null = $bind.ReleaseCom($buf); $null = $bind.ReleaseCom($sample)
-                    $parts.Add($f); $total += $f.Length
-                }
-                if (([NativeArena]::R32($flags, 0) -band 2) -ne 0) { break }
-            }
-            $x = [float[]]::new([int]($total * (3 - $chan))); [int]$at = 0
-            foreach ($f in $parts) {
-                if ($chan -eq 2) { [Array]::Copy($f, 0, $x, $at, $f.Length); $at += $f.Length }
-                else { for ($i = 0; $i -lt $f.Length; $i++) { $x[$at++] = $f[$i]; $x[$at++] = $f[$i] } }
-            }
-            return $x
-        } finally {
-            foreach ($o in @($got, $want, $reader)) { if ($o -ne [IntPtr]::Zero) { $null = $bind.ReleaseCom($o) } }
-            $mem.Dispose()
-        }
-    }
-
-    static [void] WriteWav([string] $Path, [float[]] $x) {
-        $raw = [byte[]]::new($x.Length * 4)
-        [Buffer]::BlockCopy($x, 0, $raw, 0, $raw.Length)
-        $f = [System.IO.BinaryWriter]::new([System.IO.File]::Create($Path))
-        try {
-            $f.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $f.Write([uint]($raw.Length + 36)); $f.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $f.Write([uint]16)
-            $f.Write([ushort]3); $f.Write([ushort]2); $f.Write([uint]44100); $f.Write([uint](44100 * 8)); $f.Write([ushort]8); $f.Write([ushort]32)
-            $f.Write([Text.Encoding]::ASCII.GetBytes('data')); $f.Write([uint]$raw.Length); $f.Write($raw)
-        } finally { $f.Dispose() }
-    }
-}
-# ---- ONNX file reader and writer ----
-# Reads and writes ONNX files with nothing but PowerShell and the .NET base library.
-# The reader keeps tensor data where it is in the file (offset and length), so a 246 MB model costs only its graph.
+# ---- writing an ONNX file, with nothing but PowerShell and the .NET base library ----
 
 class OnnxTensor {
     [string]$Name
     [int]$Type            # 1 float, 6 int32, 7 int64, 9 bool, 10 float16
     [long[]]$Dims = @()
-    [int]$Offset          # where the raw bytes start in the file that was read
-    [int]$Length
-    [byte[]]$Raw          # set when the bytes don't come from a file
+    [byte[]]$Raw
 }
 class OnnxNode {
     [string]$Name
@@ -484,132 +35,8 @@ class OnnxGraph {
     [System.Collections.Generic.List[OnnxValue]]$Inputs = [System.Collections.Generic.List[OnnxValue]]::new()
     [System.Collections.Generic.List[OnnxValue]]$Outputs = [System.Collections.Generic.List[OnnxValue]]::new()
     [System.Collections.Specialized.OrderedDictionary]$Shapes = [ordered]@{}      # value_info: name -> OnnxValue
-    [byte[]]$File
 }
 
-class ProtoReader {
-    [byte[]]$B; [int]$P; [int]$End
-    [int]$Field; [int]$Wire; [long]$Num; [int]$Start; [int]$Len
-    ProtoReader([byte[]]$raw, [int]$from, [int]$size) { $this.B = $raw; $this.P = $from; $this.End = $from + $size }
-    [long] Varint() {
-        [ulong]$v = 0; $shift = 0
-        while ($true) {
-            $c = $this.B[$this.P]; $this.P++
-            $v = $v -bor (([ulong]($c -band 127)) -shl $shift)
-            if ($c -lt 128) { break }
-            $shift += 7
-        }
-        return [BitConverter]::ToInt64([BitConverter]::GetBytes($v), 0)
-    }
-    [bool] Next() {
-        if ($this.P -ge $this.End) { return $false }
-        $tag = $this.Varint()
-        $this.Field = [int]($tag -shr 3); $this.Wire = [int]($tag -band 7)
-        switch ($this.Wire) {
-            0 { $this.Num = $this.Varint() }
-            1 { $this.Start = $this.P; $this.Len = 8; $this.P += 8 }
-            2 { $this.Len = [int]$this.Varint(); $this.Start = $this.P; $this.P += $this.Len }
-            5 { $this.Start = $this.P; $this.Len = 4; $this.P += 4 }
-            default { throw "wire type $($this.Wire) at $($this.P)" }
-        }
-        return $true
-    }
-    [string] Text() { return [Text.Encoding]::UTF8.GetString($this.B, $this.Start, $this.Len) }
-    [ProtoReader] Sub() { return [ProtoReader]::new($this.B, $this.Start, $this.Len) }
-}
-
-function Read-OnnxTensor([ProtoReader]$r) {
-    $t = [OnnxTensor]::new(); $dims = [System.Collections.Generic.List[long]]::new()
-    $other = [System.Collections.Generic.List[byte]]::new()
-    while ($r.Next()) {
-        switch ($r.Field) {
-            1 { if ($r.Wire -eq 0) { $dims.Add($r.Num) } else { $s = $r.Sub(); while ($s.P -lt $s.End) { $dims.Add($s.Varint()) } } }
-            2 { $t.Type = [int]$r.Num }
-            4 { if ($r.Wire -eq 2) { $t.Offset = $r.Start; $t.Length = $r.Len } else { $other.AddRange([byte[]]$r.B[$r.Start..($r.Start + 3)]) } }
-            7 { if ($r.Wire -eq 0) { $other.AddRange([BitConverter]::GetBytes([long]$r.Num)) } else { $s = $r.Sub(); while ($s.P -lt $s.End) { $other.AddRange([BitConverter]::GetBytes([long]$s.Varint())) } } }
-            8 { $t.Name = $r.Text() }
-            9 { $t.Offset = $r.Start; $t.Length = $r.Len }
-            13 { throw 'external tensor data is not supported' }
-        }
-    }
-    if ($other.Count) { $t.Raw = $other.ToArray(); $t.Length = $other.Count }
-    $t.Dims = $dims.ToArray(); return $t
-}
-function Read-OnnxAttribute([ProtoReader]$r) {
-    $name = ''; $value = $null; $ints = [System.Collections.Generic.List[long]]::new(); $many = $false
-    while ($r.Next()) {
-        switch ($r.Field) {
-            1 { $name = $r.Text() }
-            2 { $value = [BitConverter]::ToSingle($r.B, $r.Start) }
-            3 { $value = [long]$r.Num }
-            4 { $value = $r.Text() }
-            5 { $value = Read-OnnxTensor $r.Sub() }
-            6 { $value = Read-OnnxGraph $r.Sub() $r.B }
-            8 { $many = $true; if ($r.Wire -eq 0) { $ints.Add($r.Num) } else { $s = $r.Sub(); while ($s.P -lt $s.End) { $ints.Add($s.Varint()) } } }
-        }
-    }
-    if ($many) { $value = [long[]]$ints.ToArray() }
-    return [pscustomobject]@{ Name = $name; Value = $value }
-}
-function Read-OnnxValue([ProtoReader]$r) {
-    $v = [OnnxValue]::new()
-    while ($r.Next()) {
-        if ($r.Field -eq 1) { $v.Name = $r.Text() }
-        elseif ($r.Field -eq 2) {
-            $ty = $r.Sub()
-            while ($ty.Next()) { if ($ty.Field -eq 1) { $tt = $ty.Sub()
-                while ($tt.Next()) {
-                    if ($tt.Field -eq 1) { $v.Type = [int]$tt.Num }
-                    elseif ($tt.Field -eq 2) { $sh = $tt.Sub(); $d = @()
-                        while ($sh.Next()) { $dim = $sh.Sub(); $x = '?'; while ($dim.Next()) { $x = if ($dim.Field -eq 1) { $dim.Num } else { $dim.Text() } }; $d += , $x }
-                        $v.Dims = $d }
-                } } }
-        }
-    }
-    return $v
-}
-function Read-OnnxGraph([ProtoReader]$r, [byte[]]$file) {
-    $g = [OnnxGraph]::new(); $g.File = $file
-    while ($r.Next()) {
-        switch ($r.Field) {
-            1 {
-                $n = [OnnxNode]::new(); $s = $r.Sub()
-                $i = [System.Collections.Generic.List[string]]::new(); $o = [System.Collections.Generic.List[string]]::new()
-                while ($s.Next()) {
-                    switch ($s.Field) {
-                        1 { $i.Add($s.Text()) } 2 { $o.Add($s.Text()) } 3 { $n.Name = $s.Text() } 4 { $n.Op = $s.Text() } 7 { $n.Domain = $s.Text() }
-                        5 { $a = Read-OnnxAttribute $s.Sub(); $n.Attr[$a.Name] = $a.Value }
-                    }
-                }
-                $n.In = $i.ToArray(); $n.Out = $o.ToArray(); $g.Nodes.Add($n)
-            }
-            2 { $g.Name = $r.Text() }
-            5 { $t = Read-OnnxTensor $r.Sub(); $g.Tensors[$t.Name] = $t }
-            11 { $g.Inputs.Add((Read-OnnxValue $r.Sub())) }
-            12 { $g.Outputs.Add((Read-OnnxValue $r.Sub())) }
-            13 { $v = Read-OnnxValue $r.Sub(); $g.Shapes[$v.Name] = $v }
-        }
-    }
-    return $g
-}
-function Read-Onnx([string]$Path) {
-    $bytes = [IO.File]::ReadAllBytes($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
-    $r = [ProtoReader]::new($bytes, 0, $bytes.Length)
-    $g = $null; $opset = 0L; $ir = 0L; $producer = ''
-    while ($r.Next()) {
-        switch ($r.Field) {
-            1 { $ir = $r.Num }
-            2 { $producer = $r.Text() }
-            3 { $producer += ' ' + $r.Text() }
-            7 { $g = Read-OnnxGraph $r.Sub() $bytes }
-            8 { $s = $r.Sub(); $dom = ''; $v = 0L; while ($s.Next()) { if ($s.Field -eq 1) { $dom = $s.Text() } else { $v = $s.Num } }; if ($dom -eq '') { $opset = $v } }
-        }
-    }
-    $g.Opset = $opset; $g.IrVersion = $ir; $g.Producer = $producer
-    return $g
-}
-
-# ---- writing ----
 class ProtoWriter {
     [IO.MemoryStream]$S = [IO.MemoryStream]::new()
     [void] Varint([long]$v) {
@@ -624,12 +51,12 @@ class ProtoWriter {
     [void] Text([int]$f, [string]$t) { $this.Bytes($f, [Text.Encoding]::UTF8.GetBytes($t)) }
     [void] Sub([int]$f, [ProtoWriter]$w) { $this.Varint(($f -shl 3) -bor 2); $this.Varint($w.S.Length); $w.S.WriteTo($this.S) }
 }
-function ConvertTo-OnnxTensorProto([OnnxTensor]$t, [byte[]]$file) {
+function ConvertTo-OnnxTensorProto([OnnxTensor]$t) {
     $w = [ProtoWriter]::new()
     foreach ($d in $t.Dims) { $w.Int(1, $d) }
     $w.Int(2, $t.Type)
     if ($t.Name) { $w.Text(8, $t.Name) }
-    if ($null -ne $t.Raw) { $w.Bytes(9, $t.Raw) } else { $w.Slice(9, $file, $t.Offset, $t.Length) }
+    $w.Bytes(9, $t.Raw)
     return $w
 }
 function Write-Onnx([OnnxGraph]$g, [string]$Path) {
@@ -641,7 +68,7 @@ function Write-Onnx([OnnxGraph]$g, [string]$Path) {
         $w.Text(3, $n.Name); $w.Text(4, $n.Op)
         foreach ($k in $n.Attr.Keys) {
             $a = [ProtoWriter]::new(); $a.Text(1, $k); $v = $n.Attr[$k]
-            if ($v -is [OnnxTensor]) { $a.Sub(5, (ConvertTo-OnnxTensorProto $v $g.File)); $a.Int(20, 4) }
+            if ($v -is [OnnxTensor]) { $a.Sub(5, (ConvertTo-OnnxTensorProto $v)); $a.Int(20, 4) }
             elseif ($v -is [float] -or $v -is [double]) { $a.Float(2, [float]$v); $a.Int(20, 1) }
             elseif ($v -is [string]) { $a.Text(4, $v); $a.Int(20, 3) }
             elseif ($v -is [array]) { foreach ($i in $v) { $a.Int(8, [long]$i) }; $a.Int(20, 7) }
@@ -651,7 +78,7 @@ function Write-Onnx([OnnxGraph]$g, [string]$Path) {
         $gw.Sub(1, $w)
     }
     $gw.Text(2, $g.Name)
-    foreach ($k in $g.Tensors.Keys) { $gw.Sub(5, (ConvertTo-OnnxTensorProto $g.Tensors[$k] $g.File)) }
+    foreach ($k in $g.Tensors.Keys) { $gw.Sub(5, (ConvertTo-OnnxTensorProto $g.Tensors[$k])) }
     foreach ($pair in @(@(11, $g.Inputs), @(12, $g.Outputs), @(13, @($g.Shapes.Values)))) {
         foreach ($v in $pair[1]) {
             $sh = [ProtoWriter]::new()
@@ -668,10 +95,7 @@ function Write-Onnx([OnnxGraph]$g, [string]$Path) {
     $f = [IO.File]::Create($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)); try { $m.S.WriteTo($f) } finally { $f.Dispose() }
 }
 # ---- weights ----
-# Gets the htdemucs_6s weights as a table of PyTorch name -> tensor, from either
-#   * the author's own safetensors file (huggingface.co/adefossez/HTDemucs-6s, 5c90dfd2.safetensors), or
-#   * an ONNX file that PyTorch exported from the same model (the names are recovered from the graph).
-# Nothing here runs code from a file: safetensors is a JSON header followed by raw numbers.
+# The author's own safetensors file as a table of name -> tensor. It is a JSON header followed by raw numbers: nothing in it runs.
 
 class Weight { [int[]]$Dims; [float[]]$Data }
 
@@ -712,37 +136,6 @@ function ConvertTo-Transposed([float[]]$f, [int]$Rows, [int]$Cols) {
     return , $o
 }
 
-function Import-ExportedOnnxWeights([string]$Path) {
-    $g = Read-Onnx $Path
-    $Used = @{}
-    foreach ($n in $g.Nodes) { foreach ($i in $n.In) { if ($i.StartsWith('onnx::') -and $g.Tensors.Contains($i)) { $Used[$i] = $n } } }
-    $w = [ordered]@{}
-    foreach ($k in $g.Tensors.Keys) {
-        $t = $g.Tensors[$k]
-        if ($t.Type -ne 1) { continue }
-        $name = $k; $dims = [int[]]$t.Dims; $Data = ConvertFrom-RawTensor $g.File $t.Offset $t.Length 'F32'
-        if ($k.StartsWith('onnx::')) {
-            # the exporter renamed it, but the node that uses it still carries the module's path
-            $n = $Used[$k]; $parts = [System.Collections.Generic.List[string]]::new()
-            foreach ($p in $n.Name.Trim('/').Split('/')) {
-                if ($parts.Count -and $p.StartsWith($parts[$parts.Count - 1] + '.')) { $parts[$parts.Count - 1] = $p } else { $parts.Add($p) }
-            }
-            $parts.RemoveAt($parts.Count - 1); $module = $parts -join '.'
-            $kind = $k.Substring(6).Split('_')[0]
-            if ($kind -eq 'MatMul') {
-                $Data = ConvertTo-Transposed $Data $dims[0] $dims[1]; $dims = @($dims[1], $dims[0])
-                $name = $module + $(if ($module.EndsWith('_attn')) { '.in_proj_weight' } else { '.weight' })
-            }
-            elseif ($module -match 'dconv\.layers\.\d\.6$') { $name = "$module.scale" }
-            elseif ($kind -eq 'Mul') { $name = "$module.weight" }
-            else { $name = "$module.bias" }
-            if ($dims.Count -eq 2 -and $dims[1] -eq 1) { $dims = @($dims[0]) }
-        }
-        if ($w.Contains($name)) { throw "two tensors map to $name ($k)" }
-        $x = [Weight]::new(); $x.Dims = $dims; $x.Data = $Data; $w[$name] = $x
-    }
-    return $w
-}
 # ---- the model ----
 function New-DemucsGraph {
 <#
@@ -751,7 +144,7 @@ Writes the six stem Demucs v4 model (htdemucs_6s) as one ONNX graph: waveform in
 No Python, no PyTorch, no exporter. Every shape is fixed, no tensor has more than five dimensions, and there is
 no Shape/Gather/Cast bookkeeping in the graph.
 .PARAMETER Weights
-The author's 5c90dfd2.safetensors, or an ONNX file exported from the same model.
+The author's 5c90dfd2.safetensors.
 .PARAMETER Precision
 Float: 32 bit throughout. Half: 16 bit storage. ONNX Runtime quietly computes most of it at 32 bits, so this is for file size only.
 Real 16 bit hardware must keep the sums inside every normalization, both transforms, the final sum and decoder.3's residual branches at 32 bits.
@@ -766,9 +159,9 @@ param(
     [string]$Report
 )
 $ErrorActionPreference = 'Stop'
-$w = if ($Weights.EndsWith('.onnx')) { Import-ExportedOnnxWeights $Weights } else { Import-SafeTensors $Weights }
+$w = Import-SafeTensors $Weights
 
-$g = [OnnxGraph]::new(); $g.Name = 'htdemucs_6s'; $g.Producer = 'New-DemucsGraph.ps1'; $g.Opset = 20; $g.IrVersion = 9
+$g = [OnnxGraph]::new(); $g.Name = 'htdemucs_6s'; $g.Producer = 'PowerML'; $g.Opset = 20; $g.IrVersion = 9
 $Shape = @{}                                                   # tensor name -> dimensions
 $Type = @{ mix = 1 }                                           # tensor name -> element type
 $Stat = [System.Collections.Generic.List[object]]::new()       # one row per operation: multiplies and tensor sizes
@@ -1074,123 +467,60 @@ if ($Report) { $Stat | Export-Csv $Report }
 "{0}: {1} operations, {2} tensors, {3:n1} billion multiplies, {4:n0} MB" -f (Split-Path $out -Leaf), $g.Nodes.Count, $g.Tensors.Count, (($Stat | Measure-Object Macs -Sum).Sum / 1e9), ((Get-Item $out).Length / 1e6)
 }
 # ---- running it ----
-# Runs an ONNX file through ONNX Runtime's CPU engine from PowerShell. Used for checking and timing only.
-function New-Session([string]$Path, [int]$Threads = 4, [string]$level = 'ORT_ENABLE_ALL', [string]$SaveTo, [switch]$Profile) {
+# ONNX Runtime's two files, taken out of its packages on nuget.org without downloading the other platforms (185 MB): where the packed
+# file starts, how many bytes it is, and the SHA-256 of what must come out.
+$script:RuntimeFiles = @{
+    'managed'     = 'microsoft.ml.onnxruntime.managed', 'Microsoft.ML.OnnxRuntime.dll', 184257, 97874, 'E05BC3AF19364B5CB8DA143A3E0F295E1A277F035DB52DF6AA3FDA3CE4202158'
+    'win-x64'     = 'microsoft.ml.onnxruntime', 'onnxruntime.dll', 171375657, 7192376, '348C3D29D6995EEE37E3451825EADDB7EA7400BE3AFDA6CA2286B12BC775F042'
+    'win-arm64'   = 'microsoft.ml.onnxruntime', 'onnxruntime.dll', 159012461, 6884614, 'D9DB6113549A3BD1EAE55DBCB96BD95EE1F35C2823F39A42972664ABAB6517D2'
+    'linux-x64'   = 'microsoft.ml.onnxruntime', 'libonnxruntime.so', 132385594, 13161265, '4213D6D8C42AC4754865849CB139D31FC39127DB6A326BABF90BBC81A6EB52FC'
+    'linux-arm64' = 'microsoft.ml.onnxruntime', 'libonnxruntime.so', 121475244, 10908162, 'FD1DB07C49CB1AD11370EF4393A405EEF959FA9622FB5B2880F85D025757E719'
+    'osx-arm64'   = 'microsoft.ml.onnxruntime', 'libonnxruntime.dylib', 145548702, 13463688, '21FF304871400E846A30C8A1165D15173ADD56598AFB45F98227E2DFC716A497'
+}
+function Get-RuntimeFile([string]$What, [string]$Folder) {
+    $package, $name, $from, $bytes, $hash = $script:RuntimeFiles[$What]; $path = Join-Path $Folder $name
+    if (Test-Path -LiteralPath $path) { if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $hash) { return $path }; Remove-Item -LiteralPath $path }
+    $null = [IO.Directory]::CreateDirectory($Folder); $part = "$path.$PID.part"
+    $web = [Net.Http.HttpClient]::new(); $web.Timeout = [TimeSpan]::FromMinutes(15)
+    try {
+        $ask = [Net.Http.HttpRequestMessage]::new('Get', "https://api.nuget.org/v3-flatcontainer/$package/1.32.0/$package.1.32.0.nupkg")
+        $ask.Headers.Range = [Net.Http.Headers.RangeHeaderValue]::new($from, $from + $bytes - 1)
+        $said = $web.Send($ask)
+        if ([int]$said.StatusCode -ne 206) { throw "nuget.org answered $([int]$said.StatusCode) to a request for part of $package 1.32.0." }
+        $flat = [IO.Compression.DeflateStream]::new($said.Content.ReadAsStream(), [IO.Compression.CompressionMode]::Decompress); $out = [IO.File]::Create($part)
+        try { $flat.CopyTo($out) } finally { $out.Dispose(); $flat.Dispose() }
+    } finally { $web.Dispose() }
+    if ((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $hash) { Remove-Item -LiteralPath $part; throw "$name did not arrive intact from nuget.org. Run this again." }
+    [IO.File]::Move($part, $path, $true)
+    return $path
+}
+
+# Folder: where the runtime and the written model stay for next time.
+function Open-DemucsProcessor([string]$Weights, [string]$Folder, [int]$Threads = 0) {
+    $system = if ($IsWindows) { 'win' } elseif ($IsMacOS) { 'osx' } else { 'linux' }
+    $what = "$system-$([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())"
+    if (!$script:RuntimeFiles.ContainsKey($what)) { throw "ONNX Runtime 1.32 has no build for this computer ($what)." }
+    $kept = Join-Path $Folder "onnxruntime-1.32.0-$what"
+    $managed = Get-RuntimeFile managed $kept; $native = Get-RuntimeFile $what $kept
+    if (-not ('Microsoft.ML.OnnxRuntime.InferenceSession' -as [type])) {
+        $null = [Runtime.InteropServices.NativeLibrary]::Load($native)
+        $null = [Reflection.Assembly]::LoadFrom($managed)
+    }
+    $model = Join-Path $Folder 'htdemucs_6s-1.onnx'          # a new number when New-DemucsGraph changes what it writes
+    if (!(Test-Path -LiteralPath $model)) {
+        $part = "$model.$PID.part"; $null = New-DemucsGraph -Weights $Weights -Out $part
+        [IO.File]::Move($part, $model, $true)
+    }
     $o = [Microsoft.ML.OnnxRuntime.SessionOptions]::new()
-    $o.IntraOpNumThreads = $Threads
-    $o.GraphOptimizationLevel = $level
-    $o.LogSeverityLevel = 'ORT_LOGGING_LEVEL_ERROR'
-    if ($SaveTo) { $o.OptimizedModelFilePath = $SaveTo }
-    if ($Profile) { $o.EnableProfiling = $true }
-    return [Microsoft.ML.OnnxRuntime.InferenceSession]::new($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path), $o)
+    $o.AddSessionConfigEntry('session.intra_op.allow_spinning', '0')      # the threads that finish the stems need the cores in between
+    $o.IntraOpNumThreads = $Threads; $o.GraphOptimizationLevel = 'ORT_ENABLE_ALL'; $o.LogSeverityLevel = 'ORT_LOGGING_LEVEL_ERROR'
+    return [Microsoft.ML.OnnxRuntime.InferenceSession]::new($model, $o)
 }
-function Invoke-Session($Session, [float[]]$Data, [int[]]$Shape) {
-    $t = [Microsoft.ML.OnnxRuntime.Tensors.DenseTensor[float]]::new([Memory[float]]::new($Data), [int[]]$Shape, $false)
+# 343,980 numbers for the left channel and then for the right, at mean 0 and spread 1. Hands back the same for each of the six stems.
+function Invoke-DemucsProcessor($Session, [float[]]$Mix) {
     $in = [System.Collections.Generic.List[Microsoft.ML.OnnxRuntime.NamedOnnxValue]]::new()
-    $in.Add([Microsoft.ML.OnnxRuntime.NamedOnnxValue]::CreateFromTensor[float](@($Session.InputMetadata.Keys)[0], $t))
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $r = $Session.Run($in)
-    $sw.Stop()
-    $out = [ordered]@{}
-    foreach ($x in $r) { $out[$x.Name] = $x.AsTensor[float]().Buffer.ToArray() }
-    $r.Dispose()
-    return [pscustomobject]@{ Ms = $sw.Elapsed.TotalMilliseconds; Out = $out }
+    $in.Add([Microsoft.ML.OnnxRuntime.NamedOnnxValue]::CreateFromTensor[float]('mix', [Microsoft.ML.OnnxRuntime.Tensors.DenseTensor[float]]::new([Memory[float]]::new($Mix), [int[]]@(1, 2, 343980), $false)))
+    $got = $Session.Run($in)
+    try { return , $got[0].AsTensor[float]().Buffer.ToArray() } finally { $got.Dispose() }
 }
-function Read-Floats([string]$Path) {
-    $b = [IO.File]::ReadAllBytes($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)); $f = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $f, 0, $b.Length); return , $f
-}
-function Write-Floats([string]$Path, [float[]]$f) {
-    $b = [byte[]]::new($f.Length * 4); [Buffer]::BlockCopy($f, 0, $b, 0, $b.Length); [IO.File]::WriteAllBytes($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path), $b)
-}
-$names = 'drums', 'bass', 'other', 'vocals', 'guitar', 'piano'
-$full = { param($p) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p) }
-$songPath = & $full $Song
-if (!(Test-Path -LiteralPath $songPath)) { throw "Song not found: $songPath" }
-if (!$OutDir) { $OutDir = Join-Path (Split-Path $songPath) ([IO.Path]::GetFileNameWithoutExtension($songPath) + ' stems') }
-
-# ONNX Runtime, kept in a folder beside this script and checked before use
-$ortDir = Join-Path $PSScriptRoot 'onnxruntime'
-$native = if ($IsWindows) { 'runtimes/win-x64/native/onnxruntime.dll' } else { 'runtimes/linux-x64/native/libonnxruntime.so' }
-if (!(Test-Path (Join-Path $ortDir (Split-Path $native -Leaf)))) {
-    $null = New-Item -ItemType Directory -Force $ortDir
-    $packages = @(
-        @('microsoft.ml.onnxruntime.managed', '7a353aae8873bcd621ba959f23ded579c9b116a018eca7af6242d05ee3a4e753', 'lib/net8.0/Microsoft.ML.OnnxRuntime.dll'),
-        @('microsoft.ml.onnxruntime', 'a9150bc2992cbbb6722070da9910e1ffa989a8bfc67bdd5bb8e745ca755641db', $native))
-    foreach ($k in $packages) {
-        "Downloading $($k[0]) 1.32.0 from nuget.org"
-        $zip = Join-Path $ortDir "$($k[0]).zip"
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/$($k[0])/1.32.0/$($k[0]).1.32.0.nupkg" -OutFile $zip
-        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $k[1]) { Remove-Item $zip; throw "$($k[0]) did not arrive intact. Run this again." }
-        $z = [IO.Compression.ZipFile]::OpenRead($zip)
-        try { [IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry($k[2]), (Join-Path $ortDir (Split-Path $k[2] -Leaf)), $true) } finally { $z.Dispose() }
-        Remove-Item $zip
-    }
-}
-Add-Type -Path (Join-Path $ortDir 'Microsoft.ML.OnnxRuntime.dll')
-
-if (!$Model) { $Model = Join-Path $PSScriptRoot 'htdemucs_6s_fast.onnx' }
-if (!(Test-Path $Model)) {
-    if (!$Weights) { throw 'First run: point -Weights at 5c90dfd2.safetensors.' }
-    if (!(Test-Path $Weights)) { throw "Weights not found: $Weights" }
-    'Writing the model'
-    $part = "$(& $full $Model).part"
-    New-DemucsGraph -Weights $Weights -Out $part
-    [IO.File]::Move($part, (& $full $Model), $true)
-}
-
-# the only compiled part: adding chunks together sample by sample is too slow in interpreted PowerShell
-Add-Type -TypeDefinition @'
-public static class StemMix {
-    public static double[] Loudness(float[] x) {
-        double sum = 0, sq = 0; int n = x.Length / 2;
-        for (int i = 0; i < x.Length; i++) sum += x[i];
-        double mean = sum / x.Length;
-        for (int i = 0; i < x.Length; i += 2) { double m = (x[i] + x[i + 1]) * 0.5 - mean; sq += m * m; }
-        return new[] { mean, System.Math.Sqrt(sq / n) + 1e-8 };
-    }
-    public static void Load(float[] x, int at, int n, float mean, float dev, float[] chunk, int size) {
-        System.Array.Clear(chunk);
-        for (int i = 0; i < n; i++) { chunk[i] = (x[2 * (at + i)] - mean) / dev; chunk[size + i] = (x[2 * (at + i) + 1] - mean) / dev; }
-    }
-    public static float[] Window(int size, int n, int fade, bool first, bool last) {
-        var w = new float[n];
-        for (int i = 0; i < n; i++) w[i] = !first && i < fade ? i / (float)fade : !last && i > size - fade ? (size - i) / (float)fade : 1f;
-        return w;
-    }
-    public static void Weigh(float[] weight, int at, float[] w) { for (int i = 0; i < w.Length; i++) weight[at + i] += w[i]; }
-    public static void Add(float[] y, int left, int size, float[] w, float[] stem, int at) {
-        for (int i = 0; i < w.Length; i++) { stem[2 * (at + i)] += y[left + i] * w[i]; stem[2 * (at + i) + 1] += y[left + size + i] * w[i]; }
-    }
-    public static void Finish(float[] stem, float[] weight, float mean, float dev) {
-        for (int i = 0; i < weight.Length; i++) { float g = weight[i] > 1e-7f ? weight[i] : 1f; stem[2 * i] = stem[2 * i] / g * dev + mean; stem[2 * i + 1] = stem[2 * i + 1] / g * dev + mean; }
-    }
-}
-'@
-
-'Reading the song'
-$x = [SongFile]::Read($songPath)
-$count = [int]($x.Length / 2)
-$mean, $dev = [StemMix]::Loudness($x)
-$size = 343980; $fade = 85995; $hop = $size - $fade
-$Stems = @(foreach ($n in $names) { , [float[]]::new($x.Length) }); $weight = [float[]]::new($count)
-$Session = New-Session $Model $Threads
-$in = [float[]]::new(2 * $size); $ms = 0.0; $chunks = 0; $all = [Math]::Ceiling($count / $hop)
-for ($start = 0; $start -lt $count; $start += $hop) {
-    $n = [Math]::Min($size, $count - $start)
-    [StemMix]::Load($x, $start, $n, $mean, $dev, $in, $size)
-    $r = Invoke-Session $Session $in (1, 2, $size); $y = $r.Out['stems']; $ms += $r.Ms
-    $w = [StemMix]::Window($size, $n, $fade, $start -eq 0, $start + $size -ge $count)
-    [StemMix]::Weigh($weight, $start, $w)
-    for ($s = 0; $s -lt 6; $s++) { [StemMix]::Add($y, 2 * $s * $size, $size, $w, $Stems[$s], $start) }
-    $chunks++
-    Write-Progress 'Separating' "chunk $chunks of $all, $([int]$r.Ms) ms" -PercentComplete (100 * $chunks / $all)
-}
-Write-Progress 'Separating' -Completed
-$dir = & $full $OutDir; $null = [IO.Directory]::CreateDirectory($dir)
-for ($s = 0; $s -lt 6; $s++) {
-    [StemMix]::Finish($Stems[$s], $weight, $mean, $dev)
-    [SongFile]::WriteWav((Join-Path $dir "$($names[$s]).wav"), $Stems[$s])
-}
-"Six stems are in $dir"
-"{0:n0} s of music in {1} chunks: {2:n1} s in the model, {3:n1} times real time" -f ($count / 44100), $chunks, ($ms / 1000), ($count / 44.1 / $ms)
+function Close-DemucsProcessor($Session) { $Session.Dispose() }

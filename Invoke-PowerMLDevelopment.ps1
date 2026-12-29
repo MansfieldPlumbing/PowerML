@@ -354,7 +354,6 @@ function Test-PowerMLTrackedFiles {
 
 # Scripts that already hold C#, with the number of lines that hand it over. The list only shrinks.
 $script:PowerMLCSharpUses = @{
-    'demucs/directml/Demucs-Cpu.ps1' = 1
     'demucs/directml/Demucs.ps1' = 1
     'demucs/directml/Write-DemucsReference.ps1' = 1
     'yue2/phone-test/New-LowBitCheck.ps1' = 1
