@@ -90,9 +90,14 @@ function Assert-BankMapperCase([string] $Name, [bool] $Condition) {
     "PASS $Name"
 }
 
-function Assert-BankMapperRefusal([string] $Name, [scriptblock] $Action) {
+function Assert-BankMapperRefusal([string] $Name, [string] $ExpectedMessage, [scriptblock] $Action) {
     [bool] $refused = $false
-    try { & $Action | Out-Null } catch { $refused = $true }
+    try { & $Action | Out-Null } catch {
+        if ($_.Exception.Message -notlike "*$ExpectedMessage*") {
+            throw "FAIL $Name raised an unexpected exception: $($_.Exception.Message)"
+        }
+        $refused = $true
+    }
     Assert-BankMapperCase $Name $refused
 }
 
@@ -160,17 +165,17 @@ Assert-BankMapperCase 'independent mutable state for shared weights' (($stateA[0
 $lease = $mapper.Acquire(1, $bankBytes - 1, 1)
 try {
     Assert-BankMapperCase 'last byte accepted' ($lease.Offset -eq $bankBytes - 1)
-    Assert-BankMapperRefusal 'rebind during invocation refused' { $mapper.Bind(1, $backings[2]) }
+    Assert-BankMapperRefusal 'rebind during invocation refused' 'Cannot rebind a bank with an active invocation.' { $mapper.Bind(1, $backings[2]) }
     $other = [SyntheticWeightMapper]::new(5, 2)
-    Assert-BankMapperRefusal 'foreign release refused' { $other.Release($lease) }
+    Assert-BankMapperRefusal 'foreign release refused' 'Lease is not active in this mapper.' { $other.Release($lease) }
 } finally { $mapper.Release($lease) }
-Assert-BankMapperRefusal 'double release refused' { $mapper.Release($lease) }
-Assert-BankMapperRefusal 'unknown bank refused' { $mapper.Acquire(99, 0, 1) }
-Assert-BankMapperRefusal 'negative offset refused' { $mapper.Acquire(0, -1, 1) }
-Assert-BankMapperRefusal 'empty slice refused' { $mapper.Acquire(0, 0, 0) }
-Assert-BankMapperRefusal 'end overrun refused' { $mapper.Acquire(0, $bankBytes - 1, 2) }
-Assert-BankMapperRefusal 'overflowing end refused' { $mapper.Acquire(0, [long]::MaxValue, 2) }
-Assert-BankMapperRefusal 'corrupt backing detected by computation' {
+Assert-BankMapperRefusal 'double release refused' 'Lease is not active in this mapper.' { $mapper.Release($lease) }
+Assert-BankMapperRefusal 'unknown bank refused' 'Unknown logical bank.' { $mapper.Acquire(99, 0, 1) }
+Assert-BankMapperRefusal 'negative offset refused' 'Slice is outside the backing.' { $mapper.Acquire(0, -1, 1) }
+Assert-BankMapperRefusal 'empty slice refused' 'Slice is outside the backing.' { $mapper.Acquire(0, 0, 0) }
+Assert-BankMapperRefusal 'end overrun refused' 'Slice is outside the backing.' { $mapper.Acquire(0, $bankBytes - 1, 2) }
+Assert-BankMapperRefusal 'overflowing end refused' 'Slice is outside the backing.' { $mapper.Acquire(0, [long]::MaxValue, 2) }
+Assert-BankMapperRefusal 'corrupt backing detected by computation' 'FAIL computation for logical bank 0' {
     [byte] $saved = $storage[0][3000]
     try {
         $storage[0][3000] = 0
@@ -180,8 +185,8 @@ Assert-BankMapperRefusal 'corrupt backing detected by computation' {
 $first = $mapper.Acquire(0, 0, 1)
 $second = $mapper.Acquire(4, 0, 1)
 try {
-    Assert-BankMapperRefusal 'invocation capacity enforced' { $mapper.Acquire(2, 0, 1) }
-    Assert-BankMapperRefusal 'active alias prevents rebinding its own identifier' { $mapper.Bind(4, $backings[3]) }
+    Assert-BankMapperRefusal 'invocation capacity enforced' 'No free invocation slot.' { $mapper.Acquire(2, 0, 1) }
+    Assert-BankMapperRefusal 'active alias prevents rebinding its own identifier' 'Cannot rebind a bank with an active invocation.' { $mapper.Bind(4, $backings[3]) }
 } finally {
     $mapper.Release($second)
     $mapper.Release($first)
@@ -192,7 +197,7 @@ $large.Bind(0, [SyntheticWeightBacking]::new(9, 5GB))
 $end = $large.Acquire(0, 5GB - 1, 1)
 try { Assert-BankMapperCase '64-bit offset retained' ($end.Offset -eq 5GB - 1) }
 finally { $large.Release($end) }
-Assert-BankMapperRefusal '64-bit end overrun refused' { $large.Acquire(0, 5GB - 1, 2) }
+Assert-BankMapperRefusal '64-bit end overrun refused' 'Slice is outside the backing.' { $large.Acquire(0, 5GB - 1, 2) }
 $mapper.Bind(1, $backings[2])
 Invoke-BankMapperFixture $mapper $storage 1 2 1024 4096 $stateA
 Invoke-BankMapperFixture $mapper $storage 4 1 1024 4096 $stateB
