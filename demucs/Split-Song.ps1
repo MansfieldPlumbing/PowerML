@@ -349,6 +349,7 @@ function Split-Song([string] $Path, $Engine) {
                     [pscustomobject]@{ Shell = $shell; Wait = $shell.BeginInvoke(); Part = $i }
                 })
             $before = $now
+            [GC]::Collect()      # what each part leaves behind is big, and .NET would let gigabytes of it pile up
             Write-Progress 'Splitting' "$([int](100 * ($i + 1) / $at.Count))%" -PercentComplete (100 * ($i + 1) / $at.Count)
         }
         . $finish
@@ -590,8 +591,8 @@ try {
             if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "Song not found: $p" }; $p })
     $weightPath = Get-Weights
     Write-Host 'Getting the model ready'
-    $engine = Open-Engine $weightPath; Write-Host "Running on $($engine.Name)"; $failed = 0
-    try { foreach ($p in $paths) { try { Split-Song $p $engine } catch { $failed++; Write-Host $_.Exception.Message -ForegroundColor Red } } } finally { & $engine.Close }
+    $Engine = Open-Engine $weightPath; Write-Host "Running on $($Engine.Name)"; $failed = 0
+    try { foreach ($p in $paths) { try { Split-Song $p $Engine } catch { $failed++; Write-Host $_.Exception.Message -ForegroundColor Red } } } finally { & $Engine.Close }
     if ($failed) { exit 1 }
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red

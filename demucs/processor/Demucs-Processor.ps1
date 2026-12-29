@@ -788,20 +788,6 @@ function Invoke-Loop([string]$name, [int]$count, [object[]]$with) {
         }
     }
 })
-# Adds a piece of a stem into the song, and its weight to the total.
-[LoopCompiler]::Add('Blend', {
-    param([float[]]$piece, [int]$size, [float[]]$song, [long]$length, [long]$at, [int]$skip, [int]$count, [int]$from, [int]$to)
-    for ([int]$s = $from; $s -lt $to; $s++) {
-        for ([int]$i = 0; $i -lt $count; $i++) {
-            [float]$w = [float][Math]::Min($i + 1, $size - $i) / [float]($size -shr 1); [long]$o = 2 * ($s * $length + $at + $i); [long]$p = 2 * ([long]$s * $size + $skip + $i)
-            $song[$o] += $piece[$p] * $w; $song[$o + 1] += $piece[$p + 1] * $w
-        }
-    }
-})
-[LoopCompiler]::Add('Set-Total', { param([float[]]$total, [long]$at, [int]$size, [int]$from, [int]$to)
-    for ([int]$i = $from; $i -lt $to; $i++) { $total[$at + $i] += [float][Math]::Min($i + 1, $size - $i) / [float]($size -shr 1) } })
-[LoopCompiler]::Add('Finish', { param([float[]]$song, [float[]]$total, [int]$length, [float]$mean, [float]$factor, [int]$from, [int]$to)
-    for ([int]$s = $from; $s -lt $to; $s++) { for ([int]$i = 0; $i -lt $length; $i++) { [long]$o = 2 * ([long]$s * $length + $i); $song[$o] = $song[$o] / $total[$i] * $factor + $mean; $song[$o + 1] = $song[$o + 1] / $total[$i] * $factor + $mean } } })
 [LoopCompiler]::Add('Pack', {
     param([float[]]$w, [long]$wAt, [int]$ins, [int]$outs, [int]$halves, [int]$padded, [float[]]$to2, [int]$from, [int]$to)
     [int]$lot = [Wide]::Count; [int]$half = $padded / $halves; [int]$real = $outs / $halves
