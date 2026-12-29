@@ -91,11 +91,40 @@ The mel stage also works through the voice's own 10 seconds, each time, before t
 
 Chatterbox first brings the recording to a loudness of -27 LUFS. In `conds.pt` itself the mel is kept band after band and its strides say so; the reader follows them. A voice file has no strides, so its mel must be written frame after frame.
 
+## A voice from a recording
+
+`Chatterbox.Voice.ps1` makes the voice that both stages take, from any recording of one speaker that is longer than 5 seconds: `VoiceStages.ps1` holds the arithmetic. Nothing in it is tuned to a voice. The recording is a wave file of any sample rate, one channel or more.
+
+```powershell
+./chatterbox/Chatterbox.Voice.ps1 -Weights ../chatterbox-turbo -Recording ../recording.wav -Out ../somebody.safetensors
+./chatterbox/Invoke-ChatterboxSpeech.ps1 -Weights ../chatterbox-turbo -Voice ../somebody.safetensors -Text 'Hello there.' -Out ../hello.wav
+```
+
+`-Weights` needs Turbo's `ve.safetensors` here too. The file is the one under "The voice file" above.
+
+| Field | Made from | By |
+|---|---|---|
+| `t3.speaker_emb`, 256 numbers | the whole recording | three LSTM layers over pieces of 1.6 s |
+| `t3.cond_prompt_speech_tokens`, up to 375 | the first 15 s | the speech tokenizer: 6 layers of 1,280 channels |
+| `gen.prompt_token`, up to 250 | the first 10 s | the same, but after another change of sample rate, as in Chatterbox |
+| `gen.prompt_feat`, two frames a token | the first 10 s | the mel itself |
+| `gen.embedding`, 192 numbers | the first 10 s | 13 convolutions over time and pitch, then 52 layers |
+
+`Test-ChatterboxVoice.ps1` compares each field, and with `-Stages` every step between, with an answer key that Chatterbox's own Python left once. With the real weights, on recordings of four readers of 23 to 29 s, and on parts of them as 5 s, 44.1 kHz stereo in 24 bits, 22.05 kHz floating point and 48 kHz:
+
+| | Four readers | The other forms |
+|---|---:|---:|
+| Speech tokens, both kinds | all the same | all the same |
+| `speaker_emb` | 133 to 135 dB | 76 to 134 dB |
+| `prompt_feat` | 124 to 141 dB | 86 to 134 dB |
+| `embedding` | 106 to 109 dB | 104 to 109 dB |
+
+The lower numbers are 44.1 and 22.05 kHz, where the first change of sample rate follows Chatterbox's to 78 to 93 dB. A voice takes about 4 s on four threads of a 2.3 GHz server processor. No recording and nothing made from one is in this repository.
+
 ## Not here yet
 
 - The Hexagon generator. Its passage mode (`-Schedule Layer` in `src/jobs/Kokoro.Generator60x16Run.ps1`) still knows only 256 and 128 channels, steps of 10 and 6 and a transform of 20. It needs a 64-channel section, steps of 8, 5 and 3 and a transform of 16, and scales measured on real speech. Kernels that are not about speech go to PSC.
 - The Hexagon form of the two stages before the vocoder.
-- Making a voice from a recording: Chatterbox's own voice encoder, speech tokenizer and speaker print. Its built-in voice comes ready made, and files in the form above work.
 
 ## Licences and watermark
 
