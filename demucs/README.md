@@ -30,7 +30,7 @@ Beside the song you get a folder called `song stems`, with six WAV files and `Mi
 
 **Files it reads.** On Windows, whatever Windows can play. Elsewhere, and for anything else, whatever `ffmpeg` reads if it is installed. WAV at 44.1 kHz always works.
 
-**Room it needs.** About 3 GB of free memory on a processor, however long the song is. On disk, about 200 MB for each minute of music, a third of it for the mixer. Songs can be up to three hours long.
+**Room it needs.** About 2 GB of free memory on a processor, however long the song is. On disk, about 200 MB for each minute of music, a third of it for the mixer. Songs can be up to three hours long.
 
 ## Good to know
 
