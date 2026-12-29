@@ -13,8 +13,8 @@ $leave={ foreach($k in 0..5){ & $op @{Op='load-d';d=(16+2*$k);s=29;Offset=(8*$k)
 $loads=@{c=0xE2;ubit=0xE3;sbit=0xE4;sc=0xF0;sm=0xF1}
 $bitsOf=@{b=8;n=4;c=2;sc=2;ubit=1;sbit=1;sm=8}
 
-function Save-LowBitLibrary([hashtable[]]$Job,[Collections.IDictionary]$Layout,[string]$Load,[string]$Folder){
-    # The phone wrapper up to the job, as in New-MemoryProbe.ps1: this job's sizes, fast memory in pages of 4 MB, and the entry for data that stays on the phone
+function Get-LowBitFront([hashtable[]]$Job,[Collections.IDictionary]$Layout){
+    # The phone wrapper up to the job, as in New-MemoryProbe.ps1: this job's sizes, fast memory in pages of 4 MB, and the entry for data that stays on the phone; then the job
     $w=[Collections.Generic.List[hashtable]]::new(); $wrapper=New-PowerMLResBlockRunSteps -Frames 32 -Kernel 11 -WrapperOnly; $steps=@($wrapper.Steps); [int]$start=-1
     for([int]$i=0;$i -lt $steps.Count;$i++){ if($steps[$i].Op -eq 'label' -and $steps[$i].Name -eq 'connected_job'){ $start=$i; break } }; if($start -lt 0){ throw 'The wrapper has no connected_job.' }
     $least=@(4,$Layout.InputBytes,$Layout.WeightBytes,$Layout.ParameterBytes,$Layout.OutputBytes); [long]$old=$wrapper.Layout.VtcmBytes; [int[]]$found=0,0,0,0
@@ -26,7 +26,10 @@ function Save-LowBitLibrary([hashtable[]]$Job,[Collections.IDictionary]$Layout,[
         if($step.Op -eq 'imm' -and $step.d -eq 2 -and $step.i -eq 0 -and $steps[$i+1].Op -eq 'imm' -and $steps[$i+1].d -eq 3 -and $i -ge 2 -and $steps[$i-1].Op -eq 'hi' -and $steps[$i-1].x -eq 1 -and $steps[$i-2].Op -eq 'lo'){ $w.Add(@{Op='lo';x=2;i=0}); $w.Add(@{Op='hi';x=2;i=0x40}); $found[3]++; continue }
         $w.Add($step) }
     if("$found" -ne '1 1 5 1'){ throw "The wrapper's sizes were not found ($found)." }
-    $front=@(Add-PowerMLResidentPayloadEntry -Steps ([hashtable[]]($w.ToArray()+$Job)) -Layout ([pscustomobject]$Layout))
+    Add-PowerMLResidentPayloadEntry -Steps ([hashtable[]]($w.ToArray()+$Job)) -Layout ([pscustomobject]$Layout) }
+
+function Save-LowBitLibrary([hashtable[]]$Job,[Collections.IDictionary]$Layout,[string]$Load,[string]$Folder){
+    $front=@(Get-LowBitFront $Job $Layout)
     $made=[HexagonLibrary]::Create($script:Hexagon,[HexagonTarget]::V73(),'libkokoro_generator_tail_skel.so','kokoro_generator_tail_skel_handle_invoke',[HexagonStep]::FromTables($script:Hexagon,[object[]]$front)); [byte[]]$library=$made.Bytes; [byte[]]$before=$library.Clone()
     # The third loop's weight word, { activation; weight.n = mxmem(r12,r13) }, stands twice in the program, the weight.n loop's before the third's: only the second is replaced
     [uint32]$known=0x920CEDE1L; [int[]]$where=for([int]$i=0;$i -lt $library.Length;$i+=4){ if([BitConverter]::ToUInt32($library,$i) -eq $known){ $i } }; if($where.Count -ne 2){ throw "The weight.n word stands $($where.Count) times, not 2." }
