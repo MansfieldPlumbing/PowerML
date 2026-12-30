@@ -1,4 +1,5 @@
 #requires -Version 7.7
+
 <#
 .SYNOPSIS
 Checks voices made from recordings against an answer key that Chatterbox's own code left once. No Python runs here.

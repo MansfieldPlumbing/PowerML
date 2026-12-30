@@ -1,4 +1,5 @@
 #requires -Version 7.7
+
 <#
 .SYNOPSIS
 Chatterbox Turbo on a PC's processor: a recording and a line of text in, that voice saying it out.
@@ -33,6 +34,8 @@ $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; . "$PSScriptR
 if (!$Text -and !$TextFile) { Get-Help $PSCommandPath -Detailed; return }
 if ($Recording -and $Voice) { throw 'Give -Recording or -Voice, not both.' }
 foreach ($path in @($Recording, $Voice, $TextFile).Where({ $_ })) { if (![IO.File]::Exists((& $full $path))) { throw "There is no file $path." } }
+if ($Recording) { $file = [IO.File]::OpenRead((& $full $Recording)); $start = [byte[]]::new(12); try { $null = $file.Read($start, 0, 12) } finally { $file.Dispose() }
+    if ([Text.Encoding]::ASCII.GetString($start) -cnotmatch '(?s)^RIFF.{4}WAVE$') { throw "$Recording is not a wave file. Open it in a sound recorder or editor and save it as one (.wav, PCM)." } }
 if ($TextFile) { $Text = [IO.File]::ReadAllText((& $full $TextFile)) }; if (!"$Text".Trim()) { throw 'There is nothing to say.' }
 $Out = & $full ($Out ? $Out : './chatterbox.wav'); if ([IO.Path]::GetExtension($Out) -ne '.wav') { throw 'The sound is a wave file, so -Out must end in .wav.' }
 if ([IO.File]::Exists($Out)) { throw "$Out is there already. Choose another name with -Out." }; if (![IO.Directory]::Exists([IO.Path]::GetDirectoryName($Out))) { throw "There is no folder $([IO.Path]::GetDirectoryName($Out))." }
@@ -62,5 +65,5 @@ for ($n = 0; $n -lt $parts.Count; $n++) {
     $sound.AddRange([float[]]$heard)
 }
 Write-Progress -Activity 'Speaking' -Completed; Save-ChatterboxSound $Out $sound.ToArray()
-$took = $spent.Text + $spent.Mel + $spent.Sound; $round = [ordered]@{ Sound = $Out; Seconds = [Math]::Round($sound.Count / 24000, 2); MadeIn = [Math]::Round($took, 2); TimesRealTime = [Math]::Round($sound.Count / 24000 / $took, 2); Voice = $Voice }
+$took = $spent.Text + $spent.Mel + $spent.Sound; $round = [ordered]@{ Sound = $Out; Seconds = [Math]::Round($sound.Count / 24000, 2); TookSeconds = [Math]::Round($took, 2); TimesRealTime = [Math]::Round($sound.Count / 24000 / $took, 2); Voice = $Voice }
 foreach ($name in $spent.Keys) { $round["${name}Seconds"] = [Math]::Round($spent[$name], 2) }; [pscustomobject]$round

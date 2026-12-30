@@ -1,4 +1,5 @@
 #requires -Version 7.7
+
 <#
 .SYNOPSIS
 Checks the text model, the mel stage and the vocoder against numbers made once from the same weights, and the drafts against no drafts.

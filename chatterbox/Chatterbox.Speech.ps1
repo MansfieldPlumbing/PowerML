@@ -1,4 +1,5 @@
 #requires -Version 7.7
+
 <#
 .SYNOPSIS
 The parts of Chatterbox Turbo on a PC's processor: a voice from a recording, text to speech tokens, tokens to the mel, the mel to sound.
@@ -300,7 +301,8 @@ function Invoke-ChatterboxEar($Ear, [float[]] $Sound) {
 # The voice of a recording. -Keep, for checks, leaves the steps between in .Steps.
 function New-ChatterboxVoice($Maker, [string] $Recording, [switch] $Keep) {
     $sound = [type] 'ChatterboxRecording'; $rate = [int[]]::new(1); $steps = [ordered]@{}; $ear = $Maker.Ear; $ear.Keep = $Maker.Print.Keep = [bool]$Keep
-    $x = $sound::Resample($sound::Read([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Recording).Path), $rate), $rate[0], 24000)
+    $x = $sound::Read([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Recording).Path), $rate)
+    $x = $sound::Resample($x, $rate[0], 24000)
     if ($x.Length -le 5 * 24000) { throw "The recording must be longer than 5 seconds. This one is $([Math]::Round($x.Length / 24000, 1))." }
     if ($Keep) { $steps.loaded24 = $x }
     # As loud as Chatterbox makes it: -27 LUFS.
