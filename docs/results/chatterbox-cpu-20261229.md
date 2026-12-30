@@ -23,7 +23,7 @@ These are the times of `Chatterbox.ps1` after the weights are open. Opening take
 | Mel, against `15c0c09` | 131.5 dB |
 | Sound from the same mel, against `15c0c09` | 101.7 dB |
 | Voices from 8 recordings, against Chatterbox's own code | every token the same, numbers 75.9 to 140.5 dB |
-| All of the first four with AVX-512 switched off | the same numbers |
+| Scores, mel and sound with AVX-512 switched off | the same numbers |
 | The same command twice | the same file, to the byte |
 
 `Test-ChatterboxSpeech.ps1` and `Test-ChatterboxVoice.ps1` run these again. The reference numbers were made once by `15c0c09`, and by Chatterbox's own Python for the voices. Not run: Windows, and any other processor.
