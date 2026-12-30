@@ -95,16 +95,16 @@ try {
     $first = Open-Session 0
     if ($want.Part -eq 'limit') {
         # ---- Pieces of 256 MB until something says no, then smaller ones
-        [int]$blocks = 0; [int]$checked = 0
+        [int]$blocks = 0; [int]$checked = 0; $by = 'size'
         foreach ($size in 256, 64, 16) {
             while ($blocks -lt 4096) {
-                $p = New-Memory ($size * $MB); if ($p.Pointer -eq [IntPtr]::Zero) { Say "stopped=$($blocks) MB held, no more $size MB pieces: $($p.Why)"; break }
+                $p = New-Memory ($size * $MB); if ($p.Pointer -eq [IntPtr]::Zero) { Say "stopped=$($blocks) MB held, no more $size MB pieces: $($p.Why)"; $by = 'phone'; break }
                 [int]$code = Add-Memory $first $p; if ($code) { $release.Invoke($p.Pointer); Say "stopped=$($blocks) MB held, a $size MB piece was refused by the session: code $code (0x$($code.ToString('X')))"; break }
                 $p.First = $blocks; $pieces.Add($p); $null = Invoke-Memory 1 @($p); $blocks += $size
                 if ($blocks -ge $checked + 512) { $r = Invoke-Memory 2 $pieces.ToArray(); Say "step=$blocks MB held, wrong blocks $($r.Wrong), free on the phone $(Get-FreeMB) MB, highest address 0x$(([long]($pieces | ForEach-Object { [long]$_.At + $_.Bytes } | Measure-Object -Maximum).Maximum).ToString('X'))"; $checked = $blocks; if ($r.Wrong) { throw 'Memory came back wrong.' } }
             }
         }
-        $r = Invoke-Memory 2 $pieces.ToArray(); Say "limit_mb=$blocks"; Say "limit_pieces=$(@($pieces | Where-Object Bytes -eq $piece).Count)"; Say "limit_wrong=$($r.Wrong)"; Say "check_gbs=$(Show $r.GBs)"
+        $r = Invoke-Memory 2 $pieces.ToArray(); Say "limit_mb=$blocks"; Say "limit_by=$($by -eq 'phone' ? 'the phone, so a session may take more' : 'the session')"; Say "limit_pieces=$(@($pieces | Where-Object Bytes -eq $piece).Count)"; Say "limit_wrong=$($r.Wrong)"; Say "check_gbs=$(Show $r.GBs)"
         foreach ($n in 1..3) { $r = Invoke-Memory 3 $pieces.ToArray(); Say "limit_read=$(Show $r.GBs) GB/s over $($r.Bytes) bytes at $([int]$r.MHz) MHz" }
     }
     else {
@@ -149,7 +149,12 @@ try {
             $last = Get-Hash $now; Say "walk=$(Show (($end - $start) / 19200.0)) ms for $(1L*$pieces.Count*$many*$matrix) bytes of weights, $(Show $work) in the multiplies, $(Show (100.0*$waits/$cycles)) % of that waiting for memory, $([int]($cycles / $work / 1000)) MHz"; Say "row_walk=$last" }
 
         # ---- The same by one session with windows: most pieces stay, the others come and go in the one place left
-        foreach ($p in $pieces) { if ($p.Session -and $p.Session.Number -gt 0) { $code = Remove-Memory $p; if ($code) { throw "A piece would not come out, code $code." } } }
+        foreach ($p in $pieces) { $code = Remove-Memory $p; if ($code) { throw "A piece would not come out, code $code." } }
+        while ($pieces.Count -lt $target) {                                                                                    # what the sessions did not take, this route can still hold
+            $p = New-Memory $piece; if ($p.Pointer -eq [IntPtr]::Zero) { Say "window_stopped=$($pieces.Count) pieces of 256 MB held: $($p.Why)"; break }; $p.First = 256 * $pieces.Count; $pieces.Add($p)
+            $code = Add-Memory $first $p; if ($code) { throw "A piece would not go in, code $code." }; $null = Invoke-Memory 1 @($p); $null = Remove-Memory $p }
+        [int]$wrong = 0; foreach ($p in $pieces) { $code = Add-Memory $first $p; if ($code) { throw "A piece would not go in, code $code." }; $wrong += (Invoke-Memory 2 @($p)).Wrong; $code = Remove-Memory $p; if ($code) { throw "A piece would not come out, code $code." } }
+        Say "window_pieces=$($pieces.Count)"; Say "window_wrong=$wrong"; Say "free_mb_window=$(Get-FreeMB)"; if ($wrong) { throw 'Memory came back wrong.' }
         foreach ($size in 16, 64, 256) { $p = $null; $mine0 = $true; if ($size -eq 256) { $p = $pieces[$pieces.Count - 1]; $mine0 = $false; $null = Remove-Memory $p } else { $p = New-Memory ($size * $MB) }
             if ($p.Pointer -eq [IntPtr]::Zero) { Say "note=no $size MB for timing a swap: $($p.Why)"; continue }
             $in = [Collections.Generic.List[double]]::new(); $out = [Collections.Generic.List[double]]::new(); [int]$code = 0
@@ -163,7 +168,7 @@ try {
         foreach ($round in 1..3) { $clock = [Diagnostics.Stopwatch]::StartNew(); [byte[]]$now = $row; [double]$swaps = 0; [double]$work = 0
             if ($stay) { $r = Invoke-Tasks $first (& $walkAll $staying) $now; $now = $r.Row; foreach ($x in $r.Records) { $work += $x.Ms } }
             foreach ($p in $moving) { $one = [Diagnostics.Stopwatch]::StartNew(); $code = Add-Memory $first $p; if ($code) { throw "A piece would not go in, code $code." }; $swaps += $one.Elapsed.TotalMilliseconds; $r = Invoke-Tasks $first @(, (New-Walk $p $many)) $now; $now = $r.Row; $work += $r.Records[0].Ms; $one.Restart(); $code = Remove-Memory $p; if ($code) { throw "A piece would not come out, code $code." }; $swaps += $one.Elapsed.TotalMilliseconds }
-            Say "window_walk=$(Show $clock.Elapsed.TotalMilliseconds) ms by the phone's clock, $(Show $swaps) of it swapping $($moving.Count) pieces, $(Show $work) in the multiplies"; Say "row_window=$(Get-Hash $now)" }
+            Say "window_walk=$(Show $clock.Elapsed.TotalMilliseconds) ms by the phone's clock for $(1L*$pieces.Count*$many*$matrix) bytes of weights, $(Show $swaps) of it swapping $($moving.Count) pieces, $(Show $work) in the multiplies"; Say "row_window=$(Get-Hash $now)" }
         # Swapping while the chip works on the pieces that stay
         if ($stay) {
             Set-Tasks $first (& $walkAll $staying) $row; $alone = Get-Answer $first ([int]$Phone.Invoke.DynamicInvoke([object[]]@($first.Handle, [uint32]0x03020100, $first.Block))); [double]$quiet = ($alone.End - $alone.Start) / 19200.0

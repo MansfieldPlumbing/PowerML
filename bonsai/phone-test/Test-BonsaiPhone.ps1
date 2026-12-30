@@ -87,9 +87,9 @@ if(!$Adb){ $Adb=Get-PowerMLAdbClient }
 $found=@(& $Adb devices -Api|Where-Object{ $_.IsAccessible -or $_.Connected }|ForEach-Object{ [string]$_.Index }|Where-Object{ ([string](& $Adb shell -Api -Device $_ 'getprop ro.soc.model').Stdout).Trim() -eq $Soc }); if($found.Count -ne 1){ throw "Expected one phone with $Soc on USB, unlocked and allowed for debugging; found $($found.Count)." }
 $ask={ param([string]$c) ([string](& $Adb shell -Api -Device $found[0] $c).Stdout).Trim() }
 
-foreach($part in $Again){ Remove-Item -LiteralPath "$Out/$part.bin","$Out/$part.txt" -ErrorAction Ignore }
-# A part is done when its file is there and it is from this library. The runner's own words are kept beside it
-if((Test-Path "$Out/of.txt") -and [IO.File]::ReadAllText("$Out/of.txt") -ne $library){ Remove-Item "$Out/kernels.bin","$Out/limit.txt","$Out/hold.txt" -ErrorAction Ignore }; [IO.File]::WriteAllText("$Out/of.txt",$library)
+foreach($part in $Again){ Remove-Item -LiteralPath "$Out/$part.bin","$Out/$part.txt","$Out/$part-unfinished.txt" -ErrorAction Ignore }
+# A part is done when its file is there and it is from this library and these scripts. The runner's own words are kept beside it
+[string]$version="$library $((Get-FileHash -LiteralPath "$PSScriptRoot/Bonsai.Sessions.ps1","$PSScriptRoot/BonsaiTasks.ps1").Hash)"; if((Test-Path "$Out/of.txt") -and [IO.File]::ReadAllText("$Out/of.txt") -ne $version){ Remove-Item "$Out/kernels.bin","$Out/limit.txt","$Out/hold.txt","$Out/limit-unfinished.txt","$Out/hold-unfinished.txt" -ErrorAction Ignore }; [IO.File]::WriteAllText("$Out/of.txt",$version)
 $state=[ordered]@{}; $restored=[Collections.Generic.List[string]]::new()
 function Invoke-Runner([string]$part,[hashtable]$more,[int]$seconds){
     $said=[Collections.Generic.List[string]]::new(); try{ & $runner -EmissionDirectory "$Out/$($part -eq 'kernels' ? 'kernels' : 'sessions')" -FixtureDirectory "$Out/$($part -eq 'kernels' ? 'kernels' : 'sessions')" -Soc $Soc -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds $seconds @more|ForEach-Object{ $said.Add([string]$_) } }catch{ $said.Add("The runner stopped: $($_.Exception.Message)") }
@@ -110,7 +110,7 @@ Write-Host "$phone. Memory: $([int]$total) MB, $([int]$open) MB free to use."; i
 try{
     if(!(Test-Path "$Out/kernels.bin")){ Write-Host 'Part kernels. About two minutes, most of it copying 55 MB.'; New-KernelInput; $b=Invoke-Runner 'kernels' @{} 120; if($null -ne $b){ [IO.File]::WriteAllBytes("$Out/kernels.bin",$b) } }
     if(!(Test-Path "$Out/limit.txt")){ Write-Host 'Part limit. A minute or two.'; Invoke-Sessions 'limit' '' }
-    if(!$small -and !(Test-Path "$Out/hold.txt")){ Write-Host 'Part hold. Two or three minutes.'; $f=Read-Facts ((Test-Path "$Out/limit.txt") ? [IO.File]::ReadAllText("$Out/limit.txt") : ''); [int]$per=$f.limit_pieces ? [Math]::Max(1,[int]$f.limit_pieces[0]) : 10; Invoke-Sessions 'hold' "Pieces:27;PerSession:$per" }
+    if(!$small -and !(Test-Path "$Out/hold.txt")){ Write-Host 'Part hold. Two or three minutes.'; $f=Read-Facts ((Test-Path "$Out/limit.txt") ? [IO.File]::ReadAllText("$Out/limit.txt") : ''); [int]$per=$f.limit_pieces ? [Math]::Max("$($f.limit_by)".StartsWith('the phone') ? 12 : 2,[int]$f.limit_pieces[0]) : 12; Invoke-Sessions 'hold' "Pieces:27;PerSession:$per" }
 }finally{ try{ Clear-Phone }catch{ Write-Host "Files of this test may still be on the phone: $($_.Exception.Message)" } }
 
 # ---- The result file
@@ -122,19 +122,22 @@ Say ''; Say '== 2. Scales for every 128 inputs'; if(Test-Path "$Out/kernels.bin"
 $lay={ param([string]$part) [string]$p=(Test-Path "$Out/$part.txt") ? "$Out/$part.txt" : (Test-Path "$Out/$part-unfinished.txt") ? "$Out/$part-unfinished.txt" : ''; if(!$p){ return $null }; [IO.File]::ReadAllText($p) }
 $text=& $lay 'limit'; $f=Read-Facts "$text"; Say ''; Say '== 3. The most one session holds'
 if($f.limit_mb){ Say (Show '{0}: {1:N0} MB ({2:0.00} GB) in one session, written by the chip and read back, wrong blocks: {3}.' ([int]$f.limit_wrong[0] -eq 0 ? 'PASS' : 'FAIL') ([int]$f.limit_mb[0]) ([int]$f.limit_mb[0]*1048576/1e9) $f.limit_wrong[0]) }else{ Say 'FAIL: it did not get to its end.' }
+if($f.error){ Say 'FAIL: this part stopped before its end; the line with error= below says how.' }
 if($text){ $text.Trim() -split "`n"|ForEach-Object{ Say "  $_" } }
 $text=& $lay 'hold'; $h=Read-Facts "$text"; Say ''; Say '== 4. About 7 GB at once'; [bool]$rowsFine=$false
 if($small){ Say 'Skipped, 8 GB phone.' }elseif(!$h.held_pieces){ Say 'FAIL: it did not get to its end.' }else{
     [int]$n=[int]$h.held_pieces[0]; [double]$gb=[double]$h.held_bytes[0]/1e9; [int[]]$share=$h.held_share[0].Split(','); [int[]]$firsts=@(for([int]$k=0;$k -lt $share.Length;$k++){ [int]$sum=0; for([int]$q=0;$q -lt $k;$q++){ $sum+=$share[$q] }; $sum })
-    Say (Show '{0}: {1:0.00} GB of the 7.25 held at once by {2} sessions, wrong blocks: {3}.' ($n -eq 27 -and $h.held_wrong -and [int]$h.held_wrong[0] -eq 0 ? 'PASS' : 'FAIL') $gb $share.Length ($h.held_wrong ? $h.held_wrong[0] : 'not checked'))
-    if($n -lt 27){ Say "  The phone or a session gave no more. If the line stopped= below says guard, run again with -Again hold -CloseApps after a restart of the phone." }
-    [string]$walked=Get-Walked (0..($n-1)) ($many-1); [string]$handed=Get-Walked $firsts 0; $rows=[ordered]@{}; if($h.row_walk){ $rows['one word through every matrix held, session after session']=@($walked,$h.row_walk) }; if($h.row_window){ $rows['the same by one session with windows']=@($walked,$h.row_window) }; foreach($k in 0,1){ if($h["row_change_$k"]){ $rows["a row handed from session to session$($k ? ', driver told to answer fast' : '')"]=@($handed,$h["row_change_$k"]) } }
+    Say (Show '{0}: {1:0.00} GB of the 7.25 held at once by {2} session(s), wrong blocks: {3}.' ($n -eq 27 -and $h.held_wrong -and [int]$h.held_wrong[0] -eq 0 ? 'PASS' : 'FAIL') $gb $share.Length ($h.held_wrong ? $h.held_wrong[0] : 'not checked'))
+    if($h.window_pieces){ [int]$m=[int]$h.window_pieces[0]; Say (Show '{0}: {1:0.00} GB of the 7.25 held by the phone and swapped through one session, wrong blocks: {2}.' ($m -eq 27 -and [int]$h.window_wrong[0] -eq 0 ? 'PASS' : 'FAIL') ($m*$pieceBytes/1e9) $h.window_wrong[0]) }
+    if($n -lt 27){ Say "  The phone or a session gave no more. If a line with stopped= below says guard, run again with -Again hold -CloseApps after a restart of the phone." }
+    [string]$walked=Get-Walked (0..($n-1)) ($many-1); [string]$handed=Get-Walked $firsts 0; $rows=[ordered]@{}; if($h.row_walk){ $rows['one word through every matrix held, session after session']=@($walked,$h.row_walk) }; if($h.row_window){ $rows['the same by one session with windows']=@(($m -eq $n ? $walked : (Get-Walked (0..($m-1)) ($many-1))),$h.row_window) }; foreach($k in 0,1){ if($h["row_change_$k"]){ $rows["a row handed from session to session$($k ? ', driver told to answer fast' : '')"]=@($handed,$h["row_change_$k"]) } }
     $rowsFine=$rows.Count -gt 0; foreach($what in $rows.Keys){ [string]$right=$rows[$what][0]; [bool]$same=@($rows[$what][1]|Where-Object{ $_ -ne $right }).Count -eq 0; if(!$same){ $rowsFine=$false }; Say "$($same ? 'PASS' : 'FAIL'): $what, $($rows[$what][1].Count) time(s), against plain arithmetic." } }
+if($h.error){ Say 'FAIL: this part stopped before its end; the line with error= below says how.' }
 if($text){ $text.Trim() -split "`n"|ForEach-Object{ Say "  $_" } }
 Say ''; Say '== 5. Words a second for the whole model'
 if($h.walk -and $rowsFine){ [double[]]$ms=$h.walk|ForEach-Object{ Read-Number $_ }; [double]$held=[double][regex]::Match($h.walk[0],'for (\d+) bytes').Groups[1].Value; [double]$weights=$held/$matrix*5120*5120; [double]$word=(Middle $ms)*25.6e9/$weights
-    Say (Show 'MEASURED: one word through {0:0.0} thousand million weights held in memory takes {1:0.0} ms, hand-offs between sessions included (median of {2}). Scaled to the model''s 25.6 thousand million: {3:0.0} ms, {4:0.0} words a second.' ($weights/1e9) (Middle $ms) $ms.Length $word (1000/$word))
-    if($h.window_walk){ [double]$wm=(Middle ([double[]]($h.window_walk|ForEach-Object{ Read-Number $_ })))*25.6e9/$weights; Say (Show 'MEASURED: the same by one session with windows: {0:0.0} ms, {1:0.0} words a second.' $wm (1000/$wm)) }
+    Say (Show 'MEASURED: one word through {0:0.0} thousand million weights held in memory takes {1:0.0} ms, with every hand-off between sessions (median of {2}). Scaled to the model''s 25.6 thousand million: {3:0.0} ms, {4:0.0} words a second.' ($weights/1e9) (Middle $ms) $ms.Length $word (1000/$word))
+    if($h.window_walk){ [double]$swept=[double][regex]::Match($h.window_walk[0],'for (\d+) bytes').Groups[1].Value/$matrix*5120*5120; [double]$wm=(Middle ([double[]]($h.window_walk|ForEach-Object{ Read-Number $_ })))*25.6e9/$swept; Say (Show 'MEASURED: the same by one session with windows: {0:0.0} ms, {1:0.0} words a second.' $wm (1000/$wm)) }
     Say (Show 'ESTIMATED: with everything else taking a quarter to a half of the matrices'' time, {0:0.0} to {1:0.0} words a second.' (1000/($word*1.5)) (1000/($word*1.25))) }
 else{ Say 'No number: the rows of part 4 were not there or not right.' }
 Say 'NOT MEASURED: attention and linear attention, norms, the word table and the last matrix, words read in at the start, heat over minutes, and the real weights. The quarter to a half above is a guess.'
