@@ -1,0 +1,32 @@
+Phone chip: SM8550
+
+== Everything in turn, one thread
+Every number is the simulator's.
+ms a part         turn 1   turn 2   turn 3
+records             0.29     0.31     0.32
+way in              0.10     0.10     0.10
+step up 1          25.53    25.55    25.68
+step up 2          49.19    48.85    49.18
+step up 3          61.06    60.85    61.12
+all                136.2    135.7    136.4
+135.7 ms for 5.12 seconds of speech, 38 times as fast as it plays. This is the vocoder only, not the text part.
+ResidentPayloads=True MappingMs=66.625 WeightsBytes=44212224 TablesBytes=4096 Allocation=RpcmemSystemUncached Mapping=RemoteMemMapStatic OncePerSession=True
+Run=0 InvokeRc=0 Stage=7 Done=1 RegionTicks=7838444 Timer48=0 Timer56=0 Timer64=2417866313904 Timer72=2417874184295 InvokeMs=412.804 PcmSHA256=388928DDE6F718AA0E9EECA8353F8BE7B2D67EE886D354A44075E44030350982
+Passed=True
+StartupRestored=True
+
+== Six threads side by side
+Every number is the simulator's.
+ms a part         turn 1   turn 2   turn 3   turn 4   turn 5
+records             0.02     0.00     0.00     0.00     0.00
+way in              0.07     0.08     0.08     0.08     0.08
+step up 1           8.58     8.68     8.59     8.64     8.63
+step up 2          18.26    18.20    18.16    18.16    18.24
+step up 3          23.77    23.54    23.44    23.36    23.57
+all                 50.7     50.5     50.3     50.2     50.5
+ms spent waiting: matrix 17.9, vector 1 18.7, vector 2 18.7, vector 3 18.1, vector 4 18.5, copies 46.5
+50.2 ms for 5.12 seconds of speech, 102 times as fast as it plays. This is the vocoder only, not the text part.
+ResidentPayloads=True MappingMs=67.625 WeightsBytes=44212224 TablesBytes=4096 Allocation=RpcmemSystemUncached Mapping=RemoteMemMapStatic OncePerSession=True
+Run=0 InvokeRc=0 Stage=7 Done=1 RegionTicks=4844332 Timer48=0 Timer56=0 Timer64=2418172509862 Timer72=2418177386031 InvokeMs=256.538 PcmSHA256=C4E0D049B2895B78547C0D490AEEA6589F494B4BA31C4F9FB3DD4832A0D52FE9
+Passed=True
+StartupRestored=True
