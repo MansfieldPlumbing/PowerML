@@ -54,7 +54,7 @@ That speaks on the PC. To run it on a phone, follow [Speak on the phone from a f
 ./chatterbox/Chatterbox.ps1 -Recording ../me.wav -Text 'The little bird flew home.' -Out ../bird.wav
 ```
 
-Use your own voice, or a voice whose owner has said yes. The original puts an inaudible watermark in its sound, and this version doesn't.
+Use your own voice, or a voice whose owner has said yes.
 
 ## Phones
 
