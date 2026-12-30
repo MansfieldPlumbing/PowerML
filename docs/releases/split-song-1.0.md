@@ -20,7 +20,7 @@ On Windows you can also drop songs on `Split-Song.cmd`. Nothing is installed, an
 
 - Reads whatever Windows can play: MP3, M4A, FLAC, WMA, WAV and the sound of most videos. On Linux and macOS, and for other files, it uses `ffmpeg` if you have it.
 - Writes six WAV files (44.1 kHz stereo, 32-bit float) and `Mixer.html`, which works without a network.
-- Takes songs up to three hours long in about 2 GB of memory.
+- Takes songs up to three hours long in about 2 GB of memory. The longest one tried, 61 minutes, took 43 minutes and 2.2 GB on GitHub's Ubuntu server.
 - Runs on the processor: x64 with AVX-512 or AVX2, and ARM64. There is no graphics card support in this version.
 
 ## Measured
