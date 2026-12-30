@@ -498,6 +498,66 @@ class ChatterboxMath {
         [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a2), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 32), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 32)), $y, $to + 32)
         [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a3), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 48), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 48)), $y, $to + 48)
     }
+    # Four pairs at once, $size apart: memory gives more when several places of it are read side by side.
+    static [void] EightFour([int[]] $x, [sbyte[]] $w, [int] $from, [int] $size, [int] $pairs, [float] $step, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
+        [System.Runtime.Intrinsics.Vector512[int]] $a0 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a1 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a2 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a3 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a4 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a5 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a6 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a7 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a8 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a9 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a10 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a11 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a12 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a13 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a14 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [System.Runtime.Intrinsics.Vector512[int]] $a15 = [System.Runtime.Intrinsics.Vector512[int]]::Zero
+        [int] $j0 = $from
+        [int] $j1 = $from + 1 * $size
+        [int] $j2 = $from + 2 * $size
+        [int] $j3 = $from + 3 * $size
+        for ([int] $i = 0; $i -lt $pairs; $i++) {
+            [System.Runtime.Intrinsics.Vector512[int16]] $u = [System.Runtime.Intrinsics.Vector512]::AsInt16([System.Runtime.Intrinsics.Vector512]::Create($x[$i]))
+            $a0 = [System.Runtime.Intrinsics.Vector512]::Add($a0, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j0))))
+            $a1 = [System.Runtime.Intrinsics.Vector512]::Add($a1, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j0 + 32))))
+            $a2 = [System.Runtime.Intrinsics.Vector512]::Add($a2, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j0 + 64))))
+            $a3 = [System.Runtime.Intrinsics.Vector512]::Add($a3, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j0 + 96))))
+            $a4 = [System.Runtime.Intrinsics.Vector512]::Add($a4, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j1))))
+            $a5 = [System.Runtime.Intrinsics.Vector512]::Add($a5, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j1 + 32))))
+            $a6 = [System.Runtime.Intrinsics.Vector512]::Add($a6, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j1 + 64))))
+            $a7 = [System.Runtime.Intrinsics.Vector512]::Add($a7, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j1 + 96))))
+            $a8 = [System.Runtime.Intrinsics.Vector512]::Add($a8, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j2))))
+            $a9 = [System.Runtime.Intrinsics.Vector512]::Add($a9, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j2 + 32))))
+            $a10 = [System.Runtime.Intrinsics.Vector512]::Add($a10, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j2 + 64))))
+            $a11 = [System.Runtime.Intrinsics.Vector512]::Add($a11, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j2 + 96))))
+            $a12 = [System.Runtime.Intrinsics.Vector512]::Add($a12, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j3))))
+            $a13 = [System.Runtime.Intrinsics.Vector512]::Add($a13, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j3 + 32))))
+            $a14 = [System.Runtime.Intrinsics.Vector512]::Add($a14, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j3 + 64))))
+            $a15 = [System.Runtime.Intrinsics.Vector512]::Add($a15, [System.Runtime.Intrinsics.X86.Avx512BW]::MultiplyAddAdjacent($u, [System.Runtime.Intrinsics.X86.Avx512BW]::ConvertToVector512Int16([System.Runtime.Intrinsics.Vector256]::Create($w, $j3 + 96))))
+            $j0 += 128; $j1 += 128; $j2 += 128; $j3 += 128
+        }
+        [System.Runtime.Intrinsics.Vector512[float]] $s = [System.Runtime.Intrinsics.Vector512]::Create($step)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a0), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first)), $y, $to)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a1), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 16), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 16)), $y, $to + 16)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a2), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 32), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 32)), $y, $to + 32)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a3), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 48), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 48)), $y, $to + 48)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a4), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 64), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 64)), $y, $to + 64)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a5), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 80), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 80)), $y, $to + 80)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a6), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 96), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 96)), $y, $to + 96)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a7), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 112), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 112)), $y, $to + 112)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a8), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 128), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 128)), $y, $to + 128)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a9), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 144), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 144)), $y, $to + 144)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a10), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 160), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 160)), $y, $to + 160)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a11), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 176), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 176)), $y, $to + 176)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a12), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 192), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 192)), $y, $to + 192)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a13), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 208), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 208)), $y, $to + 208)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a14), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 224), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 224)), $y, $to + 224)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::ConvertToSingle($a15), $s), [System.Runtime.Intrinsics.Vector512]::Create($steps, $first + 240), [System.Runtime.Intrinsics.Vector512]::Create($offsets, $first + 240)), $y, $to + 240)
+    }
     static [void] EightNear([int[]] $x, [sbyte[]] $w, [int] $from, [int] $pairs, [float] $step, [float[]] $steps, [float[]] $offsets, [int] $first, [float[]] $y, [int] $to) {
         [System.Runtime.Intrinsics.Vector256[int]] $a0 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
         [System.Runtime.Intrinsics.Vector256[int]] $a1 = [System.Runtime.Intrinsics.Vector256[int]]::Zero
@@ -588,7 +648,9 @@ class ChatterboxMath {
     static [void] Guess([float[]] $x, [ChatterboxDraft] $m, [float[]] $y, [int] $first, [int] $last, [int[]] $half) {
         [float] $step = [ChatterboxDraft]::Halve($x, $m.Inputs, $half)
         [int] $pairs = $m.Inputs -shr 1
-        for ([int] $p = $first; $p -lt $last; $p++) {
+        [int] $p = $first
+        if ([System.Runtime.Intrinsics.X86.Avx512BW]::IsSupported) { for (; $p + 4 -le $last; $p += 4) { [ChatterboxMath]::EightFour($half, $m.Panels, 64 * $p * $m.Inputs, 64 * $m.Inputs, $pairs, $step, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p) } }
+        for (; $p -lt $last; $p++) {
             [int] $from = 64 * $p * $m.Inputs
             if ([System.Runtime.Intrinsics.X86.Avx512BW]::IsSupported) { [ChatterboxMath]::Eight($half, $m.Panels, $from, $pairs, $step, $m.Steps, $m.Bias, 64 * $p, $y, 64 * $p) }
             elseif ([System.Runtime.Intrinsics.X86.Avx2]::IsSupported) {
