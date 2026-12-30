@@ -7,7 +7,7 @@ pwsh -ExecutionPolicy Bypass -File .\Write-DemucsReference.ps1 -Weights "models\
 pwsh -ExecutionPolicy Bypass -File .\Demucs.ps1 -SelfTest -Weights "models\5c90dfd2.safetensors" -Reference .\reference
 .DESCRIPTION
 Leaves one file a tensor (mix.f32, f1.f32, ...), 343 MB in all, and manifest.tsv with every shape, range and checksum.
-Uses the onnxruntime folder that Demucs-Cpu.ps1 leaves beside itself, or downloads it (about 185 MB) from nuget.org.
+Downloads ONNX Runtime from nuget.org (about 185 MB) into an onnxruntime folder beside itself, the first time.
 .PARAMETER Weights
 The author's 5c90dfd2.safetensors (55 MB, huggingface.co/adefossez/HTDemucs-6s).
 .PARAMETER Mix

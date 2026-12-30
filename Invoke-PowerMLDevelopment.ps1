@@ -299,7 +299,6 @@ $script:PowerMLJsonFiles = @(
 )
 $script:PowerMLJsonUses = @(
     # The header of the author's .safetensors weights is JSON by that format's definition. Read, never written.
-    'demucs/directml/Demucs-Cpu.ps1'
     'demucs/directml/Demucs.ps1'
     'demucs/directml/Write-DemucsReference.ps1'
     # The header of a .safetensors file and a tokenizer's word list are JSON by their makers' formats. Read, never written.
@@ -354,7 +353,6 @@ function Test-PowerMLTrackedFiles {
 
 # Scripts that already hold C#, with the number of lines that hand it over. The list only shrinks.
 $script:PowerMLCSharpUses = @{
-    'demucs/directml/Demucs-Cpu.ps1' = 1
     'demucs/directml/Demucs.ps1' = 1
     'demucs/directml/Write-DemucsReference.ps1' = 1
     'yue2/phone-test/New-LowBitCheck.ps1' = 1

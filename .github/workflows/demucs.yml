@@ -2,9 +2,9 @@ name: demucs
 
 on:
   push:
-    paths: ['demucs/directml/**', '.github/workflows/demucs.yml']
+    paths: ['demucs/**', '.github/workflows/demucs.yml']
   pull_request:
-    paths: ['demucs/directml/**', '.github/workflows/demucs.yml']
+    paths: ['demucs/**', '.github/workflows/demucs.yml']
 
 permissions:
   contents: read
@@ -31,3 +31,46 @@ jobs:
         run: |
           $null = [Runtime.InteropServices.NativeLibrary]::Load("$env:RUNNER_TEMP\directml\bin\x64-win\DirectML.dll")
           ./demucs/directml/Test-Demucs.ps1 -Software -Split
+
+  # PSC compiles demucs/Demucs.ps1 once, for all three vector widths. Everything below runs that.
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.0-preview.5-win-x64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.0-preview.5/PowerShell-7.7.0-preview.5-win-x64.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -cne 'BA727D1890F7DBCBA05286BC0E61FC9F168DE9BA2A1003C4934BCE8E38BBFD1B') { throw 'PowerShell archive SHA-256 mismatch.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP\pwsh"
+      - shell: pwsh
+        run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./demucs/Build-Demucs.ps1 -OutDir ./demucs/bin'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: demucs-bin
+          path: demucs/bin
+          if-no-files-found: error
+
+  # Split-Song.ps1 with known answers in place of the model: reading, joining, writing and the mixer's files. Then the model's layers against
+  # the textbook formulas, with made-up weights. All on the PowerShell that each machine comes with.
+  split-song:
+    needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: demucs-bin
+          path: demucs/bin
+      - shell: pwsh
+        run: ./demucs/Test-SplitSong.ps1
+      - shell: pwsh
+        run: ./demucs/Test-Layers.ps1
+      - shell: pwsh
+        run: ./demucs/Test-Layers.ps1 -Wide 128
