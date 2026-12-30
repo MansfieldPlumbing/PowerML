@@ -1,0 +1,3 @@
+# Preserve the exact staged source bytes recorded in device receipts.
+*.ps1 -text whitespace=cr-at-eol
+evidence/*.txt -text whitespace=cr-at-eol

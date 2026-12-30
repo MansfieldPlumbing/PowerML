@@ -3,6 +3,36 @@
 # One unsigned-PD session, one handle; Runs invocations of method 2 (sc 0x02040100). Run 0's
 # whole output buffer is saved for host verification; every run's PCM must be identical.
 # The PCM is then played once through AAudio at 24 kHz mono.
+param([switch]$BindingsOnly)
+
+# The existing native search-path binding is shared with test harnesses that
+# own the entire process. It changes the process environment for its lifetime.
+function Set-KokoroNativeSearchPath {
+    param([Parameter(Mandatory)][object]$Abi, [Parameter(Mandatory)][string]$Search,
+          [scriptblock]$OnBound)
+    $marshal = [Runtime.InteropServices.Marshal]
+    $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so')
+    $valuePtr = [IntPtr]::Zero
+    try {
+        $setenv = & $Abi.BindExport $libc 'setenv' ([int]) ([Type[]]@([IntPtr], [IntPtr], [int]))
+        if ($OnBound) { & $OnBound }
+        $valuePtr = $marshal::StringToCoTaskMemUTF8($Search)
+        foreach ($name in 'ADSP_LIBRARY_PATH', 'DSP_LIBRARY_PATH') {
+            [Environment]::SetEnvironmentVariable($name, $Search)
+            $namePtr = $marshal::StringToCoTaskMemUTF8($name)
+            try {
+                if ($setenv.Invoke($namePtr, $valuePtr, 1) -ne 0) { throw 'DSP search path configuration failed' }
+            }
+            finally { $marshal::FreeCoTaskMem($namePtr) }
+        }
+    }
+    finally {
+        if ($valuePtr -ne [IntPtr]::Zero) { $marshal::FreeCoTaskMem($valuePtr) }
+        [Runtime.InteropServices.NativeLibrary]::Free($libc)
+    }
+}
+if ($BindingsOnly) { return }
+
 $activityHost = Get-Variable -Name Activity -ValueOnly -ErrorAction Ignore
 $hostFiles = if ($null -ne $activityHost) { $activityHost.FilesDir.AbsolutePath } else { $PSScriptRoot }
 $root = [IO.Path]::Combine($hostFiles, 'kokoro')
@@ -103,29 +133,8 @@ try {
     $lines.Add("Tiles=$tiles Runs=$runs Samples=$samples")
     $lines.Add('LibrarySHA256=' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($so))))
     $search = [IO.Path]::Combine($root, 'dsp') + ';/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp'
-    # Bionic stdlib.h: int setenv(const char*, const char*, int). UTF-8 buffers
-    # live through each call; the native binding also works in the NativeActivity host.
-    # https://android.googlesource.com/platform/bionic/+/3a5441c3474f2f4f5893504293aa33746f8847cb/libc/include/stdlib.h
     Write-KokoroProbeStage 'SearchPathBegin'
-    $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so')
-    $valuePtr = [IntPtr]::Zero
-    try {
-        $setenv = & $abi.BindExport $libc 'setenv' ([int]) ([Type[]]@([IntPtr], [IntPtr], [int]))
-        Write-KokoroProbeStage 'SetenvBound'
-        $valuePtr = $Marshal::StringToCoTaskMemUTF8($search)
-        foreach ($name in 'ADSP_LIBRARY_PATH', 'DSP_LIBRARY_PATH') {
-            [Environment]::SetEnvironmentVariable($name, $search)
-            $namePtr = $Marshal::StringToCoTaskMemUTF8($name)
-            try {
-                if ($setenv.Invoke($namePtr, $valuePtr, 1) -ne 0) { throw 'DSP search path configuration failed' }
-            }
-            finally { $Marshal::FreeCoTaskMem($namePtr) }
-        }
-    }
-    finally {
-        if ($valuePtr -ne [IntPtr]::Zero) { $Marshal::FreeCoTaskMem($valuePtr) }
-        [Runtime.InteropServices.NativeLibrary]::Free($libc)
-    }
+    Set-KokoroNativeSearchPath -Abi $abi -Search $search -OnBound { Write-KokoroProbeStage 'SetenvBound' }
     Write-KokoroProbeStage 'SearchPathReady'
     $native = [Runtime.InteropServices.NativeLibrary]::Load('libcdsprpc.so')
     Write-KokoroProbeStage 'RpcLibraryReady'

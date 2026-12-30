@@ -36,3 +36,11 @@ jobs:
           }
       - shell: pwsh
         run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./Invoke-PowerMLDevelopment.ps1 Verify -SharedRoot "$env:GITHUB_WORKSPACE/Pwsh-Development" -RequireShared'
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pwsh = Join-Path $env:RUNNER_TEMP 'pwsh/pwsh.exe'
+          foreach ($test in 'Test-BankSwitchMapper.ps1', 'Test-BankSwitchReference.ps1', 'Test-BankSwitchScaleReference.ps1', 'Test-BankSwitchWindowData.ps1', 'Test-BankSwitchOverlapData.ps1') {
+            & $pwsh -NoProfile -File (Join-Path './experiments/bank-switch' $test)
+            if ($LASTEXITCODE -ne 0) { throw "Bank-switch host test failed - $test" }
+          }
