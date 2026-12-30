@@ -39,16 +39,10 @@ if ($Recording) { $file = [IO.File]::OpenRead((& $full $Recording)); $start = [b
 if ($TextFile) { $Text = [IO.File]::ReadAllText((& $full $TextFile)) }; if (!"$Text".Trim()) { throw 'There is nothing to say.' }
 $Out = & $full ($Out ? $Out : './chatterbox.wav'); if ([IO.Path]::GetExtension($Out) -ne '.wav') { throw 'The sound is a wave file, so -Out must end in .wav.' }
 if ([IO.File]::Exists($Out)) { throw "$Out is there already. Choose another name with -Out." }; if (![IO.Directory]::Exists([IO.Path]::GetDirectoryName($Out))) { throw "There is no folder $([IO.Path]::GetDirectoryName($Out))." }
-$local = Join-Path ([Environment]::GetFolderPath('LocalApplicationData', 'Create')) 'PowerML'; $Weights = $Weights ? (& $full $Weights) : (Join-Path $local 'chatterbox-turbo')
+$Weights = $Weights ? (& $full $Weights) : (Join-Path (Get-ChatterboxFolder) 'chatterbox-turbo')
 $clock = [Diagnostics.Stopwatch]::StartNew(); Get-ChatterboxWeights $Weights; Import-ChatterboxStages $root; $spent = [ordered]@{ Ready = $clock.Elapsed.TotalSeconds; Voice = 0.0; Open = 0.0; Text = 0.0; Mel = 0.0; Sound = 0.0 }
 if ($Recording) {
-    # A voice is kept under the hash of its recording and of the code that made it.
-    $clock.Restart(); $key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes("$((Get-FileHash -LiteralPath (& $full $Recording)).Hash) $((Get-FileHash -LiteralPath "$PSScriptRoot/VoiceStages.ps1").Hash)"))).Substring(0, 16)
-    $Voice = Join-Path $local "chatterbox-voices/$([IO.Path]::GetFileNameWithoutExtension($Recording))-$key.safetensors"
-    if (![IO.File]::Exists($Voice)) {
-        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Voice)); $made = New-ChatterboxVoice (Open-ChatterboxVoiceMaker $root "$Weights/ve.safetensors" "$Weights/s3gen_meanflow.safetensors") (& $full $Recording)
-        Save-ChatterboxVoice $made "$Voice.$PID"; [IO.File]::Move("$Voice.$PID", $Voice, $true); $made = $null
-    }
+    $clock.Restart(); $Voice = Get-ChatterboxVoiceFile $root $Weights (& $full $Recording)
     $spent.Voice = $clock.Elapsed.TotalSeconds
 } else { $Voice = $Voice ? (& $full $Voice) : (Join-Path $Weights 'conds.pt') }
 $clock.Restart(); $person = Read-ChatterboxVoice $root $Voice; $words = Open-ChatterboxWords $root "$Weights/merges.txt"

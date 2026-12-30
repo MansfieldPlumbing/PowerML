@@ -148,7 +148,7 @@ The makers' own model files, and the steps of an ONNX program that sends the sta
 
 ## Not here yet
 
-- The phone. The vocoder has run on a OnePlus 11 for one built-in sentence (pull request 19). The stages before it have no Hexagon form.
+- The phone, but for the last stage: see [`hexagon/`](hexagon/README.md). The stages before it have no Hexagon form.
 - Resemble AI's watermark.
 
 ## Credit and licences

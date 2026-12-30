@@ -36,6 +36,8 @@ class ChatterboxVocoder {
     [float[]] $Start                 # nine draws from 0 to 1
     [float[]] $Noise                 # nine normal draws a sample
     [float[]] $Sound
+    [bool] $Measure                  # keep the largest value of each channel of each tensor, for the phone's whole numbers
+    [float[][]] $Tops                # for each tensor, in the order that Get-ChatterboxTops names, one for each thread
 
     [int] $Frames
     [int] $Slices                    # of the source's transform: one more than 120 a frame
@@ -107,6 +109,19 @@ class ChatterboxVocoder {
             for ([int] $k = 0; $k -lt 9; $k++) { $this.Cos[16 * $k + $i] = [float][Math]::Cos($turn * [double]$k); $this.Sin[16 * $k + $i] = [float][Math]::Sin($turn * [double]$k) }
         }
         $this.Gate = [ChatterboxGate]::Create($this.Threads)
+        if ($this.Measure -and $null -eq $this.Tops) {
+            $this.Tops = [float[][]]::new(199 * $this.Threads)
+            for ([int] $i = 0; $i -lt $this.Tops.Length; $i++) { $this.Tops[$i] = [float[]]::new(512) }
+        }
+    }
+
+    # The largest values of $channels numbers over $many rows that begin at $at.
+    [void] Top([int] $me, [int] $tensor, [float[]] $x, [int] $at, [int] $channels, [int] $many, [float] $by) {
+        if (!$this.Measure) { return }
+        [float[]] $top = $this.Tops[$tensor * $this.Threads + $me]
+        for ([int] $r = 0; $r -lt $many; $r++) {
+            for ([int] $c = 0; $c -lt $channels; $c++) { $top[$c] = [MathF]::Max($top[$c], [float]([MathF]::Abs($x[$at + $channels * $r + $c]) * $by)) }
+        }
     }
 
     [int] Low([int] $me, [int] $count) { if ($me -eq $this.Threads) { return $count }; return 6 * [int][Math]::Floor([double]$count * $me / $this.Threads / 6) }
@@ -129,18 +144,23 @@ class ChatterboxVocoder {
     }
 
     # $this.State through a tube, in place.
-    [void] Pass([int] $me, [ChatterboxTube] $t, [int] $channels, [int] $rows) {
+    [void] Pass([int] $me, [ChatterboxTube] $t, [int] $channels, [int] $rows, [int] $tensor) {
         [int] $low = $this.Low($me, $rows)
         [int] $count = $this.Low($me + 1, $rows) - $low
         [int] $at = $channels * (32 + $low)
         for ([int] $s = 0; $s -lt 3; $s++) {
             [ChatterboxMath]::Snake($this.State, $at, $count, $channels, $t.RateOne[$s], $t.TurnOne[$s], $this.BufferA, $at)
+            $this.Top($me, $tensor + 5 * $s, $this.BufferA, $at, $channels, $count, [float]1)
             $this.Gate.Wait($me)
             $this.Convolve($me, $t.One[$s], $t.Taps, 1 + 2 * $s, $this.BufferA, $channels, $this.BufferB, $rows)
+            $this.Top($me, $tensor + 5 * $s + 1, $this.BufferB, $at, $channels, $count, [float]1)
             [ChatterboxMath]::Snake($this.BufferB, $at, $count, $channels, $t.RateTwo[$s], $t.TurnTwo[$s], $this.BufferC, $at)
+            $this.Top($me, $tensor + 5 * $s + 2, $this.BufferC, $at, $channels, $count, [float]1)
             $this.Gate.Wait($me)
             $this.Convolve($me, $t.Two[$s], $t.Taps, 1, $this.BufferC, $channels, $this.BufferB, $rows)
+            $this.Top($me, $tensor + 5 * $s + 3, $this.BufferB, $at, $channels, $count, [float]1)
             [ChatterboxMath]::Add($this.BufferB, $at, $this.State, $at, $channels * $count)
+            $this.Top($me, $tensor + 5 * $s + 4, $this.State, $at, $channels, $count, [float]1)
         }
         $this.Gate.Wait($me)
     }
@@ -271,6 +291,11 @@ class ChatterboxVocoder {
         [float[]] $x = $this.Field
         [float[]] $y = $this.Spare
         $this.Convolve($me, $this.Front, 7, 1, $this.BufferA, 80, $x, $n)
+        [int] $mine = $this.Low($me, $n)
+        $this.Top($me, 0, $this.Mel, 80 * $mine, 80, $this.Low($me + 1, $n) - $mine, [float]1)
+        $this.Top($me, 2, $x, 512 * (32 + $mine), 512, $this.Low($me + 1, $n) - $mine, [float]1)
+        $mine = $this.Low($me, $this.Slices)
+        $this.Top($me, 1, $this.Waves, 18 * (32 + $mine), 18, $this.Low($me + 1, $this.Slices) - $mine, [float]1)
         $this.Gate.Wait($me)
         [int] $rows = $n
         [int] $channels = 512
@@ -296,8 +321,10 @@ class ChatterboxVocoder {
             [int] $at = $channels * (32 + $low)
             [ChatterboxMatrix] $m = $this.Down[$s]
             [ChatterboxMath]::Times($this.Waves, 18 * (32 + $low * $rate - ($rate -shr 1)), 18 * $rate, $count, $m, $this.State, $at, 0, $channels -shr 5)
+            [int] $tensor = 3 + 65 * $s
+            $this.Top($me, $tensor, $this.State, $at, $channels, $count, [float]1)
             $this.Gate.Wait($me)
-            $this.Pass($me, $this.DownTubes[$s], $channels, $next)
+            $this.Pass($me, $this.DownTubes[$s], $channels, $next, $tensor + 1)
             # The step up: the threads share the frames it comes from.
             [int] $past = ($this.Taps[$s] - $stride) -shr 1
             [int] $from = $this.Low($me, $rows)
@@ -311,11 +338,14 @@ class ChatterboxVocoder {
             # The last step has one row more: the second one again, in front.
             if ($me -eq 0 -and $late -eq 1) { [Array]::Copy($y, $channels * 34, $y, $channels * 32, $channels) }
             $this.Gate.Wait($me)
+            $this.Top($me, $tensor + 16, $y, $at, $channels, $count, [float]1)
             [ChatterboxMath]::Add($this.State, $at, $y, $at, $channels * $count)
+            $this.Top($me, $tensor + 17, $y, $at, $channels, $count, [float]1)
             for ([int] $b = 0; $b -lt 3; $b++) {
                 [Array]::Copy($y, $at, $this.State, $at, $channels * $count)
-                $this.Pass($me, $this.Tubes[3 * $s + $b], $channels, $next)
+                $this.Pass($me, $this.Tubes[3 * $s + $b], $channels, $next, $tensor + 18 + 15 * $b)
                 if ($b -eq 0) { [Array]::Copy($this.State, $at, $this.Total, $at, $channels * $count) } else { [ChatterboxMath]::Add($this.State, $at, $this.Total, $at, $channels * $count) }
+                if ($b -gt 0) { $this.Top($me, $tensor + 62 + $b, $this.Total, $at, $channels, $count, [float]0.33333334) }
             }
             for ([int] $i = $at; $i -lt $at + $channels * $count; $i++) { $y[$i] = [float]($this.Total[$i] / [float]3) }
             $this.Gate.Wait($me)
@@ -328,6 +358,7 @@ class ChatterboxVocoder {
         if ($me -eq 0) { [ChatterboxVocoder]::Blank($x, 64, $rows) }
         $this.Gate.Wait($me)
         $this.Convolve($me, $this.Leave, 7, 1, $x, 64, $y, $rows)
+        $this.Top($me, 198, $y, 32 * (32 + $first), 32, $this.Low($me + 1, $rows) - $first, [float]1)
         $this.Gate.Wait($me)
         $this.Speak($me, $y)
     }

@@ -12,7 +12,7 @@ PowerML expresses model arithmetic in typed PowerShell and compiles it through [
 
 Speech is the furthest along. The other models are at different stages, and the table says which.
 
-> **Status:** research software. There is no app to download yet, and the speech model is the only one in the main branch that runs from start to finish.
+> **Status:** research software. There is no app to download yet. Two models in the main branch run from start to finish: the speech model, and Chatterbox on a PC.
 
 ## What runs today
 
@@ -24,8 +24,8 @@ Checked against the recorded results on December 27, 2026. "Runs" means there is
 | **Demucs v4**, splits a song into six stems | OnePlus 11 | One passage | [5.85 s of music in 384 ms](docs/results/phone-page-fix-sm8550-20261225/demucs/README.md), best of 5 turns in one run | That was an older build, patched by hand. The [current source](demucs/hexagon/README.md), with one command to test it, has only run in a simulator | Main branch |
 | | PC processor | Whole songs, with [one command and a mixer page](demucs/README.md) | A 3:16 song in 64 s on four threads of a 2.3 GHz Xeon | A graphics card | Main branch |
 | | PC graphics card, Radeon Pro V340L | Test music in 7.8 s pieces, on DirectML | [About 1.0 s for 7.8 s of music](https://github.com/MansfieldPlumbing/PowerML/pull/16) | A check on another card. This one was timed at 300 MHz and gave wrong answers at higher clocks | Pull request 16 |
-| **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | That was an older build too, patched by hand. The two stages before it are missing, and the final inverse transform still runs on the PC | Pull request 19 |
-| | PC processor | Text to sound | [About 21 s for 7 s of speech](https://github.com/MansfieldPlumbing/PowerML/pull/18), so slower than real time | Speed | Pull request 18 |
+| **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | That was an older build too, patched by hand. The [current build](chatterbox/hexagon/README.md) takes any sentence, and has only run in a simulator. The stages before it run on the PC, and so does the final inverse transform | Main branch |
+| | PC processor | A recording and any text to sound | [27 s of speech in 34 s](chatterbox/README.md) on four shared 2.6 GHz server cores | Faster than real time there. Windows has only been tried on [GitHub's machines](.github/workflows/chatterbox.yml) | [Main branch](chatterbox/README.md) |
 | **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](https://github.com/MansfieldPlumbing/PowerML/pull/17) on a real card. Nothing for the phone is in this repository | Pull request 17 |
 | **YuE2**, music | OnePlus 11 | A test of how fast the chip reads memory, which limits this model | [About 50 GB/s](yue2/phone-test/README.md). No music speed recorded here | A song made on the phone. [These scripts](yue2/song-handoff/HANDOFF.md) make whole songs on a computer's processor | Main branch; tests only on the phone |
 
@@ -45,6 +45,16 @@ Set-Location PowerML
 ```
 
 That speaks on the PC. To run it on a phone, follow [Speak on the phone from a fresh clone](student/HeartOnDevice.md#speak-on-the-phone-from-a-fresh-clone). You need a supported phone on USB with a debug build of the host app, which you build yourself.
+
+## Speak in a voice from a recording
+
+[Chatterbox Turbo](chatterbox/README.md) by Resemble AI, on a PC's processor. The first run fetches its weights, 3 GB, and checks them.
+
+```powershell
+./chatterbox/Chatterbox.ps1 -Recording ../me.wav -Text 'The little bird flew home.' -Out ../bird.wav
+```
+
+Use your own voice, or a voice whose owner has said yes.
 
 ## Phones
 

@@ -212,6 +212,16 @@ function Invoke-ChatterboxVocoder($Stage, [float[]] $Mel, [int] $Seed = 17, [flo
     Start-ChatterboxThreads $Stage; , $Stage.Sound
 }
 
+# The largest value of each channel of each tensor over all that a vocoder with Measure said, by the names that the phone's program has for them.
+function Get-ChatterboxTops($Stage) {
+    $names = @('mel', 'h', 'pre') + (0..2).ForEach({ $s = $_; $tube = { param($name) foreach ($j in 0..2) { foreach ($one in 's1', 'c1', 's2', 'c2', 'x') { "$name.$j.$one" } } }
+        @("down$s") + (& $tube "noise_res.$s") + "up$s", "in$s" + (0..2).ForEach({ & $tube "resblocks.$(3 * $s + $_)" }) + "two$s", "out$s" }) + 'post'
+    $all = @{}; for ($n = 0; $n -lt $names.Count; $n++) {
+        $wide = switch -Regex ($names[$n]) { '^mel$' { 80 } '^(h|post)$' { 18 } '^pre$' { 512 } '^resblocks\.(\d)' { 256 -shr [Math]::Floor([int]$Matches[1] / 3) } '^\w*?(\d)|^noise_res\.(\d)' { 256 -shr [int]($Matches[1] ? $Matches[1] : $Matches[2]) } }
+        $top = [float[]]::new($wide); for ($t = 0; $t -lt $Stage.Threads; $t++) { $one = $Stage.Tops[$n * $Stage.Threads + $t]; for ($c = 0; $c -lt $wide; $c++) { $top[$c] = [Math]::Max($top[$c], $one[$c]) } }; $all[$names[$n]] = $top
+    }; $all
+}
+
 # Whole numbers, kept as I32 or I64.
 function Read-ChatterboxWhole($File, [string] $Name) {
     $tensor = Find-ChatterboxTensor $File $Name 'I64', 'I32'; $bytes = [byte[]]::new($tensor.Length); $stream = [IO.File]::OpenRead($File.Path); try { $stream.Position = $tensor.Start; $stream.ReadExactly($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
@@ -360,6 +370,19 @@ function Get-ChatterboxWeights([string] $Folder) {
         $came = (Get-FileHash -LiteralPath "$path.part").Hash; if ($came -ne $hash) { throw "$name came with SHA-256 $came, not $hash. Delete $path.part and run this again." }
         Move-Item -LiteralPath "$path.part" -Destination $path
     }
+}
+
+# Where the weights and the voices stay.
+function Get-ChatterboxFolder { Join-Path ([Environment]::GetFolderPath('LocalApplicationData', 'Create')) 'PowerML' }
+# The voice file of a recording, made if it isn't there yet. It is kept under the hash of the recording and of the code that made it.
+function Get-ChatterboxVoiceFile([string] $Root, [string] $Weights, [string] $Recording) {
+    $key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes("$((Get-FileHash -LiteralPath $Recording).Hash) $((Get-FileHash -LiteralPath "$Root/chatterbox/VoiceStages.ps1").Hash)"))).Substring(0, 16)
+    $path = Join-Path (Get-ChatterboxFolder) "chatterbox-voices/$([IO.Path]::GetFileNameWithoutExtension($Recording))-$key.safetensors"
+    if (![IO.File]::Exists($path)) {
+        $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)); $made = New-ChatterboxVoice (Open-ChatterboxVoiceMaker $Root "$Weights/ve.safetensors" "$Weights/s3gen_meanflow.safetensors") $Recording
+        Save-ChatterboxVoice $made "$path.$PID"; [IO.File]::Move("$path.$PID", $path, $true)
+    }
+    $path
 }
 
 # 24,000 samples a second, one channel, 16 bits.
