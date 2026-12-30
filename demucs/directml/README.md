@@ -1,6 +1,6 @@
-# The model behind Split-Song
+# Demucs on a graphics card, through DirectML
 
-To split songs, use [`Split-Song.ps1`](../README.md) one folder up. This page is about the model on a graphics card; the one for processors is [`Demucs-Processor.ps1`](../processor/Demucs-Processor.ps1).
+To split songs, use [`Split-Song.ps1`](../README.md) one folder up, which runs on the processor. This page is about an earlier build for graphics cards, kept to compare with.
 
 It splits a song into drums, bass, other, vocals, guitar and piano with Demucs v4 (`htdemucs_6s`, by Alexandre Défossez and others at Meta). The model is written here in PowerShell, operator by operator, and runs as one graph: sound in, six stems out. No Python, no PyTorch, no TensorRT.
 

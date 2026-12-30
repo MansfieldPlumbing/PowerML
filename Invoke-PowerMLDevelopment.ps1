@@ -301,7 +301,6 @@ $script:PowerMLJsonUses = @(
     # The header of the author's .safetensors weights is JSON by that format's definition. Read, never written.
     'demucs/directml/Demucs.ps1'
     'demucs/directml/Write-DemucsReference.ps1'
-    'demucs/processor/Demucs-Processor.ps1'
     # The header of a .safetensors file and a tokenizer's word list are JSON by their makers' formats. Read, never written.
     'stable-diffusion/directml/StableDiffusion.ps1'
     'Invoke-HexagonDevelopment.ps1'

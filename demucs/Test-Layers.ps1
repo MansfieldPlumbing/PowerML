@@ -1,25 +1,28 @@
 <#
 .SYNOPSIS
-Checks Demucs-Processor.ps1 against the plain formulas. Takes about a minute.
+Checks the model in Demucs.ps1 against the plain formulas. Takes about a minute.
 .DESCRIPTION
-Each kind of layer is worked out twice on a small made-up input. Once by the fast loops. Once here, in ordinary PowerShell and 64-bit
-numbers, straight from the weight file, with the formula written as a textbook has it. Nothing is shared between the two but the input.
-The answers must agree to 90 dB, which is an error 30,000 times smaller than the signal. The way to the spectrogram is checked against a
-Fourier sum, and the way back by returning a sound to itself.
+Each kind of layer is worked out twice on a small made-up input. Once by the compiled classes. Once here, in 64-bit numbers, straight from
+the weight file, with the formula written as a textbook has it. Nothing is shared between the two but the input. The answers must agree to
+90 dB, which is an error 30,000 times smaller than the signal. The way to the spectrogram is checked against a Fourier sum, and the way back
+by returning a sound to itself.
 
-Without -Weights it makes up random weights of the same shapes, so it runs anywhere. With them it also runs the whole model on the made-up
-music of directml/Demucs.ps1 and compares the stems with the answers saved there, which ONNX Runtime worked out.
+Without -Weights it makes up random weights of the same shapes, so it runs anywhere. With them it also runs the whole model on made-up music
+and compares 64 numbers of the stems with what ONNX Runtime worked out from the same weights.
 .PARAMETER Weights
 The author's 5c90dfd2.safetensors.
+.PARAMETER Wide
+Which of the compiled widths to check, in bits. Default: the one this processor would use.
 .EXAMPLE
-./Test-Processor.ps1
+./Test-Layers.ps1
 .EXAMPLE
-./Test-Processor.ps1 -Weights ../downloads/5c90dfd2.safetensors
+./Test-Layers.ps1 -Weights ./downloads/5c90dfd2.safetensors
 #>
 #requires -Version 7.5
-param([string]$Weights)
-$ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Demucs-Processor.ps1') -CheckBounds
+param([string]$Weights, [ValidateSet(0, 512, 256, 128)][int]$Wide = 0)
+. (Join-Path $PSScriptRoot 'Split-Song.ps1')
+$ErrorActionPreference = 'Stop'; Set-StrictMode -Off
+Import-Demucs $Wide; $Weights = $PSBoundParameters['Weights']
 
 # Weights shaped like the author's, with random numbers in them.
 function New-MadeUpWeights {
@@ -38,22 +41,16 @@ function New-MadeUpWeights {
         $shapes["$n.gamma_1.scale"] = , 384; $shapes["$n.gamma_2.scale"] = , 384
     } }
     # one long row of random numbers, read from a new place for every table; the more inputs a layer adds up, the smaller its weights
-    $random = [Random]::new(5); $pool = @{}; $index = @{}; $at = 0L; $file = [IO.MemoryStream]::new()
+    $random = [Random]::new(5); $pool = @{}; $at = 0L; $file = [IO.MemoryStream]::new(); $entries = [Collections.Generic.List[string]]::new()
     foreach ($n in $shapes.Keys) {
         $dims = [int[]]$shapes[$n]; $size = 1; foreach ($d in $dims) { $size *= $d }; $ins = if ($dims.Length -gt 1) { $size / $dims[0] } else { 1 }; $scale = [int][Math]::Round([Math]::Log2($ins) / 2)
         if (-not $pool[$scale]) { $h = [uint16[]]::new(65536); for ($i = 0; $i -lt 65536; $i++) { $h[$i] = [BitConverter]::HalfToUInt16Bits([Half](($random.NextDouble() * 2 - 1) / (1 -shl $scale))) }; $b = [byte[]]::new(131072); [Buffer]::BlockCopy($h, 0, $b, 0, 131072); $pool[$scale] = $b }
-        $index[$n] = @{ dtype = 'F16'; shape = $dims; data_offsets = $at, ($at + 2 * $size) }; $at += 2 * $size; $left = 2 * $size
+        $entries.Add(('"{0}":{{"dtype":"F16","shape":[{1}],"data_offsets":[{2},{3}]}}' -f $n, ($dims -join ','), $at, ($at + 2 * $size))); $at += 2 * $size; $left = 2 * $size
         while ($left) { $from = 2 * $random.Next(65536); $k = [Math]::Min($left, 131072 - $from); $file.Write($pool[$scale], $from, $k); $left -= $k }
     }
-    return @{ Raw = $file.ToArray(); Index = $index; Start = 0 }
+    $head = [Text.Encoding]::ASCII.GetBytes('{' + ($entries -join ',') + '}')
+    return , [byte[]]([BitConverter]::GetBytes([long]$head.Length) + $head + $file.ToArray())
 }
-
-$work = Join-Path ([IO.Path]::GetTempPath()) "demucs-processor-$([guid]::NewGuid().ToString('n'))"; $null = [IO.Directory]::CreateDirectory($work)
-try {
-    if ($Weights) { $path = (Resolve-Path -LiteralPath $Weights).Path; $given = Read-Safetensors $path; $m = Open-DemucsProcessor $path $work }
-    else { $given = New-MadeUpWeights; ConvertTo-DemucsModel $given (Join-Path $work 'made-up.tables'); $m = Import-Model (Join-Path $work 'made-up.tables') }
-} catch { Remove-Item -LiteralPath $work -Recurse -Force; throw }
-
 # Everything in this class is slow and plain on purpose. x is [channel][row, column] flattened as channel * rows * cols + row * cols + col.
 class Plain {
     static [byte[]] $File; static [hashtable] $Index; static [int] $Start
@@ -148,11 +145,17 @@ class Plain {
         return $y
     }
 }
-[Plain]::File = $given.Raw; [Plain]::Index = $given.Index; [Plain]::Start = $given.Start
+
+$raw = if ($Weights) { [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Weights).Path) } else { New-MadeUpWeights }
+$m = [DemucsModel]::Open($raw, [Environment]::ProcessorCount)
+[Plain]::File = $raw; [Plain]::Index = @{}; [Plain]::Start = 8 + [BitConverter]::ToInt32($raw, 0)
+foreach ($e in [regex]::Matches([Text.Encoding]::ASCII.GetString($raw, 8, [Plain]::Start - 8), '"([\w.]+)":\{"dtype":"F16","shape":\[([\d, ]*)\],"data_offsets":\[(\d+), ?(\d+)\]\}')) {
+    [Plain]::Index[$e.Groups[1].Value] = @{ shape = [int[]]($e.Groups[2].Value -split ','); data_offsets = [long[]]($e.Groups[3].Value, $e.Groups[4].Value) }
+}
 
 $random = [Random]::new(7); $script:bad = 0
 function New-Input([int]$channels, [int]$rows, [int]$cols, [int]$step) {      # the same made-up numbers, laid out both ways
-    $x = [double[]]::new($channels * $rows * $cols); $g = New-Grid $rows $cols $step
+    $x = [double[]]::new($channels * $rows * $cols); $g = $m.Grid($rows, $cols, $step)
     for ($i = 0; $i -lt $x.Length; $i++) {
         $v = [float](3 * $random.NextDouble() - 1.4); $x[$i] = $v; $c = $i % $cols; $r = [int][Math]::Floor($i / $cols) % $rows; $o = [int][Math]::Floor($i / $cols / $rows)
         $g.V[$g.At + $r * $g.Row + $c * $step + $o] = $v
@@ -164,37 +167,41 @@ function Get-Agreement([double[]]$right, [double[]]$got) {
     return 10 * [Math]::Log10($p / [Math]::Max($e, 1e-300))
 }
 function Show-Result([string]$what, [double]$db) { $ok = $db -ge 90; if (-not $ok) { $script:bad++ }; '{0}  {1,4:n0} dB  {2}' -f $(if ($ok) { 'ok   ' } else { 'WRONG' }), $db, $what }
-function Compare-Grid([string]$what, [double[]]$right, [Grid]$g) {
+function Compare-Grid([string]$what, [double[]]$right, $g) {
     $channels = $right.Length / $g.Rows / $g.Cols; $got = [double[]]::new($right.Length); $i = 0
     for ($o = 0; $o -lt $channels; $o++) { for ($r = 0; $r -lt $g.Rows; $r++) { for ($c = 0; $c -lt $g.Cols; $c++) { $got[$i] = $g.V[$g.At + $r * $g.Row + $c * $g.Step + $o]; $i++ } } }
     Show-Result $what (Get-Agreement $right $got)
 }
 
-"[Wide] is $wide numbers"
+"$([DemucsModel]::Pad(1)) numbers at a time"
 # down
 $x, $g = New-Input 4 8 13 4
 $y = [Plain]::Gelu([Plain]::Conv($x, 8, 13, 'encoder.0.conv', 8, 1, 4, 1, 2, 0, 1, 2, 13)); $y = [Plain]::Residual($y, 2, 13, 'encoder.0')
-Compare-Grid 'encoder, spectrogram side' ([Plain]::Glu([Plain]::Conv($y, 2, 13, 'encoder.0.rewrite', 1, 1, 1, 1, 0, 0, 1, 2, 13))) (Invoke-Encoder $g 'encoder.0' 48)
+Compare-Grid 'encoder, spectrogram side' ([Plain]::Glu([Plain]::Conv($y, 2, 13, 'encoder.0.rewrite', 1, 1, 1, 1, 0, 0, 1, 2, 13))) $m.Encoder($g, 'encoder.0', 48)
 $x, $g = New-Input 48 1 50 48
 $y = [Plain]::Gelu([Plain]::Conv($x, 1, 50, 'tencoder.1.conv', 1, 8, 1, 4, 0, 2, 1, 1, 13)); $y = [Plain]::Residual($y, 1, 13, 'tencoder.1')
-Compare-Grid 'encoder, waveform side' ([Plain]::Glu([Plain]::Conv($y, 1, 13, 'tencoder.1.rewrite', 1, 1, 1, 1, 0, 0, 1, 1, 13))) (Invoke-Encoder $g 'tencoder.1' 96)
+Compare-Grid 'encoder, waveform side' ([Plain]::Glu([Plain]::Conv($y, 1, 13, 'tencoder.1.rewrite', 1, 1, 1, 1, 0, 0, 1, 1, 13))) $m.Encoder($g, 'tencoder.1', 96)
 # across
 $a, $ga = New-Input 384 2 4 384; $b, $gb = New-Input 384 1 7 384
-Compare-Grid 'transformer, listening to the other side' ([Plain]::Transformer($a, 8, $b, 7, 'crosstransformer.layers.1')) (Invoke-Transformer $ga $gb 'layers.1')
-Compare-Grid 'transformer, listening to itself' ([Plain]::Transformer($b, 7, $null, 0, 'crosstransformer.layers_t.2')) (Invoke-Transformer $gb $null 'layers_t.2')
+Compare-Grid 'transformer, listening to the other side' ([Plain]::Transformer($a, 8, $b, 7, 'crosstransformer.layers.1')) $m.Listen($ga, $gb, 'crosstransformer.layers.1')
+Compare-Grid 'transformer, listening to itself' ([Plain]::Transformer($b, 7, $null, 0, 'crosstransformer.layers_t.2')) $m.Listen($gb, $null, 'crosstransformer.layers_t.2')
 # up
 foreach ($last in $false, $true) {
     $i = if ($last) { 3 } else { 2 }; $c = if ($last) { 48 } else { 96 }
     $x, $g = New-Input $c 2 9 $c; $s, $gs = New-Input $c 2 9 $c; $z = [double[]]::new($x.Length); for ($k = 0; $k -lt $x.Length; $k++) { $z[$k] = $x[$k] + $s[$k] }
     $y = [Plain]::Residual([Plain]::Glu([Plain]::Conv($z, 2, 9, "decoder.$i.rewrite", 3, 3, 1, 1, 1, 1, 1, 2, 9)), 2, 9, "decoder.$i"); $y = [Plain]::Spread($y, 2, 9, "decoder.$i.conv_tr", $false, 8, 9); if (-not $last) { $y = [Plain]::Gelu($y) }
-    Compare-Grid "decoder $i, spectrogram side" $y (Invoke-Decoder $g $gs "decoder.$i" $c 9 $last)
+    Compare-Grid "decoder $i, spectrogram side" $y $m.Decoder($g, $gs, "decoder.$i", $c, 9, $last)
     $x, $g = New-Input $c 1 14 $c; $s, $gs = New-Input $c 1 14 $c; $z = [double[]]::new($x.Length); for ($k = 0; $k -lt $x.Length; $k++) { $z[$k] = $x[$k] + $s[$k] }
     $y = [Plain]::Residual([Plain]::Glu([Plain]::Conv($z, 1, 14, "tdecoder.$i.rewrite", 1, 3, 1, 1, 0, 1, 1, 1, 14)), 1, 14, "tdecoder.$i"); $y = [Plain]::Spread($y, 1, 14, "tdecoder.$i.conv_tr", $true, 1, 55); if (-not $last) { $y = [Plain]::Gelu($y) }
-    Compare-Grid "decoder $i, waveform side" $y (Invoke-Decoder $g $gs "tdecoder.$i" $c 55 $last)
+    Compare-Grid "decoder $i, waveform side" $y $m.Decoder($g, $gs, "tdecoder.$i", $c, 55, $last)
+}
+$size = [DemucsSong]::Size; $lanes = [DemucsModel]::Pad(1)
+function Get-Spectrum([float[]]$sound) {
+    $f = $m.Grid(2048, 336, 4); $j = $m.Job('ToSpectrum', $f, $f); $j.ListA = $sound; $j.Places = $size; $m.Crew.Run($j, [int][Math]::Ceiling(336 / $lanes)); return $f
 }
 # Fourier: a few bins of a few frames against the sum that defines them
 $mix = [float[]]::new(2 * $size); for ($i = 0; $i -lt $mix.Length; $i++) { $mix[$i] = $random.NextDouble() - 0.5 }
-$f = New-Grid 2048 336 4; Invoke-Loop To-Spectrum ([int][Math]::Ceiling(336 / $wide)) @($mix, $size, $m['fourier.window'], $m['fourier.cos'], $m['fourier.sin'], $f.V, $f.At, $f.Row)
+$f = Get-Spectrum $mix
 $right = [Collections.Generic.List[double]]::new(); $got = [Collections.Generic.List[double]]::new()
 foreach ($t in 0, 1, 2, 173, 334, 335) { foreach ($k in 0, 1, 5, 1023, 2047) { foreach ($c in 0, 1) {
     $re = $im = 0.0
@@ -207,18 +214,35 @@ foreach ($t in 0, 1, 2, 173, 334, 335) { foreach ($k in 0, 1, 5, 1023, 2047) { f
 Show-Result 'sound to spectrogram' (Get-Agreement $right $got)
 # and back. The highest bin is dropped on the way, as in the original, so the sound here must have nothing there.
 for ($i = 0; $i -lt $size; $i++) { $mix[2 * $i] = [Math]::Sin($i * 0.05) + 0.3 * [Math]::Sin($i * 0.9); $mix[2 * $i + 1] = [Math]::Cos($i * 0.011) - 0.2 * [Math]::Sin($i * 1.7) }
-Invoke-Loop To-Spectrum ([int][Math]::Ceiling(336 / $wide)) @($mix, $size, $m['fourier.window'], $m['fourier.cos'], $m['fourier.sin'], $f.V, $f.At, $f.Row)
-$g = New-Grid 2048 336 32; for ($k = 0; $k -lt 2048; $k++) { for ($t = 0; $t -lt 336; $t++) { [Array]::Copy($f.V, $f.At + $k * $f.Row + 4 * $t, $g.V, $g.At + $k * $g.Row + 32 * $t + 12, 4) } }      # as the fourth stem
-$frames = New-Room (6 * 336 * 8192); $still = New-Grid 1 $size 16; $stems = [float[]]::new(12 * $size)
-Invoke-Loop From-Spectrum ([int](2016 / $wide)) @($g.V, $g.At, $g.Row, 32, 0, 1, $m['fourier.window_back'], $m['fourier.cos'], $m['fourier.sin'], $frames.V)
-Invoke-Loop Join-Sides 2016 @($frames.V, $still.V, $still.At, 16, 0, 1, $size, $stems)
-$from = 6 * $size + 8000; $n = 2 * $size - 16000      # away from the ends, where a whole frame is missing
-Show-Result 'spectrogram back to sound' (Get-Agreement ([double[]]$mix[8000..(7999 + $n)]) ([double[]]$stems[$from..($from + $n - 1)]))
+$f = Get-Spectrum $mix
+$g = $m.Grid(2048, 336, 32); for ($k = 0; $k -lt 2048; $k++) { for ($t = 0; $t -lt 336; $t++) { [Array]::Copy($f.V, $f.At + $k * $f.Row + 4 * $t, $g.V, $g.At + $k * $g.Row + 32 * $t + 12, 4) } }      # as the fourth stem
+$frames = [float[]]::new(6 * 336 * 8192); $stems = [float[]]::new(12 * $size); $still = $m.Grid(1, $size, 16)
+$j = $m.Job('FromSpectrum', $g, $g); $j.ListA = $frames; $j.Gain = 1; $m.Crew.Run($j, [int](2016 / $lanes))
+$j = $m.Job('JoinSides', $still, $still); $j.ListA = $frames; $j.ListB = $stems; $j.Places = $size; $m.Crew.Run($j, 2016)
+$right.Clear(); $got.Clear()      # away from the ends, where a whole frame is missing
+for ($i = 4000; $i -lt $size - 4000; $i += 7) { $right.Add($mix[2 * $i]); $right.Add($mix[2 * $i + 1]); $got.Add($stems[6 * $size + $i]); $got.Add($stems[7 * $size + $i]) }
+Show-Result 'spectrogram back to sound' (Get-Agreement $right $got)
 
 if ($Weights) {
-    $card = New-Module -ArgumentList (Join-Path $PSScriptRoot '../directml/Demucs.ps1') { param($file) . $file; Export-ModuleMember }
-    $stems = Invoke-DemucsProcessor (& $card { [DemucsLoops]::TestMusic([DemucsModel]::Length) }); $right, $got = & $card { param($x) , (Get-SavedAnswers)['stems']; $b = [byte[]]::new(4 * $x.Length); [Buffer]::BlockCopy($x, 0, $b, 0, $b.Length); , (Get-Sample $b) } $stems
-    Show-Result 'the whole model, against the answers saved in directml/Demucs.ps1' (Get-Agreement ([double[]]$right) ([double[]]$got))
+    # A kick drum, a hi-hat, a bass, a chord, something plucked and something like a voice.
+    class Music {
+        static [float[]] Make([int]$n) {
+            [float[]]$x = [float[]]::new(2 * $n); [long]$s = 2463534242; [double]$turn = 2 * [Math]::PI
+            for ([int]$i = 0; $i -lt $n; $i++) {
+                [double]$t = $i / 44100.0; [double]$beat = ($i % 22050) / 44100.0; [double]$tick = ($i % 11025) / 44100.0; [double]$bar = ($i % 88200) / 44100.0
+                $s = ($s -bxor ($s -shl 13)) -band 0xFFFFFFFFL; $s = $s -bxor ($s -shr 17); $s = ($s -bxor ($s -shl 5)) -band 0xFFFFFFFFL
+                [double]$kick = 0.5 * [Math]::Exp(-12 * $beat) * [Math]::Sin($turn * 55 * $beat); [double]$hat = 0.15 * [Math]::Exp(-60 * $tick) * ($s / 2147483648.0 - 1)
+                [double]$bass = 0.2 * [Math]::Sin($turn * 82.5 * $t); [double]$chord = 0; [double]$pluck = 0; [double]$voice = 0
+                for ([int]$k = 1; $k -le 5; $k++) { $chord += ([Math]::Sin($turn * 220 * $k * $t) + [Math]::Sin($turn * 277.5 * $k * $t)) / $k; $pluck += [Math]::Exp(-3 * $k * $bar) * [Math]::Sin($turn * 330 * $k * $bar) / $k }
+                for ([int]$k = 1; $k -le 8; $k++) { $voice += [Math]::Sin($turn * 440 * $k * $t + 3 * [Math]::Sin($turn * 5 * $t)) / ($k * $k) }
+                $x[$i] = [float]($kick + $hat + $bass + 0.06 * $chord + 0.05 * $pluck + 0.08 * $voice); $x[$n + $i] = [float]($kick + 0.6 * $hat + $bass + 0.03 * $chord + 0.1 * $pluck + 0.08 * $voice)
+            }
+            return $x
+        }
+    }
+    $b = [Convert]::FromBase64String('yg2vu3xACL2o8Ki5qTwuvkZfMj51sEu9wWy/PaVZFL1gdp84wKt2OABpfThAljg5JbWMve3D773sp4684Pwwust2dryr0E0+i4atvbohCj43eCK9vV/wvQB48zUAzHI3gAqvuIBv3LdApKA4yH7IOzo1Uzx8RxY9Vg31vHrFW7ttex89B/BJvlSD9bwQiik9rXXavEDAQLiAcvS34Kv/OMDkrTjCfAM9ffTAvF89RjwUbiq72OIEPelxFr46zj0+rF15uq5SQb2KuIy9gLSYN4BnxDdgpwE5YDTpOAAk2Tc3QBM9LntNvfV00j1S5MS6kEgavGFI0j1OIPE9Vh0iPQ==')
+    $stems = $m.Split([Music]::Make($size)); $right.Clear(); $got.Clear()
+    for ($i = 0; $i -lt 64; $i++) { $right.Add([BitConverter]::ToSingle($b, 4 * $i)); $got.Add($stems[(([long]$i * 2654435761 + 12345) % $stems.Length)]) }
+    Show-Result 'the whole model, against what ONNX Runtime gives' (Get-Agreement $right $got)
 }
-Remove-Item -LiteralPath $work -Recurse -Force
 if ($script:bad) { "$script:bad WRONG"; exit 1 } else { 'ALL RIGHT' }
