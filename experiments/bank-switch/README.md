@@ -41,4 +41,16 @@ The `evidence` directory also contains earlier results from the broader qualific
 
 Historical device receipts used a duplicate native C-runtime binding that failed the source policy. Their exact tested snapshot was retained locally and was not published. Other historical receipts predate the current source. Treat them as historical observations, not verification of this revision. Some historical scaled tests used a digest and an exact first-crouton check, which can miss other collisions. The overlap test checks complete output bytes against the scalar oracle.
 
+## Handshake predicate repair
+
+The prior overlap build published the start on the wrong path and skipped the first acknowledgement when the acknowledgement word was zero. The repaired build publishes once when the remaining count equals 16,383 and records the first nonzero host flag only while the acknowledgement word is zero. The loop count decreases after each HMX panel. A flag arriving after the last panel cannot be acknowledged.
+
+`Test-BankSwitchHandshake.ps1` builds the ordinary overlap ELF using PSC, checks the encoded comparison and branch fields and targets, checks the loop initialization and back edge, and evaluates the two conditions at early, late, and absent flag boundaries. It also rejects a mutation of each encoded predicate. The test does not execute instructions, run HMX, or establish device overlap. The historical device receipt remains associated with its original source commit.
+
+The repair reuses PSC's `HexagonCatalog`, `HexagonEncoder` and `HexagonLibrary` and PowerML's existing `New-KokoroHmxConvRunSteps` and bank-switch builder. No transport, mapping API, or native binding changed. The tested PSC revision is `5fbc75ed1c36df97d82cbd38c33d472a4b1ef828`. PSC main was inspected at `010036c8fb3e5ae13fe4dc05ba23926cfc12d271`, Subsystem main at `41596a8502ebee654a5964af08dac83a1a0885b3`, and Subsystem-Research main at `c0c38e24809a4a7b24d49e7225f153c65ea2680d`. The repair is based on the existing `bank-switch` revision `ad91124dbb2f642ef12dc0470f3223730e366fe9`. The host receipt is in `evidence/handshake-host.txt`.
+
+```powershell
+& ./experiments/bank-switch/Test-BankSwitchHandshake.ps1
+```
+
 The FastRPC mapping return code 14 is named `AEE_EBADPARM` in the [pinned header](https://github.com/qualcomm/fastrpc/blob/d247519650fe5cb16de6c78edaa95bcc4be25073/inc/remote.h). The [mapping implementation](https://github.com/qualcomm/fastrpc/blob/d247519650fe5cb16de6c78edaa95bcc4be25073/src/fastrpc_mem.c) translates lower-level errors. An unmap success does not prove immediate host IOMMU reclamation.
