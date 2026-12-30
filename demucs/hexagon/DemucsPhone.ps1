@@ -1,7 +1,7 @@
 #requires -Version 7.7
 # Demucs v4 (htdemucs_6s) on a phone's Hexagon chip (V73): turns the author's weights and the largest values at each place into one list of calls to PSC's
 # kernels, with every tensor's place in fast and ordinary memory, and shares the list among a matrix thread, four vector threads and the copies.
-# Compiled by PSC before use; nothing here runs on the phone, and nothing here is interpreted.
+# Compiled by PSC together with Demucs.ps1 before use (Test-DemucsPhone.ps1); nothing here runs on the phone.
 
 # A table of numbers with three sides: places that a kernel looks at, numbers that go in, numbers that come out.
 class PhoneCube {
@@ -2856,8 +2856,56 @@ class PhoneProgram {
             $this.Needs[$i] = $need.ToArray()
         }
     }
+    # How many packets a kernel takes: QEMU counted them for every kernel, and each is a straight line in what its record says.
+    [double] PacketsOf([int] $step) {
+        [PhoneStep] $q = $this.Steps[$step]
+        [string] $n = $q.Kernel
+        [int] $end = $n.Length
+        while ($end -gt 0 -and [char]::IsAsciiDigit($n[$end - 1])) { $end-- }
+        [int] $b = 0
+        if ($end -lt $n.Length) { $b = [int]::Parse($n.Substring($end)) }
+        switch ($n.Substring(0, $end)) {
+            'copyvectors' { return 2 * $q.Given[2] }
+            'fill' { return 20 + 17 * $this.Word($step, 2, 0) }
+            'blanklines' { [int] $w = $this.Word($step, 2, 2); return 22 + $this.Word($step, 2, 0) * (6 + 4 * $w + $w * (32 - $this.Word($step, 2, 3))) }
+            'blankodd' { return 23 + 5 * $q.Given[1] }
+            'zeros' { return 19 + 2 * $q.Given[1] }
+            'soundin' { return 21 + 161 * $this.Word($step, 2, 0) }
+            'framesin' { return 26912 }
+            'framesout' { return 33058 }
+            'rfft' { return 167643 }
+            'irfft' { return 175811 }
+            'moments' { return 22 + 16 * $b + 93 * $b * $q.Given[2] }
+            'shiftrecord' { return 25 }
+            'join' { return 24 + 124 * $this.Word($step, 2, 0) }
+            'joinall' { return 25 + 136 * $this.Word($step, 2, 0) }
+            'joinscale' { return 25 + 128 * $this.Word($step, 2, 0) }
+            'normnumbers' { return 212 + 12 * $this.Word($step, 2, 3) + 8 * $this.Word($step, 2, 0) }
+            'normagain' { return 82 + 12 * $this.Word($step, 2, 3) }
+            'scaleadd' { return 20 + $this.Word($step, 2, 0) * (6 + 198 * $this.Word($step, 2, 1)) }
+            'partadd' { return 21 + $q.Given[4] * (6 + 198 * $this.Word($step, 2, 1)) }
+            'geluscaled' { return 30 + 232 * $this.Word($step, 2, 0) }
+            'normglu' { return 30 + 6 * $b + 403 * $b * $this.Word($step, 2, 0) }
+            'partglu' { return 31 + 6 * $b + 403 * $b * $q.Given[4] }
+            'softmaxdown' { return 742 + (160 + 4 * $b) * $this.Word($step, 2, 0) }
+            'transpose' { return 35 + 4 * $this.Word($step, 2, 0) + 97 * $this.Word($step, 2, 0) * $this.Word($step, 2, 1) }
+            'liveweights' { return 33 + 85 * $this.Word($step, 2, 0) }
+            'livetables' { return 45 }
+            'sharenumbers' { return 680 }
+            'layernorm' { return 38 + 6582 * $this.Word($step, 2, 0) }
+            'movehalves' { return 394 }
+            'splitphases' { return 22 + 204 * $this.Word($step, 2, 0) }
+            'joinphases' { return 22 + 204 * $this.Word($step, 2, 0) }
+            'backnumbers' { return 68 }
+            'linesdown' { return 21 + 167 * $this.Word($step, 2, 0) }
+            'linesout' { return 21 + 83 * $this.Word($step, 3, 1) }
+            'soundout' { return 34 + (50 + 16 * $b) * $this.Word($step, 3, 0) }
+            'pcm' { return 23 + 13 * $this.Word($step, 2, 0) }
+        }
+        throw [ArgumentException]::new('Nobody has counted ' + $n)
+    }
     # Clocks of 1.48 GHz: a vector thread's packets at its share of 1.65 a clock over four, 9.4 for a matrix product, copies at 20 GB/s and a microsecond each.
-    [void] Weigh([double[]] $packets) {
+    [void] Weigh() {
         $this.Costs = [double[]]::new($this.Steps.Count)
         for ([int] $i = 0; $i -lt $this.Costs.Length; $i++) {
             [PhoneStep] $q = $this.Steps[$i]
@@ -2869,7 +2917,7 @@ class PhoneProgram {
                 $this.Costs[$i] = [double]($q.Given[4] * $pairs) * 9.4 + 100
                 continue
             }
-            $this.Costs[$i] = $packets[$i] / 0.41 + 40
+            $this.Costs[$i] = $this.PacketsOf($i) / 0.41 + 40
         }
     }
     static [int] Unit([PhoneStep] $q) { if ($q.Kind -eq 8) { return 0 }; if ($q.Kind -eq 6) { return 1 }; return 2 }
@@ -3047,5 +3095,534 @@ class PhoneProgram {
             $at += $this.Write($raw, $at, $list, $number)
         }
         return $raw
+    }
+}
+
+# Listens to music through the plain model on the PC and keeps the largest value at every place where the phone needs a step: the phone's numbers have
+# 16 bits, so how large a value can get has to be known before. The same layers as in Demucs.ps1, but one after the other, with every value in between at hand.
+class PhoneEars {
+    [DemucsModel] $Model
+    [System.Collections.Generic.Dictionary[string,double[]]] $Tops
+    [float[]] $KeysNow                    # for the scores: one attention's queries and keys
+    [DemucsGrid] $QueriesNow
+    [int] $PlacesNow
+    [int] $FilledNow
+    [double[]] $ScoresNow
+    [int] $HeadNow
+
+    static [PhoneEars] Create([DemucsModel] $demucs) {
+        [PhoneEars] $e = [PhoneEars]::new()
+        $e.Model = $demucs
+        $e.Tops = [System.Collections.Generic.Dictionary[string,double[]]]::new()
+        return $e
+    }
+    [void] Keep([string] $name, [double[]] $v) {
+        if (!$this.Tops.ContainsKey($name)) { $this.Tops.Add($name, $v); return }
+        [double[]] $old = $this.Tops[$name]
+        for ([int] $i = 0; $i -lt $v.Length; $i++) { $old[$i] = [Math]::Max($old[$i], $v[$i]) }
+    }
+    [void] KeepOne([string] $name, [double] $v) { $this.Keep($name, [PhoneMath]::Full(1, $v)) }
+    static [float] Highest([System.Runtime.Intrinsics.Vector512[float]] $top) {
+        [float] $most = 0
+        for ([int] $l = 0; $l -lt [System.Runtime.Intrinsics.Vector512[float]]::Count; $l++) { $most = [Math]::Max($most, [System.Runtime.Intrinsics.Vector512]::GetElement($top, $l)) }
+        return $most
+    }
+    # The largest size in each row, among $count numbers of each place from $first on.
+    static [double[]] Lines([DemucsGrid] $g, [int] $first, [int] $count) {
+        [int] $lot = [System.Runtime.Intrinsics.Vector512[float]]::Count
+        [double[]] $r = [double[]]::new($g.Rows)
+        [float[]] $x = $g.V
+        for ([int] $i = 0; $i -lt $g.Rows; $i++) {
+            [System.Runtime.Intrinsics.Vector512[float]] $top = [System.Runtime.Intrinsics.Vector512]::Create([float]0)
+            [float] $rest = 0
+            [int] $p = $g.At + $i * $g.Row + $first
+            for ([int] $c = 0; $c -lt $g.Cols; $c++) {
+                [int] $j = 0
+                while ($j + $lot -le $count) { $top = [System.Runtime.Intrinsics.Vector512]::Max($top, [System.Runtime.Intrinsics.Vector512]::Abs([System.Runtime.Intrinsics.Vector512]::Create($x, $p + $j))); $j += $lot }
+                while ($j -lt $count) { $rest = [Math]::Max($rest, [Math]::Abs($x[$p + $j])); $j++ }
+                $p += $g.Step
+            }
+            $r[$i] = [Math]::Max([PhoneEars]::Highest($top), $rest)
+        }
+        return $r
+    }
+    # The largest size of each of the first $count channels.
+    static [double[]] Each([DemucsGrid] $g, [int] $count) {
+        [float[]] $top = [float[]]::new($g.Step)
+        [int] $lot = [System.Runtime.Intrinsics.Vector512[float]]::Count
+        for ([int] $i = 0; $i -lt $g.Rows; $i++) {
+            [int] $p = $g.At + $i * $g.Row
+            for ([int] $c = 0; $c -lt $g.Cols; $c++) {
+                for ([int] $j = 0; $j -lt $g.Step; $j += $lot) { [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::Max([System.Runtime.Intrinsics.Vector512]::Create($top, $j), [System.Runtime.Intrinsics.Vector512]::Abs([System.Runtime.Intrinsics.Vector512]::Create($g.V, $p + $j))), $top, $j) }
+                $p += $g.Step
+            }
+        }
+        [double[]] $r = [double[]]::new($count)
+        for ([int] $c = 0; $c -lt $count; $c++) { $r[$c] = $top[$c] }
+        return $r
+    }
+    # A whole tensor's largest value and, on the spectrum's side, each line's.
+    [void] Hear([string] $name, [DemucsGrid] $g) {
+        [double[]] $l = [PhoneEars]::Lines($g, 0, $g.Step)
+        if ($g.Rows -gt 1) { $this.Keep($name + '.lines', $l) }
+        $this.KeepOne($name, [PhoneMath]::Largest($l))
+    }
+    # Normalises $rows rows at a time.
+    [void] Normalize([DemucsGrid] $g, [int] $channels, [string] $norm, [bool] $whole) {
+        [double[]] $sums = [double[]]::new(2 * $g.Rows)
+        for ([int] $r = 0; $r -lt $g.Rows; $r++) { [DemucsLoops]::MeasureTile($g.V, $g.At + $r * $g.Row, $g.Cols * $g.Step, $sums, $r) }
+        [double[]] $level = $null
+        if ($whole) { $level = [DemucsJob]::Join($sums, 0, $g.Rows, [double]$g.Rows * $g.Cols * $channels) }
+        for ([int] $r = 0; $r -lt $g.Rows; $r++) {
+            if (!$whole) { $level = [DemucsJob]::Join($sums, $r, 1, [double]$g.Cols * $channels) }
+            [DemucsLoops]::ScaleTile($g.V, $g.At + $r * $g.Row, $g.Step, $g.Cols, $level[0], $level[1], $this.Model.Norms[$norm])
+        }
+    }
+    [void] Gelu([DemucsGrid] $g) { $this.Model.Crew.Run($this.Model.Each($g, $g, 1), $g.Rows * $g.Tiles) }
+    [void] Residual([DemucsGrid] $x, [string] $name, [int] $channels) {
+        [DemucsModel] $m = $this.Model
+        [int[]] $here = [int[]]::new(1)
+        $this.Hear($name + '.dconv.in', $x)
+        for ([int] $i = 0; $i -lt 2; $i++) {
+            [string] $q = $name + '.dconv.layers.' + $i.ToString() + '.'
+            if ($i -eq 1) { $this.Hear($q + '0.in', $x) }
+            [DemucsGrid] $h = $m.Grid($x.Rows, $x.Cols, $m.Mixers[$q + '0'].Step)
+            [double[]] $none = $m.Mix($x, $q + '0', [DemucsModel]::Reach(-1, 3, ($i + 1) * $x.Step), $h, 1, 1, 0)
+            $this.Hear($q + '0.out', $h)
+            $this.Normalize($h, $channels -shr 3, $q + '1', $false)
+            $this.Hear($q + '1.out', $h)
+            $this.Gelu($h)
+            $this.Hear($q + '2.out', $h)
+            [DemucsGrid] $y = $m.Grid($x.Rows, $x.Cols, $m.Mixers[$q + '3'].Step)
+            $none = $m.Mix($h, $q + '3', $here, $y, 1, 1, 0)
+            $this.Hear($q + '3.out', $y)
+            $this.Normalize($y, 2 * $channels, $q + '4', $false)
+            $this.Keep($q + '5.each', [PhoneEars]::Each($y, $channels))
+            for ([int] $r = 0; $r -lt $x.Rows; $r++) { [DemucsLoops]::AddGated($y.V, $y.At + $r * $y.Row, $x.Step, $x.Cols, $m.Scales[$q + '6.scale'], 1, $x.V, $x.At + $r * $x.Row) }
+            $m.Free($h)
+            $m.Free($y)
+        }
+        $this.Hear($name + '.dconv.out', $x)
+    }
+    # The convolution to twice the channels: what it gives, and then the same through its gate.
+    [DemucsGrid] Rewrite([DemucsGrid] $x, [string] $name, [int] $channels, [int[]] $taps) {
+        [DemucsModel] $m = $this.Model
+        [int] $step = $m.Mixers[$name + '.rewrite'].Step
+        [DemucsGrid] $w = $m.Grid($x.Rows, $x.Cols, $step)
+        [double[]] $none = $m.Mix($x, $name + '.rewrite', $taps, $w, 1, 1, 0)
+        $this.Keep($name + '.rewrite.each', [PhoneEars]::Each($w, $channels))
+        if ($x.Rows -gt 1) { $this.Keep($name + '.conv.value', [PhoneEars]::Lines($w, 0, $channels)) }
+        [DemucsGrid] $z = $m.Grid($x.Rows, $x.Cols, $step -shr 1)
+        for ([int] $r = 0; $r -lt $x.Rows; $r++) { [DemucsLoops]::AddGated($w.V, $w.At + $r * $w.Row, $z.Step, $z.Cols, $m.Ones, 0, $z.V, $z.At + $r * $z.Row) }
+        $m.Free($w)
+        return $z
+    }
+    [DemucsGrid] Encoder([DemucsGrid] $x, [string] $name, [int] $channels) {
+        [DemucsModel] $m = $this.Model
+        [int] $step = $m.Mixers[$name + '.conv'].Step
+        [DemucsGrid] $y = $null
+        [double[]] $none = $null
+        if ($x.Rows -eq 1) {
+            $y = $m.Grid(1, [int][Math]::Ceiling([double]$x.Cols / 4), $step)
+            $none = $m.Mix($x, $name + '.conv', [DemucsModel]::Reach(-2, 8, $x.Step), $y, 1, 4, 0)
+        } else {
+            $y = $m.Grid([int]($x.Rows / 4), $x.Cols, $step)
+            $none = $m.Mix($x, $name + '.conv', [DemucsModel]::Reach(-2, 8, $x.Row), $y, 4, 1, 0)
+        }
+        $this.Hear($name + '.conv.out', $y)
+        if ([string]::Equals($name, 'tencoder.0')) { $this.Keep($name + '.conv.each', [PhoneEars]::Each($y, $channels)) }
+        $this.Gelu($y)
+        $this.Residual($y, $name, $channels)
+        [DemucsGrid] $z = $this.Rewrite($y, $name, $channels, [int[]]::new(1))
+        $m.Free($y)
+        $this.Hear($name + '.out', $z)
+        return $z
+    }
+    [DemucsGrid] Decoder([DemucsGrid] $x, [DemucsGrid] $skip, [string] $name, [int] $channels, [int] $cols, [bool] $last) {
+        [DemucsModel] $m = $this.Model
+        [bool] $waveform = $x.Rows -eq 1
+        [int] $c = $x.Step
+        $this.Hear($name + '.in', $x)
+        $m.Add($x, $skip)
+        $this.Hear($name + '.rewrite.in', $x)
+        [int[]] $taps = [DemucsModel]::Reach(-1, 3, $c)
+        if (!$waveform) {
+            $taps = [int[]]::new(9)
+            for ([int] $i = 0; $i -lt 9; $i++) { $taps[$i] = ([int][Math]::Floor($i / 3.0) - 1) * $x.Row + ($i % 3 - 1) * $c }
+        }
+        [DemucsGrid] $y = $this.Rewrite($x, $name, $channels, $taps)
+        $this.Residual($y, $name, $channels)
+        [int] $step = $m.Mixers[$name + '.conv_tr.0'].Step
+        [int] $rows = 1
+        [int] $jump = $y.Step
+        if (!$waveform) { $rows = 4 * $y.Rows; $jump = $y.Row }
+        [DemucsGrid] $z = $m.Grid($rows, $cols, $step)
+        for ([int] $p = 0; $p -lt 4; $p++) {
+            [DemucsGrid] $part = [DemucsGrid]::new()
+            $part.V = $z.V
+            $part.Rows = $y.Rows
+            $part.Cols = $y.Cols
+            $part.Step = $step
+            $part.Row = 4 * $z.Row
+            $part.At = $z.At + $p * $z.Row
+            if ($waveform) { $part.Cols = [int][Math]::Ceiling(($cols - $p) / 4.0); $part.Step = 4 * $step; $part.Row = $z.Row; $part.At = $z.At + $p * $step }
+            $part.Tiles = [int][Math]::Ceiling([double]$part.Cols / 48)
+            [int[]] $two = [int[]]::new(2)
+            if ($p -lt 2) { $two[1] = -$jump } else { $two[0] = $jump }
+            [double[]] $none = $m.Mix($y, $name + '.conv_tr.' + $p.ToString(), $two, $part, 1, 1, 0)
+        }
+        $m.Free($y)
+        $this.Hear($name + '.conv_tr.out', $z)
+        if (!$last) { $this.Gelu($z) }
+        $this.Hear($name + '.out', $z)
+        return $z
+    }
+    # The largest size of any query times any key in each head, each head on whichever thread is free. In base-2 logarithms, as the phone has them.
+    [void] Score() {
+        [int] $lot = [System.Runtime.Intrinsics.Vector512[float]]::Count
+        [float[]] $share = [float[]]::new(24 * $this.FilledNow)
+        [float[]] $none = [float[]]::new(0)
+        [float[]] $k = [float[]]::new(48 * $this.FilledNow)
+        [DemucsGrid] $g = $this.QueriesNow
+        while ($true) {
+            [System.Threading.Monitor]::Enter($this)
+            [int] $h = $this.HeadNow
+            $this.HeadNow = $h + 1
+            [System.Threading.Monitor]::Exit($this)
+            if ($h -ge 8) { return }
+            [Array]::Copy($this.KeysNow, $h * 48 * $this.FilledNow, $k, 0, $k.Length)
+            [float] $most = 0
+            for ([int] $r = 0; $r -lt $g.Rows; $r++) {
+                for ([int] $c = 0; $c -lt $g.Cols; $c += 24) {
+                    [int] $n = [Math]::Min(24, $g.Cols - $c)
+                    [DemucsLoops]::MixTile($g.V, $g.At + $r * $g.Row + $c * 384 + $h * 48, 384, [int[]]::new(1), 48, $k, $none, $share, 0, $this.FilledNow, $n, [int]($this.FilledNow / $lot))
+                    for ([int] $q = 0; $q -lt $n; $q++) {
+                        [int] $at = $q * $this.FilledNow
+                        [int] $end = $at + $this.PlacesNow
+                        [System.Runtime.Intrinsics.Vector512[float]] $top = [System.Runtime.Intrinsics.Vector512]::Create([float]0)
+                        while ($at + $lot -le $end) { $top = [System.Runtime.Intrinsics.Vector512]::Max($top, [System.Runtime.Intrinsics.Vector512]::Abs([System.Runtime.Intrinsics.Vector512]::Create($share, $at))); $at += $lot }
+                        while ($at -lt $end) { $most = [Math]::Max($most, [Math]::Abs($share[$at])); $at++ }
+                        $most = [Math]::Max($most, [PhoneEars]::Highest($top))
+                    }
+                }
+            }
+            $this.ScoresNow[$h] = $most / [Math]::Sqrt(48) / [Math]::Log(2)
+        }
+    }
+    static [double[]] Heads([double[]] $each, [int] $first) {
+        [double[]] $r = [double[]]::new(8)
+        for ([int] $h = 0; $h -lt 8; $h++) { $r[$h] = [PhoneMath]::Largest([PhoneMath]::Part($each, $first + 48 * $h, 48)) }
+        return $r
+    }
+    [DemucsGrid] Listen([DemucsGrid] $x, [DemucsGrid] $other, [string] $name) {
+        [DemucsModel] $m = $this.Model
+        [int[]] $here = [int[]]::new(1)
+        [bool] $cross = $null -ne $other
+        [string] $by = $name + '.self_attn'
+        [string] $second = $name + '.norm2'
+        if ($cross) { $by = $name + '.cross_attn' }
+        [DemucsGrid] $n = $m.Places($x, $name + '.norm1')
+        $this.Hear($name + '.norm1.out', $n)
+        [DemucsGrid] $q = $m.Grid($x.Rows, $x.Cols, 384)
+        [double[]] $none = $m.Mix($n, $by + '.query', $here, $q, 1, 1, 0)
+        if ($cross) { $m.Free($n); $n = $m.Places($other, $second); $this.Hear($second + '.out', $n); $second = $name + '.norm3' }
+        [DemucsGrid] $kv = $m.Grid($n.Rows, $n.Cols, 768)
+        $none = $m.Mix($n, $by + '.key_value', $here, $kv, 1, 1, 0)
+        $m.Free($n)
+        [double[]] $each = [PhoneEars]::Each($kv, 768)
+        $this.Keep($by + '.heads.0', [PhoneEars]::Heads([PhoneEars]::Each($q, 384), 0))
+        $this.Keep($by + '.heads.1', [PhoneEars]::Heads($each, 0))
+        $this.Keep($by + '.heads.2', [PhoneEars]::Heads($each, 384))
+        [DemucsGrid] $y = $m.Grid($x.Rows, $x.Cols, 384)
+        [DemucsJob] $j = $m.Job('LayOut', $kv, $y)
+        [int] $pair = 2 * [System.Runtime.Intrinsics.Vector512[float]]::Count
+        $j.Places = $kv.Rows * $kv.Cols
+        $j.Filled = [int][Math]::Ceiling([double]$j.Places / $pair) * $pair
+        [DemucsGrid] $keys = $m.Room('keys ' + $j.Filled.ToString(), $j.Filled * 384)
+        [DemucsGrid] $values = $m.Room('values ' + $j.Places.ToString(), $j.Places * 384)
+        $j.ListA = $keys.V
+        $j.ListB = $values.V
+        $m.Crew.Run($j, 8)
+        $m.Free($kv)
+        $this.KeysNow = $keys.V
+        $this.QueriesNow = $q
+        $this.PlacesNow = $j.Places
+        $this.FilledNow = $j.Filled
+        $this.ScoresNow = [double[]]::new(8)
+        $this.HeadNow = 0
+        [Action] $go = [Action][Delegate]::CreateDelegate([Action], $this, 'Score')
+        [System.Threading.Tasks.Task[]] $others = [System.Threading.Tasks.Task[]]::new($m.Crew.Threads - 1)
+        for ([int] $i = 0; $i -lt $others.Length; $i++) { $others[$i] = [System.Threading.Tasks.Task]::Run($go) }
+        $this.Score()
+        [System.Threading.Tasks.Task]::WaitAll($others)
+        $this.Keep($by + '.heads.3', $this.ScoresNow)
+        $j.Kind = 'Attend'
+        $j.GridIn = $q
+        $m.Crew.Run($j, 8 * $x.Rows * [int][Math]::Ceiling($x.Cols / 24.0))
+        $m.Free($keys)
+        $m.Free($values)
+        [DemucsGrid] $z = $x
+        if ($cross) { $z = $m.Grid($x.Rows, $x.Cols, 384); [Array]::Copy($x.V, $z.V, $x.V.Length) }
+        $none = $m.Mix($y, $by + '.out_proj', $here, $q, 1, 1, 0)
+        $this.Hear($by + '.out', $q)
+        $this.AddScaled($z, $q, $name + '.gamma_1.scale')
+        $this.Hear($second + '.in', $z)
+        $m.Free($y)
+        $m.Free($q)
+        $n = $m.Places($z, $second)
+        $this.Hear($second + '.out', $n)
+        [DemucsGrid] $broad = $m.Grid($x.Rows, $x.Cols, 1536)
+        $none = $m.Mix($n, $name + '.linear1', $here, $broad, 1, 1, 0)
+        $this.Hear($name + '.linear1.out', $broad)
+        $this.Gelu($broad)
+        $none = $m.Mix($broad, $name + '.linear2', $here, $n, 1, 1, 0)
+        $m.Free($broad)
+        $this.Hear($name + '.linear2.out', $n)
+        $this.AddScaled($z, $n, $name + '.gamma_2.scale')
+        $m.Free($n)
+        $this.Hear($name + '.norm_out.in', $z)
+        $this.Normalize($z, 384, $name + '.norm_out', $true)
+        $this.Hear($name + '.norm_out.out', $z)
+        return $z
+    }
+    [void] AddScaled([DemucsGrid] $x, [DemucsGrid] $y, [string] $scale) {
+        [DemucsJob] $j = $this.Model.Each($x, $y, 4)
+        $j.Scale1 = $this.Model.Scales[$scale]
+        $this.Model.Crew.Run($j, $x.Rows * $x.Tiles)
+    }
+    # One piece: all of left, then all of right. Returns its stems.
+    [float[]] Listen([float[]] $mix) {
+        [DemucsModel] $m = $this.Model
+        [int] $size = 343980
+        [DemucsGrid] $t = $m.Grid(1, $size, 2)
+        [double] $top = 0
+        for ([int] $i = 0; $i -lt $size; $i++) { $t.V[$t.At + 2 * $i] = $mix[$i]; $t.V[$t.At + 2 * $i + 1] = $mix[$size + $i]; $top = [Math]::Max($top, [Math]::Max([Math]::Abs($mix[$i]), [Math]::Abs($mix[$size + $i]))) }
+        $this.KeepOne('mix', $top)
+        [DemucsGrid] $woven = $m.Room('woven', 2 * $size)
+        [Array]::Copy($t.V, $t.At, $woven.V, 0, 2 * $size)
+        [DemucsGrid] $f = $m.Grid(2048, 336, 4)
+        [DemucsJob] $j = $m.Job('ToSpectrum', $f, $f)
+        $j.ListA = $woven.V
+        $j.Places = $size
+        $m.Crew.Run($j, [int][Math]::Ceiling(336.0 / [System.Runtime.Intrinsics.Vector512[float]]::Count))
+        $m.Free($woven)
+        $this.Keep('mag.lines', [PhoneEars]::Lines($f, 0, 4))
+        # The first convolution before the mean is taken out, and without what it adds
+        [DemucsGrid] $raw = $m.Grid(512, 336, $m.Mixers['encoder.0.conv'].Step)
+        [double[]] $none = $m.Mix($f, 'encoder.0.conv', [DemucsModel]::Reach(-2, 8, $f.Row), $raw, 4, 1, 0)
+        [float[]] $less = [float[]]::new($raw.Step)
+        for ([int] $c = 0; $c -lt $less.Length; $c++) { $less[$c] = -$m.Mixers['encoder.0.conv'].Bias[$c] }
+        for ([int] $r = 0; $r -lt 512; $r++) { for ([int] $c = 0; $c -lt 336; $c++) { [DemucsLoops]::AddTile($raw.V, $raw.At + $r * $raw.Row + $c * $raw.Step, $less, 0, $raw.Step, 1, $m.Ones) } }
+        $this.Keep('encoder.0.conv.raw', [PhoneEars]::Lines($raw, 0, $raw.Step))
+        $m.Free($raw)
+        [float[]] $wasF = $m.Settle($f)
+        [float[]] $wasT = $m.Settle($t)
+        $this.KeepOne('mix.stat.1', $wasT[1])
+        [DemucsGrid[]] $skip = [DemucsGrid[]]::new(4)
+        [DemucsGrid[]] $skipT = [DemucsGrid[]]::new(4)
+        [int[]] $lengths = [int[]]::new(4)
+        for ([int] $i = 0; $i -lt 4; $i++) {
+            [string] $s = $i.ToString()
+            $lengths[$i] = $t.Cols
+            $skip[$i] = $this.Encoder($f, 'encoder.' + $s, 48 -shl $i)
+            $skipT[$i] = $this.Encoder($t, 'tencoder.' + $s, 48 -shl $i)
+            if ($i -eq 0) { $m.Free($f); $m.Free($t); $m.Add($skip[0], $m.Frequencies) }
+            $f = $skip[$i]
+            $t = $skipT[$i]
+        }
+        $f = $m.Places($f, 'crosstransformer.norm_in')
+        $this.Hear('crosstransformer.norm_in.out', $f)
+        $m.Add($f, $m.Positions)
+        $t = $m.Places($t, 'crosstransformer.norm_in_t')
+        $this.Hear('crosstransformer.norm_in_t.out', $t)
+        $m.Add($t, $m.PositionsT)
+        for ([int] $i = 0; $i -lt 5; $i++) {
+            [string] $s = $i.ToString()
+            if ($i % 2 -eq 1) {
+                [DemucsGrid] $f2 = $this.Listen($f, $t, 'crosstransformer.layers.' + $s)
+                [DemucsGrid] $t2 = $this.Listen($t, $f, 'crosstransformer.layers_t.' + $s)
+                $m.Free($f)
+                $m.Free($t)
+                $f = $f2
+                $t = $t2
+            } else {
+                $f = $this.Listen($f, $null, 'crosstransformer.layers.' + $s)
+                $t = $this.Listen($t, $null, 'crosstransformer.layers_t.' + $s)
+            }
+        }
+        for ([int] $i = 0; $i -lt 4; $i++) {
+            [string] $s = $i.ToString()
+            [DemucsGrid] $g = $this.Decoder($f, $skip[3 - $i], 'decoder.' + $s, 384 -shr $i, 336, $i -eq 3)
+            $m.Free($f)
+            $m.Free($skip[3 - $i])
+            $f = $g
+            $g = $this.Decoder($t, $skipT[3 - $i], 'tdecoder.' + $s, 384 -shr $i, $lengths[3 - $i], $i -eq 3)
+            $m.Free($t)
+            $m.Free($skipT[3 - $i])
+            $t = $g
+        }
+        # Back to sound: first what the spectrum's side gives alone, then with the other side.
+        [double] $edge = 0
+        for ([int] $r = 0; $r -lt $f.Rows; $r++) {
+            for ([int] $c = 0; $c -lt $f.Cols; $c++) { for ([int] $k = 0; $k -lt 24; $k++) { $edge = [Math]::Max($edge, [Math]::Abs($f.V[$f.At + $r * $f.Row + $c * $f.Step + $k] * $wasF[1] + $wasF[0])) } }
+        }
+        $this.KeepOne('zout', $edge)
+        [DemucsGrid] $frames = $m.Room('frames', 6 * 336 * 8192)
+        $j = $m.Job('FromSpectrum', $f, $f)
+        $j.ListA = $frames.V
+        $j.Base = $wasF[0]
+        $j.Gain = $wasF[1]
+        $m.Crew.Run($j, [int](2016 / [System.Runtime.Intrinsics.Vector512[float]]::Count))
+        $m.Free($f)
+        [float[]] $stems = [float[]]::new(12 * $size)
+        $j = $m.Job('JoinSides', $t, $t)
+        $j.ListA = $frames.V
+        $j.ListB = $stems
+        $j.Places = $size
+        for ([int] $round = 0; $round -lt 2; $round++) {
+            if ($round -eq 1) { $j.Base = $wasT[0]; $j.Gain = $wasT[1] }
+            $m.Crew.Run($j, 2016)
+            [float] $most = 0
+            for ([int] $i = 0; $i -lt $stems.Length; $i++) { $most = [Math]::Max($most, [Math]::Abs($stems[$i])) }
+            if ($round -eq 0) { $this.KeepOne('ispec', $most) } else { $this.KeepOne('out', $most) }
+        }
+        $m.Free($t)
+        $m.Free($frames)
+        return $stems
+    }
+
+    # A song at another speed, so that its notes fall on other lines: $up samples for every $down. Both channels, one after the other.
+    static [float[]] Resampled([float[]] $x, [int] $up, [int] $down) {
+        [int] $n = $x.Length -shr 1
+        [int] $many = [int][Math]::Floor([double]$n * $up / $down)
+        [float[]] $y = [float[]]::new(2 * $many)
+        [double] $cut = [Math]::Min(1.0, [double]$up / $down) * 0.945
+        [int] $half = [int][Math]::Ceiling(24 / $cut)
+        [float[]] $w = [float[]]::new($up * 2 * $half)      # a sinc under a cosine-squared window, for each place between two samples
+        for ([int] $p = 0; $p -lt $up; $p++) {
+            [double] $sum = 0
+            for ([int] $k = 0; $k -lt 2 * $half; $k++) {
+                [double] $d = $k - $half + 1 - [double]$p / $up
+                [double] $v = $cut
+                if ($d -ne 0) { $v = [Math]::Sin([Math]::PI * $d * $cut) / ([Math]::PI * $d) }
+                [double] $c = [Math]::Cos([Math]::PI * $d / (2 * $half))
+                $v = $v * $c * $c
+                $w[$p * 2 * $half + $k] = [float]$v
+                $sum += $v
+            }
+            for ([int] $k = 0; $k -lt 2 * $half; $k++) { $w[$p * 2 * $half + $k] = [float]($w[$p * 2 * $half + $k] / $sum) }
+        }
+        for ([int] $i = 0; $i -lt $many; $i++) {
+            [long] $at = [long]$i * $down
+            [int] $p = [int]($at % $up)
+            [int] $from = [int](($at - $p) / $up) - $half + 1
+            for ([int] $c = 0; $c -lt 2; $c++) {
+                [float] $sum = 0
+                for ([int] $k = [Math]::Max(0, -$from); $k -lt [Math]::Min(2 * $half, $n - $from); $k++) { $sum += $x[$c * $n + $from + $k] * $w[$p * 2 * $half + $k] }
+                $y[$c * $many + $i] = $sum
+            }
+        }
+        return $y
+    }
+    static [float[]] Piece([float[]] $x, [int] $at) {
+        [int] $n = $x.Length -shr 1
+        [float[]] $y = [float[]]::new(687960)
+        for ([int] $c = 0; $c -lt 2; $c++) { [Array]::Copy($x, $c * $n + $at, $y, $c * 343980, [Math]::Min(343980, $n - $at)) }
+        return $y
+    }
+    # As loud as Demucs makes every song: the middle of both channels has mean 0 and deviation 1.
+    static [void] Level([float[]] $x) {
+        [int] $n = $x.Length -shr 1
+        [double] $sum = 0
+        [double] $square = 0
+        for ([int] $i = 0; $i -lt $n; $i++) { [double] $v = 0.5 * ([double]$x[$i] + $x[$n + $i]); $sum += $v; $square += $v * $v }
+        [double] $mean = $sum / $n
+        [double] $gain = 1 / [Math]::Sqrt([Math]::Max($square / $n - $mean * $mean, 0.000000000001))
+        for ([int] $i = 0; $i -lt $x.Length; $i++) { $x[$i] = [float](($x[$i] - $mean) * $gain) }
+    }
+    # What the phone needs to know, with room to spare. Lines of the spectrum differ thousands of times in level, and a quiet one's rounding comes back as
+    # loud as a loud one's after its norm. So every bit of room costs 6 dB, and a line that is louder than its room is cut off, which costs more. Most places
+    # get 15% above the loudest that was heard; songs differ most in the first and in the last layer.
+    [void] Tell([PhoneModel] $to) {
+        foreach ($name in $this.Tops.Keys) { $to.Tops[$name] = $this.Tops[$name] }
+        [double[]] $m = [double[]]::new(2056)
+        [Array]::Copy($this.Tops['mag.lines'], 0, $m, 2, 2048)
+        [double[]] $eight = [double[]]::new(512)      # a line of the first tensor holds eight of the spectrum
+        for ([int] $l = 0; $l -lt 512; $l++) { for ([int] $i = 0; $i -lt 8; $i++) { $eight[$l] = [Math]::Max($eight[$l], $m[4 * $l + $i]) } }
+        $to.Tops['peak mag'] = [PhoneMath]::Times($eight, 1.15 * 1.2)
+        $to.Tops['peak encoder.0.conv.raw'] = [PhoneMath]::Times($this.Tops['encoder.0.conv.raw'], 1.15)
+        [string[]] $each = [string[]]@('.dconv.in', '.dconv.layers.0.0.out', '.dconv.layers.1.0.out', '.dconv.layers.1.0.in', '.dconv.out')
+        for ([int] $k = 0; $k -lt 4; $k++) {
+            for ([int] $side = 0; $side -lt 2; $side++) {
+                [string] $n = 'encoder.' + $k.ToString()
+                [double] $room = 1.15
+                if ($side -eq 1) { $n = 'decoder.' + $k.ToString(); if ($k -eq 3) { $room = 2.3 } }
+                for ([int] $i = 0; $i -lt $each.Length; $i++) { $to.Tops['peak ' + $n + $each[$i]] = [PhoneMath]::Times($this.Tops[$n + $each[$i] + '.lines'], $room) }
+                $to.Tops['peak ' + $n + '.conv.value'] = [PhoneMath]::Times($this.Tops[$n + '.conv.value'], 1.15)
+            }
+            [string] $e = 'encoder.' + $k.ToString()
+            [string] $d = 'decoder.' + $k.ToString()
+            [double] $last = 1.15
+            if ($k -eq 3) { $last = 4.6 }
+            $to.Tops['peak ' + $e + '.conv.out'] = [PhoneMath]::Times($this.Tops[$e + '.conv.out.lines'], 1.15)
+            $to.Tops['peak ' + $e + '.end'] = [PhoneMath]::Times($this.Tops[$e + '.out.lines'], 1.15)
+            $to.Tops['peak ' + $d + '.conv_tr.kept'] = [PhoneMath]::Times($this.Tops[$d + '.conv_tr.out.lines'], $last)
+            $to.Tops['peak ' + $d + '.mid'] = [PhoneMath]::Times($this.Tops[$d + '.rewrite.in.lines'], 1.15)
+            $to.Tops['peak ' + $d + '.out'] = [PhoneMath]::Times($this.Tops[$d + '.out.lines'], 1.15)
+        }
+    }
+}
+# What goes to the phone and what comes back.
+class PhoneSound {
+    static [int] $Size = 343980
+    static [short[]] Whole([float[]] $x, [double] $by) {
+        [short[]] $y = [short[]]::new($x.Length)
+        for ([int] $i = 0; $i -lt $x.Length; $i++) { $y[$i] = [short][Math]::Max(-32768.0, [Math]::Min(32767.0, [Math]::Round($x[$i] * $by))) }
+        return $y
+    }
+    # Six stems of 16-bit stereo, 344,000 samples each, to stems as the plain model leaves them: a stem after a stem, left and then right.
+    static [float[]] Stems([byte[]] $raw, [int] $from, [double] $step) {
+        [float[]] $y = [float[]]::new(12 * [PhoneSound]::Size)
+        for ([int] $s = 0; $s -lt 6; $s++) {
+            [int] $p = $from + $s * 1376000
+            [int] $q = 2 * $s * [PhoneSound]::Size
+            for ([int] $i = 0; $i -lt [PhoneSound]::Size; $i++) {
+                $y[$q + $i] = [float]([BitConverter]::ToInt16($raw, $p) * $step)
+                $y[$q + [PhoneSound]::Size + $i] = [float]([BitConverter]::ToInt16($raw, $p + 2) * $step)
+                $p += 4
+            }
+        }
+        return $y
+    }
+    # For each stem how far $got is from $want, in decibels under $want itself, and then under all six together.
+    static [double[]] Compare([float[]] $got, [float[]] $want) {
+        [double[]] $r = [double[]]::new(12)
+        [int] $n = 2 * [PhoneSound]::Size
+        [double] $mix = 0
+        for ([int] $i = 0; $i -lt $n; $i++) { [double] $sum = 0; for ([int] $s = 0; $s -lt 6; $s++) { $sum += $want[$s * $n + $i] }; $mix += $sum * $sum }
+        for ([int] $s = 0; $s -lt 6; $s++) {
+            [double] $signal = 0.000000001
+            [double] $noise = 0.000000001
+            for ([int] $i = $s * $n; $i -lt ($s + 1) * $n; $i++) { [double] $d = [double]$got[$i] - $want[$i]; $noise += $d * $d; $signal += [double]$want[$i] * $want[$i] }
+            $r[$s] = 10 * [Math]::Log10($signal / $noise)
+            $r[6 + $s] = 10 * [Math]::Log10($mix / $noise)
+        }
+        return $r
+    }
+    # Two halves, left and right, from left and right by turns.
+    static [float[]] Apart([byte[]] $raw) {
+        [int] $n = $raw.Length -shr 3
+        [float[]] $x = [float[]]::new(2 * $n)
+        [Buffer]::BlockCopy($raw, 0, $x, 0, 8 * $n)
+        [float[]] $y = [float[]]::new(2 * $n)
+        for ([int] $i = 0; $i -lt $n; $i++) { $y[$i] = $x[2 * $i]; $y[$n + $i] = $x[2 * $i + 1] }
+        return $y
+    }
+    static [void] Save([string] $path, [float[]] $stems, [int] $stem, [double] $gain) {
+        [int] $n = [PhoneSound]::Size
+        [float[]] $y = [float[]]::new(2 * $n)
+        for ([int] $i = 0; $i -lt $n; $i++) { $y[2 * $i] = [float]($stems[2 * $stem * $n + $i] * $gain); $y[2 * $i + 1] = [float]($stems[(2 * $stem + 1) * $n + $i] * $gain) }
+        [System.IO.FileStream] $f = [System.IO.File]::Create($path)
+        try { [DemucsSong]::Head($f, $n); [DemucsSong]::Put($y, $y.Length, $f) } finally { $f.Dispose() }
     }
 }

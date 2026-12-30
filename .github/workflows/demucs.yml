@@ -46,6 +46,9 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP\pwsh"
       - shell: pwsh
         run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./demucs/Build-Demucs.ps1 -OutDir ./demucs/bin'
+      # The phone's program, from made-up weights. PSC compiles the plan and writes the library; no phone runs it.
+      - shell: pwsh
+        run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./demucs/Test-Layers.ps1 -Phone; exit $LASTEXITCODE'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: demucs-bin

@@ -11,6 +11,9 @@ Without -Weights it makes up random weights of the same shapes, so it runs anywh
 and compares 64 numbers of the stems with what ONNX Runtime worked out from the same weights.
 .PARAMETER Weights
 The author's 5c90dfd2.safetensors.
+.PARAMETER Phone
+Instead of the layers, builds the phone's program from the made-up weights and checks that its six threads together do each step once. Needs
+PowerShell 7.7. No phone.
 .PARAMETER Wide
 Which of the compiled widths to check, in bits. Default: the one this processor would use.
 .EXAMPLE
@@ -19,10 +22,10 @@ Which of the compiled widths to check, in bits. Default: the one this processor 
 ./Test-Layers.ps1 -Weights ./downloads/5c90dfd2.safetensors
 #>
 #requires -Version 7.5
-param([string]$Weights, [ValidateSet(0, 512, 256, 128)][int]$Wide = 0)
+param([string]$Weights, [ValidateSet(0, 512, 256, 128)][int]$Wide = 0, [switch]$Phone)
 . (Join-Path $PSScriptRoot 'Split-Song.ps1')
 $ErrorActionPreference = 'Stop'; Set-StrictMode -Off
-Import-Demucs $Wide; $Weights = $PSBoundParameters['Weights']
+if (-not $Phone) { Import-Demucs $Wide }; $Weights = $PSBoundParameters['Weights']
 
 # Weights shaped like the author's, with random numbers in them.
 function New-MadeUpWeights {
@@ -50,6 +53,15 @@ function New-MadeUpWeights {
     }
     $head = [Text.Encoding]::ASCII.GetBytes('{' + ($entries -join ',') + '}')
     return , [byte[]]([BitConverter]::GetBytes([long]$head.Length) + $head + $file.ToArray())
+}
+if ($Phone) {
+    . "$PSScriptRoot/hexagon/DemucsPhoneJob.ps1"
+    $bytes = New-MadeUpWeights; $ears = [PhoneEars]::Create([DemucsModel]::Open($bytes, [Environment]::ProcessorCount)); $random = [Random]::new(9); $x = [float[]]::new(2 * [PhoneSound]::Size)
+    for ($i = 0; $i -lt $x.Length; $i++) { $x[$i] = [float](0.4 * $random.NextDouble() - 0.2) }; $null = $ears.Listen($x); $made = New-DemucsPhoneProgram $bytes $ears $x; $p = $made.Program; $extra = 'wait', 'tell', 'mark'
+    $tally = { param($lists) $n = [Collections.Generic.SortedDictionary[string, int]]::new(); foreach ($l in $lists) { for ($i = 0; $i -lt $l.Count; $i++) { $name = $p.Routines[[BitConverter]::ToInt32($made.Packed, $l.At + 32 * $i + 4)]; if ($name -notin $extra) { $n[$name] = $n.ContainsKey($name) ? $n[$name] + 1 : 1 } } }; ($n.Keys | ForEach-Object { "$_ $($n[$_])" }) -join ', ' }
+    $one = & $tally $p.Lists[0]; $six = & $tally $p.Lists[1..6]; if ($one -cne $six) { "WRONG: one thread does $one`nbut six do $six"; exit 1 }
+    foreach ($threads in 1, 6) { $job = New-DemucsPhoneJob -Program $p -Weights $made.Packed -Threads $threads; "$threads thread(s): a library of $($job.Library.Length) bytes, $($job.Weights.Length) bytes of weights and lists" }
+    "$($p.Steps.Count) steps, each done once by one of the six threads"; 'ALL RIGHT'; exit 0
 }
 # Everything in this class is slow and plain on purpose. x is [channel][row, column] flattened as channel * rows * cols + row * cols + col.
 class Plain {
