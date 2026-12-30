@@ -8,13 +8,31 @@ repository, or downloaded from its own.
 How many bits the processor works on at once.
 .PARAMETER OutDir
 Makes all three widths in this folder instead, under the names that a release's bin folder has.
+.PARAMETER Zip
+Makes the download for a release here: a zip file with the command, all three widths, the page about it and the licences. The same sources
+always give the same file.
 .EXAMPLE
 ./Build-Demucs.ps1 -OutDir ./bin
+.EXAMPLE
+./Build-Demucs.ps1 -Zip ../build/Split-Song.zip
 #>
 #requires -Version 7.5
 [CmdletBinding()]
-param([ValidateSet(512, 256, 128)][int] $Wide = 256, [string] $OutDir)
+param([ValidateSet(512, 256, 128)][int] $Wide = 256, [string] $OutDir, [string] $Zip)
 $ErrorActionPreference = 'Stop'
+if ($Zip) {
+    $made = & $PSCommandPath -OutDir (Join-Path (Split-Path $PSScriptRoot) 'build/demucs/bin'); $Zip = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Zip)
+    $files = [ordered]@{}; foreach ($name in 'Split-Song.ps1', 'Split-Song.cmd', 'README.md') { $files[$name] = "$PSScriptRoot/$name" }
+    foreach ($name in 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md') { $files[$name] = Join-Path (Split-Path $PSScriptRoot) $name }; foreach ($dll in $made) { $files["bin/$($dll.Name)"] = $dll.FullName }
+    $null = [IO.Directory]::CreateDirectory((Split-Path $Zip)); $out = [IO.Compression.ZipArchive]::new([IO.File]::Create($Zip), 'Create')
+    try {
+        foreach ($name in $files.Keys) {
+            $bytes = [IO.File]::ReadAllBytes($files[$name]); if ($name -notlike '*.dll') { $bytes = [Text.UTF8Encoding]::new($false).GetBytes([Text.Encoding]::UTF8.GetString($bytes).Replace("`r`n", "`n").Replace("`n", "`r`n")) }
+            $entry = $out.CreateEntry("Split-Song/$name"); $entry.LastWriteTime = [DateTimeOffset]::new(2026, 1, 1, 0, 0, 0, [TimeSpan]::Zero); $to = $entry.Open(); $to.Write($bytes, 0, $bytes.Length); $to.Dispose()
+        }
+    } finally { $out.Dispose() }
+    return Get-FileHash -LiteralPath $Zip
+}
 $v = $PSVersionTable.PSVersion
 if ($v.Major -eq 7 -and $v.Minor -lt 7) { throw 'This copy has no compiled parts, and making them takes PowerShell 7.7 or later. The download on the release page has them.' }
 $root = Split-Path $PSScriptRoot; . "$root/src/hexagon/PowerML.Psc.ps1"
