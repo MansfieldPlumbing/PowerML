@@ -7,7 +7,8 @@ Packs Chatterbox into one zip that runs without PSC: the scripts, the arithmetic
 The compiled parts are the ones that Chatterbox.ps1 would make on first use, from this checkout's sources and today's PSC. contents.txt in the zip lists every
 file with its SHA-256, and says which commits it came from. The same commits give the same files.
 .EXAMPLE
-./chatterbox/New-ChatterboxRelease.ps1 -Out ../chatterbox-preview-1.zip
+./chatterbox/New-ChatterboxRelease.ps1 -Out ../PowerML-Chatterbox-preview-1.zip
+gh release create chatterbox-preview-1 ../PowerML-Chatterbox-preview-1.zip --prerelease --title 'Chatterbox on PowerML, preview 1' --notes-file docs/releases/chatterbox-preview-1.md
 #>
 param([Parameter(Mandatory)][string] $Out)
 $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
