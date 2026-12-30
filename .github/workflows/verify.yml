@@ -36,3 +36,19 @@ jobs:
           }
       - shell: pwsh
         run: '& "$env:RUNNER_TEMP\pwsh\pwsh.exe" -NoProfile -File ./Invoke-PowerMLDevelopment.ps1 Verify -SharedRoot "$env:GITHUB_WORKSPACE/Pwsh-Development" -RequireShared'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: MansfieldPlumbing/PSC
+          ref: 5fbc75ed1c36df97d82cbd38c33d472a4b1ef828
+          path: PSC
+          persist-credentials: false
+      - shell: pwsh
+        env:
+          POWERML_PSC: ${{ github.workspace }}/PSC/PSC.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pwsh = Join-Path $env:RUNNER_TEMP 'pwsh/pwsh.exe'
+          foreach ($test in 'Test-BankSwitchMapper.ps1', 'Test-BankSwitchReference.ps1', 'Test-BankSwitchScaleReference.ps1', 'Test-BankSwitchWindowData.ps1', 'Test-BankSwitchOverlapData.ps1', 'Test-BankSwitchHandshake.ps1') {
+            & $pwsh -NoProfile -File (Join-Path './experiments/bank-switch' $test)
+            if ($LASTEXITCODE -ne 0) { throw "Bank-switch host test failed - $test" }
+          }
