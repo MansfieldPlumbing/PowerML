@@ -298,7 +298,7 @@ class DemucsJob {
     [int] $Filled
     [double[]] $Means
     [double[]] $Variances
-    [double[]] $Sums
+    [double[]] $Totals
     [float[]] $ListA
     [float[]] $ListB
     [float] $Base
@@ -344,7 +344,7 @@ class DemucsJob {
             }
             [DemucsLoops]::MixTile($in.V, $p, $this.Along * $in.Step, $this.Taps, $by.Ins, $by.Weight, $by.Bias, $out.V, $q, $out.Step, $n, $groups)
             if ($this.Then -eq 1) { [DemucsLoops]::SetGelu($out.V, $q, $out.Step * $n, $this.Model.Gelu) }
-            if ($this.Then -eq 3) { [DemucsLoops]::MeasureTile($out.V, $q, $out.Step * $n, $this.Sums, $i) }
+            if ($this.Then -eq 3) { [DemucsLoops]::MeasureTile($out.V, $q, $out.Step * $n, $this.Totals, $i) }
         }
     }
 
@@ -360,7 +360,7 @@ class DemucsJob {
             [int] $n = [Math]::Min(48, $g.Cols - $c)
             [int] $p = $g.At + $r * $g.Row + $c * $g.Step
             if ($this.Then -eq 1) { [DemucsLoops]::SetGelu($x, $p, $g.Step * $n, $this.Model.Gelu) }
-            if ($this.Then -eq 3) { [DemucsLoops]::MeasureTile($x, $p, $g.Step * $n, $this.Sums, $i) }
+            if ($this.Then -eq 3) { [DemucsLoops]::MeasureTile($x, $p, $g.Step * $n, $this.Totals, $i) }
             if ($this.Then -eq 4) { [DemucsLoops]::AddTile($x, $p, $o.V, $o.At + $r * $o.Row + $c * $o.Step, $g.Step, $n, $this.Scale1) }
             if ($this.Then -eq 5) { [DemucsLoops]::NormalizeTile($x, $p, $g.Step, $n, $this.Norm1.W, $this.Norm1.B, $o.V, $o.At + $r * $o.Row + $c * $o.Step) }
             if ($this.Then -eq 6) {
@@ -458,7 +458,7 @@ class DemucsJob {
             [DemucsLoops]::SetGelu($broad, 0, 1536 * $n, $this.Model.Gelu)
             [DemucsLoops]::MixTile($broad, 0, 1536, $here, 1536, $this.Two.Weight, $this.Two.Bias, $narrow, 0, 384, $n, [int](384 / $lot))
             [DemucsLoops]::AddTile($g.V, $p, $narrow, 0, 384, $n, $this.Scale2)
-            [DemucsLoops]::MeasureTile($g.V, $p, 384 * $n, $this.Sums, $i)
+            [DemucsLoops]::MeasureTile($g.V, $p, 384 * $n, $this.Totals, $i)
         }
     }
 
@@ -656,17 +656,17 @@ class DemucsJob {
 
 # Hands the pieces of a job to the threads.
 class DemucsCrew {
-    [DemucsJob] $Job
+    [DemucsJob] $Work
     [int] $Next
-    [int] $Count
+    [int] $Pieces
     [int] $Grain
-    [int] $Hands
+    [int] $Threads
     [Action] $Start
     [System.Threading.Tasks.Task[]] $Others
 
     static [DemucsCrew] Create([int] $hands) {
         [DemucsCrew] $c = [DemucsCrew]::new()
-        $c.Hands = $hands
+        $c.Threads = $hands
         $c.Others = [System.Threading.Tasks.Task[]]::new($hands - 1)
         $c.Start = [Action][Delegate]::CreateDelegate([Action], $c, 'Take')
         return $c
@@ -680,14 +680,14 @@ class DemucsCrew {
     }
     [void] Take() {
         [int] $i = $this.Pick()
-        while ($i -lt $this.Count) { $this.Job.Go($i, [Math]::Min($i + $this.Grain, $this.Count)); $i = $this.Pick() }
+        while ($i -lt $this.Pieces) { $this.Work.Go($i, [Math]::Min($i + $this.Grain, $this.Pieces)); $i = $this.Pick() }
     }
     [void] Run([DemucsJob] $job, [int] $count) {
-        $this.Job = $job
+        $this.Work = $job
         $this.Next = 0
-        $this.Count = $count
-        $this.Grain = [Math]::Ceiling([double]$count / ($this.Hands * 6))
-        for ([int] $i = 0; $i -lt $this.Hands - 1; $i++) { $this.Others[$i] = [System.Threading.Tasks.Task]::Run($this.Start) }
+        $this.Pieces = $count
+        $this.Grain = [Math]::Ceiling([double]$count / ($this.Threads * 6))
+        for ([int] $i = 0; $i -lt $this.Threads - 1; $i++) { $this.Others[$i] = [System.Threading.Tasks.Task]::Run($this.Start) }
         $this.Take()
         [System.Threading.Tasks.Task]::WaitAll($this.Others)
     }
@@ -708,7 +708,7 @@ class DemucsModel {
     [DemucsGrid] $Frequencies
     [DemucsGrid] $Positions
     [DemucsGrid] $PositionsT
-    [byte[]] $Raw
+    [byte[]] $FileBytes
     [string] $Header
     [float[]] $ValueOf
     # For Test-SplitSong.ps1: a model without weights, whose stems are known shares of what it is given, and the loudest number it was given.
@@ -754,7 +754,7 @@ class DemucsModel {
         [int] $to = [int]::Parse($entry.Substring($comma + 1, $entry.IndexOf(']', $comma) - $comma - 1).Trim())
         [int] $p = 8 + $this.Header.Length + $from
         [float[]] $x = [float[]]::new([int](($to - $from) / 2))
-        for ([int] $i = 0; $i -lt $x.Length; $i++) { $x[$i] = $this.ValueOf[[int]$this.Raw[$p] + 256 * [int]$this.Raw[$p + 1]]; $p += 2 }
+        for ([int] $i = 0; $i -lt $x.Length; $i++) { $x[$i] = $this.ValueOf[[int]$this.FileBytes[$p] + 256 * [int]$this.FileBytes[$p + 1]]; $p += 2 }
         return $x
     }
     # There are only 65,536 different 16-bit numbers, so their values are looked up.
@@ -993,7 +993,7 @@ class DemucsModel {
         $m.Scales = [System.Collections.Generic.Dictionary[string,float[]]]::new()
         $m.Spare = [System.Collections.Generic.List[DemucsGrid]]::new()
         $m.Prepare()
-        $m.Raw = $raw
+        $m.FileBytes = $raw
         $m.Header = [System.Text.Encoding]::Latin1.GetString($raw, 8, [BitConverter]::ToInt32($raw, 0))
         $m.ValueOf = [DemucsModel]::Halves()
         $m.AddSide('', 9)
@@ -1008,7 +1008,7 @@ class DemucsModel {
         [DemucsGrid] $g = $m.Grid(512, 336, 48)
         for ([int] $f = 0; $f -lt 512; $f++) { for ([int] $t = 0; $t -lt 336; $t++) { [Array]::Copy($e, $f * 48, $g.V, $g.At + $f * $g.Row + $t * 48, 48) } }
         $m.Frequencies = $g
-        $m.Raw = $null
+        $m.FileBytes = $null
         $m.ValueOf = $null
         return $m
     }
@@ -1038,9 +1038,9 @@ class DemucsModel {
         $j.Tile = 48
         if ($j.One.Weight.Length -gt 100000 -and $taps.Length -eq 1 -and $then -ne 3) { $j.Tile = 168 }      # big tables are worth using longer once they are at hand
         [int] $count = $y.Rows * [int][Math]::Ceiling([double]$y.Cols / $j.Tile)
-        if ($then -eq 3) { $j.Sums = [double[]]::new(2 * $count) }
+        if ($then -eq 3) { $j.Totals = [double[]]::new(2 * $count) }
         $this.Crew.Run($j, $count)
-        return $j.Sums
+        return $j.Totals
     }
     [DemucsJob] Each([DemucsGrid] $x, [DemucsGrid] $y, [int] $then) {
         [DemucsJob] $j = $this.Job('Each', $x, $y)
@@ -1198,10 +1198,10 @@ class DemucsModel {
         $j.Scale1 = $this.Scales[$name + '.gamma_1.scale']
         $j.Scale2 = $this.Scales[$name + '.gamma_2.scale']
         [int] $tiles = $x.Rows * [int][Math]::Ceiling($x.Cols / 84.0)
-        $j.Sums = [double[]]::new(2 * $tiles)
+        $j.Totals = [double[]]::new(2 * $tiles)
         $this.Crew.Run($j, $tiles)
         $this.Free($y)
-        $this.Normalize($z, $j.Sums, 384, $name + '.norm_out', 0, $this.Ones, $z)
+        $this.Normalize($z, $j.Totals, 384, $name + '.norm_out', 0, $this.Ones, $z)
         return $z
     }
 
@@ -1210,10 +1210,10 @@ class DemucsModel {
     [float[]] Settle([DemucsGrid] $g) {
         [int] $tiles = $g.Rows * $g.Tiles
         [DemucsJob] $j = $this.Each($g, $g, 3)
-        $j.Sums = [double[]]::new(2 * $tiles)
+        $j.Totals = [double[]]::new(2 * $tiles)
         $this.Crew.Run($j, $tiles)
         [double] $n = [double]$g.Rows * $g.Cols * $g.Step
-        [double[]] $level = [DemucsJob]::Join($j.Sums, 0, $tiles, $n)
+        [double[]] $level = [DemucsJob]::Join($j.Totals, 0, $tiles, $n)
         [double] $deviation = [Math]::Sqrt([Math]::Max(0.0, $level[1]) * $n / ($n - 1))
         [float[]] $was = [float[]]::new(2)
         $was[0] = [float]$level[0]
@@ -1428,7 +1428,7 @@ class DemucsWindows {
 class DemucsSong {
     [DemucsModel] $Model
     [System.IO.FileStream] $Sound
-    [long] $Count                # how many samples a side
+    [long] $Length                # how many samples a side
     [double] $Middle             # the song's mean, and its loudness
     [double] $Spread
     [long[]] $Chunks             # where each chunk starts
@@ -1468,21 +1468,21 @@ class DemucsSong {
             [int] $bits = 0
             while ($f.Position + 8 -le $f.Length) {
                 [uint] $id = $r.ReadUInt32()
-                [long] $length = $r.ReadUInt32()
-                [long] $next = $f.Position + $length + $length % 2
+                [long] $bytes = $r.ReadUInt32()
+                [long] $next = $f.Position + $bytes + $bytes % 2
                 if ($id -eq 0x20746d66) {      # fmt
-                    [byte[]] $b = $r.ReadBytes([int]$length)
+                    [byte[]] $b = $r.ReadBytes([int]$bytes)
                     $kind = [BitConverter]::ToUInt16($b, 0)
                     $channels = [BitConverter]::ToUInt16($b, 2)
                     $hz = [BitConverter]::ToInt32($b, 4)
                     $bits = [BitConverter]::ToUInt16($b, 14)
-                    if ($kind -eq 0xFFFE -and $length -ge 26) { $kind = [BitConverter]::ToUInt16($b, 24) }
+                    if ($kind -eq 0xFFFE -and $bytes -ge 26) { $kind = [BitConverter]::ToUInt16($b, 24) }
                 }
                 if ($id -eq 0x61746164) {      # data
                     [bool] $whole = $kind -eq 1 -and ($bits -eq 8 -or $bits -eq 16 -or $bits -eq 24 -or $bits -eq 32)
                     if ($hz -ne 44100 -or $channels -lt 1 -or $channels -gt 2 -or !($whole -or ($kind -eq 3 -and $bits -eq 32))) { return $false }
-                    [long] $left = [Math]::Min($length, $f.Length - $f.Position)
-                    if ($length -eq 0 -or $length -ge 4294967000) { $left = $f.Length - $f.Position }      # written by a program that couldn't go back to fill it in
+                    [long] $left = [Math]::Min($bytes, $f.Length - $f.Position)
+                    if ($bytes -eq 0 -or $bytes -ge 4294967000) { $left = $f.Length - $f.Position }      # written by a program that couldn't go back to fill it in
                     [int] $frame = $channels * ($bits -shr 3)
                     while ($left -ge $frame) {
                         [byte[]] $raw = $r.ReadBytes([int][Math]::Min([long]262144 * $frame, $left - $left % $frame))
@@ -1520,18 +1520,18 @@ class DemucsSong {
     }
 
     # Opens the song and the six files. $page is the folder for the mixer page's parts, or empty for none.
-    static [DemucsSong] Open([DemucsModel] $model, [string] $sound, [string] $folder, [string[]] $names, [string] $page) {
+    static [DemucsSong] Open([DemucsModel] $by, [string] $from, [string] $folder, [string[]] $names, [string] $page) {
         [DemucsSong] $s = [DemucsSong]::new()
-        $s.Model = $model
+        $s.Model = $by
         $s.PageFolder = $page
-        $s.Sound = [System.IO.File]::OpenRead($sound)
-        $s.Count = ($s.Sound.Length - $s.Sound.Length % 8) / 8
+        $s.Sound = [System.IO.File]::OpenRead($from)
+        $s.Length = ($s.Sound.Length - $s.Sound.Length % 8) / 8
         # The model wants every song equally loud. That is measured on left and right added up; a song whose sides cancel out, on both sides instead.
         [double] $sum = 0
         [double] $square = 0
         [double] $joined = 0
-        for ([long] $p = 0; $p -lt $s.Count; $p += 1048576) {
-            [float[]] $x = $s.Get($p, [int][Math]::Min([long]1048576, $s.Count - $p))
+        for ([long] $p = 0; $p -lt $s.Length; $p += 1048576) {
+            [float[]] $x = $s.Get($p, [int][Math]::Min([long]1048576, $s.Length - $p))
             for ([int] $i = 0; $i -lt $x.Length; $i += 2) {
                 [double] $l = $x[$i]
                 [double] $r = $x[$i + 1]
@@ -1540,19 +1540,19 @@ class DemucsSong {
                 $joined += ($l + $r) * ($l + $r)
             }
         }
-        [double] $mean = $sum / (2 * $s.Count)
-        [double] $both = [Math]::Sqrt([Math]::Max(0.0, $square / (2 * $s.Count) - $mean * $mean))
-        [double] $centre = [Math]::Sqrt([Math]::Max(0.0, $joined / (4 * $s.Count) - $mean * $mean))
+        [double] $mean = $sum / (2 * $s.Length)
+        [double] $both = [Math]::Sqrt([Math]::Max(0.0, $square / (2 * $s.Length) - $mean * $mean))
+        [double] $centre = [Math]::Sqrt([Math]::Max(0.0, $joined / (4 * $s.Length) - $mean * $mean))
         $s.Middle = $mean
         $s.Spread = [Math]::Max($centre, 0.1 * $both) + 0.00000001
         # The last chunk ends where the song does, so that it hears as much of it as the others.
         [int] $hop = [DemucsSong]::Size - [DemucsSong]::Fade
         [int] $many = 1
-        while ([long]($many - 1) * $hop + [DemucsSong]::Size -lt $s.Count) { $many++ }
+        while ([long]($many - 1) * $hop + [DemucsSong]::Size -lt $s.Length) { $many++ }
         $s.Chunks = [long[]]::new($many)
         $s.Starts = [long[]]::new($many)
         for ([int] $i = 1; $i -lt $many; $i++) {
-            $s.Chunks[$i] = [Math]::Min([long]$i * $hop, $s.Count - [DemucsSong]::Size)
+            $s.Chunks[$i] = [Math]::Min([long]$i * $hop, $s.Length - [DemucsSong]::Size)
             $s.Starts[$i] = $s.Chunks[$i - 1] + $hop
         }
         $s.Mix = [float[]]::new(2 * [DemucsSong]::Size)
@@ -1563,7 +1563,7 @@ class DemucsSong {
         $s.Files = [System.IO.FileStream[]]::new(6)
         for ([int] $i = 0; $i -lt 6; $i++) {
             $s.Files[$i] = [System.IO.File]::Create([System.IO.Path]::Combine($folder, $names[$i] + '.wav'))
-            [DemucsSong]::Head($s.Files[$i], $s.Count)
+            [DemucsSong]::Head($s.Files[$i], $s.Length)
         }
         return $s
     }
@@ -1590,13 +1590,13 @@ class DemucsSong {
 
     [long] PartEnd([int] $i) {
         if ($i + 1 -lt $this.Starts.Length) { return $this.Starts[$i + 1] }
-        return $this.Count
+        return $this.Length
     }
     # Splits the next chunk and finishes its part of every stem. Says whether there is more.
     [bool] Step() {
         [int] $side = [DemucsSong]::Size
         [int] $i = $this.Part
-        [int] $n = [Math]::Min([long]$side, $this.Count - $this.Chunks[$i])
+        [int] $n = [Math]::Min([long]$side, $this.Length - $this.Chunks[$i])
         [float[]] $x = $this.Get($this.Chunks[$i], $n)
         [Array]::Clear($this.Mix)      # what the song doesn't reach stays silent
         [double] $k = 1 / $this.Spread

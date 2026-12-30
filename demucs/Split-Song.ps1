@@ -113,7 +113,7 @@ function Write-Mixer([string] $Path, [string] $Title, [string] $Folder, [long] $
     [IO.File]::WriteAllText($Path, $MixerPage.Replace('/*SONG*/null', $about))
 }
 
-function Split-Song([string] $Path, $Model) {
+function Split-Song([string] $Path, $model) {
     $title = [IO.Path]::GetFileNameWithoutExtension($Path)
     $dir = Join-Path $(if ($OutDir) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir) } else { Split-Path $Path }) "$title stems"
     $null = [IO.Directory]::CreateDirectory($dir); $raw = Join-Path $dir 'song.part'; $page = Join-Path $dir 'Mixer.html'; $parts = ''; $song = $null
@@ -126,15 +126,15 @@ function Split-Song([string] $Path, $Model) {
             $parts = Join-Path $dir 'mixer-parts'; $null = [IO.Directory]::CreateDirectory($parts)
             Get-ChildItem -LiteralPath $parts -Filter '*.js' | Where-Object Name -Match '^\d{4,}\.js$' | Remove-Item
         }
-        $song = [DemucsSong]::Open($Model, $raw, $dir, [string[]]$StemNames, $parts)
-        if ($parts) { Write-Mixer $page $title 'mixer-parts' $song.Count $song.Starts }
+        $song = [DemucsSong]::Open($model, $raw, $dir, [string[]]$StemNames, $parts)
+        if ($parts) { Write-Mixer $page $title 'mixer-parts' $song.Length $song.Starts }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         do {
             $more = $song.Step(); $done = [int](100 * $song.Part / $song.Chunks.Length)
             Write-Progress 'Splitting' "$done%" -PercentComplete $done
             if ($song.Part -eq 1 -and $parts -and -not $NoOpen) { try { Start-Process $page } catch { Write-Host "Open $page to play it." } }
         } while ($more)
-        $took = $clock.Elapsed.TotalSeconds; $length = $song.Count / $Rate; Write-Progress 'Splitting' -Completed
+        $took = $clock.Elapsed.TotalSeconds; $length = $song.Length / $Rate; Write-Progress 'Splitting' -Completed
         Write-Host ('Six stems{0} are in {1}' -f $(if ($parts) { ' and Mixer.html' } else { '' }), $dir)
         Write-Host ('{0}:{1:d2} of music in {2:n1} s, {3:n1} times real time, on {4} threads' -f [Math]::Floor($length / 60), [int][Math]::Floor($length % 60), $took, ($length / $took), $Threads)
     } finally {
