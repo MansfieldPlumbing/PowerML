@@ -67,6 +67,16 @@ function Import-ChatterboxStages([string] $Root) {
     foreach ($name in $names) { $null = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $files[$name]).Path) }
 }
 
+# One thread for each core, 8 at most. The two halves of a core share its arithmetic, and all threads wait for the slowest.
+function Get-ChatterboxThreads {
+    if (!$script:ChatterboxThreads) {
+        $cores = if ($IsWindows) { (Get-CimInstance Win32_Processor -Property NumberOfCores -ErrorAction Ignore | Measure-Object NumberOfCores -Sum).Sum }
+        else { @(Get-ChildItem /sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list -ErrorAction Ignore | Get-Content | Sort-Object -Unique).Count }
+        $script:ChatterboxThreads = [int][Math]::Clamp($cores ? $cores : [Environment]::ProcessorCount, 1, [Math]::Min(8, [Environment]::ProcessorCount))
+    }
+    $script:ChatterboxThreads
+}
+
 # A safetensors file: eight bytes of length, that much text with each tensor's type, shape and place, then the numbers. Matrices are only noted when
 # asked for, and Complete-ChatterboxFile then reads them all, on every thread.
 function Open-ChatterboxFile([string] $Path) {
@@ -119,9 +129,9 @@ function Open-ChatterboxWords([string] $Root, [string] $Joins, [string[]] $Tags 
 function ConvertTo-ChatterboxText($Words, [string] $Text) { , $Words.Tokens(([type] 'ChatterboxWords')::Tidy($Text)) }
 
 # -Ahead is how many tokens the 8-bit copy of the model drafts before the full weights check them; 0 leaves the copy out. It changes the time, never what is said.
-function Open-ChatterboxTokens([string] $Root, [string] $Weights, [int] $Threads = [Math]::Min(8, [Environment]::ProcessorCount), [int] $Ahead = 11) {
+function Open-ChatterboxTokens([string] $Root, [string] $Weights, [int] $Threads = (Get-ChatterboxThreads), [int] $Ahead = 11) {
     Import-ChatterboxStages $Root; $file = Open-ChatterboxFile $Weights; $draft = @{ Draft = $Ahead -gt 0 }
-    $m = ([type] 'ChatterboxTokens')::new(); $m.Threads = $Threads; $m.Ahead = $Ahead; $m.Doubt = 0.01; $layers = 0..23
+    $m = ([type] 'ChatterboxTokens')::new(); $m.Threads = $Threads; $m.Ahead = $Ahead; $m.Doubt = 0.0005; $layers = 0..23
     $m.Query = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.attn.c_attn" -Turned @draft })); $m.Join = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.attn.c_proj" -Turned @draft }))
     $m.Widen = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.mlp.c_fc" -Turned @draft })); $m.Narrow = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.mlp.c_proj" -Turned @draft }))
     $one = [float[][]]::new(24); $two = [float[][]]::new(24); foreach ($l in $layers) { $one[$l] = Read-ChatterboxNorm $file "tfmr.h.$l.ln_1"; $two[$l] = Read-ChatterboxNorm $file "tfmr.h.$l.ln_2" }
@@ -134,7 +144,7 @@ function Open-ChatterboxTokens([string] $Root, [string] $Weights, [int] $Threads
     [pscustomobject]@{ Model = $m; File = $file }
 }
 
-function Open-ChatterboxMel([string] $Root, [string] $Weights, [int] $Threads = [Math]::Min(8, [Environment]::ProcessorCount)) {
+function Open-ChatterboxMel([string] $Root, [string] $Weights, [int] $Threads = (Get-ChatterboxThreads)) {
     Import-ChatterboxStages $Root; $file = Open-ChatterboxFile $Weights
     $slow = { param($name) $l = ([type] 'ChatterboxLayer')::new()
         foreach ($pair in @('Q', 'self_attn.linear_q'), @('K', 'self_attn.linear_k'), @('V', 'self_attn.linear_v'), @('Place', 'self_attn.linear_pos'), @('Join', 'self_attn.linear_out'), @('Widen', 'feed_forward.w_1'), @('Narrow', 'feed_forward.w_2')) { $l.($pair[0]) = Read-ChatterboxMatrix $file "$name.$($pair[1])" }
@@ -179,7 +189,7 @@ function Invoke-ChatterboxMel($Stage, $Voice, [int[]] $Tokens, [int] $Seed = 17,
 }
 
 # The vocoder: a mel, frames by 80 bands, to sound at 24,000 samples a second.
-function Open-ChatterboxVocoder([string] $Root, [string] $Weights, [int] $Threads = [Math]::Min(8, [Environment]::ProcessorCount)) {
+function Open-ChatterboxVocoder([string] $Root, [string] $Weights, [int] $Threads = (Get-ChatterboxThreads)) {
     Import-ChatterboxStages $Root; $file = Open-ChatterboxFile $Weights; $at = 'mel2wav'; $v = ([type] 'ChatterboxVocoder')::new(); $v.Threads = $Threads
     $tube = { param($name) $t = ([type] 'ChatterboxTube')::new(); $t.Taps = [int](Find-ChatterboxTensor $file "$name.convs1.0.parametrizations.weight.original1").Dimensions[2]
         foreach ($pair in @('One', '1'), @('Two', '2')) {

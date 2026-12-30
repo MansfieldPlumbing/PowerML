@@ -10,8 +10,8 @@ reference's noise, and the vocoder from its mel. A match is in decibels: how far
 
 Then the text model says a few lines twice, with the drafts and without. Every token must be the same. This needs no -Reference.
 #>
-param([Parameter(Mandatory)][string] $Weights, [string] $Reference, [string] $Voice = "$Weights/conds.pt", [int] $Threads = [Math]::Min(8, [Environment]::ProcessorCount), [double] $Least = 90, [int] $Lines = 4)
-$ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; . "$PSScriptRoot/Chatterbox.Speech.ps1"; Import-ChatterboxStages $root; $failed = 0; $clock = [Diagnostics.Stopwatch]::StartNew()
+param([Parameter(Mandatory)][string] $Weights, [string] $Reference, [string] $Voice = "$Weights/conds.pt", [int] $Threads = 0, [double] $Least = 90, [int] $Lines = 4)
+$ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; . "$PSScriptRoot/Chatterbox.Speech.ps1"; Import-ChatterboxStages $root; if (!$Threads) { $Threads = Get-ChatterboxThreads }; $failed = 0; $clock = [Diagnostics.Stopwatch]::StartNew()
 function Read-Numbers([string] $name, [type] $type = [float]) { $bytes = [IO.File]::ReadAllBytes("$Reference/$name"); $values = [Array]::CreateInstance($type, $bytes.Length / 4); [Buffer]::BlockCopy($bytes, 0, $values, 0, $bytes.Length); , $values }
 function Test-Match([string] $what, [float[]] $a, [string] $name, [double] $from = $Least) { $said = [Math]::Round(([type] 'ChatterboxMath')::Match($a, (Read-Numbers $name)), 1); $right = $said -ge $from; if (!$right) { $script:failed++ }; "$($right ? 'PASS' : 'FAIL') ${what}: $said dB" }
 
