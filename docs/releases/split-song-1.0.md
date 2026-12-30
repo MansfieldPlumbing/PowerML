@@ -31,6 +31,8 @@ On Windows you can also drop songs on `Split-Song.cmd`. Nothing is installed, an
 | GitHub's Ubuntu server, x64, 4 threads | 3:16 | 77 s | 2.6 times real time |
 | GitHub's Windows server, x64, 4 threads | 3:16 | 89 s | 2.2 times real time |
 | GitHub's Ubuntu server, ARM64, 4 threads | 3:16 | 108 s | 1.8 times real time |
+| GitHub's Windows server, ARM64, 4 threads | 3:16 | 144 s | 1.4 times real time |
+| GitHub's macOS server, ARM64, 3 threads | 3:16 | 293 s | 0.7 times real time |
 
 One run each: `pwsh -File Split-Song.ps1 "NEFFEX - Fight Back.mp3" -NoOpen`. The time is for splitting and writing, without reading the file or loading the model. These are shared servers; a computer at home hasn't been timed yet.
 
@@ -48,4 +50,4 @@ The model is **Demucs v4** (`htdemucs_6s`) by **Alexandre Défossez** and collea
 
 This version is an independent implementation in typed PowerShell, compiled by [PSC](https://github.com/MansfieldPlumbing/PSC). It is not made or endorsed by Meta or by the authors.
 
-SHA-256 of `Split-Song.zip`: `@@HASH@@`
+SHA-256 of `Split-Song.zip`: `eacb79b20651121ded6f2497bdc49bb5e34830d2428c6bae827dda555eebe5da`
