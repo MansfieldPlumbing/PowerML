@@ -1,120 +1,138 @@
-# PowerML: read this first
+# PowerML — AGENTS.md
 
-The project is PowerML, and its speech model is called Kokoro. Code that any model uses carries the PowerML name, and code that only the speech model uses carries Kokoro. `Kokoroku` was an earlier name for the speech model; the names that still carry it, and why, are under Names below.
+## 1. Authority and purpose
 
-The speech model here is its own system. It is written in PowerShell, compiled by PSC, and speaks through a generator emitted from PowerShell for the Hexagon DSP. Its voice comes from the Kokoro-82M model, credited in `NOTICE` and `THIRD_PARTY_NOTICES.md`. This is not stock Kokoro. Don't bring in its Python package, PyTorch, ONNX or espeak. `Stock` here is only a reference to compare against.
+Read `C:\Dev\AGENTS.md`. This is additional PowerML policy, not an exception to governing invariants. Only Scott may authorize exceptions or policy changes. Follow applicable NIST standards.
 
-This page names the current way to do each job. If a file, a result or your memory says otherwise, this page wins. When you replace something, remove the old one and change this page in the same commit.
+**Parameterize reusable work; use or improve existing general-purpose engineering scripts in `C:\Bin\Scripts` for routine cross-project operations, and clean up temporary files, artifacts and worktrees.** Mature general facilities migrate into PSC's API.
 
-## The current way
+PowerML is a native computational system, not a reimplementation of the conventional ML stack. Prioritize low-bit computation, edge devices, hardware utilization, composability and control over execution through typed PowerShell and PSC.
 
-| Job | Use |
-|---|---|
-| Text to speech, front end | `PowerML.ps1`. Its default composition is `Preferred`. `PowerML.psd1` lists every stage, resource and digest. |
-| Voices | `PowerML.psd1` `Voices`. Heart is the default. A new voice needs Scott's ear. |
-| Generator | The live generator: one call from start to stop, any length. `tools/Export-LiveGenerator.ps1`, then `tools/Set-LiveRun.ps1`. The build checks that the state it keeps between spans misses nothing. `tools/New-LivePackage.ps1` puts all it runs with into one folder. To try a change to a kernel, `-KernelsOnly` with the last build's `-Work`: about 14 s instead of a minute. Two switches are off by default: `-PairAverages` leaves out 4 of 24 residual pairs and changes the sound, which is not approved yet; `-ProfileTiming` adds clock readings. Judge sound only with the voice levels the app makes: a test file with older ones baked in sounds clipped. |
-| Feeding it | `src/runspace/Kokoro.LiveSession.ps1` and `Kokoro.LiveInput.ps1`. |
-| Voice levels | One steady set per voice, in `student/voice-levels`. This is the default everywhere. `FollowPitch` (a session setting, and `-FollowPitch` on the live phone run) makes them follow the running pitch instead. Never one set for each passage or cut of the text. |
-| Phone run | `tools/Invoke-GeneratorTailProbe.ps1 -Live -Composition Preferred -Silent`. |
-| Build the pair | `./Restore-PowerMLAssets.ps1`, then `./Build-PowerML.ps1 -OutputDirectory <folder>`. |
-| Tests | `./Test-PowerML.ps1 -Package <folder>`. For the live files, `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1`, each with and without `-FollowPitch`. |
-| Splitting a song into six stems | `demucs/directml/Demucs.ps1` on a Windows graphics card, `Demucs-Cpu.ps1` on a CPU. Its own model and its own page, `demucs/directml/README.md`; no part of the speech system. |
-| Pictures: inpainting, outpainting, text to picture | `stable-diffusion/directml/StableDiffusion.ps1` on a Windows graphics card. Its own model and its own page, `stable-diffusion/README.md`; no part of the speech system. |
-| Repository checks | `./Invoke-PowerMLDevelopment.ps1`, whose default is `Verify`. |
-| DSP emitter | PSC's `Hexagon` faculty, loaded by `src/hexagon/PowerML.Psc.ps1`: instructions, packets, merging, the state check and the library writer. `Invoke-HexagonDevelopment.ps1` hands it the jobs in `src/jobs` and the kernels in `src/kernels`. Always today's PSC, never a pinned one. |
-| Check a kernel without the phone | `tools/Invoke-HexagonSimulator.ps1`, on Linux. `Check` tests every packet with Qualcomm's assembler; `Run` runs the library in Qualcomm's simulator. Testing only: never commit Qualcomm's files. Its cycle counts are not phone timings. |
+`PSC.ps1` is the architectural archetype. Converge production logic toward a coherent, self-contained `PowerML.ps1`, following PSC's typed object model, semantic organization and compilation facilities. Preserve required platform-native and managed artifacts. Concatenation or a façade over unrelated runtimes is not convergence.
 
-## Defaults that are still old
+Keep model selections, versions, inventories and paths in code, manifests, tests and records, not AGENTS.md.
 
-Name the current choice yourself until these change:
+## 2. Discovery, currency and ownership
 
-- `student/Invoke-HeartUtterance.ps1` runs the generator by windows. Its levels are the steady ones.
-- `hexagon-sound/Generator-default.dll` in the assets is the 208x window generator, not the live one.
+Inspect PSC, PowerML, Subsystem, active branches/worktrees and relevant historical donors before proposing a facility. Trace callers, bindings and ownership. Record revisions and symbols; reuse canonical facilities first.
 
-## Kept only to compare against
+**Before recommending a model, method, algorithm, representation, quantization or execution strategy, investigate the latest available alternatives.** Familiarity, training-cutoff knowledge, memory, old benchmarks and existing integrations are not substitutes for current research.
 
-These are never a starting point. Each stays until its replacement is proven.
+- Search current primary sources: papers, repositories, releases, specifications, model cards, original weights and measurements. Verify dates, revisions and availability. Search beyond ML.
+- Compare serious alternatives against actual workloads, hardware, resource budgets and architecture. Establish obtainability and compatibility. Distinguish original weights from third-party quantizations, conversions and repacks.
+- Qualify benchmarks by task, precision, context length, prompts, sampling, reasoning budget, tools, agent scaffold, execution framework and hardware. Model scores are not agent scores; framework-supported scores are not native-device evidence.
+- Record survey date, alternatives, sources, measurements, limitations and recommendation rationale. Distinguish verified findings, reported claims, estimates and hypotheses. If current discovery is unavailable, mark the recommendation provisional; do not treat it as an established implementation decision.
+- Refresh discovery when revisiting consequential recommendations. Prior adoption proves neither suitability nor authority to continue. Latest does not mean best; select on evidence and do not initiate unrelated migrations without authorization.
 
-- The 208x window generator: `tools/experiments/generator-throughput-20261119/Export-ExperimentGenerator.ps1 -ResidentPayloads -ValidPcmSpans -DocumentStream`. Its library's SHA-256 starts `29E08729`.
-- The full-precision generator, `Android-Resident-Generator.dll` in the assets.
-- Compositions `Shipping` and `Baseline`.
-- The original model: composition `Stock`, `tools/Invoke-KokoroPrecomputedDecoder.ps1`, `tools/Kokoro.TextEncoder.psm1`, `src/frontend` and `src/runspace/Torch.Checkpoint.psm1`.
+**PSC owns all reusable compilation and lowering**: binding, layout, instruction selection, encoding, emission, scheduling, linking, loading, native execution, memory and synchronization. Consolidate downstream lowering into PSC; no second compiler/emitter. PowerML owns domain semantics, composition, numerical algorithms, inference and weight interpretation. Evaluate host/runspace ownership according to PSC and Subsystem capabilities; present boundaries are not permanent. Escalate ownership changes rather than duplicate facilities. Cross-device Direct3D and WinUSB remain in their designated repository until Scott authorizes consolidation.
 
-A script that a page or comment names and you can't find was removed on purpose. The history has it: `git show 378e376:<path>`. Don't bring it back or build on it. The dated files in `docs/results` and `student/*.md` are records, not instructions.
+## 3. Governing research space
 
-## Names
+**Investigate computation according to its intrinsic mathematical structure, information requirements and physical capabilities, not the discipline that named it.** No published model architecture, ML operator vocabulary, tensor representation, training convention or graph format dictates our implementation.
 
-Renamed on December 28, 2026, with `git mv`, so `git log --follow` reaches the old history. Older results, notes and commits use the old names.
+- Graphics, signal processing, numerical analysis, scientific computing, information theory, compression, control, compilers, databases, operating systems, telecommunications and hardware architecture are equally legitimate sources of mature mechanisms.
+- Discover cross-domain relationships: recurrence, rotation, phase, periodicity, modulation, filtering, transforms, interpolation, reduction, indexing, dependency, locality, lifetime, synchronization and feedback. Search for mechanisms solving the problem, not similarly named operators.
+- Reuse, compose, specialize and transform established primitives before inventing new ones. Adopt the useful mechanism in its canonical native owner, not its foreign stack.
+- Establish semantic compatibility: dimensions, axes, domains, invariants, precision, boundary conditions, state and error propagation. An analogy is not equivalence; compatible arithmetic does not imply compatible learned representations.
+- Learned weights, procedural algorithms, relations, lookup structures, explicit state and feedback may coexist or replace one another when the intended result is established. Not every problem requires a neural network.
+- Explore alternate representations, decompositions, fusion, reordering, depth-first execution, streaming, incremental computation, recurrence, conditional execution, alternate bases and quantization. Preserve causal dependencies; qualify semantic changes.
+- Do not manufacture a universal IR, operator registry, graph interpreter, scheduler, mutation framework or abstraction layer just because domains share a concept. Establish a concrete missing capability.
 
-| Old | New |
-|---|---|
-| `Kokoroku.ps1`, `Kokoroku.psd1` | `PowerML.ps1`, `PowerML.psd1` |
-| `Build-Kokoroku.ps1`, `Test-Kokoroku.ps1`, `Restore-KokorokuAssets.ps1` | `Build-PowerML.ps1`, `Test-PowerML.ps1`, `Restore-PowerMLAssets.ps1` |
-| `Invoke-KokoroDevelopment.ps1` | `Invoke-PowerMLDevelopment.ps1` |
-| `src/hexagon/Kokoro.Psc.ps1`, `src/hexagon/Kokoro.DmaCopy.ps1` | `src/hexagon/PowerML.Psc.ps1`, `src/hexagon/PowerML.DmaCopy.ps1` |
-| `src/jobs/Kokoro.ResBlockRun.ps1`, `src/jobs/Kokoro.ResidentPayload.ps1` | `src/jobs/PowerML.ResBlockRun.ps1`, `src/jobs/PowerML.ResidentPayload.ps1` |
-| `tools/Kokoro.Evaluator.psm1` | `tools/PowerML.Evaluator.psm1` |
-| `docs/Kokoroku.md` | `docs/Kokoro.md` |
-| `Read-KokorokuResource`, `Test-KokorokuResource`, `Use-KokorokuPart`, `Get-KokorokuParts`, `Use-KokorokuTable`, `Open-KokorokuKernel`, `Open-KokorokuPackage`, `Get-KokorokuPath` | the same with `PowerML` |
-| Every other `Verb-Kokoroku…` function, such as `Open-Kokoroku`, `Invoke-KokorokuStages`, `Open-KokorokuTalk` | the same with `Kokoro` |
-| Functions of the renamed shared files, such as `Import-KokoroPsc`, `Get-KokoroPsc`, `Get-KokoroAdbClient`, `New-KokoroResBlockRunSteps`, `Test-KokoroJsonCensus` | the same with `PowerML` |
-| `-KokorokuMode` and the other parameters of the main script (their short names `-Mode`, `-Text`, `-Out`, `-Composition`, `-Assets` are unchanged) | `-PowerMLMode` and so on |
-| `$env:KOKOROKU_PSC`, `$env:KOKOROKU_ASSETS` | `$env:POWERML_PSC`, `$env:POWERML_ASSETS`; the old names are still read after the new ones |
-| Type names `Kokoroku.System`, `Kokoroku.Voice`, `Kokoroku.Speech`; the live session's `.Kokoroku` | `Kokoro.System`, `Kokoro.Voice`, `Kokoro.Speech`; `.Kokoro` |
+Research broadly; integrate only with evidence and authorization. Preserve objectives, defaults and acceptance criteria.
 
-Kept on purpose, because files already built or installed depend on them:
+## 4. Hardware and execution
 
-- The phone app's package ID, `dev.mansfieldplumbing.kokoro`. It is installed on the test phones; a new ID needs a new app on every one of them.
-- `Kokoroku.dll` and the names inside it: the assembly name `Kokoroku`, the type `Kokoroku.Generator`, resources such as `Kokoroku.Weights`, and the packed manifest's resource name `Kokoroku.psd1`. The prebuilt files in `assets` carry them, and a new build keeps them so that old and new packs read alike.
-- The sibling assets folder, `Kokoroku-Heart-release-assets`, named by `Assets` in `PowerML.psd1`.
-- The manifest schema `Kokoroku/1`, the `Kokoroku.Speaker…/1` record schemas, and every pinned SHA-256. Files whose digest is recorded (such as `student/voice-rules.txt`) keep their old wording, since a change would change their digest.
-- The DSP library names and the entry they share, `libkokoro_generator_tail_skel.so` and `kokoro_generator_tail_skel_handle_invoke`, and the other `libkokoro…` and `libkokoroku_…` names: Kokoro, YuE2 and Demucs phone tests call them, and every built library would change.
-- Packages packed before the rename hold `Kokoroku.ps1`. `student/Invoke-HeartUtterance.ps1` takes either name. For the phone runner, pack a fixture again with this checkout.
-- Paths on Scott's PC (`C:/Dev/Kokoroku…`), branch names, and links to the old repository.
+Treat physical resources as complementary capabilities, not fixed workload categories.
 
-## Rules
+- Investigate mature hardware primitives. Retained graphics state, tiling, visibility, compaction, reductions, indirect execution, texture-oriented operations and pipeline overlap may be useful outside rendering; DSP and accelerator mechanisms can likewise transfer across domains. Establish applicability.
+- Characterize throughput, occupancy, bandwidth, transfer latency, cache behavior, on-chip storage, residency, alignment, synchronization, dispatch overhead, energy and sustained thermal behavior. Peak arithmetic throughput is not end-to-end performance.
+- Treat data movement as a cost. Investigate packing, retention, reuse, procedural generation, overlap and transformation at transfer boundaries. Optimize the whole producer/consumer chain.
+- Favor depth-first execution for locality and continuity. Evaluate dependencies, working sets and continuation state. Preserve established depth-first production paths; do not silently substitute layer-first processing.
+- Prioritize low bits and edge devices. Select precision by measured quality, stability, arithmetic behavior and total cost; fewer bits do not establish speed or quality.
+- An authorized heterogeneous design is not a fallback. Never silently transfer required native accelerator work to another backend to pass a test. Distinguish reference, experimental and production execution.
+- Use permitted platform and hardware facilities directly through PSC. DirectML is not an implementation backend. Do not reintroduce it or another external ML runtime to bypass missing native capabilities.
 
-- Listen to Scott. Follow applicable NIST standards.
-- PowerShell is our SDK and runtime. Author shipping logic in typed PowerShell and compile through PSC. Preserve STS contracts. Do not add C#, Python, PyTorch or a second compiler to the shipping path.
-- Ship speech from arbitrary text. The target is one `PowerML.ps1` and one managed `Kokoroku.dll` per platform. A target is not a claim that we already meet it.
-- Quality comes before speed. A speedup gives the same sound to the byte, or Scott hears it first.
-- Extend the existing path. Avoid parallel implementations and new harnesses.
+## 5. Formats, representation and native ownership
 
-## The generator
+**SafeTensors is the default model-weight interchange format. PowerML owns the computational contract.** Weights are data, not an executable program or an obligation to reproduce another framework's semantics.
 
-- The Hexagon generator stays depth-first, with the same arithmetic on every device. Do not swap in a layer-first or approximate generator, and do not change the default 8 MiB layout to make room for a smaller chip.
-- The default build is the current one, whatever its commit's date. On December 27, 2026, `19bcf10` with PSC `0e54776` built the same library as `8206a70` from December 24, byte for byte (SHA-256 `8DA42660...`). The generator commits in between added switches that are off by default and changed how the library is built. So compare the library's SHA-256, not only the commit.
-- Open work, 4 MiB VTCM phones such as the SM8635 (Hexagon v73, moto razr 2024+): the program loads and an app's unsigned DSP session opens, but the chip grants 4,194,304 bytes of VTCM (probed on a Razr+ 2024, December 27, 2026) and the live generator asks for 8,126,464. A smaller `SpanTiles` is not enough: with the live settings, 40 and 80 both still need 7,208,960. Older pages say 7.6 and 5.4 MiB; don't use those figures. On December 27 Scott said that depth first should be able to work there, only more slowly. A 4 MiB layout has not been started and waits for Scott's go. It would be a setting of its own, with the same arithmetic and byte-identical sound, and the 8 MiB default unchanged. `tools/Invoke-GeneratorTailProbe.ps1 -Soc SM8635` and `student/Invoke-HeartUtterance.ps1 -Soc SM8635` already target that chip.
+- Interpret the necessary model semantics explicitly in typed PowerShell. Separate source weights, typed objects, native numerical/storage layouts, emitted instructions, transient state and application behavior.
+- Existing GGUF and ONNX parsing facilities may be used only for offline inspection, extraction, conversion, provenance and authorized reference analysis. Do not execute either format, interpret its graph as a runtime program, implement its operator compatibility contract or undertake support for its layout, scheduling, quantization or lifecycle conventions. These are not supported runtime model formats.
+- Seek original SafeTensors weights before converting another distribution. Establish the meaning, provenance and precision of extracted data; a lossy repack of quantized weights is not the original model.
+- Define native packing, calibration, scaling, alignment, residency and state according to the computation and hardware. Verify the representation against its source values and intended numerical behavior. Do not let a file format dictate execution.
+- All implementation source, including experiments and tests, must be typed PowerShell under PSC's STS contract. No C, C++, C#, Python, Add-Type, foreign executable strings, external compilers or ML runtimes.
+- **No runtime interpretation.** Compile all executable behavior through PSC before invocation, including dynamic or modified source, scriptblocks, ASTs, bytecode, IL, operators and graphs. No eval, interpreter, interpreted fallback or second execution engine. Native APIs, typed data processing, compiled dispatch and PSC compilation before invocation are not interpretation. A compiled wrapper around an interpreter is still prohibited. Existing authorized build bootstrap is migration debt, not runtime acceptance.
+- External tools may be studied or used as explicitly authorized independent test oracles, out of the production path. Extend PSC for genuinely missing general-purpose facilities; do not create a second compiler or interpreter.
 
-## Testing the generator
+## 6. Computational mutability and composition
 
-- One agent at a time changes generator code. Ask before you start.
-- Judge a candidate on text Scott can choose, end to end, with a pair built from the current `PowerML.ps1`. Check its PCM against the control's before timing counts.
-- `tools/Invoke-GeneratorTailProbe.ps1` plays its PCM unless given `-Silent`. Pass `-Silent`, and `-ExpectedPcmSHA256` for anything that may change output, so wrong audio never reaches the speaker.
-- Do not promote a candidate to the default without Scott. Bank every gain that stacks.
-- The packer, scheduler and emitter are shared infrastructure, meant for other models on Hexagon. They are in PSC now: fix them there, not in one kernel, and keep speech out of PSC.
-- A vector load or store also occupies one of the four HVX units. The 208x generator has 180 packets that break this; run `tools/Invoke-HexagonSimulator.ps1 -Mode Check` on a library before a release.
-- The October lighthouse recording is retired. Do not test against it or play it.
+A stored model is not the agent or its entire live computation.
 
-## Before you edit
+Preserve the ability to inspect, intervene in and recompose computation at meaningful semantic boundaries where contracts and scope permit. Representation, execution, composition and retained state are independently investigable aspects of the system.
 
-1. Check `git status --short --branch`, `git rev-parse --show-toplevel HEAD` and `git worktree list --porcelain`. Identify the requested branch and any uncommitted work. Never overwrite local work or switch someone else's branch. To find the newest code, run `git fetch origin` first and compare with `origin/main` (`git log --oneline HEAD..origin/main`); a folder's name or date says nothing. Update PSC beside the checkout too (`git -C ../PSC fetch origin`, then compare with its `origin/main`): `Unknown PSC faculty: Hexagon` means that copy is older than December 24, 2026.
-2. Follow the requested operation from its caller to the code and resources it actually uses. If Scott recalls a faster or working path, check history and artifact identity before rebuilding or benchmarking.
-3. For relationships use PSC, with PSC beside the checkout, in a clean PowerShell 7.7 session:
+Research directions include:
 
-```powershell
-$psc = & ../PSC/PSC.ps1 -Mode Api
-try {
-    $project = $psc.EnterProject((Resolve-Path ./PowerML.ps1).Path)
-    $unit = $psc.SelectUnit('ConvertTo-StudentHeartInput')
-    $unit.Callees() | Select-Object To, Resolution, Reason
-} finally { $psc.CloseSession() }
-```
+- **Execution mutation:** alter placement, movement, packing, routing, residency, synchronization, scheduling, fusion and order while preserving specified semantics.
+- **Composition mutation:** select, share, substitute, specialize, combine, omit or repeat computational stages. Investigate conditional paths, recurrent depth, procedural participation and composition across domains.
+- **Weight and parameter mutation:** choose compatible weight versions, change representations or precision, apply corrections or adapters, modify selected parameters or transform data at existing loading and transfer boundaries. Keep original artifacts intact.
+- **Activation and state mutation:** intervene in intermediate values, masks, recurrence, attention or other meaningful retained state. Distinguish altering computation from choosing a different output.
+- **External control:** investigate tokenization, context construction, memory, cache selection, output constraints, sampling and orchestration. An agent may change its effective computation across turns without changing the underlying weights or retraining a model.
+- **Cross-domain reuse:** use mature computational primitives for different purposes where the mechanism's contract can be established, rather than assume identical learned behavior.
 
-Check unresolved calls against generated bindings, delegates and loading sites before declaring code unused. Respect PSC's own AGENTS.md.
+For any intervention:
 
-## What counts as done
+1. Identify the actual semantic boundary, owner, producers, consumers, types, identities, layout, precision, lifetime and state dependencies. A convenient callback or buffer address does not establish semantic identity: storage may be reused, operations fused and schedules changed.
+2. State whether the experiment preserves computation, approximates it within declared tolerances, or intentionally changes behavior. These have different acceptance requirements.
+3. Establish compatibility beyond shape equality: embeddings, learned feature spaces, vocabulary mappings, normalization, conditioning, recurrence, quantization and positional semantics as applicable. Tokenization changes may require correspondingly different embeddings, output rows, positions and history.
+4. Account for all affected state. Rebuild, invalidate or migrate caches, recurrent state, generated bindings, packed buffers or downstream representations as required. Mixed-version computation histories are valid only as explicitly specified experiments, not claims of parity with a consistently executed model.
+5. Establish a safe transition boundary. Respect buffer ownership, leases, fences, memory visibility, aliasing, alignment, asynchronous transfers and device lifetime. Complete prior readers and writers and publish new state only when ready. Never mistake corruption or a race for useful emergent behavior.
+6. Keep interventions attributable and reversible where practicable. Record artifact identities, input, intervention location and timing, parameter versions, state disposition, device and emitted implementation. Use a fixed control, paired comparisons and reproducible conditions.
+7. Demonstrate intended behavior, quality, continuity, numerical consequences and actual execution cost on meaningful tasks. A changed output proves a change, not improvement. State whether further learning or calibration is required.
 
-- For changes to precision, excitation, style, padding or rounding, state which outputs may change. Keep exact and approximate results separate. Matching inputs alone cannot establish PCM or listening parity.
-- Label timings by device, revision, input, cold or warm state and measured boundary. Separate DSP, host invocation and text to PCM. Never present prepared inputs, estimates or old measurements as live end-to-end results.
-- State what ran, what remains blocked and the next concrete action. Keep reports short. Do not publish without Scott's authorization.
+Use existing typed facilities; research directions do not authorize new subsystems or production mutations.
+
+## 7. Protected production paths
+
+- Trace actual execution through entry points, manifests, resources and callers. Artifact identity, not an old measurement or file date, establishes the baseline.
+- Extend the canonical implementation. Keep historical controls until replacements are proven and authorized; records are evidence, not instructions to revive removed paths.
+- Preserve public APIs, ABIs, installed package identifiers, resource schemas, pinned digests and artifact compatibility unless Scott authorizes a change. Preserve history through renames. Shared code uses the PowerML namespace; domain-specific code retains its domain identity.
+- Preserve arbitrary-input and streaming operation, continuity and state across spans. Do not add passage-specific patches or resets to improve fixtures. Preserve speech conditioning, voice levels and phase/state contracts.
+- Keep tests, documentation, evidence, CI and assets separate as appropriate. Give every experiment a disposition: integrate, retain as isolated evidence, or remove. No permanent transitional wrappers or parallel production paths. Preserve notices, attribution and provenance.
+
+## 8. Verification and release
+
+### General
+
+Quality precedes speed. Exact, approximate and intentionally changed computations have distinct acceptance criteria.
+
+- For parity-preserving changes use the established reference, exact input and output artifacts and the required bit-for-bit or numerical comparison. Matching inputs and successful compilation alone do not establish output parity.
+- For changes to precision, excitation, conditioning, style, padding, rounding or observable semantics, identify the affected outputs and follow the appropriate quality gate. Obtain Scott's approval before promoting any changed default.
+- Label results by device, revision, input, actual backend, precision, workload, state/cache conditions and measured boundary. Separate kernel/DSP, invocation, transfer, synchronization and actual end-to-end results. Distinguish simulator results, estimates, prepared inputs and historical measurements from live results.
+- Restore assets using the authorized restoration script; build from the current `PowerML.ps1` against the applicable current PSC checkout. Verify actual emitted artifact identities and test the package.
+- Use `./Invoke-PowerMLDevelopment.ps1` in verification mode and `./Test-PowerML.ps1 -Package <folder>` as applicable. Discover current commands from the checkout rather than invent another harness. Require physical-device acceptance for hardware work. Authorized simulator/assembler checks are independent oracles, not physical-device timings; their proprietary files stay out of Git.
+
+### Protected depth-first streaming generator
+
+These existing requirements remain binding independently of model selection.
+
+- Only one agent at a time may change generator code; ask Scott before starting.
+- Preserve the depth-first producer/consumer architecture, arithmetic and continuation state. Do not replace it with a layer-first or approximate generator or sacrifice its default to fit smaller hardware.
+- Preserve the approved default 8 MiB VTCM layout. A smaller-capacity device requires an independently authorized layout with proven residency, identical arithmetic and byte-identical sound; changing one span or tile setting does not establish that it fits.
+- Establish the control by its actual emitted library SHA-256 and executable path, not simply its Git revision. Historical windowed builds are reference controls, not the current live generator. The retired October lighthouse recording must not be reused for testing or playback.
+- Test arbitrary text Scott can choose, end to end, with the current paired build. Compare PCM before accepting timing. Judge sound with the application's actual voice levels. Require exact sound or Scott's listening approval; do not promote an unapproved candidate or switch to the default. Bank verified cumulative gains.
+- Use `tools/Invoke-GeneratorTailProbe.ps1` with `-Silent` and, for output-changing candidates, `-ExpectedPcmSHA256`; do not play unverified PCM. Use the live path for live throughput claims.
+- Test `tools/Test-LiveInput.ps1` and every part of `tools/Test-LiveSession.ps1` both with and without `-FollowPitch` for affected live paths. Verify continuity of state across spans; steady per-voice levels must never be replaced by per-passage levels.
+- Run `tools/Invoke-HexagonSimulator.ps1 -Mode Check` before releasing a library. Respect issue-unit constraints, including HVX loads and stores. Prior performance does not excuse illegal packets.
+- Fix general packer, emitter, scheduler and instruction defects in PSC, not in one kernel. Keep domain-specific computation out of PSC.
+
+## 9. Repository operation and completion
+
+Generate README.md from docs/README.template.md with `tools/Update-Readme.ps1`. Edit the template and regenerate the committed README; CI checks it on pull requests and main.
+
+- Before edits, inspect Git status, repository root, HEAD and worktrees. Fetch and compare relevant upstream branches, including PSC. Respect concurrent work. Use PSC's project API to analyze relationships; check generated bindings, delegates and loading sites before declaring a unit unused.
+- Before commits, run `./Invoke-PowerMLDevelopment.ps1 Files` on staged changes. Inspect files and diffs for credentials, private data, prohibited source and local paths before publication. Never rely on post-push checks. Do not extend historical prohibited-source exceptions or allowlists.
+- Keep weights, media, private assets and prohibited material out of Git. Record original sources, versions, input/output SHA-256 digests and reproducible authorized acquisition or build commands. Preserve historical evidence. Do not weaken CI or guards.
+- Follow parent coordination, security, CI, integration and cleanup policies. Push alone is not completion; never discard dirty, unmerged or local-only work.
+- Report actual results, limitations, consequential decisions, reuse evidence, changed symbols and commits, test and CI receipts, integration and cleanup status. Escalate blockers; no surrogate successes. Do not publish beyond authorization.
+
+Re-read governing instructions after compaction or handoff.
