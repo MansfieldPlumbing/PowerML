@@ -41,6 +41,12 @@ jobs:
           $say = "`$ErrorActionPreference = 'Stop'; ./chatterbox/Chatterbox.ps1 -Text '$line' -Out ../one.wav | Format-List; ./chatterbox/Chatterbox.ps1 -Recording ../one.wav -Text 'Good morning. Is anybody there?' -Out ../two.wav | Format-List; ./chatterbox/Chatterbox.ps1 -Recording ../one.wav -Text 'Good morning. Is anybody there?' -Out ../three.wav | Format-List; Get-FileHash ../one.wav, ../two.wav, ../three.wav | Format-Table Hash"
           & "$env:RUNNER_TEMP/pwsh/pwsh" -NoProfile -Command $say; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ((Get-FileHash ../two.wav).Hash -cne (Get-FileHash ../three.wav).Hash) { throw 'The same recording, text and seed gave another sound.' }
+      - name: The zip that a release has, from an empty folder
+        shell: pwsh
+        run: |
+          $do = "`$ErrorActionPreference = 'Stop'; [Environment]::ProcessorCount; `$IsWindows ? (Get-CimInstance Win32_Processor).Name : ((Get-Content /proc/cpuinfo) -match 'model name')[0]; ./chatterbox/New-ChatterboxRelease.ps1 -Out ../chatterbox.zip; Expand-Archive ../chatterbox.zip ../unpacked; Set-Location ../unpacked; ./PowerML-Chatterbox/chatterbox/Chatterbox.ps1 -Recording ../one.wav -Text 'Good morning. Is anybody there?' -Out ../four.wav | Format-List"
+          & "$env:RUNNER_TEMP/pwsh/pwsh" -NoProfile -Command $do; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash ../four.wav).Hash -cne (Get-FileHash ../two.wav).Hash) { throw 'The zip gave another sound than the checkout.' }
       - name: The same tokens with drafts as without
         shell: pwsh
         run: |

@@ -26,4 +26,4 @@ These are the times of `Chatterbox.ps1` after the weights are open. Opening take
 | Scores, mel and sound with AVX-512 switched off | the same numbers |
 | The same command twice | the same file, to the byte |
 
-`Test-ChatterboxSpeech.ps1` and `Test-ChatterboxVoice.ps1` run these again. The reference numbers were made once by `15c0c09`, and by Chatterbox's own Python for the voices. Not run: Windows, and any other processor.
+`Test-ChatterboxSpeech.ps1` and `Test-ChatterboxVoice.ps1` run these again. The reference numbers were made once by `15c0c09`, and by Chatterbox's own Python for the voices. Not run by them: Windows, and any other processor. For those, see [`chatterbox.yml`](../../.github/workflows/chatterbox.yml): on December 29, 2026, GitHub's Windows and Linux machines wrote the same files, bit for bit, at about 0.45 times real time.

@@ -35,6 +35,6 @@ You need a 64-bit processor with AVX2, 8 GB of free memory and 4 GB of free disk
 
 Every stage was compared with the original model's numbers, and the voices of 8 recordings match the original's token for token. The [results](https://github.com/MansfieldPlumbing/PowerML/blob/main/docs/results/chatterbox-cpu-20261229.md) are in the repository, with the scripts that make them again.
 
-It has run on Linux on one kind of Intel server processor. **It has not been run on Windows yet**, or on an AMD processor. English only.
+It runs on Windows and on Linux on GitHub's own machines, where both wrote the same files, bit for bit. **It has not been run on an everyday desktop or laptop yet.** English only.
 
 The code is under the Apache License 2.0. `THIRD_PARTY_NOTICES.md` in the zip has Resemble AI's license.
