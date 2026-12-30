@@ -1,18 +1,17 @@
 #requires -Version 7.7
 <#
 .SYNOPSIS
-Chatterbox Turbo's two stages before the vocoder on a PC's processor: text to speech tokens, and speech tokens to the mel.
+The parts of Chatterbox Turbo on a PC's processor: a voice from a recording, text to speech tokens, tokens to the mel, the mel to sound.
 .DESCRIPTION
-The arithmetic is in SpeechStages.ps1, which PSC compiles once for each version of it and of PSC. This file reads the weights,
-with PSC's safetensors reader, and starts the threads. It is the plain form in 32-bit floating point that the phone's form is
-checked against; it is not made to be quick.
+The arithmetic is in Kernels.ps1, VoiceStages.ps1, SpeechStages.ps1 and VocoderStages.ps1, which PSC compiles. This file fetches and reads
+the weights, starts the threads and hands the numbers from one stage to the next. Chatterbox.ps1 is the command that uses it all.
 .EXAMPLE
 . ./chatterbox/Chatterbox.Speech.ps1
-$tokens = Open-ChatterboxTokens $PWD ./t3_turbo_v1.safetensors
-$said = Invoke-ChatterboxTokens $tokens $voice $text
-$mel = Invoke-ChatterboxMel (Open-ChatterboxMel $PWD ./s3gen_meanflow.safetensors) $voice $said
+$voice = Read-ChatterboxVoice $PWD ./somebody.safetensors; $words = Open-ChatterboxWords $PWD "$weights/merges.txt"
+$said = Invoke-ChatterboxTokens (Open-ChatterboxTokens $PWD "$weights/t3_turbo_v1.safetensors") $voice (ConvertTo-ChatterboxText $words 'Hello there.')
+$mel = Invoke-ChatterboxMel (Open-ChatterboxMel $PWD "$weights/s3gen_meanflow.safetensors") $voice $said
+$sound = Invoke-ChatterboxVocoder (Open-ChatterboxVocoder $PWD "$weights/s3gen_meanflow.safetensors") $mel
 #>
-param()
 
 # The arithmetic, compiled by PSC once for each version of it and of PSC, about a minute, and kept in build/. A package brings it compiled, and then PSC is not
 # needed. Kernels.ps1 comes first, for the others are compiled on top of it; those are compiled side by side.
@@ -21,6 +20,19 @@ $script:ChatterboxParts = [ordered]@{
     SpeechStages = 'ChatterboxTokens', 'ChatterboxLayer', 'ChatterboxBlock', 'ChatterboxMel', 'ChatterboxWords'
     VocoderStages = 'ChatterboxVocoder', 'ChatterboxTube'
     VoiceStages = 'ChatterboxEar', 'ChatterboxFourier', 'ChatterboxRecording', 'ChatterboxHearing', 'ChatterboxPrint', 'ChatterboxSpeaker'
+}
+# Long methods are marked to be compiled in full at once, for they do most of their work the first time that they run, and the exponential to be
+# compiled into the loops that call it. A method's row in the assembly's table starts with four bytes of address and two of these flags.
+function Set-ChatterboxMarks([byte[]] $Image) {
+    $file = [Reflection.PortableExecutable.PEReader]::new([IO.MemoryStream]::new([byte[]]$Image.Clone(), $false))
+    try {
+        $reader = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($file); $table = [Reflection.Metadata.Ecma335.TableIndex]::MethodDef; $of = [Reflection.Metadata.Ecma335.MetadataReaderExtensions]
+        $row = $file.PEHeaders.MetadataStartOffset + $of::GetTableMetadataOffset($reader, $table); $size = $of::GetTableRowSize($reader, $table)
+        foreach ($method in $reader.MethodDefinitions) {
+            $one = $reader.GetMethodDefinition($method); $flag = $reader.GetString($one.Name) -ceq 'Power' ? 1 : $one.RelativeVirtualAddress -and [Reflection.Metadata.PEReaderExtensions]::GetMethodBody($file, $one.RelativeVirtualAddress).Size -ge 256 ? 2 : 0
+            $Image[$row + 5] = $Image[$row + 5] -bor $flag; $row += $size
+        }
+    } finally { $file.Dispose() }; , $Image
 }
 function Import-ChatterboxStages([string] $Root) {
     if ('ChatterboxVocoder' -as [type]) { return }
@@ -35,8 +47,6 @@ function Import-ChatterboxStages([string] $Root) {
         $compile = { param($psc, $source, $dll, $under, [string[]] $classes)
             if ($under) { $null = [Reflection.Assembly]::LoadFrom($under) }
             & $psc -Mode Compile -SourcePath $source -OutputPath $dll -Deterministic -ClassName $classes[0] -ClassNames $classes }
-        # Long methods are marked to be compiled in full at once: they do most of their work the first time that they run.
-        if ($new) { $mark = [Management.Automation.Language.Parser]::ParseFile("$Root/PowerML.ps1", [ref]$null, [ref]$null).Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Set-StudentKernelMarks' }, $true); . ([scriptblock]::Create($mark.Extent.Text)) }
         foreach ($round in @(, 'Kernels'), $names[1..3]) {
             # In a folder of its own first, so that a build that stops halfway leaves nothing half made behind.
             $jobs = foreach ($name in $round.Where({ $_ -in $new })) {
@@ -48,7 +58,7 @@ function Import-ChatterboxStages([string] $Root) {
             foreach ($job in $jobs) {
                 $null = $job.Process.Handle; $job.Process.WaitForExit(); $made = "$($job.Making)/$($job.Name).dll"
                 if (![IO.File]::Exists($made)) { throw "PSC could not compile $($job.Name): $(Get-Content -Raw "$($job.Making)/wrong") $(Get-Content -Raw "$($job.Making)/said")" }
-                [IO.File]::WriteAllBytes($made, (Set-StudentKernelMarks ([IO.File]::ReadAllBytes($made))))
+                [IO.File]::WriteAllBytes($made, (Set-ChatterboxMarks ([IO.File]::ReadAllBytes($made))))
                 try { Move-Item -LiteralPath $job.Making -Destination (Split-Path $files[$job.Name]) } catch { if (![IO.File]::Exists($files[$job.Name])) { throw } }
             }
         }
@@ -110,7 +120,7 @@ function ConvertTo-ChatterboxText($Words, [string] $Text) { , $Words.Tokens(([ty
 # -Ahead is how many tokens the 8-bit copy of the model drafts before the full weights check them; 0 leaves the copy out. It changes the time, never what is said.
 function Open-ChatterboxTokens([string] $Root, [string] $Weights, [int] $Threads = [Math]::Min(8, [Environment]::ProcessorCount), [int] $Ahead = 11) {
     Import-ChatterboxStages $Root; $file = Open-ChatterboxFile $Weights; $draft = @{ Draft = $Ahead -gt 0 }
-    $m = ([type] 'ChatterboxTokens')::new(); $m.Threads = $Threads; $m.Ahead = $Ahead; $layers = 0..23
+    $m = ([type] 'ChatterboxTokens')::new(); $m.Threads = $Threads; $m.Ahead = $Ahead; $m.Doubt = 0.01; $layers = 0..23
     $m.Query = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.attn.c_attn" -Turned @draft })); $m.Join = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.attn.c_proj" -Turned @draft }))
     $m.Widen = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.mlp.c_fc" -Turned @draft })); $m.Narrow = @($layers.ForEach({ Read-ChatterboxMatrix $file "tfmr.h.$_.mlp.c_proj" -Turned @draft }))
     $one = [float[][]]::new(24); $two = [float[][]]::new(24); foreach ($l in $layers) { $one[$l] = Read-ChatterboxNorm $file "tfmr.h.$l.ln_1"; $two[$l] = Read-ChatterboxNorm $file "tfmr.h.$l.ln_2" }
@@ -118,7 +128,8 @@ function Open-ChatterboxTokens([string] $Root, [string] $Weights, [int] $Threads
     $m.Voice = Read-ChatterboxMatrix $file 'cond_enc.spkr_enc'; $m.Head = Read-ChatterboxMatrix $file 'speech_head' @draft
     $m.SpeechTable = Read-ChatterboxNumbers $file 'speech_emb.weight'; $m.Places = Read-ChatterboxNumbers $file 'tfmr.wpe.weight'
     $m.Temperature = 0.8; $m.Top = 1000; $m.Mass = 0.95; $m.Penalty = 1.2
-    $drafts = @(Complete-ChatterboxFile $file); if ($drafts) { $m.QueryDraft = $drafts[0..23]; $m.JoinDraft = $drafts[24..47]; $m.WidenDraft = $drafts[48..71]; $m.NarrowDraft = $drafts[72..95]; $m.HeadDraft = $drafts[96] }
+    $drafts = @(Complete-ChatterboxFile $file); if (!$drafts) { $drafts = [Array]::CreateInstance([type] 'ChatterboxDraft', 97) }
+    $m.QueryDraft = $drafts[0..23]; $m.JoinDraft = $drafts[24..47]; $m.WidenDraft = $drafts[48..71]; $m.NarrowDraft = $drafts[72..95]; $m.HeadDraft = $drafts[96]
     [pscustomobject]@{ Model = $m; File = $file }
 }
 
@@ -153,7 +164,8 @@ function Start-ChatterboxThreads($Stage) {
 # Speech tokens for text tokens, in a voice: Speaker (256 numbers) and Prompt (its own tokens). The same seed says the same.
 function Invoke-ChatterboxTokens($Stage, $Voice, [int[]] $Text, [int] $Most = 1000, [int] $Seed = 17, [int[]] $Forced) {
     $m = $Stage.Model; $m.Speaker = $Voice.Speaker; $m.Prompt = $Voice.Prompt; $m.Text = $Text; $m.TextRows = Read-ChatterboxNumbers $Stage.File 'text_emb.weight' $Text
-    $m.Forced = $Forced ? $Forced : $null; $m.Seed = $Seed; $m.Limit = $Most; Start-ChatterboxThreads $m; , [int[]]$m.Said[0..($m.Count - 1)]
+    $m.Forced = $Forced ? $Forced : $null; $m.Limit = $Most
+    $random = [Random]::new($Seed); $draws = [float[]]::new($Most + $m.Ahead + 1); for ($i = 0; $i -lt $draws.Length; $i++) { $draws[$i] = $random.NextSingle() }; $m.Draws = $draws; Start-ChatterboxThreads $m; , [int[]]$m.Said[0..($m.Count - 1)]
 }
 
 # The mel, frames by 80 bands, for speech tokens in a voice: PromptTokens, PromptMel (frames by 80) and Print (192 numbers).
@@ -196,7 +208,7 @@ function Read-ChatterboxWhole($File, [string] $Name) {
     $whole = [int[]]::new($tensor.Count); [Buffer]::BlockCopy($bytes, 0, $whole, 0, $bytes.Length); , $whole
 }
 
-# A voice: Chatterbox's own conds.pt, or a safetensors file with the same five tensors. Invoke-ChatterboxSpeech.ps1 lists them.
+# A voice: Chatterbox's own conds.pt, or a safetensors file with the same five tensors. README.md lists them.
 function Read-ChatterboxVoice([string] $Root, [string] $Path) {
     Import-ChatterboxStages $Root; $Path = (Resolve-Path -LiteralPath $Path).Path; $names = 't3.speaker_emb', 't3.cond_prompt_speech_tokens', 'gen.prompt_token', 'gen.prompt_feat', 'gen.embedding'; $all = @{}
     if ([IO.Path]::GetExtension($Path) -eq '.safetensors') {
@@ -237,4 +249,110 @@ function Split-ChatterboxText([string] $Text, [int] $Letters = 300) {
         $parts.Add($rest.Substring(0, $cut + 1).Trim()); $rest = $rest.Substring($cut + 1).Trim()
     }
     if ($rest) { $parts.Add($rest) }; $parts.Where({ $_ })
+}
+
+# -Speaker is ve.safetensors, -Weights the file that the mel stage and the vocoder are in too.
+function Open-ChatterboxVoiceMaker([string] $Root, [string] $Speaker, [string] $Weights) {
+    Import-ChatterboxStages $Root; $matrix = [type] 'ChatterboxMatrix'
+    $file = Open-ChatterboxFile $Speaker
+    $s = ([type] 'ChatterboxSpeaker')::new()
+    $s.Layers = @(foreach ($l in 0..2) {
+        $in = Read-ChatterboxNumbers $file "lstm.weight_ih_l$l"; $back = Read-ChatterboxNumbers $file "lstm.weight_hh_l$l"; $wide = $in.Length / 1024; $both = [float[]]::new(1024 * ($wide + 256))
+        for ($o = 0; $o -lt 1024; $o++) { [Array]::Copy($in, $o * $wide, $both, $o * ($wide + 256), $wide); [Array]::Copy($back, $o * 256, $both, $o * ($wide + 256) + $wide, 256) }
+        $one = Read-ChatterboxNumbers $file "lstm.bias_ih_l$l"; $two = Read-ChatterboxNumbers $file "lstm.bias_hh_l$l"; for ($o = 0; $o -lt 1024; $o++) { $one[$o] += $two[$o] }
+        $matrix::Create($both, $one, 1024, 1, $false) })
+    $s.Out = Read-ChatterboxMatrix $file 'proj'; $null = Complete-ChatterboxFile $file
+    $file = Open-ChatterboxFile $Weights
+    # A norm whose mean and spread are fixed is a gain and an offset for each channel.
+    $level = { param($name) $mean = Read-ChatterboxNumbers $file "$name.running_mean"; $spread = Read-ChatterboxNumbers $file "$name.running_var"; $n = $mean.Length; $made = [float[]]::new(2 * $n)
+    $gain = $offset = $null; if ($file.Tensors.ContainsKey("$name.weight")) { $gain = Read-ChatterboxNumbers $file "$name.weight"; $offset = Read-ChatterboxNumbers $file "$name.bias" }
+    for ($i = 0; $i -lt $n; $i++) { $g = ($gain ? $gain[$i] : 1.0) / [Math]::Sqrt([double]$spread[$i] + 1e-5); $made[$i] = $g; $made[$n + $i] = ($offset ? $offset[$i] : 0.0) - $mean[$i] * $g }; , $made }
+    # Three bands by three frames, as three frames by three bands.
+    $plane = { param($name) $w = Read-ChatterboxNumbers $file "$name.weight"; $t = [float[]]::new($w.Length); for ($i = 0; $i -lt $w.Length; $i += 9) { for ($k = 0; $k -lt 9; $k++) { $t[$i + 3 * ($k % 3) + [Math]::Floor($k / 3)] = $w[$i + $k] } }; $matrix::Create($t, [float[]]::new(0), 32, 9, $false) }
+    $e = ([type] 'ChatterboxEar')::new(); $at = 'tokenizer.encoder'; $layers = 0..5; $one = [float[][]]::new(6); $two = [float[][]]::new(6); $near = [float[][]]::new(6)
+    $e.EnterOne = Read-ChatterboxMatrix $file "$at.conv1"; $e.EnterTwo = Read-ChatterboxMatrix $file "$at.conv2"
+    foreach ($pair in @('Query', 'attn.query'), @('Key', 'attn.key'), @('Value', 'attn.value'), @('Join', 'attn.out'), @('Widen', 'mlp.0'), @('Narrow', 'mlp.2')) { $e.($pair[0]) = @($layers.ForEach({ Read-ChatterboxMatrix $file "$at.blocks.$_.$($pair[1])" })) }
+    foreach ($l in $layers) {
+        $one[$l] = Read-ChatterboxNorm $file "$at.blocks.$l.attn_ln"; $two[$l] = Read-ChatterboxNorm $file "$at.blocks.$l.mlp_ln"
+        $w = Read-ChatterboxNumbers $file "$at.blocks.$l.attn.fsmn_block.weight"; $t = [float[]]::new($w.Length); for ($c = 0; $c -lt 1280; $c++) { for ($k = 0; $k -lt 31; $k++) { $t[1280 * $k + $c] = $w[31 * $c + $k] } }; $near[$l] = $t
+    }
+    $e.NormOne = $one; $e.NormTwo = $two; $e.Memory = $near; $e.Down = Read-ChatterboxMatrix $file 'tokenizer.quantizer._codebook.project_down'; $e.Filters = Read-ChatterboxNumbers $file 'tokenizer._mel_filters'
+    $p = ([type] 'ChatterboxPrint')::new(); $at = 'speaker_encoder.head'
+    $names = @('') + (1, 2).ForEach({ $l = $_; (0, 1).ForEach({ $b = $_; (1, 2).ForEach({ "layer$l.$b.$_" }) }) }) + 'out'
+    $p.Plane = @(foreach ($n in $names) { & $plane ($n -eq '' ? "$at.conv1" : $n -eq 'out' ? "$at.conv2" : "$at.$($n.Substring(0, 9))conv$($n[-1])") })
+    $norms = [float[][]]::new(10); for ($i = 0; $i -lt 10; $i++) { $n = $names[$i]; $norms[$i] = & $level ($n -eq '' ? "$at.bn1" : $n -eq 'out' ? "$at.bn2" : "$at.$($n.Substring(0, 9))bn$($n[-1])") }; $p.PlaneNorm = $norms
+    $p.Past = @((1, 2).ForEach({ $matrix::Create((Read-ChatterboxNumbers $file "$at.layer$_.0.shortcut.0.weight"), [float[]]::new(0), 32, 1, $false) }))
+    $past = [float[][]]::new(2); $past[0] = & $level "$at.layer1.0.shortcut.1"; $past[1] = & $level "$at.layer2.0.shortcut.1"; $p.PastNorm = $past
+    $at = 'speaker_encoder.xvector'; $p.Enter = Read-ChatterboxMatrix $file "$at.tdnn.linear"; $p.EnterNorm = & $level "$at.tdnn.nonlinear.batchnorm"
+    $p.Layers = @(foreach ($pair in @(1, 12), @(2, 24), @(3, 16)) { foreach ($n in 1..$pair[1]) { $of = "$at.block$($pair[0]).tdnnd$n"; $h = ([type] 'ChatterboxHearing')::new()
+        $h.NormOne = & $level "$of.nonlinear1.batchnorm"; $h.Narrow = Read-ChatterboxMatrix $file "$of.linear1"; $h.NormTwo = & $level "$of.nonlinear2.batchnorm"
+        $h.Local = Read-ChatterboxMatrix $file "$of.cam_layer.linear_local"; $h.AskOne = Read-ChatterboxMatrix $file "$of.cam_layer.linear1"; $h.AskTwo = Read-ChatterboxMatrix $file "$of.cam_layer.linear2"; $h } })
+    $half = [float[][]]::new(3); foreach ($n in 1..3) { $half[$n - 1] = & $level "$at.transit$n.nonlinear.batchnorm" }; $p.HalfNorm = $half; $p.Half = @((1..3).ForEach({ Read-ChatterboxMatrix $file "$at.transit$_.linear" }))
+    $p.LastNorm = & $level "$at.out_nonlinear.batchnorm"; $p.Out = Read-ChatterboxMatrix $file "$at.dense.linear"; $p.OutNorm = & $level "$at.dense.nonlinear.batchnorm"
+    $null = Complete-ChatterboxFile $file; [pscustomobject]@{ Speaker = $s; Ear = $e; Print = $p }
+}
+
+function Invoke-ChatterboxShares($Stage, [int] $Count) { $null = [Threading.Tasks.Parallel]::For(0, $Count, [Action[int]][Delegate]::CreateDelegate([Action[int]], $Stage, 'Share')) }
+function Invoke-ChatterboxEar($Ear, [float[]] $Sound) {
+    $Ear.Ready(([type] 'ChatterboxRecording')::EarMel($Sound, $Ear.Filters)); do { Invoke-ChatterboxShares $Ear $Ear.Shares() } while ($Ear.Next()); , $Ear.Tokens
+}
+
+# The voice of a recording. -Keep, for checks, leaves the steps between in .Steps.
+function New-ChatterboxVoice($Maker, [string] $Recording, [switch] $Keep) {
+    $sound = [type] 'ChatterboxRecording'; $rate = [int[]]::new(1); $steps = [ordered]@{}; $ear = $Maker.Ear; $ear.Keep = $Maker.Print.Keep = [bool]$Keep
+    $x = $sound::Resample($sound::Read([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Recording).Path), $rate), $rate[0], 24000)
+    if ($x.Length -le 5 * 24000) { throw "The recording must be longer than 5 seconds. This one is $([Math]::Round($x.Length / 24000, 1))." }
+    if ($Keep) { $steps.loaded24 = $x }
+    # As loud as Chatterbox makes it: -27 LUFS.
+    $gain = [Math]::Pow(10, (-27 - $sound::Loudness($x, 24000)) / 20); if ([double]::IsFinite($gain) -and $gain -gt 0) { $x = [float[]]$x.Clone(); for ($i = 0; $i -lt $x.Length; $i++) { $x[$i] = $x[$i] * $gain } }
+    $low = $sound::Resample($x, 24000, 16000)
+    # The mel stage's half: the first 10 seconds.
+    $first = $x.Length -gt 240000 ? [float[]]$x[0..239999] : $x; $short = $sound::Shorten($first); $mel = $sound::VoiceMel($first)
+    $own = Invoke-ChatterboxEar $ear $short; if ($Keep) { $steps['gen.token'] = $ear.Kept; $steps['gen.token.down'] = $ear.Eight; $steps['gen.token.audio16'] = $short; $steps['gen.token.mel'] = $sound::EarMel($short, $ear.Filters) }
+    # Two frames of the mel for each token, so a rest of a frame or a token goes.
+    $own = [int[]]$own[0..([Math]::Min($own.Length, [Math]::Floor($mel.Length / 160)) - 1)]
+    $heard = $sound::PrintMel($short); $Maker.Print.Run($heard)
+    # The text model's half: the first 15 seconds, and the speaker from all of it.
+    $prompt = Invoke-ChatterboxEar $ear ($low.Length -gt 240000 ? [float[]]$low[0..239999] : $low); if ($prompt.Length -gt 375) { $prompt = [int[]]$prompt[0..374] }
+    if ($Keep) { $steps['t3.token'] = $ear.Kept; $steps['t3.token.down'] = $ear.Eight }
+    $ends = $sound::Trim($low); $part = [float[]]::new($ends[1] - $ends[0]); [Array]::Copy($low, $ends[0], $part, 0, $part.Length)
+    $who = $Maker.Speaker; $who.Ready($sound::SpeakerMel($part)); Invoke-ChatterboxShares $who $who.Pieces; $who.End()
+    if ($Keep) { $steps.audio24 = $first; $steps.audio16 = $low; $steps['speaker.trim'] = $ends; $steps['speaker.partials'] = $who.Heard; $steps['speaker.mel'] = $sound::SpeakerMel($part); $steps['speaker.partial_embeds'] = $who.Each; $steps['gen.print'] = $Maker.Print.Kept }
+    [pscustomobject]@{ Speaker = $who.Answer; Prompt = $prompt; PromptTokens = $own; PromptMel = $mel; Print = $Maker.Print.Answer; Steps = $steps }
+}
+
+# The voice file: a safetensors file with five tensors, each row after row. Read-ChatterboxVoice opens it.
+function Save-ChatterboxVoice($Voice, [string] $Path) {
+    $tensors = @('t3.speaker_emb', '1,256', [float[]]$Voice.Speaker), @('t3.cond_prompt_speech_tokens', "1,$($Voice.Prompt.Length)", [long[]]$Voice.Prompt), @('gen.prompt_token', "1,$($Voice.PromptTokens.Length)", [long[]]$Voice.PromptTokens), @('gen.prompt_feat', "1,$($Voice.PromptMel.Length / 80),80", [float[]]$Voice.PromptMel), @('gen.embedding', '1,192', [float[]]$Voice.Print)
+    $at = 0; $about = foreach ($one in $tensors) { $size = [Buffer]::ByteLength($one[2]); "`"$($one[0])`":{`"dtype`":`"$($one[2] -is [float[]] ? 'F32' : 'I64')`",`"shape`":[$($one[1])],`"data_offsets`":[$at,$($at + $size)]}"; $at += $size }
+    $head = "{$($about -join ',')}"; $head = $head.PadRight(8 * [Math]::Ceiling($head.Length / 8)); $file = [IO.File]::Create($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+    try { $file.Write([BitConverter]::GetBytes([long]$head.Length)); $file.Write([Text.Encoding]::ASCII.GetBytes($head)); foreach ($one in $tensors) { $bytes = [byte[]]::new([Buffer]::ByteLength($one[2])); [Buffer]::BlockCopy($one[2], 0, $bytes, 0, $bytes.Length); $file.Write($bytes) } } finally { $file.Dispose() }
+}
+
+# Turbo's released files, by the version they were at on December 28, 2026. The weights are MIT on their page.
+$script:ChatterboxSource = 'https://huggingface.co/ResembleAI/chatterbox-turbo/resolve/749d1c1a46eb10492095d68fbcf55691ccf137cd'
+$script:ChatterboxFiles = [ordered]@{
+    'merges.txt' = 456318, '1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5'
+    'conds.pt' = 169454, 'b1852099306fd6a7814eb9d0bd10186caba7249596cc23868f78a0eefbfa5033'
+    've.safetensors' = 5695784, 'f0921cab452fa278bc25cd23ffd59d36f816d7dc5181dd1bef9751a7fb61f63c'
+    's3gen_meanflow.safetensors' = 1064875036, 'd65cb687a2ed581ee6cc297e919ffefa63386944f42364ae13b78a594945514f'
+    't3_turbo_v1.safetensors' = 1915480052, 'fcf1f8c1d651bb7e3acd69ee5be269b4ac10c02980b7708213d598bc9f7cdf87'
+}
+function Get-ChatterboxWeights([string] $Folder) {
+    $null = [IO.Directory]::CreateDirectory($Folder); $said = $false
+    foreach ($name in $script:ChatterboxFiles.Keys) {
+        $size, $hash = $script:ChatterboxFiles[$name]; $path = Join-Path $Folder $name; $file = [IO.FileInfo]::new($path); if ($file.Exists -and $file.Length -eq $size) { continue }
+        if ($file.Exists) { throw "$path is $($file.Length) bytes, not $size. Move it away and run this again." }
+        if (!$said) { Write-Host "Fetching Chatterbox Turbo's weights into $Folder. This happens once: 3 GB in all."; $said = $true }
+        Write-Host "  $name, $([Math]::Ceiling($size / 1e6)) MB"; Invoke-WebRequest -Uri "$script:ChatterboxSource/$name" -OutFile "$path.part" -Resume
+        $came = (Get-FileHash -LiteralPath "$path.part").Hash; if ($came -ne $hash) { throw "$name came with SHA-256 $came, not $hash. Delete $path.part and run this again." }
+        Move-Item -LiteralPath "$path.part" -Destination $path
+    }
+}
+
+# 24,000 samples a second, one channel, 16 bits.
+function Save-ChatterboxSound([string] $Path, [float[]] $Sound) {
+    $whole = [int16[]]::new($Sound.Length); for ($i = 0; $i -lt $whole.Length; $i++) { $whole[$i] = [Math]::Round(32767 * [Math]::Clamp($Sound[$i], -1, 1)) }
+    $bytes = [byte[]]::new(2 * $whole.Length); [Buffer]::BlockCopy($whole, 0, $bytes, 0, $bytes.Length); $to = [IO.BinaryWriter]::new([IO.File]::Create($Path))
+    try { $to.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $to.Write([int](36 + $bytes.Length)); $to.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $to.Write(16); $to.Write([int16]1); $to.Write([int16]1); $to.Write(24000); $to.Write(48000); $to.Write([int16]2); $to.Write([int16]16); $to.Write([Text.Encoding]::ASCII.GetBytes('data')); $to.Write($bytes.Length); $to.Write($bytes) } finally { $to.Dispose() }
 }

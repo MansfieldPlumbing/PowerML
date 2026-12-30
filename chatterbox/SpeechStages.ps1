@@ -39,7 +39,7 @@ class ChatterboxTokens {
     [int[]] $Prompt
     [int[]] $Text
     [float[]] $TextRows              # the text's rows of its table, 1,024 numbers each
-    [int] $Seed
+    [float[]] $Draws         # one number from 0 up to 1 for each token that may be said
     [int] $Limit             # tokens at most
     [int[]] $Forced          # say these instead of choosing: for checks
     [float] $Temperature
@@ -63,6 +63,8 @@ class ChatterboxTokens {
     [bool] $Done
     [int] $Drafted
     [bool] $Drafting
+    [double] $Margin                 # how far the last draw was from choosing another token
+    [double] $Doubt                  # a draft whose margin is below this is the last of its round
     [float[]] $X
     [float[]] $Normed
     [float[]] $Wide3
@@ -103,7 +105,7 @@ class ChatterboxTokens {
         $this.Hidden = $null
         $this.X = [float[]]::new(1024 * $most); $this.Normed = [float[]]::new(1024 * $most); $this.Wide3 = [float[]]::new(3072 * $most)
         $this.Mixed = [float[]]::new(1024 * $most); $this.Wide4 = [float[]]::new(4096 * $most); $this.Added = [float[]]::new(1024 * $most)
-        $this.Logits = [float[]]::new($this.HeadDraft.Wide * ($this.Ahead + 1)); $this.Chances = [float[]]::new($this.Head.Outputs)
+        $this.Logits = [float[]]::new((($this.Head.Wide + 63) -band -64) * ($this.Ahead + 1)); $this.Chances = [float[]]::new($this.Head.Outputs)
         if ($null -ne $this.Forced) { $this.AllLogits = [float[]]::new($more * $this.Head.Outputs); $this.AllChances = [float[]]::new($more * $this.Head.Outputs) }
         # The voice, its tokens, the text, the start.
         [int] $at = 0
@@ -119,12 +121,13 @@ class ChatterboxTokens {
         $this.Gate = [ChatterboxGate]::Create($this.Threads)
     }
 
-    [int] Low([int] $me, [int] $count) { return [int][Math]::Floor([double]$count * $me / $this.Threads) }
+    [int] Low([int] $me, [int] $span) { return [int][Math]::Floor([double]$span * $me / $this.Threads) }
 
     # A matrix over the rows, or its draft over the only one. The threads share its panels, so each weight is read once.
     [void] Apply([int] $me, [ChatterboxMatrix] $m, [ChatterboxDraft] $d, [float[]] $from, [int] $step, [float[]] $to, [int] $then, [int[]] $half) {
-        [int] $first = 2 * $this.Low($me, $d.Wide -shr 6)
-        [int] $last = [Math]::Min(2 * $this.Low($me + 1, $d.Wide -shr 6), $m.Wide -shr 5)
+        [int] $pairs = ($m.Wide + 63) -shr 6
+        [int] $first = 2 * $this.Low($me, $pairs)
+        [int] $last = [Math]::Min(2 * $this.Low($me + 1, $pairs), $m.Wide -shr 5)
         if ($this.Drafting) { [ChatterboxMath]::Guess($from, $d, $to, $first -shr 1, ($last + 1) -shr 1, $half) }
         else { [ChatterboxMath]::Times($from, 0, $step, $this.Rows, $m, $to, 0, $first, $last) }
         for ([int] $r = 0; $r -lt $this.Rows; $r++) {
@@ -211,7 +214,7 @@ class ChatterboxTokens {
                 if ($me -eq 0) {
                     [int] $token = $this.Choose(0, $this.Drafted)
                     if ($token -ne 6562) { $this.Said[$this.Count + $this.Drafted] = $token; $this.Drafted++ }
-                    if ($token -eq 6562 -or $this.Drafted -eq $this.Ahead) { $this.Drafting = $false; $this.Past -= $this.Drafted - 1; if ($token -eq 6562) { $this.Past-- } }
+                    if ($token -eq 6562 -or $this.Drafted -eq $this.Ahead -or $this.Margin -lt $this.Doubt) { $this.Drafting = $false; $this.Past -= $this.Drafted - 1; if ($token -eq 6562) { $this.Past-- } }
                     else { $this.Past++; $this.Row(0) }
                 }
                 $this.Gate.Wait($me)
@@ -306,18 +309,7 @@ class ChatterboxTokens {
         for ([int] $i = 0; $i -lt $last; $i++) { $this.Chances[$order[$i]] = [float]([Math]::Exp([double]$sorted[$i] - $most) / $sum) }
     }
 
-    # A number above 0 and up to 1 for a seed, a place in the speech and a token: always the same one.
-    static [double] Draw([int] $seed, [int] $place, [int] $token) {
-        [long] $z = (([long]$seed -band [long]4294967295) * [long]73856093 + [long]$place * [long]19349663) -band [long]4294967295
-        $z = (($z -bxor ($z -shr 16)) * [long]73244475) -band [long]4294967295
-        $z = ($z + [long]$token * [long]83492791) -band [long]4294967295
-        for ([int] $turn = 0; $turn -lt 3; $turn++) { $z = (($z -bxor ($z -shr 16)) * [long]73244475) -band [long]4294967295 }
-        $z = $z -bxor ($z -shr 16)
-        return ([double]$z + [double]1) / [double]4294967296
-    }
-
-    # The token after $spoken more than are said. Each token that has a chance waits a time that its draw and its chance give, and the first
-    # to come is said: that chooses each as often as its chance, and a draft whose chances are nearly the same nearly always chooses the same.
+    # The token after $drafts more than are said: the draw for its place, on the chances laid end to end.
     [int] Choose([int] $row, [int] $drafts) {
         [int] $n = $this.Head.Outputs
         [int] $spoken = $this.Count + $drafts
@@ -330,12 +322,15 @@ class ChatterboxTokens {
             return 6562
         }
         [int] $token = 6562
-        [double] $soonest = [double]::PositiveInfinity
+        [double] $left = [double]$this.Draws[$spoken]
         for ([int] $i = 0; $i -lt $n; $i++) {
             if ($this.Chances[$i] -eq [float]0) { continue }
-            [double] $time = -[Math]::Log([ChatterboxTokens]::Draw($this.Seed, $spoken, $i)) / [double]$this.Chances[$i]
-            if ($time -lt $soonest) { $soonest = $time; $token = $i }
+            $token = $i
+            $this.Margin = $left
+            $left -= [double]$this.Chances[$i]
+            if ($left -lt [double]0) { break }
         }
+        $this.Margin = [Math]::Min($this.Margin, -$left)
         return $token
     }
 }
@@ -450,7 +445,7 @@ class ChatterboxMel {
     }
 
     # Where a thread's share starts, in whole sixes of rows, which is what a kernel takes.
-    [int] Low([int] $me, [int] $count) { if ($me -eq $this.Threads) { return $count }; return 6 * [int][Math]::Floor([double]$count * $me / $this.Threads / 6) }
+    [int] Low([int] $me, [int] $span) { if ($me -eq $this.Threads) { return $span }; return 6 * [int][Math]::Floor([double]$span * $me / $this.Threads / 6) }
 
     # $x and $y are buffers with four rows in front. $reach is how many frames the matrix sees, $ahead how many of those come after.
     [void] Apply([int] $me, [ChatterboxMatrix] $m, [float[]] $x, [int] $channels, [int] $reach, [int] $ahead, [float[]] $y, [int] $rows) {
@@ -462,11 +457,11 @@ class ChatterboxMel {
     # Linear, norm, and 22.6 times that: the way into either part of the encoder.
     [void] Begin([int] $me, [ChatterboxMatrix] $m, [float[]] $norm, [float[]] $x, [float[]] $y, [int] $rows) {
         [int] $low = $this.Low($me, $rows)
-        [int] $count = $this.Low($me + 1, $rows) - $low
+        [int] $span = $this.Low($me + 1, $rows) - $low
         $this.Apply($me, $m, $x, 512, 1, 0, $y, $rows)
-        [ChatterboxMath]::Norm($y, 512 * (4 + $low), $count, 512, $norm, [double]0.00001, $y, 512 * (4 + $low))
+        [ChatterboxMath]::Norm($y, 512 * (4 + $low), $span, 512, $norm, [double]0.00001, $y, 512 * (4 + $low))
         [float] $scale = [float][Math]::Sqrt([double]512)
-        for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $count); $i++) { $y[$i] = [float]($y[$i] * $scale) }
+        for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $span); $i++) { $y[$i] = [float]($y[$i] * $scale) }
         $this.Gate.Wait($me)
     }
 
@@ -496,8 +491,8 @@ class ChatterboxMel {
         if ($first) { $least = [double]1e-12 }
         [int] $low = $this.Low($me, $rows)
         [int] $high = $this.Low($me + 1, $rows)
-        [int] $count = $high - $low
-        [ChatterboxMath]::Norm($x, $size * (4 + $low), $count, $size, $l.NormOne, $least, $this.WorkB, $size * (4 + $low))
+        [int] $span = $high - $low
+        [ChatterboxMath]::Norm($x, $size * (4 + $low), $span, $size, $l.NormOne, $least, $this.WorkB, $size * (4 + $low))
         $this.Apply($me, $l.Q, $this.WorkB, $size, 1, 0, $this.WorkC, $rows)
         $this.Apply($me, $l.K, $this.WorkB, $size, 1, 0, $this.WorkD, $rows)
         $this.Apply($me, $l.V, $this.WorkB, $size, 1, 0, $this.WorkE, $rows)
@@ -555,21 +550,21 @@ class ChatterboxMel {
     [void] Convolve([int] $me, [int] $block, [float[]] $x, [int] $channels) {
         [ChatterboxBlock] $b = $this.Blocks[$block]
         [int] $low = $this.Low($me, $this.T)
-        [int] $count = $this.Low($me + 1, $this.T) - $low
+        [int] $span = $this.Low($me + 1, $this.T) - $low
         [int] $at = 256 * (4 + $low)
         if ($me -eq 0) { [Array]::Clear($this.WorkB, 0, 1024) }
         $this.Apply($me, $b.One, $x, $channels, 3, 0, $this.WorkC, $this.T)
-        [ChatterboxMath]::Norm($this.WorkC, $at, $count, 256, $b.NormOne, [double]0.00001, $this.WorkB, $at)
-        [ChatterboxMath]::Mish($this.WorkB, $at, 256 * $count)
-        for ([int] $r = 0; $r -lt $count; $r++) { [ChatterboxMath]::Add($this.Shift, 256 * $block, $this.WorkB, $at + 256 * $r, 256) }
+        [ChatterboxMath]::Norm($this.WorkC, $at, $span, 256, $b.NormOne, [double]0.00001, $this.WorkB, $at)
+        [ChatterboxMath]::Mish($this.WorkB, $at, 256 * $span)
+        for ([int] $r = 0; $r -lt $span; $r++) { [ChatterboxMath]::Add($this.Shift, 256 * $block, $this.WorkB, $at + 256 * $r, 256) }
         $this.Gate.Wait($me)
         $this.Apply($me, $b.Two, $this.WorkB, 256, 3, 0, $this.WorkC, $this.T)
-        [ChatterboxMath]::Norm($this.WorkC, $at, $count, 256, $b.NormTwo, [double]0.00001, $this.WorkC, $at)
-        [ChatterboxMath]::Mish($this.WorkC, $at, 256 * $count)
+        [ChatterboxMath]::Norm($this.WorkC, $at, $span, 256, $b.NormTwo, [double]0.00001, $this.WorkC, $at)
+        [ChatterboxMath]::Mish($this.WorkC, $at, 256 * $span)
         $this.Apply($me, $b.Past, $x, $channels, 1, 0, $this.WorkD, $this.T)
         $this.Gate.Wait($me)
-        [ChatterboxMath]::Add($this.WorkD, $at, $this.WorkC, $at, 256 * $count)
-        [Array]::Copy($this.WorkC, $at, $this.WorkA, $at, 256 * $count)
+        [ChatterboxMath]::Add($this.WorkD, $at, $this.WorkC, $at, 256 * $span)
+        [Array]::Copy($this.WorkC, $at, $this.WorkA, $at, 256 * $span)
         if ($me -eq 0) { [Array]::Clear($this.WorkA, 0, 1024) }
         $this.Gate.Wait($me)
     }
@@ -602,19 +597,19 @@ class ChatterboxMel {
     [void] Encode([int] $me, [float[]] $scores, [float[]] $near) {
         [int] $rows = [int]($this.T / 2)
         [int] $low = $this.Low($me, $rows)
-        [int] $count = $this.Low($me + 1, $rows) - $low
+        [int] $span = $this.Low($me + 1, $rows) - $low
         $this.Distances($me, $rows)
         $this.Begin($me, $this.EnterOne, $this.EnterOneNorm, $this.WorkA, $this.WorkB, $rows)
         # Three tokens ahead and two back.
         $this.Apply($me, $this.AheadOne, $this.WorkB, 512, 4, 3, $this.WorkC, $rows)
-        for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $count); $i++) { if ($this.WorkC[$i] -lt [float]0) { $this.WorkC[$i] = [float]($this.WorkC[$i] * [float]0.01) } }
+        for ([int] $i = 512 * (4 + $low); $i -lt 512 * (4 + $low + $span); $i++) { if ($this.WorkC[$i] -lt [float]0) { $this.WorkC[$i] = [float]($this.WorkC[$i] * [float]0.01) } }
         $this.Gate.Wait($me)
         $this.Apply($me, $this.AheadTwo, $this.WorkC, 512, 3, 0, $this.WorkA, $rows)
-        [ChatterboxMath]::Add($this.WorkB, 512 * (4 + $low), $this.WorkA, 512 * (4 + $low), 512 * $count)
+        [ChatterboxMath]::Add($this.WorkB, 512 * (4 + $low), $this.WorkA, 512 * (4 + $low), 512 * $span)
         $this.Gate.Wait($me)
         foreach ($l in $this.Slow) { $this.Layer($me, $l, $this.WorkA, 512, $rows, $scores, $near) }
         # Every row twice, then a convolution over five.
-        for ([int] $r = 2 * $low; $r -lt 2 * ($low + $count); $r++) { [Array]::Copy($this.WorkA, 512 * (4 + ($r -shr 1)), $this.WorkB, 512 * (4 + $r), 512) }
+        for ([int] $r = 2 * $low; $r -lt 2 * ($low + $span); $r++) { [Array]::Copy($this.WorkA, 512 * (4 + ($r -shr 1)), $this.WorkB, 512 * (4 + $r), 512) }
         if ($me -eq 0) { [Array]::Clear($this.WorkB, 0, 2048) }
         $this.Distances($me, $this.T)
         $this.Apply($me, $this.Double, $this.WorkB, 512, 5, 0, $this.WorkC, $this.T)
@@ -622,8 +617,8 @@ class ChatterboxMel {
         $this.Begin($me, $this.EnterTwo, $this.EnterTwoNorm, $this.WorkC, $this.WorkA, $this.T)
         foreach ($l in $this.Fast) { $this.Layer($me, $l, $this.WorkA, 512, $this.T, $scores, $near) }
         $low = $this.Low($me, $this.T)
-        $count = $this.Low($me + 1, $this.T) - $low
-        [ChatterboxMath]::Norm($this.WorkA, 512 * (4 + $low), $count, 512, $this.EncoderNorm, [double]0.00001, $this.WorkB, 512 * (4 + $low))
+        $span = $this.Low($me + 1, $this.T) - $low
+        [ChatterboxMath]::Norm($this.WorkA, 512 * (4 + $low), $span, 512, $this.EncoderNorm, [double]0.00001, $this.WorkB, 512 * (4 + $low))
         $this.Apply($me, $this.ToMel, $this.WorkB, 512, 1, 0, $this.Mu, $this.T)
         $this.Gate.Wait($me)
         if ($me -eq 0 -and $this.Keep) { $this.Encoded = [float[]]::new(512 * $this.T); [Array]::Copy($this.WorkB, 2048, $this.Encoded, 0, 512 * $this.T) }

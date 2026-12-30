@@ -81,12 +81,20 @@ class ChatterboxDraft {
     }
 
     # A row in whole numbers up to 2,047, two to an int, as the kernels take it; gives the step. Sums of 4,096 products stay below 2^31.
+    # The count is a whole number of 16.
     static [float] Halve([float[]] $x, [int] $count, [int[]] $y) {
+        [System.Runtime.Intrinsics.Vector256[float]] $tops = [System.Runtime.Intrinsics.Vector256[float]]::Zero
+        for ([int] $i = 0; $i -lt $count; $i += 8) { $tops = [System.Runtime.Intrinsics.Vector256]::Max($tops, [System.Runtime.Intrinsics.Vector256]::Abs([System.Runtime.Intrinsics.Vector256]::Create($x, $i))) }
         [float] $top = 0
-        for ([int] $i = 0; $i -lt $count; $i++) { $top = [MathF]::Max($top, [MathF]::Abs($x[$i])) }
+        for ([int] $i = 0; $i -lt 8; $i++) { $top = [MathF]::Max($top, [System.Runtime.Intrinsics.Vector256]::GetElement($tops, $i)) }
         if ($top -eq [float]0) { [Array]::Clear($y, 0, $count -shr 1); return [float]0 }
         [float] $by = [float]([float]2047 / $top)
-        for ([int] $i = 0; $i -lt $count; $i += 2) { $y[$i -shr 1] = ([int][MathF]::Round([float]($x[$i] * $by)) -band 65535) -bor ([int][MathF]::Round([float]($x[$i + 1] * $by)) -shl 16) }
+        [System.Runtime.Intrinsics.Vector256[float]] $all = [System.Runtime.Intrinsics.Vector256]::Create($by)
+        for ([int] $i = 0; $i -lt $count; $i += 16) {
+            [System.Runtime.Intrinsics.Vector256[int]] $one = [System.Runtime.Intrinsics.Vector256]::ConvertToInt32([System.Runtime.Intrinsics.Vector256]::Round([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::Create($x, $i), $all)))
+            [System.Runtime.Intrinsics.Vector256[int]] $two = [System.Runtime.Intrinsics.Vector256]::ConvertToInt32([System.Runtime.Intrinsics.Vector256]::Round([System.Runtime.Intrinsics.Vector256]::Multiply([System.Runtime.Intrinsics.Vector256]::Create($x, $i + 8), $all)))
+            [System.Runtime.Intrinsics.Vector256]::CopyTo([System.Runtime.Intrinsics.Vector256]::AsInt32([System.Runtime.Intrinsics.Vector256]::Narrow($one, $two)), $y, $i -shr 1)
+        }
         return [float]([float]1 / $by)
     }
 }
@@ -592,7 +600,6 @@ class ChatterboxMath {
     }
 
     # e to the power of x, to the last bit or two of 32-bit floating point: a whole power of two and a curve for the rest.
-    [PscInline()]
     static [System.Runtime.Intrinsics.Vector512[float]] Power([System.Runtime.Intrinsics.Vector512[float]] $x) {
         [System.Runtime.Intrinsics.Vector512[float]] $v = [System.Runtime.Intrinsics.Vector512]::Min([System.Runtime.Intrinsics.Vector512]::Max($x, [System.Runtime.Intrinsics.Vector512]::Create([float]-87.3)), [System.Runtime.Intrinsics.Vector512]::Create([float]88))
         [System.Runtime.Intrinsics.Vector512[float]] $n = [System.Runtime.Intrinsics.Vector512]::Floor([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($v, [System.Runtime.Intrinsics.Vector512]::Create([float]1.44269504), [System.Runtime.Intrinsics.Vector512]::Create([float]0.5)))
