@@ -1,6 +1,6 @@
 #requires -Version 7.7
 # From a recording to a voice, for Chatterbox Turbo, on a PC's processor: what the text model and the mel stage need to know of a
-# speaker. Compiled by PSC, on top of SpeechStages.ps1, whose matrices, norms and attention it uses. Written from the shapes and
+# speaker. Compiled by PSC, on top of Kernels.ps1, whose matrices, norms and attention it uses. Written from the shapes and
 # the order of steps of Chatterbox's own code (MIT) and of the parts that it takes from others; none of their text is here.
 #
 #   ChatterboxRecording   a wave file, other sample rates, the loudness, and the four kinds of mel
@@ -8,7 +8,7 @@
 #   ChatterboxPrint       a mel of 80 bands to the 192 numbers that the mel stage takes
 #   ChatterboxSpeaker     a mel of 40 bands to the 256 numbers that the text model takes
 #
-# Tensors are rows (time) by channels, as in SpeechStages.ps1.
+# Tensors are rows (time) by channels, as in Kernels.ps1.
 
 # The Fourier transform of a frame, for sizes made of twos, threes and fives.
 class ChatterboxFourier {
@@ -435,7 +435,6 @@ class ChatterboxEar {
     [float[]] $Eight
     [float[]] $Cos
     [float[]] $Sin
-    [double[]] $Bell
 
     [void] Ready([float[]] $mel) {
         [int] $frames = [int]($mel.Length / 128)
@@ -448,7 +447,6 @@ class ChatterboxEar {
         $this.Field = [float[]]::new(1280 * $n); $this.Normed = [float[]]::new(1280 * $n); $this.Queries = [float[]]::new(1280 * $n); $this.KeyRows = [float[]]::new(1280 * $n)
         $this.ValueRows = [float[]]::new(1280 * $n); $this.Keys = [float[]]::new(1280 * $n); $this.Values = [float[]]::new(1280 * $n); $this.Mixed = [float[]]::new(1280 * $n)
         $this.Added = [float[]]::new(1280 * $n); $this.Wide = [float[]]::new(5120 * $n); $this.Eight = [float[]]::new(32 * $n); $this.Tokens = [int[]]::new($n)
-        $this.Bell = [ChatterboxMath]::BellTable()
         $this.Cos = [float[]]::new(32 * $n); $this.Sin = [float[]]::new(32 * $n)
         for ([int] $r = 0; $r -lt $n; $r++) {
             for ([int] $i = 0; $i -lt 32; $i++) { [double] $a = [double]$r / [Math]::Pow([double]10000, [double]$i / [double]32); $this.Cos[32 * $r + $i] = [float][Math]::Cos($a); $this.Sin[32 * $r + $i] = [float][Math]::Sin($a) }
@@ -497,11 +495,11 @@ class ChatterboxEar {
         [int] $at = 1280 * $low
         if ($this.Step -eq 0) {
             [ChatterboxMath]::Times($this.MelRows, 256 * $low, 256, $count, $this.EnterOne, $this.First, 1280 + $at, 0, 40)
-            [ChatterboxMath]::Gelu($this.First, 1280 + $at, 1280 * $count, $this.Bell)
+            [ChatterboxMath]::Gelu($this.First, 1280 + $at, 1280 * $count)
         }
         elseif ($this.Step -eq 1) {
             [ChatterboxMath]::Times($this.First, 2560 * $low, 2560, $count, $this.EnterTwo, $this.Field, $at, 0, 40)
-            [ChatterboxMath]::Gelu($this.Field, $at, 1280 * $count, $this.Bell)
+            [ChatterboxMath]::Gelu($this.Field, $at, 1280 * $count)
         }
         elseif ($this.Step -eq 2) {
             [ChatterboxMath]::Norm($this.Field, $at, $count, 1280, $this.NormOne[$l], [double]1e-5, $this.Normed, $at)
@@ -522,8 +520,8 @@ class ChatterboxEar {
             for ([int] $r = $low; $r -lt $high; $r++) {
                 for ([int] $h = 0; $h -lt 20; $h++) {
                     [Array]::Clear($scores, 0, $all)
-                    [ChatterboxMath]::Dots($this.Queries, 1280 * $r + 64 * $h, $this.Keys, 64 * $h * $all, $all, $scores)
-                    [ChatterboxMath]::Softmax($scores, $all, [float]0.125)
+                    [ChatterboxMath]::Dots($this.Queries, 1280 * $r + 64 * $h, $this.Keys, 64 * $h * $all, 64, $all, $scores, 0)
+                    [ChatterboxMath]::Softmax($scores, 0, $all, [float]0.125)
                     [ChatterboxMath]::Gather($scores, $this.Values, 64 * $h * $all, $all, $this.Mixed, 1280 * $r + 64 * $h)
                 }
             }
@@ -545,7 +543,7 @@ class ChatterboxEar {
         elseif ($this.Step -eq 4) {
             [ChatterboxMath]::Norm($this.Field, $at, $count, 1280, $this.NormTwo[$l], [double]1e-5, $this.Normed, $at)
             [ChatterboxMath]::Times($this.Normed, $at, 1280, $count, $this.Widen[$l], $this.Wide, 4 * $at, 0, 160)
-            [ChatterboxMath]::Gelu($this.Wide, 4 * $at, 5120 * $count, $this.Bell)
+            [ChatterboxMath]::Gelu($this.Wide, 4 * $at, 5120 * $count)
             [ChatterboxMath]::Times($this.Wide, 4 * $at, 5120, $count, $this.Narrow[$l], $this.Added, $at, 0, 40)
             [ChatterboxMath]::Add($this.Added, $at, $this.Field, $at, 1280 * $count)
         }
