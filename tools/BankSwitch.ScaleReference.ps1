@@ -4,7 +4,8 @@ Test-only reference for indexed 1 MiB weight chunks and the HMX output digest.
 Each 1024-byte half encodes its absolute index in column 0, rows 0..31.
 Other positions use the original 1 MiB template. Bank IDs are 0..3 and
 indices are below 2^31, which also keeps the bank identities distinct.
-The digest includes every masked little-endian 32-bit word, in address order.
+The digest includes every little-endian 32-bit word, in address order.
+Expected low bytes are zero for the observed HMX output representation.
 #>
 . (Join-Path $PSScriptRoot 'BankSwitch.Reference.ps1')
 
@@ -89,7 +90,7 @@ function Get-BankSwitchOutputDigest {
     [long] $h1 = 0
     [long] $h2 = 0
     for ([int] $at = $Offset; $at -lt $Offset + 8192; $at += 4) {
-        [long] $word = [long][BitConverter]::ToUInt32($Output, $at) -band 0xFF00FF00L
+        [long] $word = [long][BitConverter]::ToUInt32($Output, $at)
         $h1 = ($h1 + $word) -band 0xFFFFFFFFL
         $h2 = ($h2 + $h1) -band 0xFFFFFFFFL
     }

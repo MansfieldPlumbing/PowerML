@@ -61,6 +61,9 @@ foreach ($bank in 0,1,2,3) {
                 $output[65] = $output[65] -bxor 1
                 $corrupt = Get-BankSwitchOutputDigest $output
                 Assert-ScaleReference "single output corruption bank=$bank chunk=$chunkIndex" ($corrupt.Sum1 -ne $expected.Sum1)
+                $output[64] = 1
+                $lowCorrupt = Get-BankSwitchOutputDigest $output
+                Assert-ScaleReference "unused-byte corruption bank=$bank chunk=$chunkIndex" ($lowCorrupt.Sum1 -ne $corrupt.Sum1)
                 # A changed weight in the first selected input block changes the digest.
                 $chunk[0] = $chunk[0] + 1
                 [byte[]] $changed = Get-DenseScaleOutput $chunk 0
