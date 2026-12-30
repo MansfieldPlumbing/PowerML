@@ -2,7 +2,7 @@
 
 One command takes 7.8 seconds of a song, splits it into six stems on the phone's Hexagon chip (V73) over USB, compares them with the PC's, and times it. It is a test, not an app: whole songs on the phone still need one.
 
-**This version hasn't run on a phone yet.** It has run to its end in a simulator, with stems at least 39 dB under the song away from the PC's. An older build of the same plan [took 384 ms on a OnePlus 11](../../docs/results/phone-page-fix-sm8550-20261225/demucs/README.md) for 5.85 seconds of new music. By its own count of the chip's cycles this one should take about 240 ms, but an estimate isn't a measurement.
+**This version hasn't run on a phone yet.** It has run to its end in a simulator with two songs, all stems at least 39 dB under the song away from the PC's. An older build of the same plan [took 384 ms on a OnePlus 11](../../docs/results/phone-page-fix-sm8550-20261225/demucs/README.md) for 5.85 seconds of new music. By its own count of the chip's cycles this one should take about 240 ms, but an estimate isn't a measurement.
 
 > **The weights have terms of their own.** They are Meta's, and [their author says](https://github.com/adefossez/demucs#license) that they are likely CC BY-NC (no commercial use). The command shows the terms and asks before it downloads them. No weights and no songs are in this repository.
 
@@ -17,7 +17,7 @@ pwsh -ExecutionPolicy Bypass -File .\demucs\Test-DemucsPhone.ps1 song.mp3
 - **Pass:** the first line starts with `PASS`. Every stem is then at least 35 dB under the song away from the PC's.
 - **Stop:** the first line starts with `STOP` and says why. Don't run it again before reading it. `-Alone` runs everything on one thread, which tells a wrong step from threads that don't wait for each other.
 
-Beside the song you get a folder called `song phone`, with `phone-result.txt` and the phone's six stems as WAV files at a quarter of their volume.
+The PC works for a few minutes first, most of it listening. Beside the song you get a folder called `song phone`, with `phone-result.txt` and the phone's six stems as WAV files at a quarter of their volume.
 
 ## How it works
 
@@ -31,7 +31,7 @@ Beside the song you get a folder called `song phone`, with `phone-result.txt` an
 |---|---|---|
 | The list of calls, for the same scales | The Python version this was carried over from | The same 232,315 calls, tensor places and thread lists. 218 of 43,987 tables of weights differ in the last digit |
 | The scales, for one passage | The authors' own program | All 526 within 0.015% |
-| Six stems from the simulator, passage 1 | This repository's version for the PC | 39 dB or more under the song, all six |
+| Six stems from the simulator, the middle of two songs | This repository's version for the PC | The furthest stem is 39.5 dB under the song in one and 40.6 dB in the other |
 | The six threads | The one-thread list, with made-up weights | Each step done exactly once (`../Test-Layers.ps1 -Phone`) |
 
 The simulator has no matrix unit, so its part was worked out by separate code. It can miss faults that a phone shows.
