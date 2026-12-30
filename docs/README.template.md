@@ -19,7 +19,7 @@ Checked against the recorded results on December 27, 2026. "Runs" means there is
 | Model | Where | What ran | Speed | What's missing | Code |
 | --- | --- | --- | --- | --- | --- |
 | **Kokoroku**, text to speech | OnePlus 11 | Text to sound, any length | Generator alone: [214.5× real time](docs/results/generator-leave-out-pairs-sm8550-20261224.md), median of 15 runs; slowest 199.5× | A more expressive reading voice, and an app | Main branch |
-| **Demucs v4**, splits a song into six stems | OnePlus 11 | One passage | [5.85 s of music in 384 ms](docs/results/phone-page-fix-sm8550-20261225/demucs/README.md), best of 5 turns in one run | That was an older build, patched by hand. The [current source](https://github.com/MansfieldPlumbing/PowerML/blob/bce0d3c/demucs/hexagon/README.md) has only run in a simulator | Branch |
+| **Demucs v4**, splits a song into six stems | OnePlus 11 | One passage | [5.85 s of music in 384 ms](docs/results/phone-page-fix-sm8550-20261225/demucs/README.md), best of 5 turns in one run | That was an older build, patched by hand. The [current source](demucs/hexagon/README.md), with one command to test it, has only run in a simulator | Main branch |
 | | PC processor | Whole songs, with [one command and a mixer page](demucs/README.md) | A 3:16 song in 64 s on four threads of a 2.3 GHz Xeon | A graphics card | Main branch |
 | | PC graphics card, Radeon Pro V340L | Test music in 7.8 s pieces, on DirectML | [About 1.0 s for 7.8 s of music](https://github.com/MansfieldPlumbing/PowerML/pull/16) | A check on another card. This one was timed at 300 MHz and gave wrong answers at higher clocks | Pull request 16 |
 | **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | That was an older build too, patched by hand. The [current build](chatterbox/hexagon/README.md) takes any sentence, and has only run in a simulator. The stages before it run on the PC, and so does the final inverse transform | Main branch |
@@ -70,7 +70,7 @@ These results are for the speech generator. On phones, Demucs and Chatterbox hav
 
 1. **Write the model out.** Every step becomes plain arithmetic, from input to output, and is checked against the original model.
 2. **Settle what never changes.** Tables, memory layout and the order of work are fixed when the model is built, so the chip doesn't work them out while it runs.
-3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Preparing Demucs for the phone still takes some Python on the PC. Earlier graphics demonstrations used DirectML as a reference; native execution follows the PSC contract.
+3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Earlier graphics demonstrations used DirectML as a reference; native execution follows the PSC contract.
 4. **Check it on real hardware.** A simulator can miss faults. The first phone builds of Demucs and Chatterbox both had a memory fault that the simulator had passed.
 
 The [Kokoroku page](docs/Kokoro.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.

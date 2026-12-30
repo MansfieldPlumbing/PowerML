@@ -50,4 +50,4 @@ The model is **Demucs v4** (`htdemucs_6s`) by **Alexandre Défossez** and collea
 
 This version is an independent implementation in typed PowerShell, compiled by [PSC](https://github.com/MansfieldPlumbing/PSC). It is not made or endorsed by Meta or by the authors.
 
-SHA-256 of `Split-Song.zip`: `eacb79b20651121ded6f2497bdc49bb5e34830d2428c6bae827dda555eebe5da`
+SHA-256 of `Split-Song.zip`: `e4612fb7aaa2ed58dc6b671502d2065867e4a5060a88f2e0f9c2b20b8dcda2c7`

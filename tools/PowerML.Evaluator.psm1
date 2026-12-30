@@ -22,6 +22,8 @@ function Get-PowerMLPwshSource {
             [IO.File]::WriteAllBytes($archivePath, $archiveBytes)
         } finally { $client.Dispose() }
         Expand-Archive -LiteralPath $archivePath -DestinationPath (Split-Path $sourceRoot)
+        # Pwsh is called Subsystem now, and GitHub names the archive's folder after that. The checks below hold for either name.
+        $renamed = Join-Path (Split-Path $sourceRoot) "Subsystem-$($source.commit)"; if (Test-Path -LiteralPath $renamed) { Move-Item -LiteralPath $renamed -Destination $sourceRoot }
     }
     foreach ($sourcePin in $source.files) {
         $sourcePath = Join-Path $sourceRoot $sourcePin.path

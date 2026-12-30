@@ -50,6 +50,7 @@ Beside the song you get a folder called `song stems`, with six WAV files and `Mi
 | `Build-Demucs.ps1` | Has PSC compile `Demucs.ps1`, for processors that work on 16, 8 or 4 numbers at a time |
 | `Test-SplitSong.ps1` | Checks everything but the model, with known answers in its place. Needs no weights |
 | `Test-Layers.ps1` | Checks every kind of layer against the textbook formula, with or without the weights |
+| `hexagon/`, `Test-DemucsPhone.ps1` | A test of the model on a phone's Hexagon chip, with [its own page](https://github.com/MansfieldPlumbing/PowerML/blob/main/demucs/hexagon/README.md) |
 | `directml/` | An earlier build for graphics cards, with [its own page](https://github.com/MansfieldPlumbing/PowerML/blob/main/demucs/directml/README.md) and measurements. The command doesn't use it |
 
 ## Is it the same model?
