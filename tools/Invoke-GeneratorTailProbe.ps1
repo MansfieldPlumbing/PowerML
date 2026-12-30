@@ -70,7 +70,11 @@ param(
     # The passes one by one: N as usual, P prepared, S prepared and as short as the generator's speed test, R ten seconds' rest.
     [ValidatePattern('^[NPSR]+$')][string] $LivePlan,
     # The voice levels follow the running pitch, in place of one steady set per voice.
-    [switch] $FollowPitch
+    [switch] $FollowPitch,
+    # A script that -StageFiles puts beside the spec (files/kokoro/generator-tail) opens the sessions itself, in place of the
+    # one job; it gets -HostArguments as one string. Its bytes come back like PCM.
+    [ValidatePattern('^[A-Za-z0-9.]+\.ps1$')][string] $HostScript,
+    [ValidatePattern('^[^\r\n]*$')][string] $HostArguments
 )
 $ErrorActionPreference = 'Stop'
 if ($Live -and ($GeneratorAssembly -or $RingFeed -or $Serve -or $Speech -or !$Composition -or !$LiveInputAssembly -or !$Silent)) { throw 'Live needs a composition, the input assembly and Silent, and no other mode.' }
@@ -153,6 +157,10 @@ if ($CapturePcm) {
 }
 if ($ExpectedPcmSHA256) { [IO.File]::AppendAllText($spec, "ExpectedPcmSHA256=$ExpectedPcmSHA256`n") }
 if ($Silent) { [IO.File]::AppendAllText($spec, "Silent=1`n") }
+if ($HostScript) {
+    if (!$CapturePcm -or !$Silent -or $Live -or $Serve -or $Speech -or $GeneratorAssembly) { throw 'A host script needs Silent and CapturePcm, and no other mode.' }
+    [IO.File]::AppendAllText($spec, "HostScript=$HostScript`nHostArguments=$HostArguments`n")
+}
 if ($Live) { [IO.File]::AppendAllText($spec, "Live=True`nWorkers=$Workers`nComposition=$Composition`nLiveOrigin=$LiveOrigin`n$(if ($LivePlan) { "LivePlan=$LivePlan`n" })$(if ($FollowPitch) { "FollowPitch=True`n" })") }
 if ($RingFeed) {
     $ringLines = [IO.File]::ReadAllLines((Join-Path $emission 'input-ring.txt')); $h = $ringLines[0].Split(' ')

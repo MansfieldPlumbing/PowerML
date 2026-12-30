@@ -136,6 +136,15 @@ try {
     $invoke  = & $fn 'remote_handle64_invoke'  ([int]) ([Type[]]@([uint64], [uint32], [IntPtr]))
     $close   = & $fn 'remote_handle64_close'   ([int]) ([Type[]]@([uint64]))
     $pin = { param([byte[]]$Bytes) $g = [Runtime.InteropServices.GCHandle]::Alloc($Bytes, [Runtime.InteropServices.GCHandleType]::Pinned); $pins.Add($g); $g.AddrOfPinnedObject() }
+    if ($kv.HostScript) {
+        # A diagnostic that opens its own sessions: a script staged beside the spec gets the bindings and returns the bytes to fetch.
+        if ($kv.HostScript -notmatch '^[A-Za-z0-9.]+\.ps1$') { throw 'Invalid host script name' }
+        Write-KokoroProbeStage 'HostScriptBegin'
+        $made = & $load "generator-tail/$($kv.HostScript)" @(@{ Abi = $abi; Native = $native; Control = $control; Open = $open; Invoke = $invoke; Close = $close; Directory = $dir; Library = $libraryName; Arguments = [string]$kv.HostArguments })
+        [IO.File]::WriteAllBytes([IO.Path]::Combine($dir, 'tail-pcm.bin'), [byte[]]$made)
+        $lines.Add('CapturePcmSHA256=' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]$made)))
+        $passed = $true; return
+    }
     $cfg = $Marshal::AllocHGlobal(8); $allocations.Add($cfg)
     $Marshal::WriteInt32($cfg, 0, 3); $Marshal::WriteInt32($cfg, 4, 1)
     Write-KokoroProbeStage 'SessionControlBegin'
