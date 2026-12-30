@@ -15,6 +15,7 @@ foreach ($part in 'Kernels', 'Layouts', 'Norms', 'Matrix') {
     if (-not (Test-Path -LiteralPath $file)) { Invoke-WebRequest "https://raw.githubusercontent.com/MansfieldPlumbing/PSC/$($script:Psc.Commit)/transfer/hexagon-kernels/$part.ps1" -OutFile "$file.part"; [IO.File]::Move("$file.part", $file) }
     . $file
 }
+if (-not [LayoutKernels].GetMethods().Where({ $_.Name -ceq 'LinesIn' -and $_.GetParameters().Count -eq 2 })) { throw "The PSC in $(Split-Path $script:Psc.Path) is too old for this. Bring it up to date first: git -C '$(Split-Path $script:Psc.Path)' pull" }
 
 # The model and the phone's plan as one library, which PSC compiles once for each version of the source
 $bits = if ([System.Runtime.Intrinsics.Vector512]::IsHardwareAccelerated) { 512 } elseif ([System.Runtime.Intrinsics.Vector256]::IsHardwareAccelerated) { 256 } else { 128 }
