@@ -1,0 +1,48 @@
+name: chatterbox
+
+on:
+  push:
+    branches: [main]
+    paths: ['chatterbox/*', '.github/workflows/chatterbox.yml']
+  pull_request:
+    paths: ['chatterbox/*', '.github/workflows/chatterbox.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  # What a new user does, on Windows and on Linux: the weights from Hugging Face, the arithmetic from PSC, a sentence in the model's own sample
+  # voice, then that sentence as the recording of a voice. No recording of a person is used.
+  speak:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archive: PowerShell-7.7.0-preview.5-win-x64.zip
+            sha256: BA727D1890F7DBCBA05286BC0E61FC9F168DE9BA2A1003C4934BCE8E38BBFD1B
+          - os: ubuntu-latest
+            archive: powershell-7.7.0-preview.5-linux-x64.tar.gz
+            sha256: 8F7AF867391FDC90B526C28A427F0BABF643F489D76BD407907CE9E236A4D5CF
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP '${{ matrix.archive }}'; $to = "$env:RUNNER_TEMP/pwsh"
+          Invoke-WebRequest -Uri 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.0-preview.5/${{ matrix.archive }}' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -cne '${{ matrix.sha256 }}') { throw 'PowerShell archive SHA-256 mismatch.' }
+          if ($IsWindows) { Expand-Archive -LiteralPath $archive -DestinationPath $to } else { $null = New-Item -ItemType Directory $to; tar -xzf $archive -C $to; chmod +x "$to/pwsh" }
+      - name: Speak, then speak in the voice of what was said
+        shell: pwsh
+        run: |
+          $line = 'The little bird flew home before the rain began, and every child in the village came out to watch it land on the old red roof.'
+          $say = "`$ErrorActionPreference = 'Stop'; ./chatterbox/Chatterbox.ps1 -Text '$line' -Out ../one.wav | Format-List; ./chatterbox/Chatterbox.ps1 -Recording ../one.wav -Text 'Good morning. Is anybody there?' -Out ../two.wav | Format-List; ./chatterbox/Chatterbox.ps1 -Recording ../one.wav -Text 'Good morning. Is anybody there?' -Out ../three.wav | Format-List; Get-FileHash ../one.wav, ../two.wav, ../three.wav | Format-Table Hash"
+          & "$env:RUNNER_TEMP/pwsh/pwsh" -NoProfile -Command $say; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash ../two.wav).Hash -cne (Get-FileHash ../three.wav).Hash) { throw 'The same recording, text and seed gave another sound.' }
+      - name: The same tokens with drafts as without
+        shell: pwsh
+        run: |
+          $weights = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PowerML/chatterbox-turbo'
+          & "$env:RUNNER_TEMP/pwsh/pwsh" -NoProfile -File ./chatterbox/Test-ChatterboxSpeech.ps1 -Weights $weights; exit $LASTEXITCODE
