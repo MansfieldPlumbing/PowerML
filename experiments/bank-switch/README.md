@@ -23,6 +23,18 @@ $build = Join-Path (Get-Location).Path 'build/bank-switch-overlap'
 
 The `Test-BankSwitch*.ps1` files run host-only checks. They do not establish device execution. The device run is intentionally limited to one session. An unavailable async API, unsafe headroom, thermal warning, mapping error or unproven overlap stops the test.
 
+## Observed single-run result
+
+The tested source was commit `5cfe5963e25a4e34cbe427209f92cddbb782b612`, with PSC `5fbc75ed1c36df97d82cbd38c33d472a4b1ef828`. The emitted ELF SHA-256 was `4674835B2B5CC1CBD8F96826CE8E8DB5D357FC607250B332A8F9E0B674FAD502`. The exact staged artifact hashes and device receipt are in `evidence/overlap-manifest.txt` and `evidence/overlap-device.txt`.
+
+The OnePlus 11 reported SM8550, kernel `5.15.223-ga3039b28d0a9`, release property 17, security patch 2026-11-01, and 15,504,312 KiB total memory. The run verified 41 resident baseline invocations and two warmups. Each consumed 256 MiB and checked 67,108,864 output elements. The total was 2,885,681,152 elements and 5,771,362,304 output bytes. Bank A was computationally verified. Both 256 MiB buffers were allocated, and both window unmaps succeeded. Bank B was never computationally verified.
+
+The first map returned in 1.264 ms. The DSP recorded start `5823035736447`, end `5823053003106`, acknowledgement zero and zero remaining panels. The test stopped before a second swap. This establishes a missing acknowledgement, with insufficient evidence to determine whether the map blocked or the DSP failed to observe the host signal. The map duration alone cannot establish overlap. The first overlap invocation passed resource telemetry, but its output was not verified. The 40-swap target and overlapping throughput remain unproven.
+
+The two warmup DSP intervals were 0.892516 s and 0.901313 s, corresponding to 0.300763 and 0.297827 decimal GB/s of logical weight traffic over the measured loop. The first overlap loop lasted 0.899305 s. These intervals include staging and output work. The stopped run did not emit the aggregate baseline wall time, overlap wall time, DSP gap distribution or a throughput ratio. No values for those metrics can be recovered from the receipt.
+
+Initial and final available memory were 9,993,424 and 10,091,600 KiB. The minimum sampled value was 8,893,172 KiB. Thermal status stayed 0 across 19 samples. Both window unmaps, four shared unmaps and session close returned 0. The app paths were clear, the original ADB owner remained, and cleanup reported no failure. No further phone run was performed.
+
 ## Earlier qualification evidence
 
 The `evidence` directory also contains earlier results from the broader qualification. Historical runs reported 2 GiB of simultaneously mapped HMX-traversed weights and a failed 3 GiB mapping with rc 14. The failure does not establish an exact firmware limit or a specific DSP/IOMMU cause. An earlier copy control traversed approximately 6.799 GB using a permanently mapped destination and physical host copies. It does not establish no-copy access at that size. Earlier independent-session reservation returned rc 20, and two entry points shared one default domain. Independent CDSP address spaces remain unproven.
