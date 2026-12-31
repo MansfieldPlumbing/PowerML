@@ -58,6 +58,17 @@ The model's chat template puts a system message about reasoning effort before a 
 
 `-Seed` draws tokens with the settings on Prism's model card: temperature 1.0, top-k 20, top-p 0.95 when thinking, and 0.7, 20, 0.80 with a presence penalty of 1.5 when not. Heat comes before top-k and top-p, as in most programs other than llama.cpp. On made-up scores, 20,000 draws came within 0.0031 of the chances they should have.
 
+### The same question with drawn tokens
+
+| Settings | Seed | Tokens | What it says |
+|---|---:|---:|---|
+| Thinking off, 0.7 / 20 / 0.80 / 1.5 | 1 | 312 | A list of when to jog and when not |
+| Thinking off | 2 | 304 | No, because car washes are far and you would arrive sweaty |
+| Thinking off | 3 | 303 | A list of when to jog and when not |
+| Thinking on, 1.0 / 20 / 0.95 / 0 | 1 | 3,500, stopped there | Still thinking. It says early that the car has to be there, and drafts "can you jog the car there?" |
+
+None of the finished answers says that the car has to come along.
+
 ## The 4B model still gives the same numbers
 
 The same prompt through Qwen3.5-4B gave the same logits, state and text to the last bit before and after the layers took on the 27B sizes.
