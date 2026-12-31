@@ -31,6 +31,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Direc
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
+. "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
 . "$Base/yue2/phone-test/LowBit.Common.ps1"; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Kernels.ps1'); . "$Base/bonsai/phone-test/BonsaiKernels.ps1"; . "$PSScriptRoot/RingStream.Kernels.ps1"; . "$PSScriptRoot/../../src/hexagon/PowerML.DmaCopy.ps1"
 
 
