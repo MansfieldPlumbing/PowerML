@@ -1,0 +1,585 @@
+Phone root test, 2026-12-30 22:39. PowerML 6081e4562458533ace7e05a4762fd01ee1e56cee, PSC A017FEFEC1AE7BEB.
+CPH2451, SM8550, Android 17, security patch 2026-11-01, kernel 5.15.223-ga3039b28d0a9.
+Root: user 0, as it already was. SELinux: Enforcing, as u:r:su:s0.
+Memory: 15141 MB, 9748 MB free to use. The chip's library: /vendor/lib64/libcdsprpc.so.
+
+== big: up to 12 pieces of 256 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+piece=p0 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p1 bytes=268435456 rc=0 errno=0 at=0x31000000
+piece=p2 bytes=268435456 rc=0 errno=0 at=0x41000000
+piece=p3 bytes=268435456 rc=0 errno=0 at=0x51000000
+piece=p4 bytes=268435456 rc=0 errno=0 at=0x61000000
+piece=p5 bytes=268435456 rc=0 errno=0 at=0x71000000
+piece=p6 bytes=268435456 rc=0 errno=0 at=0x81000000
+piece=p7 bytes=268435456 rc=0 errno=0 at=0x91000000
+piece=p8 bytes=268435456 rc=0 errno=0 at=0xa1000000
+piece=p9 bytes=268435456 rc=14 errno=0 at=0x0
+refused=yes bytes=268435456 rc=14 errno=0
+refused_from=383121.944478432 to=383121.946071297
+again=nomap rc=1 errno=14
+again=delayed rc=1 errno=14
+piece=s128 bytes=134217728 rc=14 errno=14 at=0x0
+piece=s64 bytes=67108864 rc=0 errno=0 at=0xb1000000
+piece=s32 bytes=33554432 rc=0 errno=0 at=0xb5000000
+piece=s16 bytes=16777216 rc=0 errno=0 at=0xb7000000
+piece=s8 bytes=8388608 rc=14 errno=14 at=0x0
+piece=s4 bytes=4194304 rc=0 errno=0 at=0x20c00000
+piece=s2 bytes=2097152 rc=0 errno=0 at=0x20a00000
+piece=s1 bytes=1048576 rc=0 errno=0 at=0x20900000
+read_mb=2423 wrong=0
+trade_out rc=0
+trade_in rc=14 at=0x0 from=383122.039803172 to=383122.042284682
+close_rc=0
+finished=yes
+-- kernel
+[32m[383121.928128] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.928835] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.929331] [33mfastrpc soc:qcom,msm-adsprpc-mem[0m: DMA addr 0x0000000891970000+65536 overflow (mask ffffffff, bus limit 0).
+[32m[383121.929383] [0mgh_tlmm_vm_mem_access(E) leds_qti_tri_led(E) leds_qti_flash(E) spcom(E) memlat_scmi(E) plh_vendor(E) debugcc_kalama(E) slim_qcom_ngd_ctrl(E) rmnet_perf_tether(OE) frpc_adsprpc(E) rmnet_aps(OE) swr_haptics_dlkm(OE) rmnet_offload(OE) qcedev_mod_dlkm(OE) btpower(OE) rmnet_perf(OE) nxp_nci(OE) subsystem_sleep_stats(E) haptic(E) qcrypto_msm_dlkm(OE) ssc_interact(E) oplus_bsp_tp_gt9966(E) stm_p_basic(E) rmnet_wlan(OE) qcom_pon(E) rmnet_shs(OE) qcom_hv_haptics(E) wcd_usbss_i2c(E) synx_driver(E) msm_memshare(E) lpass_cdc_va_macro_dlkm(OE) spss_utils(E) sdpm_clk(E) wcd9xxx_dlkm(OE) slimbus(E) usb_f_diag(E) uff_fp_driver(E) heap_mem_ext_v01(E) lpass_cdc_tx_macro_dlkm(OE) qce50_dlkm(OE) q6_dlkm(OE) qti_devfreq_cdev(E) qcom_spss(E) qti_qmi_sensor_v2(E) oplus_secure_common(E) sim_detect(E) qsee_ipc_irq_bridge(E) usbmon(E) qcom_ipc_lite(E) soc_sleep_stats(E) qrtr_smd(E) spi_msm_geni(E) pmic_pon_log(E) qti_fixed_regulator(E) rdbg(E) rmnet_core(OE) sg(E)
+[32m[383121.929477] [0mmsm_gpi(E) oplus_bsp_tp_notify(E) oplus_bsp_mxm_down(E) gpucc_kalama(E) device_info(E) bcl_soc(E) oplus_bsp_fw_update(E) oplus_bsp_tri_key(E) oem_qmi_client(E) oplus_bsp_kookong_ir_spi(E) oplus_bsp_ir_core(E) cpu_voltage_cooling(E) last_boot_reason(E) hdmi_dlkm(OE) olc(E) hvc_gunyah(E) cfg80211(E) msm_ext_display(OE) dump_reason(E) ddr_cdev(E) hung_task_enh(E) cdsprm(E) nvmem_qfprom(E) kernel_fb(E) dump_device_info(E) ehset(E) panel_event_notifier(E) cdsp_loader(E) glink_probe(E) qcom_glink_spss(E) audio_pkt_dlkm(OE) audpkt_ion_dlkm(OE) aw8697(E) adsp_sleepmon(E) adsp_loader_dlkm(OE) spf_core_dlkm(OE) gpr_dlkm(OE) snd_event_dlkm(OE) q6_notifier_dlkm(OE) qcom_q6v5_pas(E) qcom_pil_info(E) qcom_q6v5(E) qcom_sysmon(E) qcom_ramdump(E) q6_pdr_dlkm(OE) pdr_interface(E) qmi_helpers(E) qrtr(E) rproc_qcom_common(E) qcom_smd(E) qcom_glink_smem(E) qcom_glink(E) zram zsmalloc videocc_kalama(E) ufs_qcom(E) ufshcd_crypto_qti(E) crypto_qti_common(E) crypto_qti_hwkm(E)
+[32m[383121.929511] [0mhwkm(E) tmecom_intf(E) thermal_pause(E) sched_walt(E) qcom_cpufreq_hw(E) tcsrcc_kalama(E) stub_regulator(E) spmi_pmic_arb(E) sdhci_msm(E) cqhci(E) rtc_pm8xxx(E) rpmh_regulator(E) qrng_dlkm(OE) qnoc_kalama(E) qnoc_qos(E) icc_rpmh(E) socinfo(E) icc_bcm_voter(E) qcom_tsens(E) thermal_minidump(E) qcom_spmi_pmic(E) regmap_spmi(E) qcom_rimps(E) qcom_reboot_reason(E) qcom_logbuf_vh(E) debug_symbol(E) qcom_ipcc(E) qcom_dload_mode(E) qcom_cpu_vendor_hooks(E) pmu_scmi(E) pmu_vendor(E) qcom_pmu_lib(E) qcom_llcc_pmu(E) pinctrl_kalama(E) pinctrl_msm(E) qcom_pdc(E) phy_qcom_ufs_qrbtc_sdm845(E) phy_qcom_ufs_qmp_v4_kalama(E) phy_qcom_ufs(E) oplus_kmsg_wb(E) oplus_phoenix(E) oplus_project(E) buildvariant(E) boot_mode(E) oplusboot(E) oplus_ftm_mode(E) oplus_ipa_thermal(E) horae_shell_temp(E) nvmem_qcom_spmi_sdam(E) nvme(E) nvme_core(E) msm_qmp(E) qcom_aoss(E) memory_dump_v2(E) mem_hooks(E) mem_buf(E) qcom_dma_heaps(E) msm_dma_iommu_mapping(E) mem_buf_msgq(E) mem_buf_dev(E)
+[32m[383121.929543] [0mgunyah(E) mdt_loader(E) gh_rm_drv(E) gh_dbl(E) gh_msgq(E) gh_arm_drv(E) gh_virt_wdt(E) qcom_wdt_core(E) gh_ctrl(E) gcc_kalama(E) dispcc_kalama(E) dcc_v2(E) minidump(E) smem(E) qcom_hwspinlock(E) cpu_hotplug(E) clk_rpmh(E) cdt_integrity(E) camcc_kalama(E) clk_qcom(E) gdsc_regulator(E) proxy_consumer(E) c1dcvs_scmi(E) c1dcvs_vendor(E) bwmon(E) qcom_dcvs(E) dcvs_fp(E) qcom_rpmh(E) cmd_db(E) bcl_pmic5(E) arm_smmu(E) iommu_logger(E) qcom_iommu_util(E) secure_buffer(E) qcom_scm(E)
+[32m[383121.929591] [0mqcom_sg_map_dma_buf+0x88/0x110 [qcom_dma_heaps]
+[32m[383121.929602] [0mfastrpc_mmap_create+0x2ac/0xb88 [frpc_adsprpc]
+[32m[383121.929611] [0mfastrpc_internal_mem_map+0x70/0x24c [frpc_adsprpc]
+[32m[383121.929616] [0mfastrpc_device_ioctl+0x488/0x93c [frpc_adsprpc]
+[32m[383121.929635] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 for len 0x10000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383121.929671] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 16, map 0000000000000000, err -14
+[32m[383121.930288] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.930331] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 3, map 0000000000000000, err -14
+[32m[383121.982222] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.982604] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012876] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012969] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.023828] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.024982] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-30 22:39:56.278  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-065ead27 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-065ead27/run-big > run-big.txt 2>&1; echo $?'
+12-30 22:39:56.365 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb400007e86855950 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-30 22:39:56.365 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-big.debugconfig
+12-30 22:39:56.365 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-big.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-065ead27, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-30 22:39:56.365 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x7cc652ff78
+12-30 22:39:56.366 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-30 22:39:56.366 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-30 22:39:56.366 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-30 22:39:56.393 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-30 22:39:56.395 31519 31520 I run-big : vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-30 22:39:56.395 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-30 22:39:56.395 31519 31521 I run-big : vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-30 22:39:56.397 31519 31520 I run-big : vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0xc6532178 (idx 0)
+12-30 22:39:56.398 31519 31520 I run-big : vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0xc6532278 (idx 1)
+12-30 22:39:56.400 31519 31520 I run-big : vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-30 22:39:56.401 31519 31521 E run-big : vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-big.farf. adspmsgd enabled 
+12-30 22:39:56.401 31519 31522 V adsprpc : 3278e:6184: CDSP0: fastrpc_uthread_create done for tidQ 0x13786, tidA 31522 (fr/7/31522), stack 0x00F41740 (size 16384), prio 192
+12-30 22:39:56.402 31519 31522 V adsprpc : 31f97:6184: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-30 22:39:56.403 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x7f56a04000 pageSize 16
+12-30 22:39:56.406 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f7912000 flags 65535
+12-30 22:39:56.406 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f7912000 len 0x1000 flags 0x1000
+12-30 22:39:56.406 31519 31522 V adsprpc : 31f97:6184: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:10475 us, total_load_time:10448 us, total_needed_time:0 us, total_relocate_time:15 us ,total_fopen_time : 3946 us  total_mmap_pgsz_time 1892, total_mmap_seg_time 1227 , total_unmap
+12-30 22:39:56.406 31519 31522 V adsprpc : 31f97:6184: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-30 22:39:56.407 31519 31522 V adsprpc : 31f97:6184: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb7210
+12-30 22:39:56.407 31519 31522 V adsprpc : 31f97:6184: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-30 22:39:56.407 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb400007f46848010 (remote handle 0xeb7210) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-30 22:39:56.438 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7cb2ecf000 pageSize 16
+12-30 22:39:56.477 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7ca2ecf000 pageSize 16
+12-30 22:39:56.521 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c92ecf000 pageSize 16
+12-30 22:39:56.571 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c82ecf000 pageSize 16
+12-30 22:39:56.615 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c72ecf000 pageSize 16
+12-30 22:39:56.658 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c62ecf000 pageSize 16
+12-30 22:39:56.700 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c52ecf000 pageSize 16
+12-30 22:39:56.739 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c42ecf000 pageSize 16
+12-30 22:39:56.772 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c32ecf000 pageSize 16
+12-30 22:39:56.879 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x17 of size 268435456 (vaddrin 0x7c22ecf000)
+12-30 22:39:56.880 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 23 addr 0x7c22ecf000 size 0x10000000 domain 3 flags 0 errno Success
+12-30 22:39:56.881 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:496: Error 0x1: fastrpc_mmap failed to map buffer fd 23, addr 0x7c22ecf000, length 0x10000000, domain 3, flags 0x10, ioctl ret 0xffffffff, errno Bad address
+12-30 22:39:56.881 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:496: Error 0x1: fastrpc_mmap failed to map buffer fd 23, addr 0x7c22ecf000, length 0x10000000, domain 3, flags 0x3, ioctl ret 0xffffffff, errno Bad address
+12-30 22:39:56.862 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.863 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.863 31519 31519 I fastrpc soc: qcom,msm-adsprpc-mem: DMA addr 0x0000000891970000+65536 overflow (mask ffffffff, bus limit 0).
+12-30 22:39:56.863 31519 31519 I         : gh_tlmm_vm_mem_access(E) leds_qti_tri_led(E) leds_qti_flash(E) spcom(E) memlat_scmi(E) plh_vendor(E) debugcc_kalama(E) slim_qcom_ngd_ctrl(E) rmnet_perf_tether(OE) frpc_adsprpc(E) rmnet_aps(OE) swr_haptics_dlkm(OE) rmnet_offload(OE) qcedev_mod_dlkm(OE) btpower(OE) rmnet_perf(OE) nxp_nci(OE) subsystem_sleep_stats(E) haptic(E) qcrypto_msm_dlkm(OE) ssc_interact(E) oplus_bsp_tp_gt9966(E) stm_p_basic(E) rmnet_wlan(OE) qcom_pon(E) rmnet_shs(OE) qcom_hv_haptics(E) wcd_usbss_i2c(E) synx_driver(E) msm_memshare(E) lpass_cdc_va_macro_dlkm(OE) spss_utils(E) sdpm_clk(E) wcd9xxx_dlkm(OE) slimbus(E) usb_f_diag(E) uff_fp_driver(E) heap_mem_ext_v01(E) lpass_cdc_tx_macro_dlkm(OE) qce50_dlkm(OE) q6_dlkm(OE) qti_devfreq_cdev(E) qcom_spss(E) qti_qmi_sensor_v2(E) oplus_secure_common(E) sim_detect(E) qsee_ipc_irq_bridge(E) usbmon(E) qcom_ipc_lite(E) soc_sleep_stats(E) qrtr_smd(E) spi_msm_geni(E) pmic_pon_log(E) qti_fixed_regulator(E) rdbg(E) rmnet_core(OE) sg(E)
+12-30 22:39:56.863 31519 31519 I         : msm_gpi(E) oplus_bsp_tp_notify(E) oplus_bsp_mxm_down(E) gpucc_kalama(E) device_info(E) bcl_soc(E) oplus_bsp_fw_update(E) oplus_bsp_tri_key(E) oem_qmi_client(E) oplus_bsp_kookong_ir_spi(E) oplus_bsp_ir_core(E) cpu_voltage_cooling(E) last_boot_reason(E) hdmi_dlkm(OE) olc(E) hvc_gunyah(E) cfg80211(E) msm_ext_display(OE) dump_reason(E) ddr_cdev(E) hung_task_enh(E) cdsprm(E) nvmem_qfprom(E) kernel_fb(E) dump_device_info(E) ehset(E) panel_event_notifier(E) cdsp_loader(E) glink_probe(E) qcom_glink_spss(E) audio_pkt_dlkm(OE) audpkt_ion_dlkm(OE) aw8697(E) adsp_sleepmon(E) adsp_loader_dlkm(OE) spf_core_dlkm(OE) gpr_dlkm(OE) snd_event_dlkm(OE) q6_notifier_dlkm(OE) qcom_q6v5_pas(E) qcom_pil_info(E) qcom_q6v5(E) qcom_sysmon(E) qcom_ramdump(E) q6_pdr_dlkm(OE) pdr_interface(E) qmi_helpers(E) qrtr(E) rproc_qcom_common(E) qcom_smd(E) qcom_glink_smem(E) qcom_glink(E) zram zsmalloc videocc_kalama(E) ufs_qcom(E) ufshcd_crypto_qti(E) crypto_qti_common(E) crypto_qti_hwkm(E)
+12-30 22:39:56.863 31519 31519 I         : fastrpc_mmap_create+0x2ac/0xb88 [frpc_adsprpc]
+12-30 22:39:56.863 31519 31519 I         : fastrpc_internal_mem_map+0x70/0x24c [frpc_adsprpc]
+12-30 22:39:56.863 31519 31519 I         : fastrpc_device_ioctl+0x488/0x93c [frpc_adsprpc]
+12-30 22:39:56.863 31519 31519 E         : Error: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 for len 0x10000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+12-30 22:39:56.864 31519 31519 E         : Error: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 16, map 0000000000000000, err -14
+12-30 22:39:56.864 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.864 31519 31519 E         : Error: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 3, map 0000000000000000, err -14
+12-30 22:39:56.933 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x18 of size 134217728 (vaddrin 0x7c1aecf000)
+12-30 22:39:56.934 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 24 addr 0x7c1aecf000 size 0x8000000 domain 3 flags 0 errno Bad address
+12-30 22:39:56.916 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.916 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.954 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1eecf000 pageSize 16
+12-30 22:39:56.961 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1cecf000 pageSize 16
+12-30 22:39:56.963 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1becf000 pageSize 16
+12-30 22:39:56.964 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x1b of size 8388608 (vaddrin 0x7c1b6cf000)
+12-30 22:39:56.964 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 27 addr 0x7c1b6cf000 size 0x800000 domain 3 flags 0 errno Bad address
+12-30 22:39:56.965 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1bacf000 pageSize 16
+12-30 22:39:56.965 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1b8cf000 pageSize 16
+12-30 22:39:56.966 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1b7cf000 pageSize 16
+12-30 22:39:56.947 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.947 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.973 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:39:56.974 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:39:56.975 31519 31519 I run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x17 of size 268435456 (vaddrin 0x7c22ecf000)
+12-30 22:39:56.976 31519 31519 E run-big : vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 23 addr 0x7c22ecf000 size 0x10000000 domain 3 flags 0 errno Bad address
+12-30 22:39:56.958 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.959 31519 31519 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:56.977 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 31000000 flags 65535
+12-30 22:39:56.977 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x31000000 len 0x10000000 flags 0x0
+12-30 22:39:56.979 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 41000000 flags 65535
+12-30 22:39:56.979 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x41000000 len 0x10000000 flags 0x0
+12-30 22:39:56.980 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 51000000 flags 65535
+12-30 22:39:56.980 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x51000000 len 0x10000000 flags 0x0
+12-30 22:39:56.982 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 61000000 flags 65535
+12-30 22:39:56.982 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x61000000 len 0x10000000 flags 0x0
+12-30 22:39:56.983 31519 31522 V adsprpc : 20b87:6184: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 71000000 flags 65535
+... and 39 more in big-logcat.log
+
+== small: up to 48 pieces of 64 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+piece=p0 bytes=67108864 rc=0 errno=0 at=0x21000000
+piece=p1 bytes=67108864 rc=0 errno=0 at=0x25000000
+piece=p2 bytes=67108864 rc=0 errno=0 at=0x29000000
+piece=p3 bytes=67108864 rc=0 errno=0 at=0x2d000000
+piece=p4 bytes=67108864 rc=0 errno=0 at=0x31000000
+piece=p5 bytes=67108864 rc=0 errno=0 at=0x35000000
+piece=p6 bytes=67108864 rc=0 errno=0 at=0x39000000
+piece=p7 bytes=67108864 rc=0 errno=0 at=0x3d000000
+piece=p8 bytes=67108864 rc=0 errno=0 at=0x41000000
+piece=p9 bytes=67108864 rc=0 errno=0 at=0x45000000
+piece=p10 bytes=67108864 rc=0 errno=0 at=0x49000000
+piece=p11 bytes=67108864 rc=0 errno=0 at=0x4d000000
+piece=p12 bytes=67108864 rc=0 errno=0 at=0x51000000
+piece=p13 bytes=67108864 rc=0 errno=0 at=0x55000000
+piece=p14 bytes=67108864 rc=0 errno=0 at=0x59000000
+piece=p15 bytes=67108864 rc=0 errno=0 at=0x5d000000
+piece=p16 bytes=67108864 rc=0 errno=0 at=0x61000000
+piece=p17 bytes=67108864 rc=0 errno=0 at=0x65000000
+piece=p18 bytes=67108864 rc=0 errno=0 at=0x69000000
+piece=p19 bytes=67108864 rc=0 errno=0 at=0x6d000000
+piece=p20 bytes=67108864 rc=0 errno=0 at=0x71000000
+piece=p21 bytes=67108864 rc=0 errno=0 at=0x75000000
+piece=p22 bytes=67108864 rc=0 errno=0 at=0x79000000
+piece=p23 bytes=67108864 rc=0 errno=0 at=0x7d000000
+piece=p24 bytes=67108864 rc=0 errno=0 at=0x81000000
+piece=p25 bytes=67108864 rc=0 errno=0 at=0x85000000
+piece=p26 bytes=67108864 rc=0 errno=0 at=0x89000000
+piece=p27 bytes=67108864 rc=0 errno=0 at=0x8d000000
+piece=p28 bytes=67108864 rc=0 errno=0 at=0x91000000
+piece=p29 bytes=67108864 rc=0 errno=0 at=0x95000000
+piece=p30 bytes=67108864 rc=0 errno=0 at=0x99000000
+piece=p31 bytes=67108864 rc=0 errno=0 at=0x9d000000
+piece=p32 bytes=67108864 rc=0 errno=0 at=0xa1000000
+piece=p33 bytes=67108864 rc=0 errno=0 at=0xa5000000
+piece=p34 bytes=67108864 rc=0 errno=0 at=0xa9000000
+piece=p35 bytes=67108864 rc=0 errno=0 at=0xad000000
+piece=p36 bytes=67108864 rc=0 errno=0 at=0xb1000000
+piece=p37 bytes=67108864 rc=14 errno=0 at=0x0
+refused=yes bytes=67108864 rc=14 errno=0
+refused_from=383123.295579786 to=383123.296366713
+again=nomap rc=1 errno=14
+again=delayed rc=1 errno=14
+piece=s32 bytes=33554432 rc=0 errno=0 at=0xb5000000
+piece=s16 bytes=16777216 rc=0 errno=0 at=0xb7000000
+piece=s8 bytes=8388608 rc=14 errno=14 at=0x0
+piece=s4 bytes=4194304 rc=0 errno=0 at=0x20c00000
+piece=s2 bytes=2097152 rc=0 errno=0 at=0x20a00000
+piece=s1 bytes=1048576 rc=0 errno=0 at=0x20900000
+read_mb=2423 wrong=0
+trade_out rc=0
+trade_in rc=14 at=0x0 from=383123.325214890 to=383123.326049421
+close_rc=0
+finished=yes
+-- kernel
+[32m[383121.928128] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.928835] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.929331] [33mfastrpc soc:qcom,msm-adsprpc-mem[0m: DMA addr 0x0000000891970000+65536 overflow (mask ffffffff, bus limit 0).
+[32m[383121.929383] [0mgh_tlmm_vm_mem_access(E) leds_qti_tri_led(E) leds_qti_flash(E) spcom(E) memlat_scmi(E) plh_vendor(E) debugcc_kalama(E) slim_qcom_ngd_ctrl(E) rmnet_perf_tether(OE) frpc_adsprpc(E) rmnet_aps(OE) swr_haptics_dlkm(OE) rmnet_offload(OE) qcedev_mod_dlkm(OE) btpower(OE) rmnet_perf(OE) nxp_nci(OE) subsystem_sleep_stats(E) haptic(E) qcrypto_msm_dlkm(OE) ssc_interact(E) oplus_bsp_tp_gt9966(E) stm_p_basic(E) rmnet_wlan(OE) qcom_pon(E) rmnet_shs(OE) qcom_hv_haptics(E) wcd_usbss_i2c(E) synx_driver(E) msm_memshare(E) lpass_cdc_va_macro_dlkm(OE) spss_utils(E) sdpm_clk(E) wcd9xxx_dlkm(OE) slimbus(E) usb_f_diag(E) uff_fp_driver(E) heap_mem_ext_v01(E) lpass_cdc_tx_macro_dlkm(OE) qce50_dlkm(OE) q6_dlkm(OE) qti_devfreq_cdev(E) qcom_spss(E) qti_qmi_sensor_v2(E) oplus_secure_common(E) sim_detect(E) qsee_ipc_irq_bridge(E) usbmon(E) qcom_ipc_lite(E) soc_sleep_stats(E) qrtr_smd(E) spi_msm_geni(E) pmic_pon_log(E) qti_fixed_regulator(E) rdbg(E) rmnet_core(OE) sg(E)
+[32m[383121.929477] [0mmsm_gpi(E) oplus_bsp_tp_notify(E) oplus_bsp_mxm_down(E) gpucc_kalama(E) device_info(E) bcl_soc(E) oplus_bsp_fw_update(E) oplus_bsp_tri_key(E) oem_qmi_client(E) oplus_bsp_kookong_ir_spi(E) oplus_bsp_ir_core(E) cpu_voltage_cooling(E) last_boot_reason(E) hdmi_dlkm(OE) olc(E) hvc_gunyah(E) cfg80211(E) msm_ext_display(OE) dump_reason(E) ddr_cdev(E) hung_task_enh(E) cdsprm(E) nvmem_qfprom(E) kernel_fb(E) dump_device_info(E) ehset(E) panel_event_notifier(E) cdsp_loader(E) glink_probe(E) qcom_glink_spss(E) audio_pkt_dlkm(OE) audpkt_ion_dlkm(OE) aw8697(E) adsp_sleepmon(E) adsp_loader_dlkm(OE) spf_core_dlkm(OE) gpr_dlkm(OE) snd_event_dlkm(OE) q6_notifier_dlkm(OE) qcom_q6v5_pas(E) qcom_pil_info(E) qcom_q6v5(E) qcom_sysmon(E) qcom_ramdump(E) q6_pdr_dlkm(OE) pdr_interface(E) qmi_helpers(E) qrtr(E) rproc_qcom_common(E) qcom_smd(E) qcom_glink_smem(E) qcom_glink(E) zram zsmalloc videocc_kalama(E) ufs_qcom(E) ufshcd_crypto_qti(E) crypto_qti_common(E) crypto_qti_hwkm(E)
+[32m[383121.929511] [0mhwkm(E) tmecom_intf(E) thermal_pause(E) sched_walt(E) qcom_cpufreq_hw(E) tcsrcc_kalama(E) stub_regulator(E) spmi_pmic_arb(E) sdhci_msm(E) cqhci(E) rtc_pm8xxx(E) rpmh_regulator(E) qrng_dlkm(OE) qnoc_kalama(E) qnoc_qos(E) icc_rpmh(E) socinfo(E) icc_bcm_voter(E) qcom_tsens(E) thermal_minidump(E) qcom_spmi_pmic(E) regmap_spmi(E) qcom_rimps(E) qcom_reboot_reason(E) qcom_logbuf_vh(E) debug_symbol(E) qcom_ipcc(E) qcom_dload_mode(E) qcom_cpu_vendor_hooks(E) pmu_scmi(E) pmu_vendor(E) qcom_pmu_lib(E) qcom_llcc_pmu(E) pinctrl_kalama(E) pinctrl_msm(E) qcom_pdc(E) phy_qcom_ufs_qrbtc_sdm845(E) phy_qcom_ufs_qmp_v4_kalama(E) phy_qcom_ufs(E) oplus_kmsg_wb(E) oplus_phoenix(E) oplus_project(E) buildvariant(E) boot_mode(E) oplusboot(E) oplus_ftm_mode(E) oplus_ipa_thermal(E) horae_shell_temp(E) nvmem_qcom_spmi_sdam(E) nvme(E) nvme_core(E) msm_qmp(E) qcom_aoss(E) memory_dump_v2(E) mem_hooks(E) mem_buf(E) qcom_dma_heaps(E) msm_dma_iommu_mapping(E) mem_buf_msgq(E) mem_buf_dev(E)
+[32m[383121.929543] [0mgunyah(E) mdt_loader(E) gh_rm_drv(E) gh_dbl(E) gh_msgq(E) gh_arm_drv(E) gh_virt_wdt(E) qcom_wdt_core(E) gh_ctrl(E) gcc_kalama(E) dispcc_kalama(E) dcc_v2(E) minidump(E) smem(E) qcom_hwspinlock(E) cpu_hotplug(E) clk_rpmh(E) cdt_integrity(E) camcc_kalama(E) clk_qcom(E) gdsc_regulator(E) proxy_consumer(E) c1dcvs_scmi(E) c1dcvs_vendor(E) bwmon(E) qcom_dcvs(E) dcvs_fp(E) qcom_rpmh(E) cmd_db(E) bcl_pmic5(E) arm_smmu(E) iommu_logger(E) qcom_iommu_util(E) secure_buffer(E) qcom_scm(E)
+[32m[383121.929591] [0mqcom_sg_map_dma_buf+0x88/0x110 [qcom_dma_heaps]
+[32m[383121.929602] [0mfastrpc_mmap_create+0x2ac/0xb88 [frpc_adsprpc]
+[32m[383121.929611] [0mfastrpc_internal_mem_map+0x70/0x24c [frpc_adsprpc]
+[32m[383121.929616] [0mfastrpc_device_ioctl+0x488/0x93c [frpc_adsprpc]
+[32m[383121.929635] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 for len 0x10000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383121.929671] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 16, map 0000000000000000, err -14
+[32m[383121.930288] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.930331] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 3, map 0000000000000000, err -14
+[32m[383121.982222] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.982604] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012876] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012969] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.023828] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.024982] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.278766] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279157] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279363] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 for len 0x4000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383123.279383] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 16, map 0000000000000000, err -14
+[32m[383123.279637] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279654] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 3, map 0000000000000000, err -14
+[32m[383123.286879] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.286979] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308465] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308829] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-30 22:39:57.834  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-065ead27 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-065ead27/run-small > run-small.txt 2>&1; echo $?'
+12-30 22:39:57.889 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb4000074095fe0d0 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-30 22:39:57.889 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-small.debugconfig
+12-30 22:39:57.889 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-small.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-065ead27, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-30 22:39:57.889 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x73685faf78
+12-30 22:39:57.890 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-30 22:39:57.890 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-30 22:39:57.890 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-30 22:39:57.913 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-30 22:39:57.914 31542 31543 I run-small: vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-30 22:39:57.915 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-30 22:39:57.915 31542 31544 I run-small: vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-30 22:39:57.918 31542 31543 I run-small: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0x685fd178 (idx 0)
+12-30 22:39:57.920 31542 31543 I run-small: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0x685fd278 (idx 1)
+12-30 22:39:57.922 31542 31543 I run-small: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-30 22:39:57.923 31542 31544 E run-small: vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-small.farf. adspmsgd enabled 
+12-30 22:39:57.924 31542 31545 V adsprpc : 12f9a:6204: CDSP0: fastrpc_uthread_create done for tidQ 0x25f8f, tidA 31545 (fr/7/31545), stack 0x00F41740 (size 16384), prio 192
+12-30 22:39:57.926 31542 31545 V adsprpc : 32397:6204: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-30 22:39:57.926 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x75f97b5000 pageSize 16
+12-30 22:39:57.929 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f76fd000 flags 65535
+12-30 22:39:57.929 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f76fd000 len 0x1000 flags 0x1000
+12-30 22:39:57.930 31542 31545 V adsprpc : 32397:6204: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:14286 us, total_load_time:14259 us, total_needed_time:1 us, total_relocate_time:16 us ,total_fopen_time : 6530 us  total_mmap_pgsz_time 3070, total_mmap_seg_time 1278 , total_unmap
+12-30 22:39:57.930 31542 31545 V adsprpc : 32397:6204: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-30 22:39:57.930 31542 31545 V adsprpc : 32397:6204: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb71f0
+12-30 22:39:57.930 31542 31545 V adsprpc : 32397:6204: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-30 22:39:57.931 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb4000074d95fd350 (remote handle 0xeb71f0) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-30 22:39:57.953 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7360fab000 pageSize 16
+12-30 22:39:57.961 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x735cfab000 pageSize 16
+12-30 22:39:57.968 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7358fab000 pageSize 16
+12-30 22:39:57.975 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7354fab000 pageSize 16
+12-30 22:39:57.986 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7350fab000 pageSize 16
+12-30 22:39:57.996 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x734cfab000 pageSize 16
+12-30 22:39:58.005 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7348fab000 pageSize 16
+12-30 22:39:58.013 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7344fab000 pageSize 16
+12-30 22:39:58.021 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7340fab000 pageSize 16
+12-30 22:39:58.031 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x733cfab000 pageSize 16
+12-30 22:39:58.039 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7338fab000 pageSize 16
+12-30 22:39:58.045 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7334fab000 pageSize 16
+12-30 22:39:58.053 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7330fab000 pageSize 16
+12-30 22:39:58.060 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x732cfab000 pageSize 16
+12-30 22:39:58.066 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7328fab000 pageSize 16
+12-30 22:39:58.073 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7324fab000 pageSize 16
+12-30 22:39:58.083 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7320fab000 pageSize 16
+12-30 22:39:58.086 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x731cfab000 pageSize 16
+12-30 22:39:58.093 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7318fab000 pageSize 16
+12-30 22:39:58.100 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7314fab000 pageSize 16
+12-30 22:39:58.107 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7310fab000 pageSize 16
+12-30 22:39:58.114 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x730cfab000 pageSize 16
+12-30 22:39:58.120 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7308fab000 pageSize 16
+12-30 22:39:58.127 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7304fab000 pageSize 16
+12-30 22:39:58.134 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7300fab000 pageSize 16
+12-30 22:39:58.141 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72fcfab000 pageSize 16
+12-30 22:39:58.148 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72f8fab000 pageSize 16
+12-30 22:39:58.156 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72f4fab000 pageSize 16
+12-30 22:39:58.163 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72f0fab000 pageSize 16
+12-30 22:39:58.171 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72ecfab000 pageSize 16
+12-30 22:39:58.177 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72e8fab000 pageSize 16
+12-30 22:39:58.185 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72e4fab000 pageSize 16
+12-30 22:39:58.193 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72e0fab000 pageSize 16
+12-30 22:39:58.203 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72dcfab000 pageSize 16
+12-30 22:39:58.208 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72d8fab000 pageSize 16
+12-30 22:39:58.215 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72d4fab000 pageSize 16
+12-30 22:39:58.223 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72d0fab000 pageSize 16
+12-30 22:39:58.230 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x33 of size 67108864 (vaddrin 0x72ccfab000)
+12-30 22:39:58.230 31542 31542 E run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 51 addr 0x72ccfab000 size 0x4000000 domain 3 flags 0 errno Success
+12-30 22:39:58.230 31542 31542 E run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:496: Error 0x1: fastrpc_mmap failed to map buffer fd 51, addr 0x72ccfab000, length 0x4000000, domain 3, flags 0x10, ioctl ret 0xffffffff, errno Bad address
+12-30 22:39:58.231 31542 31542 E run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:496: Error 0x1: fastrpc_mmap failed to map buffer fd 51, addr 0x72ccfab000, length 0x4000000, domain 3, flags 0x3, ioctl ret 0xffffffff, errno Bad address
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 for len 0x4000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 16, map 0000000000000000, err -14
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:39:58.213 31542 31542 E         : Error: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 3, map 0000000000000000, err -14
+12-30 22:39:58.235 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72cafab000 pageSize 16
+12-30 22:39:58.237 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72c9fab000 pageSize 16
+12-30 22:39:58.238 31542 31542 I run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x36 of size 8388608 (vaddrin 0x72c97ab000)
+12-30 22:39:58.238 31542 31542 E run-small: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 54 addr 0x72c97ab000 size 0x800000 domain 3 flags 0 errno Bad address
+12-30 22:39:58.240 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72c9bab000 pageSize 16
+12-30 22:39:58.240 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72c99ab000 pageSize 16
+12-30 22:39:58.240 31542 31545 V adsprpc : 20f87:6204: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x72c98ab000 pageSize 16
+... and 110 more in small-logcat.log
+
+== many: up to 512 pieces of 1 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+refused=none pieces=512
+read_mb=512 wrong=0
+close_rc=0
+finished=yes
+-- kernel
+[32m[383121.928128] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.928835] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.929331] [33mfastrpc soc:qcom,msm-adsprpc-mem[0m: DMA addr 0x0000000891970000+65536 overflow (mask ffffffff, bus limit 0).
+[32m[383121.929383] [0mgh_tlmm_vm_mem_access(E) leds_qti_tri_led(E) leds_qti_flash(E) spcom(E) memlat_scmi(E) plh_vendor(E) debugcc_kalama(E) slim_qcom_ngd_ctrl(E) rmnet_perf_tether(OE) frpc_adsprpc(E) rmnet_aps(OE) swr_haptics_dlkm(OE) rmnet_offload(OE) qcedev_mod_dlkm(OE) btpower(OE) rmnet_perf(OE) nxp_nci(OE) subsystem_sleep_stats(E) haptic(E) qcrypto_msm_dlkm(OE) ssc_interact(E) oplus_bsp_tp_gt9966(E) stm_p_basic(E) rmnet_wlan(OE) qcom_pon(E) rmnet_shs(OE) qcom_hv_haptics(E) wcd_usbss_i2c(E) synx_driver(E) msm_memshare(E) lpass_cdc_va_macro_dlkm(OE) spss_utils(E) sdpm_clk(E) wcd9xxx_dlkm(OE) slimbus(E) usb_f_diag(E) uff_fp_driver(E) heap_mem_ext_v01(E) lpass_cdc_tx_macro_dlkm(OE) qce50_dlkm(OE) q6_dlkm(OE) qti_devfreq_cdev(E) qcom_spss(E) qti_qmi_sensor_v2(E) oplus_secure_common(E) sim_detect(E) qsee_ipc_irq_bridge(E) usbmon(E) qcom_ipc_lite(E) soc_sleep_stats(E) qrtr_smd(E) spi_msm_geni(E) pmic_pon_log(E) qti_fixed_regulator(E) rdbg(E) rmnet_core(OE) sg(E)
+[32m[383121.929477] [0mmsm_gpi(E) oplus_bsp_tp_notify(E) oplus_bsp_mxm_down(E) gpucc_kalama(E) device_info(E) bcl_soc(E) oplus_bsp_fw_update(E) oplus_bsp_tri_key(E) oem_qmi_client(E) oplus_bsp_kookong_ir_spi(E) oplus_bsp_ir_core(E) cpu_voltage_cooling(E) last_boot_reason(E) hdmi_dlkm(OE) olc(E) hvc_gunyah(E) cfg80211(E) msm_ext_display(OE) dump_reason(E) ddr_cdev(E) hung_task_enh(E) cdsprm(E) nvmem_qfprom(E) kernel_fb(E) dump_device_info(E) ehset(E) panel_event_notifier(E) cdsp_loader(E) glink_probe(E) qcom_glink_spss(E) audio_pkt_dlkm(OE) audpkt_ion_dlkm(OE) aw8697(E) adsp_sleepmon(E) adsp_loader_dlkm(OE) spf_core_dlkm(OE) gpr_dlkm(OE) snd_event_dlkm(OE) q6_notifier_dlkm(OE) qcom_q6v5_pas(E) qcom_pil_info(E) qcom_q6v5(E) qcom_sysmon(E) qcom_ramdump(E) q6_pdr_dlkm(OE) pdr_interface(E) qmi_helpers(E) qrtr(E) rproc_qcom_common(E) qcom_smd(E) qcom_glink_smem(E) qcom_glink(E) zram zsmalloc videocc_kalama(E) ufs_qcom(E) ufshcd_crypto_qti(E) crypto_qti_common(E) crypto_qti_hwkm(E)
+[32m[383121.929511] [0mhwkm(E) tmecom_intf(E) thermal_pause(E) sched_walt(E) qcom_cpufreq_hw(E) tcsrcc_kalama(E) stub_regulator(E) spmi_pmic_arb(E) sdhci_msm(E) cqhci(E) rtc_pm8xxx(E) rpmh_regulator(E) qrng_dlkm(OE) qnoc_kalama(E) qnoc_qos(E) icc_rpmh(E) socinfo(E) icc_bcm_voter(E) qcom_tsens(E) thermal_minidump(E) qcom_spmi_pmic(E) regmap_spmi(E) qcom_rimps(E) qcom_reboot_reason(E) qcom_logbuf_vh(E) debug_symbol(E) qcom_ipcc(E) qcom_dload_mode(E) qcom_cpu_vendor_hooks(E) pmu_scmi(E) pmu_vendor(E) qcom_pmu_lib(E) qcom_llcc_pmu(E) pinctrl_kalama(E) pinctrl_msm(E) qcom_pdc(E) phy_qcom_ufs_qrbtc_sdm845(E) phy_qcom_ufs_qmp_v4_kalama(E) phy_qcom_ufs(E) oplus_kmsg_wb(E) oplus_phoenix(E) oplus_project(E) buildvariant(E) boot_mode(E) oplusboot(E) oplus_ftm_mode(E) oplus_ipa_thermal(E) horae_shell_temp(E) nvmem_qcom_spmi_sdam(E) nvme(E) nvme_core(E) msm_qmp(E) qcom_aoss(E) memory_dump_v2(E) mem_hooks(E) mem_buf(E) qcom_dma_heaps(E) msm_dma_iommu_mapping(E) mem_buf_msgq(E) mem_buf_dev(E)
+[32m[383121.929543] [0mgunyah(E) mdt_loader(E) gh_rm_drv(E) gh_dbl(E) gh_msgq(E) gh_arm_drv(E) gh_virt_wdt(E) qcom_wdt_core(E) gh_ctrl(E) gcc_kalama(E) dispcc_kalama(E) dcc_v2(E) minidump(E) smem(E) qcom_hwspinlock(E) cpu_hotplug(E) clk_rpmh(E) cdt_integrity(E) camcc_kalama(E) clk_qcom(E) gdsc_regulator(E) proxy_consumer(E) c1dcvs_scmi(E) c1dcvs_vendor(E) bwmon(E) qcom_dcvs(E) dcvs_fp(E) qcom_rpmh(E) cmd_db(E) bcl_pmic5(E) arm_smmu(E) iommu_logger(E) qcom_iommu_util(E) secure_buffer(E) qcom_scm(E)
+[32m[383121.929591] [0mqcom_sg_map_dma_buf+0x88/0x110 [qcom_dma_heaps]
+[32m[383121.929602] [0mfastrpc_mmap_create+0x2ac/0xb88 [frpc_adsprpc]
+[32m[383121.929611] [0mfastrpc_internal_mem_map+0x70/0x24c [frpc_adsprpc]
+[32m[383121.929616] [0mfastrpc_device_ioctl+0x488/0x93c [frpc_adsprpc]
+[32m[383121.929635] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 for len 0x10000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383121.929671] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 16, map 0000000000000000, err -14
+[32m[383121.930288] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.930331] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 3, map 0000000000000000, err -14
+[32m[383121.982222] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.982604] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012876] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012969] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.023828] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.024982] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.278766] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279157] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279363] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 for len 0x4000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383123.279383] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 16, map 0000000000000000, err -14
+[32m[383123.279637] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279654] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 3, map 0000000000000000, err -14
+[32m[383123.286879] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.286979] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308465] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308829] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-30 22:39:59.129  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-065ead27 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-065ead27/run-many > run-many.txt 2>&1; echo $?'
+12-30 22:39:59.171 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb4000078efb65a50 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-30 22:39:59.171 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-many.debugconfig
+12-30 22:39:59.171 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-many.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-065ead27, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-30 22:39:59.171 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x777ddf0f78
+12-30 22:39:59.171 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-30 22:39:59.172 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-30 22:39:59.172 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-30 22:39:59.192 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-30 22:39:59.194 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-30 22:39:59.194 31565 31566 I run-many: vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-30 22:39:59.194 31565 31567 I run-many: vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-30 22:39:59.196 31565 31566 I run-many: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0x7ddf3178 (idx 0)
+12-30 22:39:59.198 31565 31566 I run-many: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0x7ddf3278 (idx 1)
+12-30 22:39:59.199 31565 31566 I run-many: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-30 22:39:59.202 31565 31567 E run-many: vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-many.farf. adspmsgd enabled 
+12-30 22:39:59.203 31565 31568 V adsprpc : 33790:6284: CDSP0: fastrpc_uthread_create done for tidQ 0x32797, tidA 31568 (fr/7/31568), stack 0x00F41740 (size 16384), prio 192
+12-30 22:39:59.204 31565 31568 V adsprpc : 2638f:6284: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-30 22:39:59.205 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x7a0fd32000 pageSize 16
+12-30 22:39:59.208 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f7661000 flags 65535
+12-30 22:39:59.208 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f7661000 len 0x1000 flags 0x1000
+12-30 22:39:59.210 31565 31568 V adsprpc : 2638f:6284: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:15174 us, total_load_time:15147 us, total_needed_time:1 us, total_relocate_time:16 us ,total_fopen_time : 5015 us  total_mmap_pgsz_time 4634, total_mmap_seg_time 1204 , total_unmap
+12-30 22:39:59.210 31565 31568 V adsprpc : 2638f:6284: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-30 22:39:59.210 31565 31568 V adsprpc : 2638f:6284: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb71f0
+12-30 22:39:59.210 31565 31568 V adsprpc : 2638f:6284: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-30 22:39:59.210 31565 31565 I run-many: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb4000078cfb6f150 (remote handle 0xeb71f0) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-30 22:39:59.215 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a8c1000 pageSize 16
+12-30 22:39:59.217 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a7c1000 pageSize 16
+12-30 22:39:59.218 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a6c1000 pageSize 16
+12-30 22:39:59.219 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a5c1000 pageSize 16
+12-30 22:39:59.220 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a4c1000 pageSize 16
+12-30 22:39:59.221 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a3c1000 pageSize 16
+12-30 22:39:59.223 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a2c1000 pageSize 16
+12-30 22:39:59.224 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a1c1000 pageSize 16
+12-30 22:39:59.227 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x777a0c1000 pageSize 16
+12-30 22:39:59.228 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779fc1000 pageSize 16
+12-30 22:39:59.230 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779ec1000 pageSize 16
+12-30 22:39:59.231 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779dc1000 pageSize 16
+12-30 22:39:59.232 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779cc1000 pageSize 16
+12-30 22:39:59.233 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779bc1000 pageSize 16
+12-30 22:39:59.235 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7779ac1000 pageSize 16
+12-30 22:39:59.236 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77799c1000 pageSize 16
+12-30 22:39:59.237 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77798c1000 pageSize 16
+12-30 22:39:59.239 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77797c1000 pageSize 16
+12-30 22:39:59.240 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77796c1000 pageSize 16
+12-30 22:39:59.241 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77795c1000 pageSize 16
+12-30 22:39:59.242 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77794c1000 pageSize 16
+12-30 22:39:59.244 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77793c1000 pageSize 16
+12-30 22:39:59.245 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77792c1000 pageSize 16
+12-30 22:39:59.246 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77791c1000 pageSize 16
+12-30 22:39:59.247 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77790c1000 pageSize 16
+12-30 22:39:59.249 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778fc1000 pageSize 16
+12-30 22:39:59.249 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778ec1000 pageSize 16
+12-30 22:39:59.250 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778dc1000 pageSize 16
+12-30 22:39:59.251 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778cc1000 pageSize 16
+12-30 22:39:59.252 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778bc1000 pageSize 16
+12-30 22:39:59.254 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7778ac1000 pageSize 16
+12-30 22:39:59.255 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77789c1000 pageSize 16
+12-30 22:39:59.256 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77788c1000 pageSize 16
+12-30 22:39:59.257 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77787c1000 pageSize 16
+12-30 22:39:59.259 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77786c1000 pageSize 16
+12-30 22:39:59.260 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77785c1000 pageSize 16
+12-30 22:39:59.262 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77784c1000 pageSize 16
+12-30 22:39:59.263 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77783c1000 pageSize 16
+12-30 22:39:59.264 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77782c1000 pageSize 16
+12-30 22:39:59.265 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77781c1000 pageSize 16
+12-30 22:39:59.266 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77780c1000 pageSize 16
+12-30 22:39:59.267 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777fc1000 pageSize 16
+12-30 22:39:59.268 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777ec1000 pageSize 16
+12-30 22:39:59.269 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777dc1000 pageSize 16
+12-30 22:39:59.270 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777cc1000 pageSize 16
+12-30 22:39:59.271 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777bc1000 pageSize 16
+12-30 22:39:59.272 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7777ac1000 pageSize 16
+12-30 22:39:59.273 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77779c1000 pageSize 16
+12-30 22:39:59.275 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77778c1000 pageSize 16
+12-30 22:39:59.276 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77777c1000 pageSize 16
+12-30 22:39:59.277 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77776c1000 pageSize 16
+12-30 22:39:59.278 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77775c1000 pageSize 16
+12-30 22:39:59.279 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77774c1000 pageSize 16
+12-30 22:39:59.281 31565 31568 V adsprpc : af9b:6284: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x77773c1000 pageSize 16
+... and 1502 more in many-logcat.log
+
+== turns: up to 24 pieces of 256 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+piece=p0 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p1 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p2 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p3 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p4 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p5 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p6 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p7 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p8 bytes=268435456 rc=0 errno=0 at=0x21000000
+piece=p9 bytes=268435456 rc=14 errno=0 at=0x0
+refused=yes bytes=268435456 rc=14 errno=0
+again=p0 rc=0 errno=0 at=0x21000000
+again=p0 from=383127.116076087 to=383127.116536660
+again=left rc=0 errno=0 at=0x21000000
+again=left from=383127.121104055 to=383127.124563170
+unmap=left rc=0
+read_mb=2560 wrong=0
+close_rc=0
+finished=yes
+-- kernel
+[32m[383121.928128] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.928835] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.929331] [33mfastrpc soc:qcom,msm-adsprpc-mem[0m: DMA addr 0x0000000891970000+65536 overflow (mask ffffffff, bus limit 0).
+[32m[383121.929383] [0mgh_tlmm_vm_mem_access(E) leds_qti_tri_led(E) leds_qti_flash(E) spcom(E) memlat_scmi(E) plh_vendor(E) debugcc_kalama(E) slim_qcom_ngd_ctrl(E) rmnet_perf_tether(OE) frpc_adsprpc(E) rmnet_aps(OE) swr_haptics_dlkm(OE) rmnet_offload(OE) qcedev_mod_dlkm(OE) btpower(OE) rmnet_perf(OE) nxp_nci(OE) subsystem_sleep_stats(E) haptic(E) qcrypto_msm_dlkm(OE) ssc_interact(E) oplus_bsp_tp_gt9966(E) stm_p_basic(E) rmnet_wlan(OE) qcom_pon(E) rmnet_shs(OE) qcom_hv_haptics(E) wcd_usbss_i2c(E) synx_driver(E) msm_memshare(E) lpass_cdc_va_macro_dlkm(OE) spss_utils(E) sdpm_clk(E) wcd9xxx_dlkm(OE) slimbus(E) usb_f_diag(E) uff_fp_driver(E) heap_mem_ext_v01(E) lpass_cdc_tx_macro_dlkm(OE) qce50_dlkm(OE) q6_dlkm(OE) qti_devfreq_cdev(E) qcom_spss(E) qti_qmi_sensor_v2(E) oplus_secure_common(E) sim_detect(E) qsee_ipc_irq_bridge(E) usbmon(E) qcom_ipc_lite(E) soc_sleep_stats(E) qrtr_smd(E) spi_msm_geni(E) pmic_pon_log(E) qti_fixed_regulator(E) rdbg(E) rmnet_core(OE) sg(E)
+[32m[383121.929477] [0mmsm_gpi(E) oplus_bsp_tp_notify(E) oplus_bsp_mxm_down(E) gpucc_kalama(E) device_info(E) bcl_soc(E) oplus_bsp_fw_update(E) oplus_bsp_tri_key(E) oem_qmi_client(E) oplus_bsp_kookong_ir_spi(E) oplus_bsp_ir_core(E) cpu_voltage_cooling(E) last_boot_reason(E) hdmi_dlkm(OE) olc(E) hvc_gunyah(E) cfg80211(E) msm_ext_display(OE) dump_reason(E) ddr_cdev(E) hung_task_enh(E) cdsprm(E) nvmem_qfprom(E) kernel_fb(E) dump_device_info(E) ehset(E) panel_event_notifier(E) cdsp_loader(E) glink_probe(E) qcom_glink_spss(E) audio_pkt_dlkm(OE) audpkt_ion_dlkm(OE) aw8697(E) adsp_sleepmon(E) adsp_loader_dlkm(OE) spf_core_dlkm(OE) gpr_dlkm(OE) snd_event_dlkm(OE) q6_notifier_dlkm(OE) qcom_q6v5_pas(E) qcom_pil_info(E) qcom_q6v5(E) qcom_sysmon(E) qcom_ramdump(E) q6_pdr_dlkm(OE) pdr_interface(E) qmi_helpers(E) qrtr(E) rproc_qcom_common(E) qcom_smd(E) qcom_glink_smem(E) qcom_glink(E) zram zsmalloc videocc_kalama(E) ufs_qcom(E) ufshcd_crypto_qti(E) crypto_qti_common(E) crypto_qti_hwkm(E)
+[32m[383121.929511] [0mhwkm(E) tmecom_intf(E) thermal_pause(E) sched_walt(E) qcom_cpufreq_hw(E) tcsrcc_kalama(E) stub_regulator(E) spmi_pmic_arb(E) sdhci_msm(E) cqhci(E) rtc_pm8xxx(E) rpmh_regulator(E) qrng_dlkm(OE) qnoc_kalama(E) qnoc_qos(E) icc_rpmh(E) socinfo(E) icc_bcm_voter(E) qcom_tsens(E) thermal_minidump(E) qcom_spmi_pmic(E) regmap_spmi(E) qcom_rimps(E) qcom_reboot_reason(E) qcom_logbuf_vh(E) debug_symbol(E) qcom_ipcc(E) qcom_dload_mode(E) qcom_cpu_vendor_hooks(E) pmu_scmi(E) pmu_vendor(E) qcom_pmu_lib(E) qcom_llcc_pmu(E) pinctrl_kalama(E) pinctrl_msm(E) qcom_pdc(E) phy_qcom_ufs_qrbtc_sdm845(E) phy_qcom_ufs_qmp_v4_kalama(E) phy_qcom_ufs(E) oplus_kmsg_wb(E) oplus_phoenix(E) oplus_project(E) buildvariant(E) boot_mode(E) oplusboot(E) oplus_ftm_mode(E) oplus_ipa_thermal(E) horae_shell_temp(E) nvmem_qcom_spmi_sdam(E) nvme(E) nvme_core(E) msm_qmp(E) qcom_aoss(E) memory_dump_v2(E) mem_hooks(E) mem_buf(E) qcom_dma_heaps(E) msm_dma_iommu_mapping(E) mem_buf_msgq(E) mem_buf_dev(E)
+[32m[383121.929543] [0mgunyah(E) mdt_loader(E) gh_rm_drv(E) gh_dbl(E) gh_msgq(E) gh_arm_drv(E) gh_virt_wdt(E) qcom_wdt_core(E) gh_ctrl(E) gcc_kalama(E) dispcc_kalama(E) dcc_v2(E) minidump(E) smem(E) qcom_hwspinlock(E) cpu_hotplug(E) clk_rpmh(E) cdt_integrity(E) camcc_kalama(E) clk_qcom(E) gdsc_regulator(E) proxy_consumer(E) c1dcvs_scmi(E) c1dcvs_vendor(E) bwmon(E) qcom_dcvs(E) dcvs_fp(E) qcom_rpmh(E) cmd_db(E) bcl_pmic5(E) arm_smmu(E) iommu_logger(E) qcom_iommu_util(E) secure_buffer(E) qcom_scm(E)
+[32m[383121.929591] [0mqcom_sg_map_dma_buf+0x88/0x110 [qcom_dma_heaps]
+[32m[383121.929602] [0mfastrpc_mmap_create+0x2ac/0xb88 [frpc_adsprpc]
+[32m[383121.929611] [0mfastrpc_internal_mem_map+0x70/0x24c [frpc_adsprpc]
+[32m[383121.929616] [0mfastrpc_device_ioctl+0x488/0x93c [frpc_adsprpc]
+[32m[383121.929635] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 for len 0x10000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383121.929671] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 16, map 0000000000000000, err -14
+[32m[383121.930288] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.930331] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 23, len 0x10000000, flags 3, map 0000000000000000, err -14
+[32m[383121.982222] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383121.982604] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x8000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012876] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.012969] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 27 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.023828] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383122.024982] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.278766] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279157] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279363] [33mError[31m: adsprpc (1241): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 for len 0x4000000 failed on device soc:qcom,msm-adsprpc-mem ret -5
+[32m[383123.279383] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 16, map 0000000000000000, err -14
+[32m[383123.279637] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.279654] [33mError[31m: adsprpc (5419): linker64: fastrpc_internal_mem_map: failed to map fd 51, len 0x4000000, flags 3, map 0000000000000000, err -14
+[32m[383123.286879] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.286979] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 54 failed for len 0x800000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308465] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383123.308829] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 51 failed for len 0x4000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383127.097541] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[383127.098734] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-30 22:40:01.615  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-065ead27 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-065ead27;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-065ead27/run-turns > run-turns.txt 2>&1; echo $?'
+12-30 22:40:01.689 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb400007cefe55b90 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-30 22:40:01.689 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-turns.debugconfig
+12-30 22:40:01.690 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-turns.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-065ead27, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-30 22:40:01.690 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x7bcfabaf78
+12-30 22:40:01.690 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-30 22:40:01.690 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-30 22:40:01.690 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-30 22:40:01.714 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-30 22:40:01.716 31591 31592 I run-turns: vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-30 22:40:01.717 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-30 22:40:01.717 31591 31593 I run-turns: vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-30 22:40:01.720 31591 31592 I run-turns: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0xcfabd178 (idx 0)
+12-30 22:40:01.721 31591 31592 I run-turns: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0xcfabd278 (idx 1)
+12-30 22:40:01.722 31591 31592 I run-turns: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-30 22:40:01.724 31591 31593 E run-turns: vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-turns.farf. adspmsgd enabled 
+12-30 22:40:01.724 31591 31594 V adsprpc : 2ab8a:6304: CDSP0: fastrpc_uthread_create done for tidQ 0x2678f, tidA 31594 (fr/7/31594), stack 0x00F41740 (size 16384), prio 192
+12-30 22:40:01.725 31591 31594 V adsprpc : 32b97:6304: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-30 22:40:01.726 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x7e60c01000 pageSize 16
+12-30 22:40:01.729 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f7609000 flags 65535
+12-30 22:40:01.730 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f7609000 len 0x1000 flags 0x1000
+12-30 22:40:01.730 31591 31594 V adsprpc : 32b97:6304: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:12170 us, total_load_time:12144 us, total_needed_time:1 us, total_relocate_time:15 us ,total_fopen_time : 4364 us  total_mmap_pgsz_time 2736, total_mmap_seg_time 1098 , total_unmap
+12-30 22:40:01.730 31591 31594 V adsprpc : 32b97:6304: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-30 22:40:01.730 31591 31594 V adsprpc : 32b97:6304: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb7210
+12-30 22:40:01.730 31591 31594 V adsprpc : 32b97:6304: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-30 22:40:01.731 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb400007d7fe5b650 (remote handle 0xeb7210) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-30 22:40:01.768 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7bbc554000 pageSize 16
+12-30 22:40:01.769 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.769 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.800 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7bac554000 pageSize 16
+12-30 22:40:01.801 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.801 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.833 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b9c554000 pageSize 16
+12-30 22:40:01.834 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.835 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.866 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b8c554000 pageSize 16
+12-30 22:40:01.867 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.867 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.899 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b7c554000 pageSize 16
+12-30 22:40:01.900 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.900 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.931 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b6c554000 pageSize 16
+12-30 22:40:01.932 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.932 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.960 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b5c554000 pageSize 16
+12-30 22:40:01.961 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.961 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:01.989 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b4c554000 pageSize 16
+12-30 22:40:01.990 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:01.990 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:02.018 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b3c554000 pageSize 16
+12-30 22:40:02.019 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:02.019 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:02.049 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x17 of size 268435456 (vaddrin 0x7b2c554000)
+12-30 22:40:02.031 31591 31591 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:40:02.033 31591 31591 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 23 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-30 22:40:02.050 31591 31591 E run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 23 addr 0x7b2c554000 size 0x10000000 domain 3 flags 0 errno Success
+12-30 22:40:02.050 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7bbc554000 pageSize 16
+12-30 22:40:02.051 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:02.051 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:02.058 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7b2c554000 pageSize 16
+12-30 22:40:02.059 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 21000000 flags 65535
+12-30 22:40:02.059 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x21000000 len 0x10000000 flags 0x0
+12-30 22:40:02.065 31591 31594 V adsprpc : 32b97:6304: CDSP0: Set loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-30 22:40:02.066 31591 31594 V adsprpc : 32b97:6304: CDSP0: PERF: unloading: ./libphone_reader_skel.so, dtor:0 us, total_unload_time_us: 7 us
+12-30 22:40:02.067 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f767c000 flags 65535
+12-30 22:40:02.067 31591 31594 V adsprpc : b39b:6304: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f767c000 len 0x3000 flags 0x1000
+12-30 22:40:02.067 31591 31594 V adsprpc : 32b97:6304: CDSP0: open_mod_table_close: Module file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp closed
+12-30 22:40:02.067 31591 31594 V adsprpc : 32b97:6304: CDSP0: open_mod_table_close: unloaded libphone_reader_skel.so
+12-30 22:40:02.067 31591 31594 V adsprpc : 32b97:6304: CDSP0: Reset loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-30 22:40:02.067 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1628: remote_handle_close: closed handle 0xeb7210
+12-30 22:40:02.067 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2900: domain_deinit for domain 3: dev 4
+12-30 22:40:02.068 31591 31594 V adsprpc : 32b97:6304: CDSP0: fastrpc_uprocess_listener_exit: waking listener
+12-30 22:40:02.068 31591 31592 E run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb400007d7fe5b110
+12-30 22:40:02.068 31591 31593 W run-turns: vendor/qcom/proprietary/adsprpc/src/log_config.c:368:Warning: file_watcher_thread received exit for domain 3, file run-turns.farf
+12-30 22:40:02.069 31591 31593 I run-turns: vendor/qcom/proprietary/adsprpc/src/log_config.c:415: file_watcher_thread exiting for domain 3
+12-30 22:40:02.069 31591 31593 E run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb400007d7fe5b110
+12-30 22:40:02.069 31591 31594 I run-turns: vendor/qcom/proprietary/adsprpc/src/adspmsgd.c:91: adspmsgd_reader thread exiting for domain 3
+12-30 22:40:02.070 31591 31594 E run-turns: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x27 domain 3, handle 0xb400007d7fe5b110
+12-30 22:40:02.070 31591 31591 I run-turns: vendor/qcom/proprietary/adsprpc/src/mod_table.c:789: open_mod_table_close: closed reverse module apps_std with handle 0xcfabd278
+... and 3 more in turns-logcat.log
+
+== What it comes to
+big: the chip read 2423 MB, all right; then a piece was refused, and refused again when it needed no address on the chip; with one piece out the refused one still did not go in. 15 pieces between 0x20900000 and 0xb8000000, 2423 MB apart end to end, 2423 MB of it in use.
+small: the chip read 2423 MB, all right; then a piece was refused, and refused again when it needed no address on the chip; with one piece out the refused one still did not go in. 42 pieces between 0x20900000 and 0xb8000000, 2423 MB apart end to end, 2423 MB of it in use.
+many: the chip read 512 MB, all right; nothing was refused.
+turns: 9 pieces of 256 MB went in one after the other, 2304 MB in all, all read right. Then a new one was refused though none was in. A piece that was in before still went in, and after four earlier pieces were given back the refused one went in: unmapping alone does not free the room.
+Pieces of 256 MB and of 64 MB stop at the same total, so it is an amount that runs out, not a number of pieces.
+The driver refuses the piece even without an address on the chip. That points at the driver or the memory unit in front of the chip: see the kernel's lines.
+
+Folder removed: True. Memory free to use now: 9850 MB.
