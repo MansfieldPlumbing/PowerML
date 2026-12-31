@@ -128,12 +128,21 @@ A multiply takes 64 rows whether or not they are used. 128 rows are two multipli
 
 The verified rescale is scalar FP32 on one thread. Variant `w` gives each batch's rescale four calls, a quarter of the folds each, so the planner spreads them over the four vector threads; same instructions, same results. The output was the verified one in 21 of 21 calls. One block on the chip: 2.28 ms before, 0.99 ms after (turbo); 4 blocks in one call 3.69 ms. HMX is busy 1.4 % of the call; the four threads are in the rescale about 0.86 ms each.
 
-Packed HVX float did not give the same results and is not in the script:
+### Packed HVX float: fast, not the same numbers, not adopted
 
-- The instructions PSC lists as writing FP32 directly (`vmpy-sf`, `vadd-sf`, `vsub-sf`) left zeros on this phone.
-- Through QFloat, each step converted back to FP32 (as `Kokoro.LinearTile.ps1` does), 2,045 of 2,048 outputs differed from the verified run; the int32 to FP32 conversion built from those steps was already off.
+- PSC's words for `vmpy-sf`, `vadd-sf` and `vsub-sf` agree with LLVM's table of Hexagon instructions, where they stand under the IEEE float feature. On this V73 they left zeros. Another session's reading of the V73 manual is that it documents only QFloat arithmetic there (not checked here).
+- Variants `p` (one call a batch) and `q` (four): `v29.sf = v6.w` (the V73 int32 to FP32 conversion, which PSC's catalog does not have; the script writes its word into the finished library), then `vmpy` and `vadd` to qf32, each converted back to FP32.
+- The conversion alone is exact: variants `cv` and `cs` gave the same 2,048 values. (The earlier run's wrong conversion was built from QFloat adds.)
+- The multiply and add are not: **1,658 of 2,048 outputs differ** from the verified run, at most 2,816 float steps, 8.9e-8 absolute, 1.9e-4 relative. The same in all of `p1`, `p8`, `p1m`, `q1`, `q4`, `q1m`.
 
-Packed vectors would need either IEEE arithmetic built from integer instructions or an integer rescale, which changes the numbers and needs a decision.
+| One block on the chip, turbo | ms | HMX busy | Output |
+|---|---:|---:|---|
+| scalar, one thread (verified) | 2.280 | 0.6% | exact |
+| scalar, four threads | 0.990 | 1.4% | exact |
+| packed, one thread | 0.121 | 12.2% | 1,658 differ |
+| packed, four threads | 0.124 | 12.2% | 1,658 differ |
+
+The exact four-thread form stays. Using the packed one, building IEEE rounding from integer vector instructions, or moving to an integer rescale are open; the first and last change numbers and need the owner's decision. Only the one verified input was compared.
 
 ## Bytes per second with caches and votes
 

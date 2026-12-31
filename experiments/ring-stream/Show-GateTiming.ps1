@@ -17,8 +17,8 @@ foreach ($tag in $info.Keys | Sort-Object) {
     $ms = Median ($warm | ForEach-Object { [double]::Parse($_.Groups[6].Value, $culture) }); $chip = Median ($warm | ForEach-Object { [long]$_.Groups[7].Value / 19200.0 }); $dsp[$tag] = $chip
     F 'variant {0}: host {1:0.000} ms, chip {2:0.000} ms (warm medians of {3}; cold chip {4:0.000}); core {5} Hz, hmx {6} Hz (rc {7},{8}; power rc {9}); calls {10}, DMA {11} bytes; output the verified one in {12} of {13}' @($tag, $ms, $chip, $warm.Count, ([long]$mine[0].Groups[7].Value / 19200.0), $warm[-1].Groups[9].Value, $warm[-1].Groups[10].Value, $warm[-1].Groups[11].Value, $warm[-1].Groups[12].Value, $warm[-1].Groups[8].Value, $info[$tag].calls, $info[$tag].bytes, $good, $mine.Count)
 }
-foreach ($power in 't', 'm', 'w') {
-    $most = if ($power -eq 'w') { 4 } else { 8 }
+foreach ($power in 't', 'm', 'w', 'p', 'q') {
+    $most = if ($power -in 'w', 'q') { 4 } else { 8 }
     if ($dsp.ContainsKey("${power}1") -and $dsp.ContainsKey("${power}$most")) {
         $each = ($dsp["${power}$most"] - $dsp["${power}1"]) / ($most - 1); F 'fit {0}: a block {1:0.000} ms, fixed per call {2:0.000} ms; at 4 blocks predicted {3:0.000}' @($power, $each, ($dsp["${power}1"] - $each), ($dsp["${power}1"] + 3 * $each))
     }
@@ -57,3 +57,18 @@ foreach ($tag in $info.Keys | Where-Object { $_ -like '*m' } | Sort-Object) {
     '  in order of start (ms from the call''s start, thread, routine, ms long):'
     foreach ($c in $calls | Sort-Object Start) { F '    {0:0.000} t{1} {2} {3:0.000}' @(($c.Start / 19200.0), $c.Thread, $c.Routine, (($c.End - $c.Start) / 19200.0)) }
 }
+# a variant whose output is not the verified one: how far it is from it, value by value (the pages are of the last warm call)
+function Get-Out([string]$tag) { $m = [regex]::Match($text, "(?m)^page=$tag (\S+)"); if ($m.Success) { $page = [Convert]::FromBase64String($m.Groups[1].Value); , [byte[]]$page[([int]$info[$tag].head)..([int]$info[$tag].head + 8191)] } }
+function Compare-Out([string]$name, [byte[]]$got, [byte[]]$want) {
+    [int]$differ = 0; [long]$ulps = 0; [double]$most = 0; [double]$relative = 0
+    for ([int]$i = 0; $i -lt 8192; $i += 4) {
+        [int]$a = [BitConverter]::ToInt32($got, $i); [int]$b = [BitConverter]::ToInt32($want, $i); if ($a -eq $b) { continue }; $differ++
+        # floats in order as integers: the negative ones run downward from zero
+        [long]$oa = if ($a -lt 0) { [long][int]::MinValue - $a } else { $a }; [long]$ob = if ($b -lt 0) { [long][int]::MinValue - $b } else { $b }; $ulps = [math]::Max($ulps, [math]::Abs($oa - $ob))
+        [double]$x = [BitConverter]::ToSingle($got, $i); [double]$y = [BitConverter]::ToSingle($want, $i); $most = [math]::Max($most, [math]::Abs($x - $y)); if ($y) { $relative = [math]::Max($relative, [math]::Abs($x - $y) / [math]::Abs($y)) }
+    }
+    F '{0}: {1} of 2048 values differ; at most {2} float steps apart, {3:G3} absolute, {4:G3} relative' @($name, $differ, $ulps, $most, $relative)
+}
+$verified = [byte[]]$ref[$head0..($head0 + 8191)]
+foreach ($tag in $info.Keys | Where-Object { $_ -notlike 'c*' } | Sort-Object) { $got = Get-Out $tag; if ($got) { Compare-Out "$tag against the verified output" $got $verified } }
+if ($info.ContainsKey('cs1') -and $info.ContainsKey('cv1')) { $a = Get-Out 'cv1'; $b = Get-Out 'cs1'; if ($a -and $b) { Compare-Out 'the vector conversion against the scalar one' $a $b } }
