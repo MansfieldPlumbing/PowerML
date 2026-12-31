@@ -9,6 +9,9 @@
 #
 # Both kinds share the norm, the feed forward, the matrices and the sum. The width of a head, how much of it is turned by position
 # and whether the result has a gate are numbers, so that full attention also covers Qwen3's kind of layer.
+#
+# A ternary matrix keeps its weights as they were released: -1, 0 and 1, one step size for every 128 inputs of an output, and a turn
+# that its inputs take first (Spin). In memory they take two bits each, in panels that are in the Hexagon matrix unit's own order.
 
 class QwenMatrix {
     [int] $Inputs
@@ -19,6 +22,10 @@ class QwenMatrix {
     [sbyte[]] $Panels
     [ushort[]] $Key
     [float[]] $Scale     # one step size for each output
+    [bool] $Ternary      # weights of -1, 0 and 1, two bits each, as Spin's inputs take them:
+    [int[]] $Codes       # by panel, then 16 inputs, then 32 outputs: 01 is 1 and 11 is -1; byte b of a word has inputs b, b + 4, b + 8 and b + 12
+    [ushort[]] $Steps    # by panel, then 128 inputs, then 32 outputs: 16-bit floats
+    [float[]] $Signs     # one for each input, 1 or -1
 
     static [QwenMatrix] Create([int] $made, [int] $from, [int] $size, [bool] $hand) {
         [QwenMatrix] $m = [QwenMatrix]::new()
@@ -30,6 +37,19 @@ class QwenMatrix {
         $m.Scale = [float[]]::new($m.Wide)
         # A read of 8-bit weights takes 64 bytes and uses 32, so there is room after the last panel.
         if ($size -eq 16) { $m.Key = [ushort[]]::new($m.Wide * $from) } else { $m.Panels = [sbyte[]]::new($m.Wide * $from + 32) }
+        return $m
+    }
+
+    static [QwenMatrix] Three([int] $made, [int] $from, [float[]] $turn) {
+        [QwenMatrix] $m = [QwenMatrix]::new()
+        $m.Outputs = $made
+        $m.Inputs = $from
+        $m.Wide = $made
+        $m.Bits = 2
+        $m.Ternary = $true
+        $m.Codes = [int[]]::new($made * ($from -shr 4))
+        $m.Steps = [ushort[]]::new($made * ($from -shr 7))
+        $m.Signs = $turn
         return $m
     }
 
@@ -62,8 +82,29 @@ class QwenMatrix {
         }
     }
 
+    # 32-bit numbers that are 16-bit ones, bf16, with zeros behind them.
+    [void] Keep([float[]] $x) {
+        for ([int] $n = 0; $n -lt $x.Length; $n++) {
+            [int] $row = [int][Math]::Floor([double]$n / $this.Inputs)
+            [int] $whole = [BitConverter]::SingleToInt32Bits($x[$n])
+            if (($whole -band 65535) -ne 0) { throw [System.IO.InvalidDataException]::new('A number that 16 bits do not hold') }
+            $this.Key[($row -band -32) * $this.Inputs + ($row -band 31) + 32 * ($n - $row * $this.Inputs)] = [ushort](($whole -shr 16) -band 65535)
+            $this.Scale[$row] = [float]1
+        }
+    }
+
     # One output's weights as numbers: a token's row, when the head's matrix is also the table of tokens.
     [void] Row([int] $row, [float[]] $y, [int] $to) {
+        if ($this.Ternary) {
+            [int] $words = ($row -band -32) * ($this.Inputs -shr 4) + ($row -band 31)
+            [int] $sizes = ($row -band -32) * ($this.Inputs -shr 7) + ($row -band 31)
+            for ([int] $i = 0; $i -lt $this.Inputs; $i++) {
+                [int] $code = $this.Codes[$words + 32 * ($i -shr 4)] -shl (30 - 2 * [QwenTernary]::Place($i))
+                $y[$to + $i] = [float]([float]($code -shr 30) * [QwenTernary]::Half($this.Steps[$sizes + 32 * ($i -shr 7)]))
+            }
+            [QwenTernary]::Back($y, $to, $this.Inputs, $this.Signs)
+            return
+        }
         [int] $at = ($row -band -32) * $this.Inputs + ($row -band 31)
         for ([int] $i = 0; $i -lt $this.Inputs; $i++) {
             if ($this.Bits -eq 16) { $y[$to + $i] = [BitConverter]::Int32BitsToSingle([int]$this.Key[$at + 32 * $i] -shl 16) }
@@ -209,9 +250,13 @@ class QwenMath {
         [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::Multiply($b0, $d), $y, $to + 16)
     }
 
-    # $rows rows by the panels from $first up to $last.
+    # $rows rows by the panels from $first up to $last. For a ternary matrix the rows are Spin's tables.
     static [void] Times([float[]] $x, [int] $step, [int] $rows, [QwenMatrix] $m, [float[]] $y, [int] $first, [int] $last) {
         for ([int] $p = $first; $p -lt $last; $p++) {
+            if ($m.Ternary) {
+                for ([int] $r = 0; $r -lt $rows; $r++) { [QwenTernary]::One($x, $r * $step, $m.Codes, 2 * $p * $m.Inputs, $m.Steps, $p * ($m.Inputs -shr 2), $m.Inputs, $y, $r * $m.Wide + 32 * $p) }
+                continue
+            }
             [int] $from = 32 * $p * $m.Inputs
             [int] $r = 0
             for (; $r + 6 -le $rows; $r += 6) {
@@ -393,6 +438,100 @@ class QwenMath {
     }
 }
 
+# Ternary matrices. Their inputs are turned first: each number takes its sign, and each 1,024 of them go through a Walsh-Hadamard
+# transform over the root of 1,024. A table of rows is turned back the same way: the transform, then the signs.
+class QwenTernary {
+    # Where input $i of 16 stands in its word, counted in codes.
+    static [int] Place([int] $i) { return 4 * ($i -band 3) + (($i -band 15) -shr 2) }
+    # A 16-bit float that is zero or more, as 32 bits.
+    static [float] Half([ushort] $h) { return [float]([BitConverter]::Int32BitsToSingle([int]$h -shl 13) * [BitConverter]::Int32BitsToSingle(0x77800000)) }
+
+    # The transform of 1,024 numbers in place: within each vector of 16, then across the 64 vectors.
+    static [void] Walsh([float[]] $x, [int] $at, [float[]] $small) {
+        for ([int] $v = $at; $v -lt $at + 1024; $v += 16) {
+            [System.Runtime.Intrinsics.Vector512[float]] $sum = [System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::Create($x[$v]), [System.Runtime.Intrinsics.Vector512]::Create($small, 0))
+            for ([int] $i = 1; $i -lt 16; $i++) { $sum = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Create($x[$v + $i]), [System.Runtime.Intrinsics.Vector512]::Create($small, 16 * $i), $sum) }
+            [System.Runtime.Intrinsics.Vector512]::CopyTo($sum, $x, $v)
+        }
+        for ([int] $apart = 16; $apart -lt 1024; $apart += $apart) {
+            for ([int] $from = $at; $from -lt $at + 1024; $from += 2 * $apart) {
+                for ([int] $v = $from; $v -lt $from + $apart; $v += 16) {
+                    [System.Runtime.Intrinsics.Vector512[float]] $a = [System.Runtime.Intrinsics.Vector512]::Create($x, $v)
+                    [System.Runtime.Intrinsics.Vector512[float]] $b = [System.Runtime.Intrinsics.Vector512]::Create($x, $v + $apart)
+                    [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::Add($a, $b), $x, $v)
+                    [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::Subtract($a, $b), $x, $v + $apart)
+                }
+            }
+        }
+    }
+    # The 16 by 16 transform, over 32: with it the whole one comes out over the root of 1,024.
+    static [float[]] Small() {
+        [float[]] $m = [float[]]::new(256)
+        for ([int] $i = 0; $i -lt 16; $i++) {
+            for ([int] $j = 0; $j -lt 16; $j++) {
+                [int] $both = $i -band $j
+                [int] $odd = ($both -bxor ($both -shr 1) -bxor ($both -shr 2) -bxor ($both -shr 3)) -band 1
+                $m[16 * $i + $j] = [float](1 - 2 * $odd) / [float]32
+            }
+        }
+        return $m
+    }
+    static [void] Back([float[]] $x, [int] $at, [int] $count, [float[]] $signs) {
+        [float[]] $small = [QwenTernary]::Small()
+        for ([int] $b = 0; $b -lt $count; $b += 1024) { [QwenTernary]::Walsh($x, $at + $b, $small) }
+        [QwenMath]::Multiply($signs, 0, $x, $at, $count)
+    }
+    # Turns 1,024 inputs, and writes what each four bits of a word stand for: the sum of two inputs, each times 0, 1 or -1.
+    static [void] Spin([float[]] $x, [int] $at, [float[]] $signs, [int] $first, [float[]] $small, [float[]] $work, [float[]] $table, [int] $to) {
+        [Array]::Copy($x, $at, $work, 0, 1024)
+        [QwenMath]::Multiply($signs, $first, $work, 0, 1024)
+        [QwenTernary]::Walsh($work, 0, $small)
+        [float[]] $ways = [float[]]::new(32)
+        for ([int] $c = 0; $c -lt 4; $c++) { for ([int] $k = 0; $k -lt 4; $k++) { [int] $n = 4 * $c + $k; if (($c -band 1) -eq 1) { $ways[16 + $n] = [float](2 - $c) }; if (($k -band 1) -eq 1) { $ways[$n] = [float](2 - $k) } } }
+        [System.Runtime.Intrinsics.Vector512[float]] $one = [System.Runtime.Intrinsics.Vector512]::Create($ways, 0)
+        [System.Runtime.Intrinsics.Vector512[float]] $two = [System.Runtime.Intrinsics.Vector512]::Create($ways, 16)
+        for ([int] $i = 0; $i -lt 1024; $i += 16) {
+            for ([int] $n = 0; $n -lt 8; $n++) {
+                [int] $from = $i + ($n -shr 1) + 8 * ($n -band 1)
+                [System.Runtime.Intrinsics.Vector512]::CopyTo([System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd([System.Runtime.Intrinsics.Vector512]::Create($work[$from]), $one, [System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::Create($work[$from + 4]), $two)), $table, $to + 8 * $i + 16 * $n)
+            }
+        }
+    }
+
+    # One row, as Spin's table, by a panel of 32 outputs. Four bits of 16 outputs' words pick 16 sums at once.
+    static [void] One([float[]] $table, [int] $at, [int[]] $codes, [int] $from, [ushort[]] $steps, [int] $step, [int] $inputs, [float[]] $y, [int] $to) {
+        [System.Runtime.Intrinsics.Vector512[int]] $low = [System.Runtime.Intrinsics.Vector512]::Create([int]15)
+        [System.Runtime.Intrinsics.Vector512[float]] $lift = [System.Runtime.Intrinsics.Vector512]::Create([BitConverter]::Int32BitsToSingle(0x77800000))
+        [System.Runtime.Intrinsics.Vector512[float]] $all0 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
+        [System.Runtime.Intrinsics.Vector512[float]] $all1 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
+        for ([int] $g = 0; $g -lt $inputs; $g += 128) {
+            [System.Runtime.Intrinsics.Vector512[float]] $sum0 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
+            [System.Runtime.Intrinsics.Vector512[float]] $sum1 = [System.Runtime.Intrinsics.Vector512[float]]::Zero
+            for ([int] $i = $g; $i -lt $g + 128; $i += 16) {
+                [int] $t = $at + 8 * $i
+                [int] $w = $from + 2 * $i
+                [System.Runtime.Intrinsics.Vector512[float]] $t0 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 0)
+                [System.Runtime.Intrinsics.Vector512[float]] $t1 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 16)
+                [System.Runtime.Intrinsics.Vector512[float]] $t2 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 32)
+                [System.Runtime.Intrinsics.Vector512[float]] $t3 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 48)
+                [System.Runtime.Intrinsics.Vector512[float]] $t4 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 64)
+                [System.Runtime.Intrinsics.Vector512[float]] $t5 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 80)
+                [System.Runtime.Intrinsics.Vector512[float]] $t6 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 96)
+                [System.Runtime.Intrinsics.Vector512[float]] $t7 = [System.Runtime.Intrinsics.Vector512]::Create($table, $t + 112)
+                [System.Runtime.Intrinsics.Vector512[int]] $c0 = [System.Runtime.Intrinsics.Vector512]::Create($codes, $w + 0)
+                $sum0 = [System.Runtime.Intrinsics.Vector512]::Add($sum0, [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t0, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd($c0, $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t1, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 4), $low))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t2, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 8), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t3, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 12), $low)))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t4, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 16), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t5, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 20), $low))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t6, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 24), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t7, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c0, 28), $low))))))
+                [System.Runtime.Intrinsics.Vector512[int]] $c1 = [System.Runtime.Intrinsics.Vector512]::Create($codes, $w + 16)
+                $sum1 = [System.Runtime.Intrinsics.Vector512]::Add($sum1, [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t0, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd($c1, $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t1, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 4), $low))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t2, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 8), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t3, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 12), $low)))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t4, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 16), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t5, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 20), $low))), [System.Runtime.Intrinsics.Vector512]::Add([System.Runtime.Intrinsics.Vector512]::ShuffleNative($t6, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 24), $low)), [System.Runtime.Intrinsics.Vector512]::ShuffleNative($t7, [System.Runtime.Intrinsics.Vector512]::BitwiseAnd([System.Runtime.Intrinsics.Vector512]::ShiftRightLogical($c1, 28), $low))))))
+            }
+            [System.Runtime.Intrinsics.Vector512[ushort]] $h = [System.Runtime.Intrinsics.Vector512]::Create($steps, $step + ($g -shr 2))
+            $all0 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($sum0, [System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::AsSingle([System.Runtime.Intrinsics.Vector512]::ShiftLeft([System.Runtime.Intrinsics.Vector512]::WidenLower($h), 13)), $lift), $all0)
+            $all1 = [System.Runtime.Intrinsics.Vector512]::FusedMultiplyAdd($sum1, [System.Runtime.Intrinsics.Vector512]::Multiply([System.Runtime.Intrinsics.Vector512]::AsSingle([System.Runtime.Intrinsics.Vector512]::ShiftLeft([System.Runtime.Intrinsics.Vector512]::WidenUpper($h), 13)), $lift), $all1)
+        }
+        [System.Runtime.Intrinsics.Vector512]::CopyTo($all0, $y, $to)
+        [System.Runtime.Intrinsics.Vector512]::CopyTo($all1, $y, $to + 16)
+    }
+}
+
 # One layer's weights and what it keeps from tile to tile.
 class QwenLayer {
     [bool] $Linear
@@ -428,20 +567,74 @@ class QwenLayer {
     [float[]] $LastWrite
 }
 
+# Draws the next token the way the model's makers say to: less for what was already said, then by heat, the likeliest few, and of
+# those the ones that make up a share of the chances. The same seed draws the same tokens from the same numbers.
+class QwenPick {
+    [float] $Warmth              # temperature
+    [int] $TopK                   # top-k
+    [double] $Mass              # top-p
+    [float] $Penalty             # presence penalty: what a token's score loses once it has been written
+    [System.Random] $Dice
+    [bool[]] $Said
+    static [QwenPick] Create([float] $heat, [int] $few, [double] $share, [float] $again, [int] $seed) {
+        [QwenPick] $p = [QwenPick]::new()
+        $p.Warmth = $heat
+        $p.TopK = $few
+        $p.Mass = $share
+        $p.Penalty = $again
+        $p.Dice = [System.Random]::new($seed)
+        return $p
+    }
+    [int] Draw([float[]] $scores, [int] $many) {
+        if ($null -eq $this.Said) { $this.Said = [bool[]]::new($many) }
+        [int[]] $who = [int[]]::new($this.TopK)
+        [double[]] $high = [double[]]::new($this.TopK)
+        [int] $held = 0
+        for ([int] $i = 0; $i -lt $many; $i++) {
+            [double] $s = $scores[$i]
+            if ($this.Said[$i]) { $s -= $this.Penalty }
+            if ($held -eq $this.TopK -and $s -le $high[$held - 1]) { continue }
+            if ($held -lt $this.TopK) { $held++ }
+            [int] $at = $held - 1
+            while ($at -gt 0 -and $high[$at - 1] -lt $s) { $high[$at] = $high[$at - 1]; $who[$at] = $who[$at - 1]; $at-- }
+            $high[$at] = $s
+            $who[$at] = $i
+        }
+        [double] $all = 0.0
+        [double] $top = $high[0]
+        for ([int] $i = 0; $i -lt $held; $i++) { $high[$i] = [Math]::Exp(($high[$i] - $top) / $this.Warmth); $all += $high[$i] }
+        # The last one taken is the one that brings the sum to the share.
+        [double] $sum = 0.0
+        [int] $taken = 0
+        while ($taken -lt $held -and $sum -lt $this.Mass * $all) { $sum += $high[$taken]; $taken++ }
+        [double] $point = $this.Dice.NextDouble() * $sum
+        [int] $one = 0
+        while ($one -lt $taken - 1 -and $point -ge $high[$one]) { $point -= $high[$one]; $one++ }
+        $this.Said[$who[$one]] = $true
+        return $who[$one]
+    }
+}
+
 class QwenModel {
     [int] $Threads
     [System.Threading.Barrier] $Gate
-    [int] $Width                 # 2,560
-    [int] $Inner                 # 9,216
-    [int] $Heads                 # full attention: 16 heads, 4 of keys and values
+    [int] $Width                 # 2,560 in the 4B, 5,120 in the 27B
+    [int] $Inner                 # 9,216 or 17,408
+    [int] $Heads                 # full attention: 16 or 24 heads, 4 of keys and values
     [int] $KeyHeads
     [int] $HeadWidth             # 256; Qwen3 has 128
     [int] $Turned                # 64 of them turn with the position; Qwen3 turns them all
     [bool] $Gated                # Qwen3 has no gate
     [double[]] $Speeds
+    [int] $Asks                  # linear attention: 16 heads of queries and keys, each 128 wide,
+    [int] $Tables                # and 32 or 48 of values, each with a table of its own
+    [int] $Asked                 # their widths in a row: 2,048,
+    [int] $Valued                # 4,096 or 6,144,
+    [int] $Mix                   # and 8,192 or 10,240 for queries, keys and values together
     [QwenLayer[]] $Layers
     [float[]] $NormEnd
-    [QwenMatrix] $Head           # also the table of tokens
+    [QwenMatrix] $Head
+    [QwenMatrix] $Words          # the table of tokens; the 4B's is its head
     [double] $Least
 
     [int] $Room                  # rows that full attention can keep
@@ -453,23 +646,33 @@ class QwenModel {
     [int] $Scored
     [float[]] $Flow              # the tile: rows of the model's width
     [float[]] $Normed
-    [float[]] $WorkA                 # work: 8,192 a row
+    [float[]] $WorkA                 # work: as wide as the widest result of an attention matrix
     [float[]] $WorkB
     [float[]] $WorkC
     [float[]] $WorkD
     [float[]] $WorkE                 # work: the feed forward
     [float[]] $WorkF
+    [float[]] $Spun                  # a ternary matrix's inputs, turned, as tables of eight numbers for each
+    [float[]] $Small
     [float[]] $Logits
     [float[]] $Ones
+    [string] $Fault              # why a thread stopped
+    [double] $ReadSeconds        # what the last Write took to read the prompt, and to write
+    [double] $WriteSeconds
 
     [void] Ready([int] $space) {
         $this.Room = ($space + 15) -band -16
-        [int] $wide = [Math]::Max(8192, 2 * $this.Heads * $this.HeadWidth)
+        $this.Asked = 128 * $this.Asks
+        $this.Valued = 128 * $this.Tables
+        $this.Mix = 2 * $this.Asked + $this.Valued
+        [int] $wide = [Math]::Max($this.Mix, 2 * $this.Heads * $this.HeadWidth)
         $this.Flow = [float[]]::new(32 * $this.Width); $this.Normed = [float[]]::new(32 * $this.Width)
         $this.WorkA = [float[]]::new(35 * $wide); $this.WorkB = [float[]]::new(32 * $wide); $this.WorkC = [float[]]::new(32 * $wide); $this.WorkD = [float[]]::new(32 * $wide)
         $this.WorkE = [float[]]::new(32 * $this.Inner); $this.WorkF = [float[]]::new(32 * $this.Inner)
         $this.Ones = [float[]]::new(256)
         for ([int] $i = 0; $i -lt 256; $i++) { $this.Ones[$i] = [float]1 }
+        if ($null -eq $this.Words) { $this.Words = $this.Head }
+        foreach ($l in $this.Layers) { if ($null -ne $l -and $l.Gate.Ternary -and $null -eq $this.Spun) { $this.Spun = [float[]]::new(256 * $this.Inner); $this.Small = [QwenTernary]::Small() } }
         $this.Gate = [System.Threading.Barrier]::new($this.Threads)
         $this.Since = 0
         $this.Until = $this.Layers.Length
@@ -481,8 +684,8 @@ class QwenModel {
         foreach ($l in $this.Layers) {
             if ($null -eq $l) { continue }
             if ($l.Linear) {
-                $l.Before = [float[]]::new(35 * 8192); $l.State = [float[]]::new(32 * 128 * 128)
-                $l.LastFade = [float[]]::new(32); $l.LastKey = [float[]]::new(32 * 128); $l.LastWrite = [float[]]::new(32 * 128)
+                $l.Before = [float[]]::new(35 * $this.Mix); $l.State = [float[]]::new($this.Tables * 128 * 128)
+                $l.LastFade = [float[]]::new($this.Tables); $l.LastKey = [float[]]::new($this.Valued); $l.LastWrite = [float[]]::new($this.Valued)
             } else {
                 $l.KeptKeys = [float[]]::new($this.KeyHeads * $this.HeadWidth * $this.Room); $l.KeptValues = [float[]]::new($this.KeyHeads * $this.HeadWidth * $this.Room)
             }
@@ -494,7 +697,21 @@ class QwenModel {
     # A matrix over the tile. Each thread takes some of its panels.
     [void] Apply([int] $me, [QwenMatrix] $m, [float[]] $x, [int] $step, [float[]] $y) {
         [int] $panels = $m.Wide -shr 5
+        if ($m.Ternary) { [QwenMath]::Times($this.Spun, 8 * $m.Inputs, $this.Rows, $m, $y, $this.Low($me, $panels), $this.Low($me + 1, $panels)); return }
         [QwenMath]::Times($x, $step, $this.Rows, $m, $y, $this.Low($me, $panels), $this.Low($me + 1, $panels))
+    }
+    # Turns the tile for the ternary matrices that read it next: all of them have the same signs. Another kind needs no turn.
+    [void] Spin([int] $me, [QwenMatrix] $m, [float[]] $x, [int] $step) {
+        if (-not $m.Ternary) { return }
+        [int] $each = $m.Inputs -shr 10
+        [int] $parts = $this.Rows * $each
+        [float[]] $work = [float[]]::new(1024)
+        for ([int] $n = $this.Low($me, $parts); $n -lt $this.Low($me + 1, $parts); $n++) {
+            [int] $r = [int][Math]::Floor([double]$n / $each)
+            [int] $first = 1024 * ($n - $r * $each)
+            [QwenTernary]::Spin($x, $r * $step + $first, $m.Signs, $first, $this.Small, $work, $this.Spun, 8 * ($r * $m.Inputs + $first))
+        }
+        $this.Gate.SignalAndWait()
     }
     [void] Level([int] $me, [float[]] $gains) {
         $this.Gate.SignalAndWait()
@@ -506,6 +723,7 @@ class QwenModel {
     # A matrix's result onto the model's own rows.
     [void] Onto([int] $me, [QwenMatrix] $m, [float[]] $x, [int] $step) {
         $this.Gate.SignalAndWait()
+        $this.Spin($me, $m, $x, $step)
         $this.Apply($me, $m, $x, $step, $this.WorkD)
         [int] $panels = $m.Wide -shr 5
         [int] $first = 32 * $this.Low($me, $panels)
@@ -515,6 +733,7 @@ class QwenModel {
 
     [void] Feed([int] $me, [QwenLayer] $l) {
         $this.Level($me, $l.NormTwo)
+        $this.Spin($me, $l.Gate, $this.Normed, $this.Width)
         $this.Apply($me, $l.Gate, $this.Normed, $this.Width, $this.WorkE)
         $this.Apply($me, $l.Up, $this.Normed, $this.Width, $this.WorkF)
         [int] $panels = $l.Gate.Wide -shr 5
@@ -527,6 +746,7 @@ class QwenModel {
     # Full attention: every row looks back at every row kept.
     [void] Attend([int] $me, [QwenLayer] $l, [float[]] $scores) {
         $this.Level($me, $l.NormOne)
+        $this.Spin($me, $l.Query, $this.Normed, $this.Width)
         $this.Apply($me, $l.Query, $this.Normed, $this.Width, $this.WorkA)
         $this.Apply($me, $l.Keys, $this.Normed, $this.Width, $this.WorkB)
         $this.Apply($me, $l.Values, $this.Normed, $this.Width, $this.WorkC)
@@ -563,46 +783,49 @@ class QwenModel {
         $this.Onto($me, $l.Join, $this.WorkE, $this.Heads * $w)
     }
 
-    # Linear attention: no row is kept. Each of 32 heads has a table of 128 keys by 128 values. A token fades the table, looks up
+    # Linear attention: no row is kept. Each of 32 or 48 heads has a table of 128 keys by 128 values. A token fades the table, looks up
     # its own key, writes in what is missing between its value and what it found, and then reads the table with its query.
     [void] Recall([int] $me, [QwenLayer] $l, [float[]] $recalled, [float[]] $read) {
         $this.Level($me, $l.NormOne)
+        $this.Spin($me, $l.Mixed, $this.Normed, $this.Width)
         $this.Apply($me, $l.Mixed, $this.Normed, $this.Width, $this.WorkB)
         $this.Apply($me, $l.Side, $this.Normed, $this.Width, $this.WorkC)
         if ($me -eq 0) {
-            [QwenMath]::Times($this.Normed, $this.Width, $this.Rows, $l.Fade, $this.WorkD, 0, 1)
-            [QwenMath]::Times($this.Normed, $this.Width, $this.Rows, $l.Rate, $this.WorkF, 0, 1)
+            [QwenMath]::Times($this.Normed, $this.Width, $this.Rows, $l.Fade, $this.WorkD, 0, $l.Fade.Wide -shr 5)
+            [QwenMath]::Times($this.Normed, $this.Width, $this.Rows, $l.Rate, $this.WorkF, 0, $l.Rate.Wide -shr 5)
         }
         $this.Gate.SignalAndWait()
         # Four rows of each channel, then the bend.
-        [int] $first = 1024 * $this.Low($me, 8)
-        [int] $count = 1024 * $this.Low($me + 1, 8) - $first
-        for ([int] $r = 0; $r -lt $this.Rows; $r++) { [Array]::Copy($this.WorkB, 8192 * $r + $first, $l.Before, 8192 * ($r + 3) + $first, $count) }
-        for ([int] $r = 0; $r -lt $this.Rows; $r++) { [QwenMath]::Taps($l.Before, $r, 8192, $l.Taps, $first, $count, $this.WorkA); [QwenMath]::Silu($this.WorkA, 8192 * $r + $first, $count) }
-        for ([int] $r = 0; $r -lt 3; $r++) { [Array]::Copy($l.Before, 8192 * ($this.Rows + $r) + $first, $l.Before, 8192 * $r + $first, $count) }
+        [int] $across = $this.Mix
+        [int] $first = 1024 * $this.Low($me, $across -shr 10)
+        [int] $count = 1024 * $this.Low($me + 1, $across -shr 10) - $first
+        for ([int] $r = 0; $r -lt $this.Rows; $r++) { [Array]::Copy($this.WorkB, $across * $r + $first, $l.Before, $across * ($r + 3) + $first, $count) }
+        for ([int] $r = 0; $r -lt $this.Rows; $r++) { [QwenMath]::Taps($l.Before, $r, $across, $l.Taps, $first, $count, $this.WorkA); [QwenMath]::Silu($this.WorkA, $across * $r + $first, $count) }
+        for ([int] $r = 0; $r -lt 3; $r++) { [Array]::Copy($l.Before, $across * ($this.Rows + $r) + $first, $l.Before, $across * $r + $first, $count) }
         $this.Gate.SignalAndWait()
-        # A head of queries and keys serves two of values. Both have length 1, and the query is then over the root of 128.
-        for ([int] $h = $this.Low($me, 16); $h -lt $this.Low($me + 1, 16); $h++) {
+        # A head of queries and keys serves two of values, or three in the 27B. Both have length 1, and the query is then over the root of 128.
+        for ([int] $h = $this.Low($me, $this.Asks); $h -lt $this.Low($me + 1, $this.Asks); $h++) {
             for ([int] $r = 0; $r -lt $this.Rows; $r++) {
-                [QwenMath]::Norm($this.WorkA, 8192 * $r + 128 * $h, 128, [double]1, [double]1e-6, $this.Ones, $this.WorkA, 8192 * $r + 128 * $h)
-                [QwenMath]::Norm($this.WorkA, 8192 * $r + 2048 + 128 * $h, 128, [double]1, [double]1e-6, $this.Ones, $this.WorkA, 8192 * $r + 2048 + 128 * $h)
+                [QwenMath]::Norm($this.WorkA, $across * $r + 128 * $h, 128, [double]1, [double]1e-6, $this.Ones, $this.WorkA, $across * $r + 128 * $h)
+                [QwenMath]::Norm($this.WorkA, $across * $r + $this.Asked + 128 * $h, 128, [double]1, [double]1e-6, $this.Ones, $this.WorkA, $across * $r + $this.Asked + 128 * $h)
             }
         }
         $this.Gate.SignalAndWait()
+        [double] $serves = [double]$this.Tables / $this.Asks
         [float] $even = [float]([double]1 / [Math]::Sqrt([double]128))
-        for ([int] $h = $this.Low($me, 32); $h -lt $this.Low($me + 1, 32); $h++) {
+        for ([int] $h = $this.Low($me, $this.Tables); $h -lt $this.Low($me + 1, $this.Tables); $h++) {
             [int] $table = 16384 * $h
             for ([int] $r = 0; $r -lt $this.Rows; $r++) {
-                [int] $q = 8192 * $r + 128 * ($h -shr 1)
-                [int] $k = $q + 2048
-                [int] $v = 8192 * $r + 4096 + 128 * $h
-                [int] $y = 4096 * $r + 128 * $h
+                [int] $q = $across * $r + 128 * [int][Math]::Floor([double]$h / $serves)
+                [int] $k = $q + $this.Asked
+                [int] $v = $across * $r + 2 * $this.Asked + 128 * $h
+                [int] $y = $this.Valued * $r + 128 * $h
                 [QwenMath]::Sweep($l.State, $table, $l.LastFade[$h], $l.LastKey, 128 * $h, $l.LastWrite, 128 * $h, $this.WorkA, $k, $this.WorkA, $q, $recalled, $read)
-                [double] $a = [double]$this.WorkD[32 * $r + $h] + [double]$l.FadeShift[$h]
+                [double] $a = [double]$this.WorkD[$l.Fade.Wide * $r + $h] + [double]$l.FadeShift[$h]
                 [double] $soft = $a
                 if ($a -lt [double]40) { $soft = [Math]::Log([double]1 + [Math]::Exp($a)) }
                 [float] $fade = [float][Math]::Exp(-[double]$l.FadeSpeed[$h] * $soft)
-                [float] $rate = [float]([double]1 / ([double]1 + [Math]::Exp(-[double]$this.WorkF[32 * $r + $h])))
+                [float] $rate = [float]([double]1 / ([double]1 + [Math]::Exp(-[double]$this.WorkF[$l.Rate.Wide * $r + $h])))
                 # What is missing, times how much of it to write: rate (v - fade recalled). It goes into the table with the next trip.
                 [Array]::Clear($l.LastWrite, 128 * $h, 128)
                 [QwenMath]::Join($rate, $this.WorkA, $v, $l.LastWrite, 128 * $h, 128)
@@ -618,7 +841,7 @@ class QwenModel {
                 [QwenMath]::Multiply($this.WorkC, $y, $this.WorkE, $y, 128)
             }
         }
-        $this.Onto($me, $l.Join, $this.WorkE, 4096)
+        $this.Onto($me, $l.Join, $this.WorkE, $this.Valued)
     }
 
     # One thread's part of a tile: Flow holds its rows, and then what the last layer made of them.
@@ -641,8 +864,56 @@ class QwenModel {
             if ($null -eq $this.Logits -or $this.Logits.Length -lt $this.Rows * $this.Head.Wide) { $this.Logits = [float[]]::new($this.Rows * $this.Head.Wide) }
         }
         $this.Gate.SignalAndWait()
+        $this.Spin($me, $this.Head, $this.Normed, $this.Width)
         $this.Apply($me, $this.Head, $this.Normed, $this.Width, $this.Logits)
         $this.Gate.SignalAndWait()
+    }
+    # A tile on all threads: up to 32 rows that are already in Flow. This thread is one of them.
+    [void] Tile([int] $many) {
+        $this.Rows = $many
+        $this.Fault = ''
+        [System.Threading.ParameterizedThreadStart] $begin = [QwenThread]::Begin
+        [System.Threading.Thread[]] $others = [System.Threading.Thread[]]::new($this.Threads - 1)
+        for ([int] $n = 0; $n -lt $this.Threads; $n++) {
+            [QwenThread] $one = [QwenThread]::new()
+            $one.Me = $n
+            $one.Model = $this
+            if ($n -eq $this.Threads - 1) { [QwenThread]::Begin($one); break }
+            $others[$n] = [System.Threading.Thread]::new($begin)
+            $others[$n].Start($one)
+        }
+        foreach ($t in $others) { $t.Join() }
+        if ($this.Fault.Length -gt 0) { throw [InvalidOperationException]::new($this.Fault) }
+    }
+    # Reads tokens. The logits after the last one are in Logits.
+    [void] Read([int[]] $tokens) {
+        if ($this.Past + $tokens.Length -gt $this.Room) { throw [InvalidOperationException]::new('No room for ' + $tokens.Length.ToString() + ' more tokens: open the model with a larger -Room.') }
+        for ([int] $i = 0; $i -lt $tokens.Length; $i += 32) {
+            [int] $many = [Math]::Min(32, $tokens.Length - $i)
+            for ([int] $r = 0; $r -lt $many; $r++) { $this.Words.Row($tokens[$i + $r], $this.Flow, $r * $this.Width) }
+            $this.Tile($many)
+        }
+    }
+    # Reads a prompt and writes on from it, up to $most tokens or one of $stops: always the likeliest token, or what $pick draws.
+    [int[]] Write([QwenWords] $spell, [int[]] $prompt, [int] $most, [int[]] $stops, [bool] $show, [QwenPick] $pick) {
+        [System.Diagnostics.Stopwatch] $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        [System.Collections.Generic.List[int]] $said = [System.Collections.Generic.List[int]]::new()
+        [System.IO.Stream] $screen = [Console]::OpenStandardOutput()
+        $this.Read($prompt)
+        $this.ReadSeconds = $clock.Elapsed.TotalSeconds
+        [int[]] $one = [int[]]::new(1)
+        while ($said.Count -lt $most) {
+            [int] $next = 0
+            if ($null -eq $pick) { $next = $this.Likeliest(0) } else { $next = $pick.Draw($this.Logits, $this.Head.Outputs) }
+            if ([Array]::IndexOf($stops, $next) -ge 0) { break }
+            $said.Add($next)
+            # The bytes as they are: a letter that is split over two tokens comes together on the screen.
+            if ($show) { [byte[]] $raw = $spell.Raw($next); $screen.Write($raw, 0, $raw.Length); $screen.Flush() }
+            $one[0] = $next
+            if ($said.Count -lt $most) { $this.Read($one) }
+        }
+        $this.WriteSeconds = $clock.Elapsed.TotalSeconds - $this.ReadSeconds
+        return $said.ToArray()
     }
     [int] Likeliest([int] $row) {
         [int] $at = $row * $this.Head.Wide
@@ -660,9 +931,30 @@ class QwenThread {
     [long] $Start
     [QwenMatrix] $Matrix
     [int] $Of                    # how many threads share it: each takes every so manyth panel
+    static [void] Begin([object] $given) {
+        [QwenThread] $one = [QwenThread]$given
+        try { $one.Go() } catch [Exception] {
+            # The others go on without this one, and the reason comes out when all are done.
+            $one.Model.Fault = $_.Exception.Message
+            $one.Model.Gate.RemoveParticipant()
+        }
+    }
     [void] Go() {
         if ($null -ne $this.Model) { $this.Model.Run($this.Me); return }
         [System.IO.FileStream] $s = [System.IO.File]::OpenRead($this.Path)
+        if ($this.Matrix.Ternary) {
+            # From three to the byte into panels of two bits, 1,024 outputs at a time. A thread takes every so manyth lot.
+            [int[]] $table = [QwenPack]::Table()
+            [int] $wide = 28 * ($this.Matrix.Inputs -shr 7)
+            [byte[]] $some = [byte[]]::new(1024 * $wide)
+            for ([int] $o = 1024 * $this.Me; $o -lt $this.Matrix.Outputs; $o += 1024 * $this.Of) {
+                [int] $n = [Math]::Min(1024, $this.Matrix.Outputs - $o)
+                [QwenPack]::Read($s, $this.Start + [long]$o * $wide, $some, $n * $wide)
+                [QwenPack]::Unpack($some, $o, $n, $this.Matrix, $table)
+            }
+            $s.Dispose()
+            return
+        }
         [int] $size = 2 * $this.Matrix.Inputs
         [byte[]] $raw = [byte[]]::new(32 * $size)
         for ([int] $row = 32 * $this.Me; $row -lt $this.Matrix.Outputs; $row += 32 * $this.Of) {
@@ -673,6 +965,179 @@ class QwenThread {
             $this.Matrix.Take($raw, $row, $rows)
         }
         $s.Dispose()
+    }
+}
+
+# Ternary weights as a file holds them: Prism's own PTQ1_0 packing, 28 bytes for every 128 inputs of an output. Five weights go into a
+# byte as the digits 0, 1 and 2, for -1, 0 and 1, of a fraction of 256, the first one largest: 80 weights in 16 bytes, of which byte j
+# has weights j, j + 16, j + 32, j + 48 and j + 64; then 40 in 8 bytes, 8 apart; then 8 in 2 bytes, 2 apart and four to a byte. The
+# last two bytes are the step size as a 16-bit float.
+#
+# Pack makes such a block from the released MLX file: a row after another, two bits a weight for 0, 1 and 2, and for every 128 of them
+# a scale and a bias, where the weight is code times scale plus bias. The bias is always minus the scale, so it need not be kept.
+# That, and that no code is 3, is checked for every number: a file where it fails is refused.
+class QwenPack {
+    [string] $Released
+    [string] $Made
+    [long] $FromCodes
+    [long] $FromScales
+    [long] $FromBiases
+    [long] $ToBlocks
+    [int] $Outputs
+    [int] $Inputs                # 0: not a matrix but $Bytes bytes as they are, from $FromCodes to $ToBlocks
+    [long] $Bytes
+    [int] $Me
+    [int] $Of
+    [bool] $Check                # rebuild the released bytes from the new file alone, and count those that differ
+    [long] $Wrong
+
+    static [void] Read([System.IO.FileStream] $s, [long] $at, [byte[]] $to, [int] $count) {
+        $s.Position = $at
+        [int] $have = 0
+        while ($have -lt $count) { [int] $n = $s.Read($to, $have, $count - $have); if ($n -le 0) { throw [System.IO.EndOfStreamException]::new($s.Name) }; $have += $n }
+    }
+
+    [void] Go() {
+        [System.IO.FileStream] $a = [System.IO.File]::OpenRead($this.Released)
+        [System.IO.FileStream] $b = [System.IO.FileStream]::new($this.Made, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+        try {
+            if ($this.Inputs -eq 0) { $this.Same($a, $b) } else {
+                # 1,024 outputs at a time. Each thread takes every so manyth lot.
+                for ([int] $o = 1024 * $this.Me; $o -lt $this.Outputs; $o += 1024 * $this.Of) { $this.Lot($a, $b, $o, [Math]::Min(1024, $this.Outputs - $o)) }
+            }
+        } finally { $a.Dispose(); $b.Dispose() }
+    }
+
+    hidden [void] Same([System.IO.FileStream] $a, [System.IO.FileStream] $b) {
+        if ($this.Me -ne 0) { return }
+        [byte[]] $x = [byte[]]::new([int]$this.Bytes)
+        [QwenPack]::Read($a, $this.FromCodes, $x, $x.Length)
+        if (-not $this.Check) { $b.Position = $this.ToBlocks; $b.Write($x, 0, $x.Length); return }
+        [byte[]] $y = [byte[]]::new($x.Length)
+        [QwenPack]::Read($b, $this.ToBlocks, $y, $y.Length)
+        for ([int] $i = 0; $i -lt $x.Length; $i++) { if ($x[$i] -ne $y[$i]) { $this.Wrong++ } }
+    }
+
+    hidden [void] Lot([System.IO.FileStream] $a, [System.IO.FileStream] $b, [int] $o, [int] $rows) {
+        [int] $groups = $this.Inputs -shr 7
+        [int] $many = $rows * $groups
+        [long] $before = [long]$o * $groups
+        [byte[]] $raw = [byte[]]::new(32 * $many)
+        [byte[]] $scales = [byte[]]::new(2 * $many)
+        [byte[]] $biases = [byte[]]::new(2 * $many)
+        [byte[]] $blocks = [byte[]]::new(28 * $many)
+        [int[]] $x = [int[]]::new(8 * $many)
+        [QwenPack]::Read($a, $this.FromCodes + 32 * $before, $raw, $raw.Length)
+        [QwenPack]::Read($a, $this.FromScales + 2 * $before, $scales, $scales.Length)
+        [QwenPack]::Read($a, $this.FromBiases + 2 * $before, $biases, $biases.Length)
+        [Buffer]::BlockCopy($raw, 0, $x, 0, $raw.Length)
+        if ($this.Check) { [QwenPack]::Read($b, $this.ToBlocks + 28 * $before, $blocks, $blocks.Length) }
+        [int[]] $y = [int[]]::new(8)
+        for ([int] $g = 0; $g -lt $many; $g++) {
+            [int] $at = 28 * $g
+            if ($this.Check) {
+                [QwenPack]::Digits($blocks, $at, $y)
+                for ([int] $w = 0; $w -lt 8; $w++) { if ($y[$w] -ne $x[8 * $g + $w]) { $this.Wrong++ } }
+                if ($blocks[$at + 26] -ne $scales[2 * $g] -or $blocks[$at + 27] -ne $scales[2 * $g + 1]) { $this.Wrong++ }
+                if ($blocks[$at + 26] -ne $biases[2 * $g] -or ([int]$blocks[$at + 27] -bxor 128) -ne [int]$biases[2 * $g + 1]) { $this.Wrong++ }
+                continue
+            }
+            for ([int] $w = 0; $w -lt 8; $w++) { if (($x[8 * $g + $w] -band ($x[8 * $g + $w] -shr 1) -band 0x55555555) -ne 0) { throw [System.IO.InvalidDataException]::new('A code of 3 in output ' + ($o + $g / $groups).ToString()) } }
+            # No sign, a number, and the bias has the same bits but for its sign.
+            [int] $h = [int]$scales[2 * $g + 1]
+            if ($h -ge 124 -or $scales[2 * $g] -ne $biases[2 * $g] -or [int]$biases[2 * $g + 1] -ne $h + 128) { throw [System.IO.InvalidDataException]::new('A scale and bias that are no step in output ' + ($o + $g / $groups).ToString()) }
+            for ([int] $j = 0; $j -lt 26; $j++) {
+                [int] $first = $j
+                [int] $apart = 16
+                [int] $count = 5
+                if ($j -ge 24) { $first = 96 + $j; $apart = 2; $count = 4 } elseif ($j -ge 16) { $first = 64 + $j; $apart = 8 }
+                [int] $v = 0
+                for ([int] $t = 0; $t -lt $count; $t++) { [int] $i = $first + $apart * $t; $v = 3 * $v + (($x[8 * $g + ($i -shr 4)] -shr (2 * ($i -band 15))) -band 3) }
+                if ($count -eq 4) { $v *= 3 }
+                $blocks[$at + $j] = [byte][Math]::Floor([double](256 * $v + 242) / 243)
+            }
+            $blocks[$at + 26] = $scales[2 * $g]
+            $blocks[$at + 27] = $scales[2 * $g + 1]
+        }
+        if (-not $this.Check) { $b.Position = $this.ToBlocks + 28 * $before; $b.Write($blocks, 0, $blocks.Length) }
+    }
+
+    # A block back into the released file's eight words, digit by digit.
+    static [void] Digits([byte[]] $blocks, [int] $at, [int[]] $y) {
+        [Array]::Clear($y, 0, 8)
+        for ([int] $j = 0; $j -lt 26; $j++) {
+            [int] $first = $j
+            [int] $apart = 16
+            [int] $count = 5
+            if ($j -ge 24) { $first = 96 + $j; $apart = 2; $count = 4 } elseif ($j -ge 16) { $first = 64 + $j; $apart = 8 }
+            [int] $rest = [int]$blocks[$at + $j]
+            for ([int] $t = 0; $t -lt $count; $t++) {
+                [int] $i = $first + $apart * $t
+                $rest = 3 * $rest
+                $y[$i -shr 4] = $y[$i -shr 4] -bor (($rest -shr 8) -shl (2 * ($i -band 15)))
+                $rest = $rest -band 255
+            }
+        }
+    }
+
+    # For each byte its five digits as the layers' codes: 11, 00 and 01 for 0, 1 and 2.
+    static [int[]] Table() {
+        [int[]] $table = [int[]]::new(1280)
+        for ([int] $b = 0; $b -lt 256; $b++) {
+            [int] $rest = $b
+            for ([int] $t = 0; $t -lt 5; $t++) { $rest = 3 * $rest; $table[5 * $b + $t] = (($rest -shr 8) - 1) -band 3; $rest = $rest -band 255 }
+        }
+        return $table
+    }
+    # $many rows of blocks into a matrix's panels, from output $first on.
+    static [void] Unpack([byte[]] $blocks, [int] $first, [int] $many, [QwenMatrix] $m, [int[]] $table) {
+        [int] $groups = $m.Inputs -shr 7
+        for ([int] $r = 0; $r -lt $many; $r++) {
+            [int] $o = $first + $r
+            [int] $lane = $o -band 31
+            for ([int] $g = 0; $g -lt $groups; $g++) {
+                [int] $at = 28 * ($r * $groups + $g)
+                [int] $to = ($o -band -32) * 8 * $groups + 256 * $g + $lane
+                [int] $a = 0
+                [int] $b = 0
+                [int] $c = 0
+                [int] $d = 0
+                [int] $e = 0
+                for ([int] $j = 0; $j -lt 16; $j++) {
+                    [int] $n = 5 * [int]$blocks[$at + $j]
+                    [int] $s = 2 * [QwenTernary]::Place($j)
+                    $a = $a -bor ($table[$n] -shl $s)
+                    $b = $b -bor ($table[$n + 1] -shl $s)
+                    $c = $c -bor ($table[$n + 2] -shl $s)
+                    $d = $d -bor ($table[$n + 3] -shl $s)
+                    $e = $e -bor ($table[$n + 4] -shl $s)
+                }
+                $m.Codes[$to] = $a
+                $m.Codes[$to + 32] = $b
+                $m.Codes[$to + 64] = $c
+                $m.Codes[$to + 96] = $d
+                $m.Codes[$to + 128] = $e
+                $a = 0
+                $b = 0
+                $c = 0
+                for ([int] $j = 0; $j -lt 8; $j++) {
+                    [int] $n = 5 * [int]$blocks[$at + 16 + $j]
+                    [int] $s = 2 * [QwenTernary]::Place($j)
+                    [int] $u = 2 * [QwenTernary]::Place($j + 8)
+                    $a = $a -bor ($table[$n] -shl $s) -bor ($table[$n + 1] -shl $u)
+                    $b = $b -bor ($table[$n + 2] -shl $s) -bor ($table[$n + 3] -shl $u)
+                    $c = $c -bor ($table[$n + 4] -shl $s)
+                }
+                for ([int] $j = 0; $j -lt 2; $j++) {
+                    [int] $n = 5 * [int]$blocks[$at + 24 + $j]
+                    for ([int] $t = 0; $t -lt 4; $t++) { $c = $c -bor ($table[$n + $t] -shl (2 * [QwenTernary]::Place(8 + $j + 2 * $t))) }
+                }
+                $m.Codes[$to + 160] = $a
+                $m.Codes[$to + 192] = $b
+                $m.Codes[$to + 224] = $c
+                $m.Steps[($o -band -32) * $groups + 32 * $g + $lane] = [BitConverter]::ToUInt16($blocks, $at + 26)
+            }
+        }
     }
 }
 
@@ -818,6 +1283,12 @@ class QwenWords {
             if ($sign -ge 0) { $said.Add($this.FirstSign + $sign); $at = $stop + $this.Signs[$sign].Length }
         }
         return $said.ToArray()
+    }
+
+    [string] Text([int[]] $tokens) {
+        [System.IO.MemoryStream] $all = [System.IO.MemoryStream]::new()
+        foreach ($t in $tokens) { [byte[]] $b = $this.Raw($t); $all.Write($b, 0, $b.Length) }
+        return [System.Text.Encoding]::UTF8.GetString($all.ToArray())
     }
 
     # A token's bytes. A letter may be split over two tokens, so join the bytes before reading them as text.
