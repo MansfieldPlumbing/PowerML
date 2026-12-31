@@ -59,6 +59,7 @@ Treat physical resources as complementary capabilities, not fixed workload categ
 - Each result goes straight to its consumer and its space is reused. No whole-layer intermediate inside a layer, no layer-first path outside test oracles, no copying weights through staging buffers, no scatter/gather.
 - Live state stays in VTCM, in one long call with fixed thread roles. Keep HMX fed and queue weights in sweep order. No generic list runner in the inner loop.
 - Language models have two schedules, prefill and generation.
+- **The yardstick is keeping HMX fed.** Lead every timing with the share of wall time HMX is busy, then name what it waited on when it was not: weights, vector work or a handoff.
 - Do not fall back on common ML-runtime designs. A departure needs a measurement and Scott's approval.
 - Why this pipeline: it measured 214.5 times real time for the generator alone (median of 15 runs) and 200.1 times end to end, warm (one run; a repeat gave 197.3). The numbers and their conditions live in [docs/benchmarks.md](docs/benchmarks.md).
 
