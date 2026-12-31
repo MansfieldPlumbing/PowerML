@@ -29,8 +29,8 @@ param(
     [uint32]$AllocFlags = 0,
     [ValidateRange(1, 2)][int]$Sessions = 1,
     [switch]$Probe,
-    # Child processes of the app, each with a session and buffers of its own (RingStream.Children.Host.ps1); -Buffers is what each one, and the app itself, keeps
-    [ValidateRange(0, 2)][int]$Children,
+    # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
+    [ValidateRange(0, 8)][int]$Arenas,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -47,9 +47,9 @@ $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base =
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
-if ($Children) {
-    $job = 'RingStream.Children.Host.ps1'; $run = @('children'); $Handles = $true
-    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB 256
+if ($Arenas) {
+    $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
+    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB $BufferMB
     $stage['kokoro/generator-tail/ring-child'] = "$work/child/ring-child"
 }
 $stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
@@ -118,7 +118,7 @@ try {
         Assert-Phone; "== $mode"; Show-State "before $mode"
         $said = [Collections.Generic.List[string]]::new()
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
-        if ($Children) { $arguments = "Own:$Buffers;Children:$Children;Reserve:2500" }
+        if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
                 -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
@@ -133,7 +133,28 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=') { "  $l" } }
+        if ($Arenas) {
+            # every quarter of every buffer of every arena, worked out here. Label $Arenas is the child that replaced the first
+            $got = @{}
+            foreach ($row in [regex]::Matches($answer, '(?m)^parent_digest=(\d+) (\d) ([0-9A-F]{512})')) { $got["0 $($row.Groups[1].Value) $($row.Groups[2].Value)"] = $row.Groups[3].Value }
+            $parts = @{}
+            foreach ($row in [regex]::Matches($answer, '(?m)^child=(\d) d=(\d+) (\d) (\d) ([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16})')) {
+                # a printed number is 8 bytes of memory read as one 64-bit number: its bytes back in memory order
+                $hex = -join @(5..8 | ForEach-Object { [Convert]::ToHexString([BitConverter]::GetBytes([Convert]::ToUInt64($row.Groups[$_].Value, 16))) })
+                $key = "$($row.Groups[1].Value) $($row.Groups[2].Value) $($row.Groups[3].Value)"; if (!$parts.ContainsKey($key)) { $parts[$key] = @{} }; $parts[$key][[int]$row.Groups[4].Value] = $hex
+            }
+            foreach ($key in @($parts.Keys)) { if ($parts[$key].Count -eq 8) { $got[$key] = -join @(0..7 | ForEach-Object { $parts[$key][$_] }) } }
+            $right = 0; $distinct = [Collections.Generic.HashSet[string]]::new(); $truth = @{}
+            foreach ($key in $got.Keys) {
+                $c, $b, $q = [int[]]$key.Split(' '); if ($c -eq $Arenas) { $c = 1 }
+                $same = "$c $b $q"; if (!$truth.ContainsKey($same)) { $truth[$same] = [Convert]::ToHexString([RingPlain]::Filled($c, $b, $q, $BufferMB / 4)) }
+                if ($truth[$same] -ceq $got[$key]) { $right++ }; $null = $distinct.Add($got[$key])
+            }
+            $expected = ($Arenas + [int]($Arenas -gt 1)) * $Buffers * 4
+            $line = "arenas $Arenas x $Buffers x $BufferMB MiB: $right of $($got.Count) quarter digests right, $expected expected, $($Arenas * $Buffers * 4) of them the first round; $($distinct.Count) distinct"; "  $line"; $results.Add($line)
+            continue
+        }
         if ($Handles) { continue }
         # ---- The digests, worked out here
         if (!$pool) { $pool = [byte[]]::new(64MB + 47 * (1MB + 4096)); [Random]::new(7).NextBytes($pool) }

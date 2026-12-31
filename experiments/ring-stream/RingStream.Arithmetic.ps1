@@ -8,6 +8,20 @@ class RingPlain {
         [Buffer]::BlockCopy($pool, $offset, $w, 0, $slotBytes)
         [int] $megabytes = $slotBytes -shr 20
         for ([int] $m = 0; $m -lt $megabytes; $m++) { $w[$m * 262144] = ($pass -shl 24) -bor ($slot -shl 8) -bor $m }
+        return [RingPlain]::Lanes($w)
+    }
+    # One quarter of a buffer of an arena: megabyte m of buffer b of arena c is filled with the byte (83 c + 29 b + m) mod 256
+    static [byte[]] Filled([int]$arena, [int]$buffer, [int]$quarter, [int]$quarterMB) {
+        [int[]] $w = [int[]]::new($quarterMB * 262144)
+        for ([int] $m = 0; $m -lt $quarterMB; $m++) {
+            [int] $v = (83 * $arena + 29 * $buffer + $quarterMB * $quarter + $m) -band 255
+            [int] $word = $v -bor ($v -shl 8) -bor ($v -shl 16) -bor ($v -shl 24)
+            for ([int] $n = 0; $n -lt 262144; $n++) { $w[$m * 262144 + $n] = $word }
+        }
+        return [RingPlain]::Lanes($w)
+    }
+    static [byte[]] Lanes([int[]]$w) {
+        [int] $words = $w.Length
         [long[]] $a = [long[]]::new(32)
         [long[]] $b = [long[]]::new(32)
         for ([int] $n = 0; $n -lt $words; $n++) {

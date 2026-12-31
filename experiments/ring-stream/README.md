@@ -50,11 +50,16 @@ So registering takes address space at once, delayed or not, and releasing does n
 - `rpcmem_alloc` with flags 1 (cached, what llama.cpp asks for) stops at the same 9. The phone's library does not export `rpcmem_alloc2`. All 24 buffers allocate, so allocation is not the limit.
 - A second session in the same process: the reservation (request 13) answered 20, and opening `_session=1` anyway answered -1.
 
-### Child processes each have a window of their own
+### Three arenas in three processes, one loader
 
-`-Children 2 -Buffers 8` (`RingStream.Children.Host.ps1`, `New-RingChild.ps1`): the app process registered 8 buffers of 256 MiB as delayed and kept them; it then started two children with `/system/bin/linker64` on a PSC-built program in the app's own files, each of which opened a FastRPC session and registered 8 more. **All 24 (6 GiB) were registered at once** in three processes, with about 3.9 GiB still free. Each child was ready 0.3 to 0.4 s after its start and ended with code 0 when its input closed. No digest was taken in the children, and Android ending child processes of an app was not provoked or watched for beyond these seconds.
+`-Arenas 3 -Buffers 8 -BufferMB 256` (`RingStream.Children.Host.ps1`, `New-RingChild.ps1`): the app process allocated all 24 buffers and filled them once, mapped its own 8 for the chip as delayed handles, and started two children (`/system/bin/linker64` on a PSC-built program in the app's files). Each child was handed the file numbers of its 8 buffers over a socket (SCM_RIGHTS), mapped them in a FastRPC session of its own, and kept them.
 
-Every run left the app's 18 files as they were.
+- **All 6 GiB were mapped at once**, one window per process, and every arena's digests were right: 96 of 96 quarter digests, worked out on the PC from the byte pattern. A child registers a buffer another process allocated, and its chip session sees the loader's bytes.
+- A child was then killed and a new one handed the same file numbers: 32 of 32 right again, 265 ms from the kill to the last digest, nothing loaded again.
+- Loading (writing the pattern into 6 GiB) took 0.5 to 0.8 s; a child was ready 0.15 to 0.22 s after its start. About 4.1 GiB stayed free.
+- Android ending child processes of an app was not provoked, and was not watched for beyond these seconds.
+
+`rpcmem_alloc` was enough; `/dev/dma_heap` was not needed. Every run left the app's 18 files as they were.
 
 ## Reuse check
 
