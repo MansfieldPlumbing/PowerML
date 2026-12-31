@@ -25,6 +25,12 @@ param(
     [switch]$Handles,
     [ValidateRange(8, 1984)][int]$BufferMB = 256,
     [ValidateRange(2, 112)][int]$Buffers = 24,
+    [ValidateSet('rpcmem', 'alloc2', 'heap')][string]$Alloc = 'rpcmem',
+    [uint32]$AllocFlags = 0,
+    [ValidateRange(1, 2)][int]$Sessions = 1,
+    [switch]$Probe,
+    # Child processes of the app, each with a session and buffers of its own (RingStream.Children.Host.ps1); -Buffers is what each one, and the app itself, keeps
+    [ValidateRange(0, 2)][int]$Children,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -38,8 +44,15 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
     tar -xf "$work/base.tar" -C $base; if ($LASTEXITCODE) { throw 'tar failed.' }
 }
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
-if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count') }
+if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
+$stage = @{}
+if ($Children) {
+    $job = 'RingStream.Children.Host.ps1'; $run = @('children'); $Handles = $true
+    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB 256
+    $stage['kokoro/generator-tail/ring-child'] = "$work/child/ring-child"
+}
+$stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
 # The PC's arithmetic, compiled by PSC
 $plain = "$work/RingPlain-$((Get-FileHash "$PSScriptRoot/RingStream.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
 if (!(Test-Path -LiteralPath $plain)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/RingStream.Arithmetic.ps1" -OutputPath $plain -Deterministic -ClassName RingPlain }
@@ -99,15 +112,16 @@ foreach ($path in $before.Keys) {
 }
 "inventory: $($before.Count) files, $($saved.Count) copied to the PC"
 
-$pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
+$pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-child', 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
 try {
     foreach ($mode in $run) {
         Assert-Phone; "== $mode"; Show-State "before $mode"
         $said = [Collections.Generic.List[string]]::new()
-        $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
+        $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
+        if ($Children) { $arguments = "Own:$Buffers;Children:$Children;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
-                -HostScript $job -HostArguments $arguments -StageFiles @{ "kokoro/generator-tail/$job" = "$PSScriptRoot/$job" } | ForEach-Object { $said.Add([string]$_) }
+                -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
         $text = $said -join "`n"; [IO.File]::WriteAllText("$work/$mode-$stamp-runner.txt", $text)

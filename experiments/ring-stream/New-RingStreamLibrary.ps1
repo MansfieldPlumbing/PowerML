@@ -11,9 +11,11 @@ Reused from src/jobs/Kokoro.Generator60x16Run.ps1 (-InputRingMailbox): the wait 
 The input buffer, in words of 4 bytes: 0 slots to stream, 1 the wait limit in ticks of 19.2 MHz, 2..5 the DSP addresses of the four ring slots, 6 of the mailbox, 7 chunks of 1 MB in a slot.
 The mailbox, in bytes: 0 produced, 4 abort (the host's line); 128 consumed, 132 state (1 done, 2 no slot came, 3 a copy never came, 4 the host gave up), 136 ticks and 140 cycles of the whole call (the DSP's line);
 4096 + 256 k the digest of slot k; 32768 + 64 k its record: ticks waited for the slot, ticks waited for DMA, ticks digesting, tick when it was ready, tick when it was done.
+With -Probe the call streams nothing. The input buffer: 0 a count, 2 the size in bytes, 6 the mailbox, from 8 on that many file numbers. For each, HAP_mmap(0, size, read, 0, fd, 0); if that gives an
+address, the first word of the buffer is read and HAP_munmap is called. The record of number k, at 32768 + 64 k: the address (all ones if refused), the word read, the ticks of HAP_mmap, what HAP_munmap answered.
 The digest of a slot: for each of 32 word lanes, over its vectors in order, a += word, b += a, both modulo 2^32; a then b, 256 bytes.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -45,6 +47,18 @@ $waited = { param([int]$from, [int]$o) & $op @{Op='upcycle';d=2}; & $op @{Op='su
 & $place 1 17 128; & $op @{Op='dcinva';s=1}; & $op @{Op='syncht'}; & $write 17 128 16; & $write 17 132 16; & $flush 1; & $op @{Op='syncht'}
 & $op @{Op='imm';d=0;i=0}; foreach ($o in 0, 4, 8, 12, 56) { & $nowWrite $o 0 }
 & $ticks 0; & $write 17 136 0; & $op @{Op='upcycle';d=0}; & $write 17 140 0
+if ($Probe) {
+& $label 'slot'; & $same 16 24 'all_done'
+& $op @{Op='asl-i';d=26;s=16;i=6}; & $plus 26 26 17; & $place 26 26 32768
+& $op @{Op='asl-i';d=1;s=16;i=2}; & $plus 1 1 20; & $read 4 1 32; & $nowWrite 20 4; & $ticks 10; & $nowWrite 16 10; & $nowRead 4 20
+& $op @{Op='imm';d=0;i=0}; & $read 1 20 8; & $op @{Op='imm';d=2;i=1}; & $op @{Op='imm';d=3;i=0}; & $op @{Op='imm';d=5;i=0}; & $op @{Op='got-call';Import='HAP_mmap';d=14}
+& $move 22 0; & $ticks 10; & $nowRead 1 16; & $less 1 10 1; & $write 26 8 1; & $write 26 0 22
+& $op @{Op='imm';d=1;i=-1}; & $same 22 1 'next'
+& $op @{Op='dcinva';s=22}; & $op @{Op='syncht'}; & $read 1 22 0; & $write 26 4 1
+& $move 0 22; & $read 1 20 8; & $op @{Op='got-call';Import='HAP_munmap';d=14}; & $write 26 12 0
+& $label 'next'; & $flush 26; & $op @{Op='syncht'}; & $op @{Op='addi';d=16;s=16;i=1}; & $write 17 128 16; & $place 1 17 128; & $flush 1; & $op @{Op='syncht'}
+& $jump 'slot'
+} else {
 & $label 'slot'; & $same 16 24 'all_done'
 & $ticks 10; & $move 25 10
 & $label 'wait'; & $op @{Op='dcinva';s=17}; & $op @{Op='syncht'}; & $read 1 17 0; & $over 1 16 'ready'
@@ -76,6 +90,7 @@ foreach ($n in 0, 1) { & $op @{Op='addi';d=1;s=19;i=$n}; & $place 2 22 ([long]$n
 & $write 26 4 25; & $write 26 8 27; & $ticks 0; & $write 26 16 0; & $flush 26; & $op @{Op='syncht'}
 & $op @{Op='addi';d=16;s=16;i=1}; & $write 17 128 16; & $place 1 17 128; & $flush 1; & $op @{Op='syncht'}
 & $jump 'slot'
+}
 # r1 = why it ends
 & $label 'give_up'; & $write 17 132 1; & $jump 'end'
 & $label 'all_done'; & $op @{Op='imm';d=1;i=1}; & $write 17 132 1

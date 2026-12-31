@@ -44,7 +44,15 @@ The same at every size:
 
 So registering takes address space at once, delayed or not, and releasing does not give it back while the buffer lives. Rotating registration with every allocation kept cannot get further either. A published copy of the driver for this chip family (LineageOS `android_kernel_qcom_sm8550`, `drivers/char/adsprpc.c`, `fastrpc_mmap_create`) sets `DMA_ATTR_DELAYED_UNMAP` for every ordinary buffer it maps, which fits; it has not been shown that the phone's build is the same. Its `NOMAP` branch asks for a buffer in one physical piece, which these are not.
 
-**Not run:** mapping and unmapping on the chip with `HAP_mmap` and `HAP_munmap`, the broker, any digest through this route, the granted VTCM, and map overlap with chip work. The chip's mapping of a delayed handle comes after the host's registration, which already takes the room.
+### The chip's side, and other ways in
+
+- `-Handles -Probe`: the chip calls `HAP_mmap` on file numbers. With nothing registered none of 24 mapped. The 9 registered ones mapped (about 0.02 ms each), their first words were right, and `HAP_munmap` answered 0. After that and the host's release, the tenth was still refused.
+- `rpcmem_alloc` with flags 1 (cached, what llama.cpp asks for) stops at the same 9. The phone's library does not export `rpcmem_alloc2`. All 24 buffers allocate, so allocation is not the limit.
+- A second session in the same process: the reservation (request 13) answered 20, and opening `_session=1` anyway answered -1.
+
+### Child processes each have a window of their own
+
+`-Children 2 -Buffers 8` (`RingStream.Children.Host.ps1`, `New-RingChild.ps1`): the app process registered 8 buffers of 256 MiB as delayed and kept them; it then started two children with `/system/bin/linker64` on a PSC-built program in the app's own files, each of which opened a FastRPC session and registered 8 more. **All 24 (6 GiB) were registered at once** in three processes, with about 3.9 GiB still free. Each child was ready 0.3 to 0.4 s after its start and ended with code 0 when its input closed. No digest was taken in the children, and Android ending child processes of an app was not provoked or watched for beyond these seconds.
 
 Every run left the app's 18 files as they were.
 
