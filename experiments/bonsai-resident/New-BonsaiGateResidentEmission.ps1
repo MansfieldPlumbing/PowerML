@@ -1,20 +1,24 @@
 #requires -Version 7.4
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Psc,[Parameter(Mandatory)][string]$OutputDirectory,[switch]$DiagnosticReadback)
+param([Parameter(Mandatory)][string]$Psc,[Parameter(Mandatory)][string]$FacultyDirectory,
+      [Parameter(Mandatory)][string]$NativeAssembly,[Parameter(Mandatory)][string]$OutputDirectory,[switch]$DiagnosticReadback)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $env:POWERML_PSC=(Resolve-Path -LiteralPath $Psc).Path
-# Dot-source PowerML's existing emitter and its checked resource wrapper.
+# The faculties the native builder was compiled against load first, so that one Hexagon assembly serves the wrapper and the builder.
+foreach($name in 'NativeEncoding','ElfEncoding','Hexagon','HexagonExecution'){
+    [void][Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath (Join-Path $FacultyDirectory "$name.dll")).Path)
+}
+$native=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $NativeAssembly).Path).GetType('BonsaiGateNative',$true)
+# PowerML's checked resource wrapper.
 . (Join-Path $root 'Invoke-HexagonDevelopment.ps1')
 $source=Get-PowerMLPsc -Root $root
 . (Join-Path $root 'src/jobs/PowerML.ResBlockRun.ps1')
-$pscRoot=Split-Path $env:POWERML_PSC
-foreach($part in 'Kernels','Programs','Ternary','Runner'){ . (Join-Path $pscRoot "transfer/hexagon-kernels/$part.ps1") }
-. (Join-Path $root 'PowerML.ps1')
 $wrapper=New-PowerMLResBlockRunSteps -Frames 64 -Kernel 11 -WrapperOnly
 $clock=[Diagnostics.Stopwatch]::StartNew()
 $assembly=[HexagonStep].Assembly
-$built=New-BonsaiGateResidentLibrary -Hexagon $assembly -Catalog $script:Hexagon -Wrapper $wrapper -DiagnosticReadback:$DiagnosticReadback
+if($assembly.Location -ne (Resolve-Path -LiteralPath (Join-Path $FacultyDirectory 'Hexagon.dll')).Path){throw "Hexagon was loaded from $($assembly.Location), not the faculty directory."}
+$built=$native::'New-BonsaiGateResidentLibrary'($assembly,$script:Hexagon,[hashtable[]]$wrapper.Steps,[long]$wrapper.Layout.VtcmBytes,[bool]$DiagnosticReadback)[0]
 $plan=$built.Composition;$library=$built.Library
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 $path=Join-Path $OutputDirectory 'libbonsai_gate_skel.so'
