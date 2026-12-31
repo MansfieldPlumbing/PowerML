@@ -29,6 +29,8 @@ param(
     [uint32]$AllocFlags = 0,
     [ValidateRange(1, 2)][int]$Sessions = 1,
     [switch]$Probe,
+    # Times the 64-row gate projection (New-GateTimingLibraries.ps1, RingStream.Gate.Host.ps1): the folder of the verified production emission; -GateReference a page-warm.bin of its device run
+    [string]$Gate, [string]$GateReference,
     # How fast DMA reads mapped buffers into fast memory (RingStream.Read.Host.ps1): -Buffers of 256 MiB, -Passes reads of each set
     [switch]$Read,
     # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
@@ -50,6 +52,12 @@ if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Pr
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true; $build.Dma = $true; $build.Out = $emission = "$work/library-read" }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
+if ($Gate) {
+    $job = 'RingStream.Gate.Host.ps1'; $run = @('gate'); $Handles = $true
+    if (!(Test-Path -LiteralPath "$work/gatelib/variants.txt")) { & "$PSScriptRoot/New-GateTimingLibraries.ps1" -Out "$work/gatelib" -Gate "$work/gate" -PscPath $Psc -Production $Gate }
+    $stage['kokoro/generator-tail/gate-variants.txt'] = "$work/gatelib/variants.txt"
+    foreach ($line in [IO.File]::ReadAllLines("$work/gatelib/variants.txt")) { $tag = $line.Split(' ')[0]; $stage["kokoro/dsp/libbg_${tag}_skel.so"] = "$work/gatelib/libbg_${tag}_skel.so"; $stage["kokoro/generator-tail/gate-given-$tag.bin"] = "$work/gatelib/given-$tag.bin" }
+}
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
     & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB $BufferMB
@@ -116,12 +124,14 @@ foreach ($path in $before.Keys) {
 "inventory: $($before.Count) files, $($saved.Count) copied to the PC"
 
 $pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-child', 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
+$mine += @($stage.Keys | ForEach-Object { "files/$_" })
 try {
     foreach ($mode in $run) {
         Assert-Phone; "== $mode"; Show-State "before $mode"
         $said = [Collections.Generic.List[string]]::new()
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
+        if ($Gate) { $arguments = "Warm:20" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
@@ -137,7 +147,8 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=') { "  $l" } }
+        if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
             $calls = @([regex]::Matches($answer, '(?m)^call engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
             $rows = @([regex]::Matches($answer, '(?m)^engine=(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'))

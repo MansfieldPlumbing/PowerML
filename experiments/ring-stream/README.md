@@ -89,3 +89,21 @@ New here: the digest kernel, the slot loop, the host's producer and the PC's dig
 ```powershell
 ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root>
 ```
+
+## The 64-row gate projection, timed (before any pipelining)
+
+The verified block of `experiment/bonsai-resident-projection-20261231` (`7afd4459`), its own emission with a repeat count, marks and clock votes added by exact text edits (`New-GateTimingLibraries.ps1`, run by `Invoke-RingStream.ps1 -Gate`). PSC: `feat/hexagon-program-faculty-20261231` at `79cb8a8`, because current PSC main has no `HexagonExecution` faculty. 20 warm calls a build on the OnePlus 11; the output was the verified run's in 21 of 21 calls for all six builds; the 18 app files were as before afterwards.
+
+**HMX is busy 0.6 % of the call** (turbo; 0.8 % with the highest votes). While it is idle: vector work 94 %, DMA 2 %, handoff and setup 3 %.
+
+| | Turbo (1,402 MHz) | Highest votes (1,478 MHz) |
+|---|---|---|
+| One block on the chip | 2.28 ms | 2.18 ms |
+| A block, 8 to a call | 2.21 ms | 2.09 ms |
+| Fixed per call | 0.07 ms | 0.07 ms |
+
+One block, from the marks (turbo): float rescale on one thread 2.18 ms (10 calls); DMA 0.055 ms (551,936 bytes, 53 copies); unpack 0.018 ms; HMX 0.014 ms (40 calls, each with its barrier); add and twins 0.015 ms. The other threads wait on the rescale thread. One of the highest votes returned -1, and the HMX clock could not be read (-3).
+
+For scale: 10.5 million multiplies in 15 us is 0.7 TMAC/s; `yue2/phone-test/low-bit/README.md` measured 2-bit weights loaded by the matrix unit itself at about 16 TMAC/s from VTCM.
+
+Estimate from this one block, not a measurement: 52.48 million scale quartets are 164,000 such blocks, about 360 s for one 64-row pass (0.18 tokens/s), about the same at 32, 128 or 256 rows because the rescale grows with the rows. The matrix time alone would be about 2.3 s, and 6.7 GB of weights at 49 GB/s about 0.14 s.
