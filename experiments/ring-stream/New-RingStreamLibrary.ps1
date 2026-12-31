@@ -19,7 +19,9 @@ mailbox, from word 9 the DSP address of each buffer of 256 MiB, from word 40 the
 arrived. The record of engine k, at 32768 + 64 k: its first tick, its last tick, the sum, what qurt_thread_create answered.
 The digest of a slot: for each of 32 word lanes, over its vectors in order, a += word, b += a, both modulo 2^32; a then b, 256 bytes.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe, [switch]$Dma)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe, [switch]$Dma,
+    # -Dma only: a name of its own for the library; the top half of the descriptors' second word (0x3000 both L2 bypass bits, 0x1000 destination only, 0x2000 source only); the wrapper's power votes
+    [string]$Tag, [int]$DmaHi = 0x3000, [string]$Votes)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -132,7 +134,7 @@ if ($Dma) {
 & $op @{Op='addi';d=17;s=17;i=1}; & $jump 'read_next'
 & $label 'read_end'; & $ticks 12; & $write 21 0 24; & $write 21 4 12; & $write 21 8 22; & $flush 21; & $op @{Op='syncht'}
 & $op @{Op='imm';d=0;i=0}; & $op @{Op='got-call';Import='qurt_thread_exit';d=14}
-& $label 'dma_copy'; foreach ($step in @(New-PowerMLDmaCopySteps)) { & $op $step }
+& $label 'dma_copy'; foreach ($step in @(New-PowerMLDmaCopySteps)) { if ($step.Op -eq 'hi' -and $step.x -eq 7 -and $step.i -eq 0x3000) { $step.i = $DmaHi }; & $op $step }
 }
 # ---- DMA, as in bonsai/phone-test/New-BonsaiLibrary.ps1
 # sends request r1: r6 bytes from r2 to r3
@@ -148,12 +150,15 @@ $pack = { param([hashtable[]]$steps) ,[HexagonPackets]::Group($script:Hexagon, [
 $kernels = [Collections.Generic.List[object]]::new(); $add = { param([string]$name, [hashtable[]]$steps) $kernels.Add([HexagonStep]::FromTables($script:Hexagon, [object[]]@(,@{Op='label';Name="body_$name"}))); $kernels.Add([HexagonStep[]](& $pack $steps)) }
 & $add 'zeros' ([BonsaiKernels]::Zeros('zeros')); & $add 'digest' ([RingStreamKernels]::Digest('digest'))
 # ---- Put together, then the calls' distances, which need the places
+if ($Votes) { $PSDefaultParameterValues['New-PowerMLResBlockRunSteps:PowerVotes'] = $Votes.Split(',') }
 [hashtable[]]$front = Get-LowBitFront $j.ToArray() $layout; [Collections.Generic.List[hashtable]]$list = $front; $all = [Collections.Generic.List[HexagonStep]]::new()
+$PSDefaultParameterValues.Remove('New-PowerMLResBlockRunSteps:PowerVotes')
 $put = { $all.Clear(); $all.AddRange([HexagonStep]::FromTables($script:Hexagon, [object[]]$list.ToArray())); foreach ($k in $kernels) { $all.AddRange([HexagonStep[]]$k) }; [HexagonLayout]::Create($script:Hexagon, $all.ToArray()) }
 [int]$n = 0; foreach ($f in $far) { $list.Insert($list.IndexOf($f.Pc), @{Op='label';Name="asks_$n"}); $n++ }; $code = & $put
 [int]$n = 0; foreach ($f in $far) { [long]$d = ($code.Labels[$f.To] - $code.Labels["asks_$n"]) -band 0xFFFFFFFFL; $f.Low.i = $d -band 65535; $f.High.i = $d -shr 16; $n++ }; $null = & $put
-$made = [HexagonLibrary]::Create($script:Hexagon, [HexagonTarget]::V73(), 'libkokoro_generator_tail_skel.so', 'kokoro_generator_tail_skel_handle_invoke', $all.ToArray()); [byte[]]$library = $made.Bytes
-[IO.File]::WriteAllBytes("$Out/libkokoro_generator_tail_skel.so", $library); [pscustomobject]$layout | Export-Clixml -LiteralPath "$Out/runner-layout.clixml"
+$name = 'libkokoro_generator_tail_skel.so'; $entry = 'kokoro_generator_tail_skel_handle_invoke'; if ($Tag) { $name = "libbg_rd_${Tag}_skel.so"; $entry = "bg_rd_${Tag}_skel_handle_invoke" }
+$made = [HexagonLibrary]::Create($script:Hexagon, [HexagonTarget]::V73(), $name, $entry, $all.ToArray()); [byte[]]$library = $made.Bytes
+[IO.File]::WriteAllBytes("$Out/$name", $library); [pscustomobject]$layout | Export-Clixml -LiteralPath "$Out/runner-layout.clixml"
 # What the runner stages beside a job; this job reads none of it
 [IO.File]::WriteAllBytes("$Out/tables.bin", [byte[]]::new(4096)); [IO.File]::WriteAllBytes("$Out/weights.bin", [byte[]]::new(4096)); [IO.File]::WriteAllBytes("$Out/activations.bin", [byte[]]::new(26624))
-"Library SHA256=$((Get-FileHash "$Out/libkokoro_generator_tail_skel.so").Hash) Bytes=$($library.Length) Steps=$($all.Count) PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256) Imports=$($made.Layout.Imports -join ',')"
+"Library SHA256=$((Get-FileHash "$Out/$name").Hash) Bytes=$($library.Length) Steps=$($all.Count) PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256) Imports=$($made.Layout.Imports -join ',')"

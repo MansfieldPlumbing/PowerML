@@ -33,6 +33,8 @@ param(
     [string]$Gate, [string]$GateReference,
     # How fast DMA reads mapped buffers into fast memory (RingStream.Read.Host.ps1): -Buffers of 256 MiB, -Passes reads of each set
     [switch]$Read,
+    # one library to a run: a second library opened in the same process did not run
+    [ValidateSet('on', 'off', 'onbus', 'offbus', 'nodst', 'cached')][string]$ReadVariant = 'on',
     # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
     [ValidateRange(0, 8)][int]$Arenas,
     # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
@@ -51,9 +53,20 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 }
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
-if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true; $build.Dma = $true; $build.Out = $emission = "$work/library-read" }
+if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
+if ($Read) {
+    # L2 bypass at the source on and off, under the wrapper's votes and with the highest core and bus votes added; then destination bypass off, and CPU-cached buffers
+    $most = 'HvxPower,CoreMax,HmxPower,BusMax,SleepDisabled'; $lines = @()
+    # L2 bypass at the source on and off, each with and without the bus vote; destination bypass off; CPU-cached buffers
+    $bus = 'HvxPower,CoreTurbo,HmxPower,BusMax'
+    $all = @{ on = 0x3000, '', 0, '1,2'; off = 0x1000, '', 0, '1,2'; onbus = 0x3000, $bus, 0, '1,2'; offbus = 0x1000, $bus, 0, '1,2'; nodst = 0x2000, '', 0, '2'; cached = 0x3000, '', 1, '2' }
+    $hi, $votes, $flags, $engines = $all[$ReadVariant]
+    & "$PSScriptRoot/New-RingStreamLibrary.ps1" -Out "$work/library-read" -Base $base -PscPath $Psc -Dma -Tag $ReadVariant -DmaHi $hi -Votes $votes
+    $stage["kokoro/dsp/libbg_rd_${ReadVariant}_skel.so"] = "$work/library-read/libbg_rd_${ReadVariant}_skel.so"; $lines = @("$ReadVariant $flags $engines")
+    [IO.File]::WriteAllLines("$work/library-read/read-variants.txt", [string[]]$lines); $stage['kokoro/generator-tail/read-variants.txt'] = "$work/library-read/read-variants.txt"
+}
 if ($Gate) {
     $job = 'RingStream.Gate.Host.ps1'; $run = @('gate'); $Handles = $true
     if (!(Test-Path -LiteralPath "$work/gatelib/variants.txt")) { & "$PSScriptRoot/New-GateTimingLibraries.ps1" -Out "$work/gatelib" -Gate "$work/gate" -PscPath $Psc -Production $Gate }
@@ -161,11 +174,11 @@ try {
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
-            $calls = @([regex]::Matches($answer, '(?m)^call engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
-            $rows = @([regex]::Matches($answer, '(?m)^engine=(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'))
+            $calls = @([regex]::Matches($answer, '(?m)^call variant=(?<tag>\S+) power=(?<power>-?\d+) engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
+            $rows = @([regex]::Matches($answer, '(?m)^engine=(?<tag>\S+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'))
             foreach ($call in $calls) {
                 $engines = [int]$call.Groups[1].Value; $pass = [int]$call.Groups[2].Value
-                $these = @($rows | Where-Object { [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
+                $these = @($rows | Where-Object { $_.Groups['tag'].Value -ceq $call.Groups['tag'].Value -and [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
                 $right = 0
                 foreach ($row in $these) {
                     $e = [int]$row.Groups[3].Value; [long]$sum = 0
@@ -178,7 +191,7 @@ try {
                 $first = ($these | ForEach-Object { [long]$_.Groups[4].Value } | Measure-Object -Minimum).Minimum; $last = ($these | ForEach-Object { [long]$_.Groups[5].Value } | Measure-Object -Maximum).Maximum
                 $bytes = 268435456L * $Buffers; $seconds = ($last - $first) / 19200000.0
                 $mhz = [double]$call.Groups[4].Value / ([double]$call.Groups[3].Value / 19.2)
-                $line = [string]::Format($culture, 'engines {0} pass {1} ({2}): {3:0.00} GB/s, {4} bytes in {5:0.0} ms; core {6:0} MHz; sums right {7} of {0}', $engines, $pass, $(if ($pass -eq 1) { 'cold' } else { 'warm' }), ($bytes / $seconds / 1e9), $bytes, ($seconds * 1000), $mhz, $right)
+                $line = $call.Groups['tag'].Value + " (power rc $($call.Groups['power'].Value)): " + [string]::Format($culture, 'engines {0} pass {1} ({2}): {3:0.00} GB/s, {4} bytes in {5:0.0} ms; core {6:0} MHz; sums right {7} of {0}', $engines, $pass, $(if ($pass -eq 1) { 'cold' } else { 'warm' }), ($bytes / $seconds / 1e9), $bytes, ($seconds * 1000), $mhz, $right)
                 "  $line"; $results.Add($line)
             }
             continue

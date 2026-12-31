@@ -17,9 +17,10 @@ foreach ($tag in $info.Keys | Sort-Object) {
     $ms = Median ($warm | ForEach-Object { [double]::Parse($_.Groups[6].Value, $culture) }); $chip = Median ($warm | ForEach-Object { [long]$_.Groups[7].Value / 19200.0 }); $dsp[$tag] = $chip
     F 'variant {0}: host {1:0.000} ms, chip {2:0.000} ms (warm medians of {3}; cold chip {4:0.000}); core {5} Hz, hmx {6} Hz (rc {7},{8}; power rc {9}); calls {10}, DMA {11} bytes; output the verified one in {12} of {13}' @($tag, $ms, $chip, $warm.Count, ([long]$mine[0].Groups[7].Value / 19200.0), $warm[-1].Groups[9].Value, $warm[-1].Groups[10].Value, $warm[-1].Groups[11].Value, $warm[-1].Groups[12].Value, $warm[-1].Groups[8].Value, $info[$tag].calls, $info[$tag].bytes, $good, $mine.Count)
 }
-foreach ($power in 't', 'm') {
-    if ($dsp.ContainsKey("${power}1") -and $dsp.ContainsKey("${power}8")) {
-        $each = ($dsp["${power}8"] - $dsp["${power}1"]) / 7; F 'fit {0}: a block {1:0.000} ms, fixed per call {2:0.000} ms; at 4 blocks predicted {3:0.000}' @($power, $each, ($dsp["${power}1"] - $each), ($dsp["${power}1"] + 3 * $each))
+foreach ($power in 't', 'm', 'w') {
+    $most = if ($power -eq 'w') { 4 } else { 8 }
+    if ($dsp.ContainsKey("${power}1") -and $dsp.ContainsKey("${power}$most")) {
+        $each = ($dsp["${power}$most"] - $dsp["${power}1"]) / ($most - 1); F 'fit {0}: a block {1:0.000} ms, fixed per call {2:0.000} ms; at 4 blocks predicted {3:0.000}' @($power, $each, ($dsp["${power}1"] - $each), ($dsp["${power}1"] + 3 * $each))
     }
 }
 $names = 'mark', 'wait', 'tell', 'dma copy', 'hmx', 'twins', 'add', 'rescale', 'unpack'

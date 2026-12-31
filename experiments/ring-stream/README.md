@@ -123,3 +123,27 @@ The timed loop is matrix work only (it was 68 % of the whole call; the rest copi
 | 128, two 64-row jobs back to back | 126.3 us | 0.99 us |
 
 A multiply takes 64 rows whether or not they are used. 128 rows are two multiplies, so two 64-row jobs cost the same and keep the working buffers 64 rows wide (320 KB of activations and 8 KB of sums a tile, against 640 KB and 16 KB).
+
+## The rescale spread over the four vector threads
+
+The verified rescale is scalar FP32 on one thread. Variant `w` gives each batch's rescale four calls, a quarter of the folds each, so the planner spreads them over the four vector threads; same instructions, same results. The output was the verified one in 21 of 21 calls. One block on the chip: 2.28 ms before, 0.99 ms after (turbo); 4 blocks in one call 3.69 ms. HMX is busy 1.4 % of the call; the four threads are in the rescale about 0.86 ms each.
+
+Packed HVX float did not give the same results and is not in the script:
+
+- The instructions PSC lists as writing FP32 directly (`vmpy-sf`, `vadd-sf`, `vsub-sf`) left zeros on this phone.
+- Through QFloat, each step converted back to FP32 (as `Kokoro.LinearTile.ps1` does), 2,045 of 2,048 outputs differed from the verified run; the int32 to FP32 conversion built from those steps was already off.
+
+Packed vectors would need either IEEE arithmetic built from integer instructions or an integer rescale, which changes the numbers and needs a decision.
+
+## Bytes per second with caches and votes
+
+2 GiB read into VTCM, user DMA, 2 engines, warm, sums right in every case. One library to a run.
+
+| Source L2 bypass | Bus vote | GB/s |
+|---|---|---|
+| on | wrapper only | 49.2 |
+| on | bus max | 49.5 |
+| off | wrapper only | 26.2 |
+| off | bus max | 26.2 |
+
+Destination bypass off: 49.4. CPU-cached buffers instead of uncached: 49.2. No way for the app to leave out the system-level cache was found or tried.
