@@ -32,6 +32,7 @@ param(
     [ValidateSet('qwen3.5-4b', 'bonsai-2.5-27b')][string] $Model = 'qwen3.5-4b',   # what -Fetch gets; a folder that has a model says itself which one
     [switch] $Fetch,             # download what the folder lacks, 9.3 GB or 8.6 GB, and check it
     [switch] $Think,             # let it think before it answers
+    [int] $Seed = -1,            # draw tokens with the settings from the model's makers, and repeat a run by its seed; without it, always the likeliest token
     [int] $Threads = [Math]::Min(16, [Environment]::ProcessorCount)
 )
 $ErrorActionPreference = 'Stop'
@@ -46,6 +47,10 @@ $script:QwenModels = [ordered]@{
         Opens = @('bonsai-2.5-27b-ptq1_0.safetensors')
         Made = '70ec54ff54d48341cfca211963d5ad0c1578e5ebca9a7b8c078ccfa92ccaaa32'   # what Convert-Bonsai makes
         Width = 5120; Inner = 17408; Layers = 64; Heads = 24; Tables = 48; Head = 'lm_head'; Gain = 0
+        # Its own chat template puts this before a question when it is to think. The words are Prism's.
+        Think = 'Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.'
+        # What Prism's model card says to draw tokens with, when thinking and when not: temperature, top-k, top-p, presence penalty.
+        Draw = @{ Think = 1.0, 20, 0.95, 0.0; Plain = 0.7, 20, 0.80, 1.5 }
     }
     'qwen3.5-4b' = @{
         Files = [ordered]@{
@@ -155,7 +160,7 @@ function Import-Qwen {
         try { Move-Item -LiteralPath $making -Destination $readers } catch { if (!(Test-Path -LiteralPath "$readers/Safetensors.dll")) { throw } }
     }
     if (!(Test-Path -LiteralPath $layers)) {
-        $said = & $pwsh -NoProfile -Command { param($psc, $source, $dll) & $psc -Mode Compile -SourcePath $source -OutputPath $dll -Deterministic -ClassName QwenThread -ClassNames QwenMatrix, QwenMath, QwenTernary, QwenLayer, QwenModel, QwenPack, QwenThread, QwenWords } -args $psc.Path, $source, "$layers.$PID" 2>&1
+        $said = & $pwsh -NoProfile -Command { param($psc, $source, $dll) & $psc -Mode Compile -SourcePath $source -OutputPath $dll -Deterministic -ClassName QwenThread -ClassNames QwenMatrix, QwenMath, QwenTernary, QwenLayer, QwenPick, QwenModel, QwenPack, QwenThread, QwenWords } -args $psc.Path, $source, "$layers.$PID" 2>&1
         if (!(Test-Path -LiteralPath "$layers.$PID")) { throw "PSC could not compile the layers: $($said | Out-String)" }
         Move-Item -LiteralPath "$layers.$PID" -Destination $layers -Force
     }
@@ -220,10 +225,12 @@ function Open-Qwen([string] $Folder, [hashtable] $Bits = @{}, [int] $Threads = [
 }
 
 # Writes on from a text, always the likeliest token. -Plain leaves out the chat's frame. Returns the text and its tokens.
-function Write-Qwen($Qwen, [string] $Prompt, [int] $Most = 200, [switch] $Plain, [switch] $Think, [switch] $Show) {
-    $m = $Qwen.Model; $m.Fresh()
-    $tokens = $Qwen.Words.Tokens($Plain ? $Prompt : "<|im_start|>user`n$Prompt<|im_end|>`n<|im_start|>assistant`n<think>`n$($Think ? '' : "`n</think>`n`n")")
-    $said = $m.Write($Qwen.Words, $tokens, $Most, [int[]](248044, 248046), $Show); if ($Show) { Write-Host '' }
+function Write-Qwen($Qwen, [string] $Prompt, [int] $Most = 200, [switch] $Plain, [switch] $Think, [switch] $Show, [int] $Seed = -1) {
+    $m = $Qwen.Model; $m.Fresh(); $pick = $null
+    if ($Seed -ge 0) { $how = $script:QwenModels[$Qwen.Name].Draw; if (!$how) { throw "There are no settings here for drawing $($Qwen.Name)'s tokens. Leave -Seed out." }; $how = $how[$($Think ? 'Think' : 'Plain')]; $pick = ([type]'QwenPick')::Create($how[0], $how[1], $how[2], $how[3], $Seed) }
+    $say = $script:QwenModels[$Qwen.Name].Think; $say = $Think -and $say ? "<|im_start|>system`n$say<|im_end|>`n" : ''
+    $tokens = $Qwen.Words.Tokens($Plain ? $Prompt : "$say<|im_start|>user`n$Prompt<|im_end|>`n<|im_start|>assistant`n<think>`n$($Think ? '' : "`n</think>`n`n")")
+    $said = $m.Write($Qwen.Words, $tokens, $Most, [int[]](248044, 248046), $Show, $pick); if ($Show) { Write-Host '' }
     [pscustomobject]@{ Text = $Qwen.Words.Text($said); Tokens = $said; Read = $tokens.Length; ReadSeconds = $m.ReadSeconds; WriteSeconds = $m.WriteSeconds }
 }
 
@@ -253,5 +260,5 @@ function Measure-Qwen($Qwen, [string] $Tokens, [string] $Logits, [int] $Rows = 1
 if ($Weights) {
     if ($Fetch) { Get-QwenFiles $Weights $Model }
     $open = Open-Qwen $Weights $Bits $Threads
-    if ($Prompt) { Write-Qwen $open $Prompt $Most -Think:$Think -Show } else { $open }
+    if ($Prompt) { Write-Qwen $open $Prompt $Most -Think:$Think -Show -Seed $Seed } else { $open }
 }

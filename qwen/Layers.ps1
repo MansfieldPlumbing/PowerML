@@ -567,6 +567,54 @@ class QwenLayer {
     [float[]] $LastWrite
 }
 
+# Draws the next token the way the model's makers say to: less for what was already said, then by heat, the likeliest few, and of
+# those the ones that make up a share of the chances. The same seed draws the same tokens from the same numbers.
+class QwenPick {
+    [float] $Heat                # temperature
+    [int] $Few                   # top-k
+    [double] $Share              # top-p
+    [float] $Again               # presence penalty: what a token's score loses once it has been written
+    [System.Random] $Dice
+    [bool[]] $Said
+    static [QwenPick] Create([float] $heat, [int] $few, [double] $share, [float] $again, [int] $seed) {
+        [QwenPick] $p = [QwenPick]::new()
+        $p.Heat = $heat
+        $p.Few = $few
+        $p.Share = $share
+        $p.Again = $again
+        $p.Dice = [System.Random]::new($seed)
+        return $p
+    }
+    [int] Draw([float[]] $scores, [int] $many) {
+        if ($null -eq $this.Said) { $this.Said = [bool[]]::new($many) }
+        [int[]] $who = [int[]]::new($this.Few)
+        [double[]] $high = [double[]]::new($this.Few)
+        [int] $held = 0
+        for ([int] $i = 0; $i -lt $many; $i++) {
+            [double] $s = $scores[$i]
+            if ($this.Said[$i]) { $s -= $this.Again }
+            if ($held -eq $this.Few -and $s -le $high[$held - 1]) { continue }
+            if ($held -lt $this.Few) { $held++ }
+            [int] $at = $held - 1
+            while ($at -gt 0 -and $high[$at - 1] -lt $s) { $high[$at] = $high[$at - 1]; $who[$at] = $who[$at - 1]; $at-- }
+            $high[$at] = $s
+            $who[$at] = $i
+        }
+        [double] $all = 0.0
+        [double] $top = $high[0]
+        for ([int] $i = 0; $i -lt $held; $i++) { $high[$i] = [Math]::Exp(($high[$i] - $top) / $this.Heat); $all += $high[$i] }
+        # The last one taken is the one that brings the sum to the share.
+        [double] $sum = 0.0
+        [int] $taken = 0
+        while ($taken -lt $held -and $sum -lt $this.Share * $all) { $sum += $high[$taken]; $taken++ }
+        [double] $point = $this.Dice.NextDouble() * $sum
+        [int] $one = 0
+        while ($one -lt $taken - 1 -and $point -ge $high[$one]) { $point -= $high[$one]; $one++ }
+        $this.Said[$who[$one]] = $true
+        return $who[$one]
+    }
+}
+
 class QwenModel {
     [int] $Threads
     [System.Threading.Barrier] $Gate
@@ -846,8 +894,8 @@ class QwenModel {
             $this.Tile($many)
         }
     }
-    # Reads a prompt and writes on from it, always the likeliest token, up to $most of them or one of $stops.
-    [int[]] Write([QwenWords] $spell, [int[]] $prompt, [int] $most, [int[]] $stops, [bool] $show) {
+    # Reads a prompt and writes on from it, up to $most tokens or one of $stops: always the likeliest token, or what $pick draws.
+    [int[]] Write([QwenWords] $spell, [int[]] $prompt, [int] $most, [int[]] $stops, [bool] $show, [QwenPick] $pick) {
         [System.Diagnostics.Stopwatch] $clock = [System.Diagnostics.Stopwatch]::StartNew()
         [System.Collections.Generic.List[int]] $said = [System.Collections.Generic.List[int]]::new()
         [System.IO.Stream] $screen = [Console]::OpenStandardOutput()
@@ -855,7 +903,8 @@ class QwenModel {
         $this.ReadSeconds = $clock.Elapsed.TotalSeconds
         [int[]] $one = [int[]]::new(1)
         while ($said.Count -lt $most) {
-            [int] $next = $this.Likeliest(0)
+            [int] $next = 0
+            if ($null -eq $pick) { $next = $this.Likeliest(0) } else { $next = $pick.Draw($this.Logits, $this.Head.Outputs) }
             if ([Array]::IndexOf($stops, $next) -ge 0) { break }
             $said.Add($next)
             # The bytes as they are: a letter that is split over two tokens comes together on the screen.
