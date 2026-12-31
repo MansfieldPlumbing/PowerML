@@ -156,3 +156,26 @@ The exact four-thread form stays. Using the packed one, building IEEE rounding f
 | off | bus max | 26.2 |
 
 Destination bypass off: 49.4. CPU-cached buffers instead of uncached: 49.2. No way for the app to leave out the system-level cache was found or tried.
+
+## Layer 0's MLP slice: real weights in the matrix unit's order, three products
+
+`New-MlpSlice.ps1` takes the first 1,024 rows of `ffn_gate` and `ffn_up` (all 5,120 inputs) and every row of `ffn_down` (its first 1,024 inputs) from the affine2 safetensors file (SHA-256 `5AD74AF0...38E5AE`, the one PowerML's `experiments/bonsai-ptq` records), repacks them into the matrix unit's 2-bit order, and works out the expected sums from the GGUF file's own blocks with a separate decoder. `Invoke-RingStream.ps1 -Mlp <folder> -Slice gateup|down` runs them on the chip with 64 rows a group, one weight load a call, 1 to as many groups as fit beside the weights in 8 MiB. The model files stay where they are; nothing of them is in the repository.
+
+**This is not the depth-first slice.** The activations are random bytes, the two runs are not connected, and only the raw sums are made: no scales, biases, transforms, SiLU or quantization.
+
+| Run | Groups | Matrix ms | Call ms | Matrix share | Call ms a group | Wrong sums |
+|---|---:|---:|---:|---:|---:|---:|
+| gate and up | 1 | 0.043 | 5.57 | 0.8% | 5.57 | 0 of 131,072 |
+| | 2 | 0.086 | 8.21 | 1.0% | 4.10 | not read back |
+| | 4 | 0.170 | 13.40 | 1.3% | 3.35 | not read back |
+| | 6 | 0.255 | 18.47 | 1.4% | 3.08 | 0 of 786,432 |
+| down | 1 | 0.028 | 7.13 | 0.4% | 7.13 | 0 of 327,680 |
+| | 2 | 0.058 | 12.74 | 0.5% | 6.37 | not read back |
+| | 4 | 0.110 | 23.88 | 0.5% | 5.97 | not read back |
+| | 5 | 0.137 | 29.51 | 0.5% | 5.90 | 0 of 1,638,400 |
+
+The matrix unit multiplies at 15.4 to 15.8 TMAC/s (gate and up) and 11.5 to 12.3 (down). The rest of each call is the job's own `memcpy` of weights, activations and output planes through the processor, one after the other; it uses no DMA and overlaps nothing. So these shares say what this test job waits for, not what a pipelined slice would.
+
+## The packed rescale after 8-bit quantization
+
+The verified block's activations are real ones (rotated activations of 64 rows from two documents, from the replay `experiments/bonsai-resident` pins), its weights the real gate slice. The pages of `t1` (exact) and `p1` (packed) were quantized on the PC by rows of 32 outputs, symmetric 8 bits, peak / 127, ties to even. Tolerance set before computing it: no code may change. **0 of 2,048 codes changed.** This is the gate's rescale output; the model quantizes later, after SiLU times up and the transform, which this did not test. The float differences above had been seen before this rule was set.

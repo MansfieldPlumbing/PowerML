@@ -50,7 +50,7 @@ try {
             if ($code) { break }
         }
         foreach ($t in 0, 47, 95) {
-            [byte[]]$sums = [byte[]]::new(16384); $M::Copy([IntPtr]::Add($out, 4096 + $t * 16384), $sums, 0, 16384)
+            [byte[]]$sums = [byte[]]::new(8192 * $groups); $M::Copy([IntPtr]::Add($out, 4096 + $t * 8192 * $groups), $sums, 0, 8192 * $groups)
             Say "sums=$tag $t $([Convert]::ToBase64String($sums))"
         }
     }

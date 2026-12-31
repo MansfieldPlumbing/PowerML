@@ -39,6 +39,8 @@ param(
     [ValidateRange(0, 8)][int]$Arenas,
     # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
     [switch]$Hmx,
+    # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
+    [string]$Mlp, [ValidateSet('gateup', 'down')][string]$Slice = 'gateup',
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -79,6 +81,19 @@ if ($Hmx) {
     $stage['kokoro/dsp/libbg_hmx_skel.so'] = "$work/hmx/libbg_hmx_skel.so"
     $reference = "$work/HmxRunPlain-$((Get-FileHash "$PSScriptRoot/HmxRun.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
     if (!(Test-Path -LiteralPath $reference)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/HmxRun.Arithmetic.ps1" -OutputPath $reference -Deterministic -ClassName HmxRunPlain }
+}
+if ($Mlp) {
+    $job = 'RingStream.Mlp.Host.ps1'; $run = @("mlp-$Slice"); $Handles = $true; $Mlp = (Resolve-Path -LiteralPath $Mlp).Path
+    $tiles, $depth = @{ gateup = 64, 160; down = 160, 32 }[$Slice]
+    # typed here so that another chip's fast memory only changes this number
+    [long]$vtcm = 8388608
+    # as many groups of 64 rows as fit beside one tile set of weights: a group is its activations and its output planes
+    [int]$most = [math]::Floor(($vtcm - $tiles * 256 * $depth - 4096) / (2048 * $depth + $tiles * 8192))
+    [long]$actAt = $tiles * 256 * $depth
+    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/mlplib-$Slice" -Base $base -PscPath $Psc -Tiles $tiles -Depth $depth -Groups $most -VtcmBytes $vtcm -ActAt $actAt -TablesAt ($actAt + $most * 2048 * $depth) -PlanesAt ($vtcm - [long]$tiles * $most * 8192) -LibraryName mlp
+    [IO.File]::WriteAllText("$Mlp/mlp-$Slice-run.txt", "$tiles $depth $most")
+    $stage['kokoro/dsp/libbg_mlp_skel.so'] = "$work/mlplib-$Slice/libbg_mlp_skel.so"
+    foreach ($part in 'weights.bin', 'acts.bin', 'run.txt') { $stage["kokoro/generator-tail/mlp-$part"] = "$Mlp/mlp-$Slice-$part" }
 }
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
@@ -154,7 +169,7 @@ try {
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
-        if ($Hmx) { $arguments = "Warm:10" }
+        if ($Hmx -or $Mlp) { $arguments = "Warm:10" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
@@ -172,6 +187,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=') { "  $l" } }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
             $calls = @([regex]::Matches($answer, '(?m)^call variant=(?<tag>\S+) power=(?<power>-?\d+) engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
