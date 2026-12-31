@@ -85,6 +85,46 @@ try {
     Say "parent mapped=$($own.Count) free_mb=$(Get-FreeMB)"
     for ([int]$c = 1; $c -lt $arenas; $c++) { Start-Arena $c $c }
     Say "all_mapped buffers=$($per * $arenas) alive=$(@($children | Where-Object { !$_.Process.HasExited }).Count) free_mb=$(Get-FreeMB)"
+    if ([int]$want.Pass) {
+        # ---- Fast memory between processes: one process fills it, another reads it out afterwards, each in a call of its own (New-RingStreamLibrary.ps1 -VtcmPass)
+        if ($per -ne 1 -or $sizeMB -lt 32) { throw 'The pass test takes one buffer of 32 MiB or more an arena.' }
+        [int]$bytes = 8388608
+        $base = $mail.Pointer; $in = $M::AllocHGlobal(26752); $out = $M::AllocHGlobal(65664); $config = $M::AllocHGlobal(32); $args3 = $M::AllocHGlobal(48)
+        $in = [IntPtr](($in.ToInt64() + 127) -band -128L); $out = [IntPtr](($out.ToInt64() + 127) -band -128L)
+        foreach ($pair in @(0, 1), @(4, [long]$mail.At), @(8, 65536), @(12, [long]$mail.At), @(16, 65536)) { $M::Copy([BitConverter]::GetBytes([uint32]$pair[1]), 0, [IntPtr]::Add($config, $pair[0]), 4) }
+        [int]$k = 0; foreach ($pair in @($config, 20), @($in, 26624), @($out, 65536)) { $M::WriteIntPtr($args3, 16 * $k, $pair[0]); $M::WriteInt64($args3, 16 * $k + 8, [long]$pair[1]); $k++ }
+        [byte[]]$head = [byte[]]::new(26624); [Buffer]::BlockCopy([uint32[]]@(4, 96000000, [uint32]$own[0].At, 0, 0, 0, [uint32]$mail.At), 0, $head, 0, 28); $M::Copy($head, 0, $in, 26624)
+        $clock = [Diagnostics.Stopwatch]::new()
+        # one call by the arena's process; gives the host's time for the app's own
+        function Step-Arena([int]$a, [int]$command) {
+            $M::WriteInt32($held[$a], 0, $command); [Threading.Thread]::MemoryBarrier()
+            if ($a) { Step-Child $children[$a - 1]; $took = 0.0 }
+            else { $clock.Restart(); [int]$code = $Phone.Invoke.DynamicInvoke([object[]]@($handle, [uint32]0x03020100, $args3)); $clock.Stop(); if ($code) { throw "The call failed, code $code." }; $took = $clock.Elapsed.TotalMilliseconds }
+            [Threading.Thread]::MemoryBarrier()
+            [pscustomobject]@{ Ms = $took; At = [BitConverter]::ToUInt32([BitConverter]::GetBytes($M::ReadInt32($held[$a], 64)), 0); Start = $M::ReadInt64($held[$a], 72); Dma = $M::ReadInt32($held[$a], 80); End = $M::ReadInt64($held[$a], 88) }
+        }
+        [byte[]]$copy = [byte[]]::new($bytes); [int]$value = 0
+        # $to less than zero: the filling call reads fast memory out itself, the check that both transfers work at all
+        function Test-Pass([int]$from, [int]$to, [int]$sleepMs, [string]$name) {
+            [bool]$inside = $to -lt 0; if ($inside) { $to = $from }
+            $script:value++
+            $null = $fill.Invoke([IntPtr]::Add($held[$from], 4096), $script:value, [UIntPtr]::new([uint64]$bytes))
+            $null = $fill.Invoke([IntPtr]::Add($held[$to], 16777216), 0xEE, [UIntPtr]::new([uint64]$bytes))
+            if ($inside) { $a = $b = Step-Arena $from 4 } else { $a = Step-Arena $from 1; if ($sleepMs) { [Threading.Thread]::Sleep($sleepMs) }; $b = Step-Arena $to 2 }
+            $M::Copy([IntPtr]::Add($held[$to], 16777216), $copy, 0, $bytes)
+            [int]$same = 0; [int]$pages = $bytes / 4096; $other = @{}
+            for ([int]$n = 0; $n -lt $pages; $n++) { [int]$whole = 1; foreach ($o in 0, 1, 1000, 2047, 4095) { if ($copy[4096 * $n + $o] -ne $script:value) { $whole = 0; $other["$($copy[4096 * $n + $o])"] = 1 } }; $same += $whole }
+            Say "pass=$name from=$from to=$to sleep_ms=$sleepMs value=$($script:value) pages_same=$same of=$pages other=$(@($other.Keys | Sort-Object | Select-Object -First 8) -join ',') at_from=$($a.At) at_to=$($b.At) fill_ticks=$($a.Dma) read_ticks=$($b.Dma) gap_ticks=$($b.Start - $a.End)"
+        }
+        foreach ($rep in 1..3) { Test-Pass 0 0 0 "same-$rep"; Test-Pass 0 1 0 "app-child-$rep"; Test-Pass 1 2 0 "child-child-$rep"; Test-Pass 2 0 0 "child-app-$rep" }
+        Test-Pass 0 1 200 'app-child-later'
+        Test-Pass 0 -1 0 'one-call-app'; Test-Pass 1 -1 0 'one-call-child1'; Test-Pass 2 -1 0 'one-call-child2'
+        # the app's own calls, timed on the host: each takes fast memory and gives it back
+        foreach ($command in 3, 1, 2) { $each = @(foreach ($n in 1..21) { Step-Arena 0 $command }); Say "own command=$command call_ms=$((@($each[1..20].Ms | Sort-Object)[10]).ToString('0.000', [Globalization.CultureInfo]::InvariantCulture)) dma_ticks=$(@($each[1..20].Dma | Sort-Object)[10]) job_ticks=$(@($each[1..20] | ForEach-Object { $_.End - $_.Start } | Sort-Object)[10])" }
+        foreach ($h in $held) { $M::WriteInt32($h, 0, 3) }
+        Say 'finished=pass'
+        throw 'pass done'
+    }
     # The app's own buffers, digested by the same call a child makes
     $base = $mail.Pointer; $in = $M::AllocHGlobal(26752); $out = $M::AllocHGlobal(65664); $config = $M::AllocHGlobal(32); $args3 = $M::AllocHGlobal(48); [byte[]]$zero = [byte[]]::new(65536)
     $in = [IntPtr](($in.ToInt64() + 127) -band -128L); $out = [IntPtr](($out.ToInt64() + 127) -band -128L)
@@ -109,7 +149,7 @@ try {
     }
     Say 'finished=children'
 }
-catch { Say "error=$(($_.Exception.Message + ' ' + $_.ScriptStackTrace).Replace("`r", ' ').Replace("`n", ' '))" }
+catch { if ($_.Exception.Message -ne 'pass done') { Say "error=$(($_.Exception.Message + ' ' + $_.ScriptStackTrace).Replace("`r", ' ').Replace("`n", ' '))" } }
 finally {
     foreach ($one in $children) { $process = $one.Process; try { if (!$process.HasExited) { $process.StandardInput.Close(); if (!$process.WaitForExit(10000)) { $process.Kill(); $null = $process.WaitForExit(5000); Say "note=killed child $($one.Number)" } else { Say "child_exit number=$($one.Number) code=$($process.ExitCode)" } } } catch { Say "note=could not end a child: $($_.Exception.Message)" } }
     foreach ($one in @($own) + @($mailbox)) { if ($one) { $null = $unmap.Invoke(3, [uint64]$one.At, [UIntPtr]::new([uint64]$one.Bytes)) } }

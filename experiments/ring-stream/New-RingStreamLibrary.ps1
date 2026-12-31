@@ -20,6 +20,10 @@ arrived. The record of engine k, at 32768 + 64 k: its first tick, its last tick,
 The digest of a slot: for each of 32 word lanes, over its vectors in order, a += word, b += a, both modulo 2^32; a then b, 256 bytes.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe, [switch]$Dma,
+    # A job for passing fast memory between processes (RingStream.Children.Host.ps1 with Pass): word 0 of the buffer a call is given says what it does: 1 DMA from the buffer
+    # (byte 4,096) into fast memory, 2 DMA from fast memory to the buffer (byte 16 MiB), 4 both, one after the other in the same call, else nothing; -PassBytes of it. Written at byte 64 of the buffer: 64 where fast
+    # memory stands, 72 the tick at the job's start, 80 the ticks of the DMA, 88 the tick at its end
+    [switch]$VtcmPass, [long]$PassBytes = 8388608, [long]$VtcmBytes = 8388608,
     # -Dma only: a name of its own for the library; the top half of the descriptors' second word (0x3000 both L2 bypass bits, 0x1000 destination only, 0x2000 source only); the wrapper's power votes
     [string]$Tag, [int]$DmaHi = 0x3000, [string]$Votes)
 $ErrorActionPreference = 'Stop'
@@ -32,7 +36,7 @@ $PowerML = $Base
 
 $at = @{ Now = 256; Requests = 2048 }
 $chunk = 1048576; $state = 2 * $chunk
-$layout = [ordered]@{ Tiles = 1; InputBytes = 26624; WeightBytes = 4096; ParameterBytes = 4096; OutputBytes = 65536L; VtcmBytes = 8388608L; PcmOffset = 0; Samples = 32768; ResidentPayloads = $true }
+$layout = [ordered]@{ Tiles = 1; InputBytes = 26624; WeightBytes = 4096; ParameterBytes = 4096; OutputBytes = 65536L; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = 32768; ResidentPayloads = $true }
 
 $far = [Collections.Generic.List[hashtable]]::new(); $address = { param([int]$r, [string]$to) $l = @{Op='lo';x=$r;i=0}; $h = @{Op='hi';x=$r;i=0}; $pc = @{Op='add-pc';d=15;i=0}; $j.Add($pc); $j.Add($l); $j.Add($h); $j.Add(@{Op='add';d=$r;s=$r;t=15}); $far.Add(@{Pc=$pc;Low=$l;High=$h;To=$to}) }
 $call = { param([string]$to) & $address 14 $to; & $op @{Op='callr';s=14} }
@@ -71,6 +75,16 @@ foreach ($k in 0..3) {
     & $place 16 23 (1024 + 128 * $k); & $read 0 16 20; & $op @{Op='addi';d=1;s=16;i=24}; & $op @{Op='got-call';Import='qurt_thread_join';d=14}
     & $label "joined_$k"
 }
+& $jump 'all_done'
+} elseif ($VtcmPass) {
+& $read 16 20 8; & $op @{Op='dcinva';s=16}; & $op @{Op='syncht'}; & $read 19 16 0; & $write 16 64 18; & $op @{Op='hwticks';d=24}; & $op @{Op='store-d';s=16;t=24;Offset=72}
+& $op @{Op='imm';d=0;i=0}; & $write 16 80 0; & $write 16 84 0
+& $when 19 1 'pass_in'; & $when 19 4 'pass_in'; & $when 19 2 'pass_out'; & $jump 'pass_done'
+& $label 'pass_in'; & $place 1 16 4096; & $move 2 18; & $jump 'pass_move'
+& $label 'pass_out'; & $move 1 18; & $place 2 16 16777216
+& $label 'pass_move'; & $imm 3 $PassBytes; & $place 0 23 2048; & $ticks 10; & $call 'dma_copy'; & $ticks 12; & $less 12 12 10; & $write 16 80 12
+& $when 19 4 'pass_both'; & $jump 'pass_done'; & $label 'pass_both'; & $op @{Op='imm';d=19;i=2}; & $jump 'pass_out'
+& $label 'pass_done'; & $ticks 24; & $op @{Op='store-d';s=16;t=24;Offset=88}; & $place 1 16 64; & $flush 1; & $op @{Op='syncht'}
 & $jump 'all_done'
 } elseif ($Probe) {
 & $label 'slot'; & $same 16 24 'all_done'
@@ -123,7 +137,7 @@ foreach ($n in 0, 1) { & $op @{Op='addi';d=1;s=19;i=$n}; & $place 2 22 ([long]$n
 & $place 1 17 128; & $flush 1; & $op @{Op='syncht'}
 & $ticks 0; & $op @{Op='store-d';s=23;t=0;Offset=8}; & $op @{Op='imm';d=0;i=1}; & $write 23 44 0; & $leave
 
-if ($Dma) {
+if ($Dma -or $VtcmPass) {
 # ---- One engine's thread. r16 its block, r17 the chunk, r18 fast memory, r19 the end chunk, r20 the input buffer, r21 its record, r22 the sum, r24 the first tick
 & $label 'reader'; & $op @{Op='allocframe';Bytes=16}; & $move 16 0; & $read 17 16 0; & $read 19 16 4; & $read 18 16 8; & $read 20 16 12; & $read 21 16 16; & $op @{Op='imm';d=22;i=0}; & $ticks 24
 & $label 'read_next'; & $over 19 17 'read_one'; & $jump 'read_end'; & $label 'read_one'

@@ -24,7 +24,7 @@ param(
     # Delayed handles instead of the copying ring: no buffer is copied (RingStream.Handles.Host.ps1). It only registers until one is refused.
     [switch]$Handles,
     [ValidateRange(8, 1984)][int]$BufferMB = 256,
-    [ValidateRange(2, 112)][int]$Buffers = 24,
+    [ValidateRange(1, 112)][int]$Buffers = 24,
     [ValidateSet('rpcmem', 'alloc2', 'heap')][string]$Alloc = 'rpcmem',
     [uint32]$AllocFlags = 0,
     [ValidateRange(1, 2)][int]$Sessions = 1,
@@ -37,6 +37,8 @@ param(
     [ValidateSet('on', 'off', 'onbus', 'offbus', 'nodst', 'cached')][string]$ReadVariant = 'on',
     # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
     [ValidateRange(0, 8)][int]$Arenas,
+    # With -Arenas: whether fast memory passes between the processes, and what moving it through DMA costs, instead of the digests
+    [switch]$VtcmPass,
     # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
@@ -58,6 +60,7 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
+if ($VtcmPass) { if (!$Arenas) { throw '-VtcmPass takes -Arenas.' }; $Buffers = 1; $BufferMB = 64; $build.VtcmPass = $true; $build.Out = $emission = "$work/library-vtcm" }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
 if ($Read) {
@@ -98,7 +101,7 @@ if ($Mlp) {
 }
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
-    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB $BufferMB
+    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB $BufferMB -Rounds $(if ($VtcmPass) { 8 } else { 1 })
     $stage['kokoro/generator-tail/ring-child'] = "$work/child/ring-child"
 }
 $stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
@@ -171,7 +174,7 @@ try {
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp) { $arguments = "Warm:10" }
-        if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
+        if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500;Pass:$([int][bool]$VtcmPass)" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
                 -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }

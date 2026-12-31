@@ -195,3 +195,13 @@ The verified block's activations are real ones (rotated activations of 64 rows f
 | | 16 | 0.693 | 0.043 | 64.0% | 10.6% | 5.7% | 4.4% | 0.4% | 14.9% |
 
 Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms. "First transfers" is the wait for the tables, all the activations and the first tile's weights before anything can multiply; a pipeline that keeps state in fast memory would not pay it each time. The sums here leave fast memory as 32-bit values, which a real slice would not send out: it would requantize or add them in place.
+
+## Fast memory between the processes: it does not pass
+
+`-Arenas 3 -VtcmPass`: each call takes all 8 MiB of fast memory and gives it back when it returns. The app and its two children take turns: one call fills fast memory by DMA from a shared buffer, a later call reads it out by DMA into another.
+
+- **Nothing is left over.** In 13 hand-overs (app to child, child to child, child to app, the same process again, once after 200 ms) every 4 KiB page read back as 0. That holds even for two calls of one process.
+- The check of the transfers themselves, fill and read out inside one call, gave all 2,048 pages right in each of the three processes.
+- Fast memory stood at the same address in all three.
+- So handing state from arena to arena goes through shared DDR: 8 MiB in took 0.164 ms and out 0.170 ms of DMA (about 50 GB/s). An empty call by the app, taking and giving back fast memory, took 0.44 ms on the host (median of 20); the children's calls were not timed, and the gaps between processes include the test's own signalling through pipes.
+- Not tried: one long call that keeps fast memory, and two arenas holding parts of it at once. Whether it is cleared when given back or when taken is not known.

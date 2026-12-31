@@ -11,7 +11,9 @@ The file numbers come as one SCM_RIGHTS message on file 900, a socket. Nothing o
 input. Then, for each buffer, one call of the library of New-RingStreamLibrary.ps1 takes its four quarters as the four slots of that library's ring, and the four
 digests are printed as lines "d=buffer quarter part hex".
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$PscPath, [int]$Buffers = 8, [int]$BufferMB = 256)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$PscPath, [int]$Buffers = 8, [int]$BufferMB = 256,
+    # how many times it takes its buffers through the chip, each after a byte on its standard input
+    [int]$Rounds = 1)
 $ErrorActionPreference = 'Stop'; $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path; $null = New-Item -ItemType Directory -Force -Path $Out
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 . "$repo/src/hexagon/PowerML.Psc.ps1"; $null = Import-PowerMLPsc $repo; $enc = [PscNativeEncoding]
@@ -56,6 +58,7 @@ foreach ($b in 0..($Buffers - 1)) {
     Add-Call $p '*remote_mem_map' 3, "fd$b", 0, "p$b", $size, "&at$b" 'rc'; & $say "b=$b map_rc=%d" 'rc'; Add-Jump $p 'cbnz' 'rc' 'out'
 }
 & $say 'mapped'
+foreach ($round in 1..$Rounds) {
 Add-Set $p 'byte' 0; Add-Call $p 'read' 0, '&byte', 1 'got'
 foreach ($b in 0..($Buffers - 1)) {
     Add-Call $p 'memset' 'mail', 0, 65536; & $put 'mail' 0 4
@@ -69,6 +72,7 @@ foreach ($b in 0..($Buffers - 1)) {
     } }
 }
 & $say 'done'
+}
 # waits here, holding everything, until the parent closes its end (or dies)
 Add-Call $p 'read' 0, '&byte', 1 'got'
 Add-Call $p '*remote_handle64_close' 'handle' 'rc'; & $say 'close_rc=%d' 'rc'
