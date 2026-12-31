@@ -50,6 +50,33 @@ Fix 1 changes the libraries of four models, so each needs its simulator check ag
 - Several DSP sessions as a way round the 2 GB. One session is decided, and the phone refused to reserve a second one anyway (code 20, `evidence/reservation-final.txt`).
 - The mapper in `experiments/bank-switch/BankSwitch.Mapper.ps1`: `HandleTable` already does that, with more care. The measurements stay.
 
+## Reading a prompt depth first: what Bonsai 27B could do (estimate)
+
+Calculated, not run. The rates are [measured on the OnePlus 11](../yue2/phone-test/low-bit/README.md); the packet counts for the vector work are guesses from kernels of the same kind.
+
+A pass over the 27 billion ternary weights, as the 2 bits that the matrix unit takes, is 6.7 GB, or about 131 ms at 51 GB/s. Writing pays that for each token, so it can't go above 7 to 8 tokens a second
+from main memory. Reading a prompt can carry a block of tokens through each layer while its weights go by, so a block shares one pass.
+
+**The block should be 64 tokens or a multiple.** A multiply takes in 64 rows whether they are filled or not, so 32 would waste half of it.
+
+| For each token of a prompt, in blocks of 64 | ms |
+|---|---:|
+| Matrix unit, 8-bit numbers in | 2.0 |
+| Matrix unit, 16-bit numbers in (two rows of bytes for each token) | 3.4 |
+| Vectors: a step size for each 128 weights, 210 million partial sums | 1.2 to 2.3 |
+| Vectors: 28 bytes for 128 weights unpacked to 2 bits, once a block | 1.5 |
+| Vectors: the 48 recurrent layers, token after token | 1.3 |
+| Vectors: the Hadamard transforms | 0.1 |
+
+The matrix unit and the four vector threads work side by side, so the larger sum counts: 4 to 5 ms, or about **200 tokens a second at best**, some 25 times faster than writing. A block of 128 halves the unpacking.
+Norms, attention over what was read, and waits come on top.
+
+**The recurrent layers don't have to go token by token.** Fade, read and write of 64 tokens is one product with the state, a small table of the block's keys against each other, and one product back. Only that small
+table has an order, an eighth of the work. Checked on made-up numbers in single precision: the state came out within 2e-7 of the token-by-token one. Both products suit the matrix unit's half-precision mode, which is not
+tried yet. It would take most of the 1.3 ms off the vectors.
+
+What to measure first on the phone: one linear layer with a block of 64, its step sizes applied by the vectors.
+
 ## One table for big buffers (proposal)
 
 The question was whether mapping, changing the runspace and issuing handles are different things. They are different jobs that can share one record:
