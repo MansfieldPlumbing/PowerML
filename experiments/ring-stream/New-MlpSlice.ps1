@@ -8,7 +8,9 @@ Experiment only. Writes into -Out, which must be outside what git tracks: the we
 down: Width outputs by Inner inputs) and the expected sums. The model files are read in place. Nothing of the model goes into the repository.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Gguf, [Parameter(Mandatory)][string]$Safetensors, [Parameter(Mandatory)][string]$PscPath,
-    [int]$Inner = 1024, [int]$Width = 5120)
+    [int]$Inner = 1024, [int]$Width = 5120,
+    # down over all of its inputs instead of the two slice runs (tag downfull); -InnerAll is its input width
+    [switch]$Full, [int]$InnerAll = 17408)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force -Path "$Out/faculty"; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors', 'Gguf') {
@@ -29,7 +31,9 @@ function Get-Rows($model, [string]$name, [int]$rows, [int]$take) {
     , $made
 }
 $random = [Random]::new(1)
-foreach ($part in @{ Tag = 'gateup'; Names = 'blk.0.ffn_gate.weight', 'blk.0.ffn_up.weight'; Rows = $Inner; Inputs = $Width }, @{ Tag = 'down'; Names = , 'blk.0.ffn_down.weight'; Rows = $Width; Inputs = $Inner }) {
+$parts = @{ Tag = 'gateup'; Names = 'blk.0.ffn_gate.weight', 'blk.0.ffn_up.weight'; Rows = $Inner; Inputs = $Width }, @{ Tag = 'down'; Names = , 'blk.0.ffn_down.weight'; Rows = $Width; Inputs = $Inner }
+if ($Full) { $parts = , @{ Tag = 'downfull'; Names = , 'blk.0.ffn_down.weight'; Rows = $Width; Inputs = $InnerAll } }
+foreach ($part in $parts) {
     [int]$depth = $part.Inputs / 32; [byte[]]$acts = [byte[]]::new(2048 * $depth); $random.NextBytes($acts)
     $weights = [IO.MemoryStream]::new(); $sums = [Collections.Generic.List[int]]::new()
     foreach ($name in $part.Names) {

@@ -205,3 +205,38 @@ Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms.
 - Fast memory stood at the same address in all three.
 - So handing state from arena to arena goes through shared DDR: 8 MiB in took 0.164 ms and out 0.170 ms of DMA (about 50 GB/s). An empty call by the app, taking and giving back fast memory, took 0.44 ms on the host (median of 20); the children's calls were not timed, and the gaps between processes include the test's own signalling through pipes.
 - Not tried: one long call that keeps fast memory, and two arenas holding parts of it at once. Whether it is cleared when given back or when taken is not known.
+
+### `ffn_down` at its full width
+
+`New-MlpSlice.ps1 -Full`, `-Slice downfull -Dma`: all 5,120 rows over all 17,408 inputs (22.3 MB of real weights, 544 multiplies a tile against 32 before). Seven groups of 64 rows fit. 0 wrong sums at 1 and at 7 groups.
+
+| Groups | Call ms | Call ms a group | Matrix busy | Waited: weights | place for sums | first transfers | last sums | the rest |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.720 | 0.720 | 52.4% | 19.4% | 5.9% | 4.8% | 0.1% | 17.6% |
+| 2 | 0.997 | 0.498 | 73.5% | 8.0% | 3.0% | 5.6% | 0.1% | 9.8% |
+| 4 | 1.738 | 0.434 | 82.5% | 3.8% | 2.1% | 5.8% | 0.1% | 5.8% |
+| 6 | 2.500 | 0.417 | 85.3% | 3.2% | 1.5% | 5.8% | 0.1% | 4.1% |
+| 7 | 2.879 | 0.411 | 86.3% | 2.8% | 1.3% | 5.9% | 0.1% | 3.7% |
+
+So the low share of the 1,024-input run was mostly its narrow tiles: the costs paid once a tile weighed far more.
+
+### One group of rows, the case generation meets
+
+A matrix pass costs the same for 1 to 64 rows, so one group is the least a pass can do. Busy share: gate and up 33.8%, down at full width 52.4%. Part of it is reading alone. **Calculated** from about 49 GB/s: a gate or up tile needs 40 KiB of weights in and 8 KiB of sums out, about 1.0 us, against 0.8 us of multiplying; a full-width down tile 139 KiB and 8 KiB, about 3.0 us, against 2.4 us. Those alone are about 0.07 ms and 0.50 ms a call, against 0.150 and 0.720 measured. The rest is per-tile work on the one thread (writing a descriptor, flushing it, starting or linking it, polling), the two-tile look-ahead, and the first transfers; "the rest" column is a remainder and is not broken down further. More rows a pass, fewer weight bytes, or weights that stay in fast memory are what would move the reading part.
+
+## Beside the Kokoro generator
+
+Kokoro's figures are from PowerML main, `docs/results/generator-150x-study-sm8550-20261221.md` and `generator-one-pass-planes-sm8550-20261221.md`, each from the build those pages name. They are not one build, and its work (8-bit convolutions, with vector stages between) is not this work.
+
+| About | Kokoro generator | These products now |
+|---|---|---|
+| Matrix share | Held about 44 of 91 ms (48%); 58% in its lockstep section. It waits mostly for the four vector threads' fill and combine | 78 to 86% with many groups, 34 to 52% with one. No vector work yet, so nothing else to wait for |
+| DMA waiting | 6.0 of 91 ms (6.6%) | 4 to 7% at the most groups, 25 to 32% at one group (weights and a place for sums) |
+| Weights ahead | Most sections keep their sets in fast memory. The 256-channel section queues each branch's next set one whole phase early; queuing it too soon made a `dmwait` catch it (waiting went from 6.1 to 16.3 ms) | One tile ahead, waited by the transfer's own done bit |
+| Reuse of a weight load | 8-tile blocks halve the reloads (647 MB a window before); 3.6 ms a window | Every group of a tile before the next tile: up to 24 (gate, up) and 7 (down) |
+| Chained transfers | Queued work behind the running job | One chain of four descriptors, written one at a time as they are asked |
+| State | Histories, level rings and records stay in fast memory across blocks | Only the activations of the call; nothing is kept between calls, and fast memory does not survive a return (above) |
+| Results | A convolution's output goes to the vector threads in fast memory and into the next stage | Sums leave fast memory as 32-bit planes |
+| Threads | A controller, the matrix work and vector workers that overlap it; lockstep sections keep workers 93% busy | One thread does everything; no vector workers |
+
+What Kokoro does that this does not yet: passes results to the next stage in fast memory; runs vector work while the matrix unit multiplies, on other threads; keeps state and often the weights resident for a long run without returning; and keeps transfers queued from a thread that does not also multiply.

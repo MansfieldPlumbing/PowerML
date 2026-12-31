@@ -42,7 +42,7 @@ param(
     # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
-    [string]$Mlp, [ValidateSet('gateup', 'down')][string]$Slice = 'gateup',
+    [string]$Mlp, [ValidateSet('gateup', 'down', 'downfull')][string]$Slice = 'gateup',
     # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     [switch]$BuildOnly
@@ -89,7 +89,7 @@ if ($Hmx) {
 }
 if ($Mlp) {
     $job = 'RingStream.Mlp.Host.ps1'; $run = @("mlp-$Slice"); $Handles = $true; $Mlp = (Resolve-Path -LiteralPath $Mlp).Path
-    $tiles, $depth = @{ gateup = 64, 160; down = 160, 32 }[$Slice]
+    $tiles, $depth = @{ gateup = 64, 160; down = 160, 32; downfull = 160, 544 }[$Slice]
     # as many groups of 64 rows as fit beside the weights in fast memory: all the tiles' weights and sums, or with -Dma two tiles' of each
     [long]$held = if ($Dma) { 2 } else { $tiles }
     [long]$actAt = $held * 256 * $depth
