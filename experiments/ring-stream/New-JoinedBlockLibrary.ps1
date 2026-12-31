@@ -36,7 +36,7 @@ foreach ($pass in $one, $two) { $pass.Groups = $pass.Depth / 4; $pass.WeightByte
 # buffer 2
 [long]$at = 4096
 foreach ($pass in $one, $two) { $pass.Weights = $at; $at += $pass.Tiles * $pass.WeightBytes; $pass.Tables = $at; $at += $pass.Tiles * $pass.TableBytes }
-[long]$RowsAt = $at; [long]$GivenBytes = $at + 4 * (64 + 5 * 1024)
+[long]$RowsAt = $at; [long]$GivenBytes = $at + 13312
 # the output
 [long]$StepsOut = 4096 + 160 * 8192; [long]$NOut = $StepsOut + 4096; [long]$Stacks = $NOut + 64 * 8192; [long]$RowBuffers = $Stacks + 32768; [long]$PlanesOut = $RowBuffers + 65536
 $layout = [ordered]@{ Tiles = 1; InputBytes = 2048 * $one.Depth; WeightBytes = $GivenBytes; ParameterBytes = 4096; OutputBytes = $PlanesOut; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $PlanesOut / 2; ResidentPayloads = $true }
@@ -165,82 +165,137 @@ function Group-Body([int]$from_) {
 $float = { param([int]$r, [double]$v) & $imm $r ([BitConverter]::SingleToUInt32Bits([float]$v)) }
 $r3 = { param([string]$o, [int]$d, [int]$s, [int]$t) & $op @{Op = $o; d = $d; s = $s; t = $t } }
 
-# ---- the row stage of a fold thread, APPROXIMATE (the SiLU). r19 w; r22 the row stage's numbers; r23 row; r24 one past the last; r27 the thread's buffer: 1,024
-# floats, then gate's N of the row, up's, and the codes of four rows, 4,096 bytes each. A scalar access to fast memory is slow, so N is brought out and the codes are
-# put back by the vector unit.
+# ---- the row stage of a fold thread, all on the vector unit, integers; APPROXIMATE (the SiLU, and two places where bits are dropped). r19 w; r22 the row stage's
+# numbers; r23 row; r24 one past the last; r27 the thread's buffer: the row's 1,024 int32 at 0, a scratch vector at 8,192, the codes of four rows at 12,288.
+#   1. g = N_gate step 2^(Eo-25) in steps of 1/512, int16, saturated at 64; SiLU by PSC's table (GateBytes' steps); h = SiLU(g) N_up, each column brought to up's
+#      largest exponent, times down's sign; the row's largest |h|
+#   2. h shifted so that the transform's 1,024 terms fit in 32 bits; Walsh-Hadamard: five stages inside a vector (vshuff pairs), five between vectors
+#   3. the row's peak; int16 = the top half of h << a; codes = round(int16 x gain) + 128; four rows' codes are turned from [4 blocks of 32] to [4 rows of 32] a block
+#   4. step' = peak x the value of one unit / (127 x 32)
+function Add-Fold-Lanes([int]$v, [int]$t_, [string]$o) {
+    foreach ($n in 64, 32, 16, 8, 4) {
+        if ($n -lt 8) { & $op @{Op = 'valign-imm'; d = $t_; s = $v; t = $v; i = $n } } else { & $imm 7 $n; & $op @{Op = 'valign'; d = $t_; s = $v; t = $v; r = 7 } }
+        & $r3 $o $v $v $t_
+    }
+}
 function Add-RowStage {
     & $op @{Op = 'asl-i'; d = 23; s = 19; i = 4 }; & $op @{Op = 'addi'; d = 24; s = 23; i = 16 }
     & $place 22 21 $RowsAt
     & $op @{Op = 'asl-i'; d = 1; s = 19; i = 14 }; & $place 27 18 $RowBuffers; & $r3 'add' 27 27 1
     & $label 'row'
-    # r8 step; r9 gate's N of this row, tile 0; r10 the buffer; r11 the scales; r12 outputs left; up's N is 262,144 bytes on, its scales 4,096
-    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 8 1 0
-    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 7 }; & $place 9 17 $NAt; & $r3 'add' 9 9 1
-    # the row's 32 vectors of gate's N, 8,192 bytes apart, to the buffer at 4,096; up's to 8,192
-    & $place 2 27 4096; & $place 3 27 8192; & $imm 4 262144; & $r3 'add' 4 9 4; & $imm 5 8192; & $imm 6 32
-    & $op @{Op = 'loop0-r'; s = 6; Label = 'row_bring' }; & $label 'row_bring'
-    & $op @{Op = 'vload'; d = 0; s = 9; Offset = 0 }; & $op @{Op = 'vload'; d = 1; s = 4; Offset = 0 }; & $op @{Op = 'vstore'; t = 0; s = 2; Offset = 0 }; & $op @{Op = 'vstore'; t = 1; s = 3; Offset = 0 }
-    & $r3 'add' 9 9 5; & $r3 'add' 4 4 5; & $op @{Op = 'addi'; d = 2; s = 2; i = 128 }; & $op @{Op = 'addi'; d = 3; s = 3; i = 128 }
-    & $op @{Op = 'endloop0' }
-    & $place 9 27 4096
-    & $op @{Op = 'addi'; d = 10; s = 27; i = 0 }; & $place 11 22 256; & $imm 12 32
-    & $label 'row_tile'
-    & $imm 13 32; & $op @{Op = 'loop0-r'; s = 13; Label = 'row_silu' }; & $label 'row_silu'
+    # the row's step: M its mantissa in 15 bits, r8 its exponent es (step = M 2^-15 2^es), r12 the float itself
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0
+    & $op @{Op = 'lsr-i'; d = 8; s = 12; i = 23 }; & $op @{Op = 'addi'; d = 8; s = 8; i = -126 }
+    & $imm 1 0x7FFFFFL; & $r3 'and' 1 12 1; & $imm 2 0x800100L; & $r3 'add' 1 1 2; & $op @{Op = 'lsr-i'; d = 1; s = 1; i = 9 }; & $imm 2 32767; & $r3 'min' 1 1 2
+    & $op @{Op = 'vsplat-h'; d = 31; s = 1 }; & $imm 1 4095; & $op @{Op = 'vsplat-h'; d = 30; s = 1 }; & $imm 1 63; & $op @{Op = 'vsplat-h'; d = 29; s = 1 }
+    & $op @{Op = 'addi'; d = 1; s = 22; i = 512 }; & $op @{Op = 'vload'; d = 28; s = 1; Offset = 0 }; & $op @{Op = 'vload'; d = 27; s = 1; Offset = 128 }
+    & $r3 'vxor' 26 26 26; & $r3 'vxor' 24 24 24; & $op @{Op = 'vsplat'; d = 25; s = 8 }
+    # ---- 1: eight times 128 columns
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 7 }; & $place 9 17 $NAt; & $r3 'add' 9 9 1; & $imm 3 262144; & $r3 'add' 4 9 3
+    & $op @{Op = 'addi'; d = 11; s = 22; i = 1024 }; & $op @{Op = 'addi'; d = 10; s = 27; i = 0 }; & $imm 5 8192
+    foreach ($s in 0..3) { & $imm $s $s }
+    & $imm 8 6; & $imm 12 9; & $imm 13 16; & $imm 6 8; & $op @{Op = 'loop0-r'; s = 6; Label = 'row_silu' }; & $label 'row_silu'
     $inner = $j.Count
-    # g = N_gate E_gate step
-    & $read 1 9 0; & $read 2 11 0; & $op @{Op = 'conv-w2sf'; d = 1; s = 1 }; & $r3 'sfmpy' 1 1 2; & $r3 'sfmpy' 1 1 8
-    # u likewise
-    & $imm 3 4096; & $r3 'add' 3 9 3; & $read 3 3 0; & $imm 4 4096; & $r3 'add' 4 11 4; & $read 4 4 0; & $op @{Op = 'conv-w2sf'; d = 3; s = 3 }; & $r3 'sfmpy' 3 3 4; & $r3 'sfmpy' 3 3 8
-    # idx = the piece of the sigmoid table, frac how far into it
-    & $float 5 16.0; & $r3 'sfadd' 5 1 5; & $float 6 32.0; & $r3 'sfmpy' 5 5 6; & $op @{Op = 'conv-sf2w-chop'; d = 6; s = 5 }
-    & $op @{Op = 'imm'; d = 7; i = 0 }; & $r3 'max' 6 6 7; & $imm 7 1023; & $r3 'min' 6 6 7
-    & $op @{Op = 'conv-w2sf'; d = 7; s = 6 }; & $r3 'sfsub' 5 5 7
-    # sign at 8,192 from the scales, table at 12,288, rises at 16,384 (E_gate at 0 of r11)
-    & $op @{Op = 'asl-i'; d = 6; s = 6; i = 2 }; & $place 7 22 (256 + 12288); & $r3 'add' 7 7 6; & $read 14 7 0; & $imm 15 4096; & $r3 'add' 15 7 15; & $read 15 15 0; & $r3 'sfmpy' 15 15 5; & $r3 'sfadd' 14 14 15
-    & $r3 'sfmpy' 1 1 14; & $r3 'sfmpy' 1 1 3; & $imm 7 8192; & $r3 'add' 7 11 7; & $read 7 7 0; & $r3 'sfmpy' 1 1 7
-    & $write 10 0 1; & $op @{Op = 'addi'; d = 9; s = 9; i = 4 }; & $op @{Op = 'addi'; d = 11; s = 11; i = 4 }; & $op @{Op = 'addi'; d = 10; s = 10; i = 4 }
-    & $op @{Op = 'endloop0' }
-    & $op @{Op = 'addi'; d = 12; s = 12; i = -1 }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $r3 'gtu' 0 12 0; & $op @{Op = 'jump-p'; u = 0; Label = 'row_tile' }
-    # Walsh-Hadamard: ten stages; r1, r2 the two halves' places, r3 the distance in bytes
-    foreach ($s in 0..9) {
-        $half = 1 -shl $s
-        & $op @{Op = 'addi'; d = 1; s = 27; i = 0 }; & $imm 3 (4 * $half); & $r3 'add' 2 1 3; & $imm 4 (512 / $half); & $imm 5 $half
-        & $op @{Op = 'loop1-r'; s = 4; Label = "turn_blocks_$s" }; & $label "turn_blocks_$s"
-        & $op @{Op = 'loop0-r'; s = 5; Label = "turn_$s" }; & $label "turn_$s"
-        & $read 6 1 0; & $read 7 2 0; & $r3 'sfadd' 8 6 7; & $r3 'sfsub' 9 6 7; & $write 1 0 8; & $write 2 0 9; & $op @{Op = 'addi'; d = 1; s = 1; i = 4 }; & $op @{Op = 'addi'; d = 2; s = 2; i = 4 }
-        & $op @{Op = 'endloop0' }
-        & $r3 'add' 1 1 3; & $r3 'add' 2 2 3
-        & $op @{Op = 'endloop1' }
+    foreach ($q in 0, 1) {
+        & $op @{Op = 'vload'; d = 0; s = 9; Offset = 0 }; & $r3 'add' 9 9 5; & $op @{Op = 'vload'; d = 1; s = 9; Offset = 0 }; & $r3 'add' 9 9 5
+        & $op @{Op = 'vload'; d = 2; s = 11; Offset = (256 * $q) }; & $op @{Op = 'vload'; d = 3; s = 11; Offset = (256 * $q + 128) }
+        & $r3 'vmpyo-w-h-rnd' 0 0 31; & $r3 'vmpyo-w-h-rnd' 1 1 31; & $r3 'vsub-w' 2 2 25; & $r3 'vsub-w' 3 3 25; & $r3 'vasr-wv' 0 0 2; & $r3 'vasr-wv' 1 1 3
+        & $r3 'vsat-h-w' (4 + $q) 1 0; & $op @{Op = 'vabs-h-sat'; d = (6 + $q); s = (4 + $q) }; & $r3 'vmin-h' (6 + $q) (6 + $q) 30; & $r3 'vasr-h' (8 + $q) (6 + $q) 8
+        & $r3 'vand' (6 + $q) (6 + $q) 29; & $r3 'vasl-h' (6 + $q) (6 + $q) 12
     }
-    # the peak (r8), then 127 over it (r10) by Newton's steps from a first guess made of its bits
-    & $op @{Op = 'addi'; d = 1; s = 27; i = 0 }; & $imm 2 1024; & $op @{Op = 'imm'; d = 8; i = 0 }; & $imm 3 0x7FFFFFFFL
-    & $op @{Op = 'loop0-r'; s = 2; Label = 'row_peak' }; & $label 'row_peak'; & $read 4 1 0; & $r3 'and' 4 4 3; & $r3 'sfmax' 8 8 4; & $op @{Op = 'addi'; d = 1; s = 1; i = 4 }; & $op @{Op = 'endloop0' }
-    & $imm 4 0x7EF311C3L; & $r3 'sub' 9 4 8; & $float 5 2.0
-    foreach ($k in 1..4) { & $r3 'sfmpy' 4 8 9; & $r3 'sfsub' 4 5 4; & $r3 'sfmpy' 9 9 4 }
-    & $float 4 127.0; & $r3 'sfmpy' 10 9 4
-    # step' = peak / (127 x 32)
-    & $float 4 (1.0 / 4064.0); & $r3 'sfmpy' 4 8 4; & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $place 2 18 $StepsOut; & $r3 'add' 2 2 1; & $write 2 0 4
-    # codes into fast memory: block i / 32 at 2,048 (i / 32) + 32 row
-    & $op @{Op = 'addi'; d = 1; s = 27; i = 0 }; & $op @{Op = 'imm'; d = 2; i = 3 }; & $r3 'and' 2 23 2; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $place 3 27 12288; & $r3 'add' 2 3 2; & $imm 3 32; & $float 11 128.5; & $op @{Op = 'imm'; d = 12; i = 1 }; & $imm 13 255
-    & $label 'row_block'
-    & $imm 4 8; & $op @{Op = 'loop0-r'; s = 4; Label = 'row_codes' }; & $label 'row_codes'
-    $inner = $j.Count
-    foreach ($b in 0..3) { $r = 5 + $b; & $read $r 1 (4 * $b); & $r3 'sfmpy' $r $r 10; & $r3 'sfadd' $r $r 11; & $op @{Op = 'conv-sf2w-chop'; d = $r; s = $r }; & $r3 'max' $r $r 12; & $r3 'min' $r $r 13 }
-    & $op @{Op = 'asl-i'; d = 6; s = 6; i = 8 }; & $op @{Op = 'asl-i'; d = 7; s = 7; i = 16 }; & $op @{Op = 'asl-i'; d = 8; s = 8; i = 24 }; & $r3 'or' 5 5 6; & $r3 'or' 7 7 8; & $r3 'or' 5 5 7
-    & $write 2 0 5; & $op @{Op = 'addi'; d = 2; s = 2; i = 4 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 16 }
+    & $r3 'vshuffe-b' 8 9 8
+    foreach ($s in 0..3) { $o = if ($s) { 'vlut16-or' } else { 'vlut16' }; & $op @{Op = $o; d = 16; s = 8; v = 28; x = $s }; & $op @{Op = $o; d = 18; s = 8; v = 27; x = $s } }
+    foreach ($q in 0, 1) {
+        & $r3 'vmpy-h-rnd-sat' (6 + $q) (6 + $q) (18 + $q); & $r3 'vadd-h-sat' (6 + $q) (6 + $q) (16 + $q); & $r3 'vasr-h' (6 + $q) (6 + $q) 8
+        & $r3 'vmax-h' (4 + $q) (4 + $q) 26; & $r3 'vsub-h' (4 + $q) (4 + $q) (6 + $q)
+        & $op @{Op = 'vload'; d = 10; s = 4; Offset = 0 }; & $r3 'add' 4 4 5; & $op @{Op = 'vload'; d = 11; s = 4; Offset = 0 }; & $r3 'add' 4 4 5
+        & $imm 7 4096; & $r3 'add' 7 11 7; & $op @{Op = 'vload'; d = 12; s = 7; Offset = (256 * $q) }; & $op @{Op = 'vload'; d = 13; s = 7; Offset = (256 * $q + 128) }
+        & $imm 7 8192; & $r3 'add' 7 11 7; & $op @{Op = 'vload'; d = 14; s = 7; Offset = (256 * $q) }; & $op @{Op = 'vload'; d = 15; s = 7; Offset = (256 * $q + 128) }
+        # the first 32 columns' SiLU stands in the low halves of the words: up to the high halves; the other's are there
+        & $r3 'vasl-w' 20 (4 + $q) 13; & $r3 'vmpyo-w-h-rnd' 10 10 20; & $r3 'vmpyo-w-h-rnd' 11 11 (4 + $q)
+        foreach ($k in 0, 1) { & $r3 'vasr-wv' (10 + $k) (10 + $k) (12 + $k); & $r3 'vxor' (10 + $k) (10 + $k) (14 + $k); & $r3 'vsub-w' (10 + $k) (10 + $k) (14 + $k); & $op @{Op = 'vabs-w'; d = 21; s = (10 + $k) }; & $r3 'vmax-w' 24 24 21 }
+        & $op @{Op = 'vstore'; t = 10; s = 10; Offset = (256 * $q) }; & $op @{Op = 'vstore'; t = 11; s = 10; Offset = (256 * $q + 128) }
+    }
+    & $op @{Op = 'addi'; d = 11; s = 11; i = 512 }; & $op @{Op = 'addi'; d = 10; s = 10; i = 512 }
+    Group-Body $inner
     & $op @{Op = 'endloop0' }
-    & $imm 4 (128 - 32); & $r3 'add' 2 2 4; & $op @{Op = 'addi'; d = 3; s = 3; i = -1 }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $r3 'gtu' 0 3 0; & $op @{Op = 'jump-p'; u = 0; Label = 'row_block' }
-    # after every fourth row, the four rows' codes into fast memory: block b at 2,048 b + 32 (row - 3)
+    # ---- 2: r9 = p, the places dropped: the largest |h| stays under 2^20
+    Add-Fold-Lanes 24 21 'vmax-w'
+    & $place 1 27 8192; & $op @{Op = 'vstore'; t = 24; s = 1; Offset = 0 }; & $read 2 1 0; & $imm 3 1; & $r3 'max' 2 2 3; & $op @{Op = 'conv-w2sf'; d = 2; s = 2 }; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 23 }
+    & $op @{Op = 'addi'; d = 9; s = 2; i = -146 }; & $op @{Op = 'imm'; d = 3; i = 0 }; & $r3 'max' 9 9 3; & $place 3 27 8320; & $write 3 0 9
+    # eight vectors at a time: inside each pair of vectors five stages, then three between the eight
+    & $op @{Op = 'addi'; d = 10; s = 27; i = 0 }; & $imm 4 4; & $imm 5 1024
+    $far = 1, 2, 3, 6, 7; foreach ($s in 0..4) { & $imm $far[$s] (4 -shl $s) }
+    & $op @{Op = 'loop0-r'; s = 4; Label = 'row_turn' }; & $label 'row_turn'
+    $inner = $j.Count
+    foreach ($k in 0..7) { & $op @{Op = 'vload'; d = $k; s = 10; Offset = (128 * $k) }; & $r3 'vasr-w' $k $k 9 }
+    foreach ($s in 0..4) {
+        foreach ($k in 0, 2, 4, 6) {
+            & $op @{Op = 'vshuff'; d = 20; s = ($k + 1); t = $k; r = $far[$s] }; & $r3 'vadd-w' 22 20 21; & $r3 'vsub-w' 23 20 21; & $op @{Op = 'vshuff'; d = $k; s = 23; t = 22; r = $far[$s] }
+        }
+    }
+    foreach ($k in 0, 2, 4, 6) { & $r3 'vadd-w' (8 + $k) $k ($k + 1); & $r3 'vsub-w' (9 + $k) $k ($k + 1) }
+    foreach ($k in 0, 4) { foreach ($i in 0, 1) { & $r3 'vadd-w' ($k + $i) (8 + $k + $i) (10 + $k + $i); & $r3 'vsub-w' ($k + $i + 2) (8 + $k + $i) (10 + $k + $i) } }
+    foreach ($i in 0..3) { & $r3 'vadd-w' (8 + $i) $i (4 + $i); & $r3 'vsub-w' (12 + $i) $i (4 + $i) }
+    foreach ($k in 0..7) { & $op @{Op = 'vstore'; t = (8 + $k); s = 10; Offset = (128 * $k) } }
+    & $r3 'add' 10 10 5
+    Group-Body $inner
+    & $op @{Op = 'endloop0' }
+    # then the two stages of 8 and 16 vectors, and the row's peak in v24
+    & $op @{Op = 'addi'; d = 10; s = 27; i = 0 }; & $imm 4 8; & $imm 5 1024; & $r3 'add' 11 10 5; & $r3 'add' 12 11 5; & $r3 'add' 13 12 5; & $r3 'vxor' 24 24 24
+    & $op @{Op = 'loop0-r'; s = 4; Label = 'row_cross' }; & $label 'row_cross'
+    $inner = $j.Count
+    foreach ($k in 0..3) { & $op @{Op = 'vload'; d = $k; s = (10 + $k); Offset = 0 } }
+    & $r3 'vadd-w' 4 0 1; & $r3 'vsub-w' 5 0 1; & $r3 'vadd-w' 6 2 3; & $r3 'vsub-w' 7 2 3
+    & $r3 'vadd-w' 0 4 6; & $r3 'vadd-w' 1 5 7; & $r3 'vsub-w' 2 4 6; & $r3 'vsub-w' 3 5 7
+    foreach ($k in 0..3) { & $op @{Op = 'vstore'; t = $k; s = (10 + $k); Offset = 0 }; & $op @{Op = 'vabs-w'; d = (8 + $k); s = $k }; & $r3 'vmax-w' 24 24 (8 + $k) }
+    foreach ($k in 0..3) { & $op @{Op = 'addi'; d = (10 + $k); s = (10 + $k); i = 128 } }
+    Group-Body $inner
+    & $op @{Op = 'endloop0' }
+    Add-Fold-Lanes 24 21 'vmax-w'
+    # ---- 3: r8 the peak P, r10 places a that bring it under 2^31, r11 the gain = 127 x 32,768 / (P << a >> 16), at most 32,767
+    & $place 1 27 8192; & $op @{Op = 'vstore'; t = 24; s = 1; Offset = 0 }; & $read 8 1 0; & $imm 3 1; & $r3 'max' 8 8 3
+    & $op @{Op = 'conv-w2sf'; d = 2; s = 8 }; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 23 }; & $imm 10 157; & $r3 'sub' 10 10 2; & $op @{Op = 'imm'; d = 3; i = 0 }; & $r3 'max' 10 10 3
+    # P << a >> 16 = P >> (16 - a), from the vector unit's copy to save a register shift
+    & $r3 'vasl-w' 24 24 10; & $op @{Op = 'vstore'; t = 24; s = 1; Offset = 0 }; & $read 2 1 0; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 16 }; & $op @{Op = 'conv-w2sf'; d = 2; s = 2 }
+    & $imm 4 0x7EF311C3L; & $r3 'sub' 9 4 2; & $float 5 2.0
+    foreach ($k in 1..4) { & $r3 'sfmpy' 4 2 9; & $r3 'sfsub' 4 5 4; & $r3 'sfmpy' 9 9 4 }
+    & $float 4 4161536.0; & $r3 'sfmpy' 9 9 4; & $op @{Op = 'conv-sf2w-chop'; d = 11; s = 9 }; & $imm 3 32767; & $r3 'min' 11 11 3
+    # ---- 4: step' = P x step x 2^(Emax - 19 + p) / 4,064; p is found again, r9 was used
+    & $read 3 22 256
+    & $op @{Op = 'vsplat-h'; d = 30; s = 11 }; & $imm 4 0x80808080L; & $op @{Op = 'vsplat'; d = 29; s = 4 }
+    # codes of this row: eight times four vectors into 128 bytes, at 12,288 + 512 q + 128 (row mod 4)
+    & $op @{Op = 'addi'; d = 1; s = 27; i = 0 }; & $op @{Op = 'imm'; d = 2; i = 3 }; & $r3 'and' 2 23 2; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 7 }; & $place 5 27 12288; & $r3 'add' 2 5 2; & $imm 4 8; & $imm 5 512
+    & $op @{Op = 'loop0-r'; s = 4; Label = 'row_codes' }; & $label 'row_codes'
+    $inner = $j.Count
+    foreach ($k in 0..3) { & $op @{Op = 'vload'; d = $k; s = 1; Offset = (128 * $k) }; & $r3 'vasl-w' $k $k 10 }
+    & $r3 'vshuffo-h' 4 1 0; & $r3 'vshuffo-h' 5 3 2; & $r3 'vmpy-h-rnd-sat' 4 4 30; & $r3 'vmpy-h-rnd-sat' 5 5 30
+    & $op @{Op = 'vdeal-h'; d = 6; s = 4 }; & $op @{Op = 'vdeal-h'; d = 7; s = 5 }; & $r3 'vpacke-b' 8 7 6; & $r3 'vxor' 8 8 29
+    & $op @{Op = 'vstore'; t = 8; s = 2; Offset = 0 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 512 }; & $r3 'add' 2 2 5
+    Group-Body $inner
+    & $op @{Op = 'endloop0' }
+    # step', with p from the first peak: it is kept at 8,320
+    & $place 1 27 8320; & $read 9 1 0
+    & $r3 'add' 3 3 9; & $op @{Op = 'addi'; d = 3; s = 3; i = 108 }; & $op @{Op = 'asl-i'; d = 3; s = 3; i = 23 }
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0; & $op @{Op = 'conv-w2sf'; d = 8; s = 8 }; & $r3 'sfmpy' 8 8 12; & $r3 'sfmpy' 8 8 3; & $float 4 (1.0 / 4064.0); & $r3 'sfmpy' 8 8 4
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $place 2 18 $StepsOut; & $r3 'add' 2 2 1; & $write 2 0 8
+    # after every fourth row, the four rows' codes into fast memory
     & $op @{Op = 'imm'; d = 1; i = 3 }; & $r3 'and' 1 23 1; & $op @{Op = 'imm'; d = 0; i = 3 }; & $r3 'eq' 0 1 0; & $op @{Op = 'jump-p'; u = 0; Label = 'row_put' }; & $jump 'row_next'
     & $label 'row_put'
-    & $place 1 27 12288; & $op @{Op = 'addi'; d = 2; s = 23; i = -3 }; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $place 3 17 $DownActAt; & $r3 'add' 2 3 2; & $imm 4 32; & $imm 5 2048
+    & $place 1 27 12288; & $op @{Op = 'addi'; d = 2; s = 23; i = -3 }; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $place 3 17 $DownActAt; & $r3 'add' 2 3 2
+    & $imm 4 8; & $imm 5 2048; & $imm 6 32; & $imm 7 64
     & $op @{Op = 'loop0-r'; s = 4; Label = 'row_give' }; & $label 'row_give'
-    & $op @{Op = 'vload'; d = 0; s = 1; Offset = 0 }; & $op @{Op = 'vstore'; t = 0; s = 2; Offset = 0 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 128 }; & $r3 'add' 2 2 5
+    $inner = $j.Count
+    foreach ($k in 0..3) { & $op @{Op = 'vload'; d = $k; s = 1; Offset = (128 * $k) } }
+    & $op @{Op = 'vshuff'; d = 4; s = 1; t = 0; r = 6 }; & $op @{Op = 'vshuff'; d = 6; s = 3; t = 2; r = 6 }
+    & $op @{Op = 'vshuff'; d = 8; s = 6; t = 4; r = 7 }; & $op @{Op = 'vshuff'; d = 10; s = 7; t = 5; r = 7 }
+    foreach ($v in 8, 10, 9, 11) { & $op @{Op = 'vstore'; t = $v; s = 2; Offset = 0 }; & $r3 'add' 2 2 5 }
+    & $op @{Op = 'addi'; d = 1; s = 1; i = 512 }
+    Group-Body $inner
     & $op @{Op = 'endloop0' }
     & $label 'row_next'
     & $op @{Op = 'addi'; d = 23; s = 23; i = 1 }; & $r3 'gtu' 0 24 23; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
 }
-
 $script:emitted = 0
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
 & $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in 44, 112, 116, 120, 124, 128, 132, 136, 140, 160, 176, 180, 256, 260, 512, 1280, 1408, 1536, 1664, 3584, 3712, 3840, 3968) { & $write 23 $o 0 }

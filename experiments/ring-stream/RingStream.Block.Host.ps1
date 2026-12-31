@@ -18,7 +18,7 @@ try {
     $parts = foreach ($name in 'jn-weights.bin', 'jn-tables.bin', 'jb-weights.bin', 'jb-tables.bin', 'jb-rows.bin') { , (Get-File $name) }
     [byte[]]$acts = Get-File 'jn-acts.bin'; [byte[]]$expected = Get-File 'jn-expected.bin'
     [int]$weightBytes = 4096; foreach ($part in $parts) { $weightBytes += $part.Length }
-    if ($weightBytes -ne 4997376 -or $acts.Length -ne 327680 -or $expected.Length -ne 524288) { throw "The files are not these sizes ($weightBytes)." }
+    if ($weightBytes -ne 4989952 -or $acts.Length -ne 327680 -or $expected.Length -ne 524288) { throw "The files are not these sizes ($weightBytes)." }
     [int]$actBytes = $acts.Length; [int]$results = 1941504; [int]$largest = $results + 64 * 163840; [int]$down = 160 * 8192; [int]$kept = $down + 256
     $map = & $abi.BindExport $native 'remote_mem_map' ([int]) ([Type[]]@([int], [int], [int], [uint64], [UIntPtr], ([uint64]).MakeByRefType())); $unmap = & $abi.BindExport $native 'remote_mem_unmap' ([int]) ([Type[]]@([int], [uint64], [UIntPtr]))
     $mapped = [Collections.Generic.List[object]]::new()

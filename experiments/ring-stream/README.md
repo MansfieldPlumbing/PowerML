@@ -307,3 +307,18 @@ Down's output is the same word for word in all 22 calls of both orders. Against 
 (allowed 3 %), the largest element off by 1.70 % of its row's largest (allowed 10 %): **pass**. A last call that copies gate's and up's N out finds all 131,072 words
 exact. The first version of the row stage read N from fast memory and wrote codes there one word at a time and took 4.760 ms; both now move by vectors. The row stage
 is where nearly all of the time goes: it is scalar, one instruction to a packet.
+
+### Stage 3: the row stage on the vector unit
+
+The row stage is now integer HVX, the same four threads, 16 rows each. SiLU follows PSC's `GateBytes` (int16 in steps of 1/512, the hump in 64 pieces by `vlut16`,
+table as `RowKernels::GateTable`); the product with up is brought to up's largest exponent per column; the 1,024-point Walsh-Hadamard is five stages inside a vector
+(a `vshuff`, add, subtract, `vshuff` per butterfly pair) and five between vectors; codes come from the top half of the word times a gain, and four rows' codes are
+turned by `vshuff` into the matrix unit's order. Bits are dropped in two places besides the SiLU (the int16 SiLU input, the headroom shift before the transform).
+
+| Row stage | Call, depth first | Matrix unit busy | One thread's row stage | Down: relative RMS | Worst element |
+|---|---|---|---|---|---|
+| scalar float | 4.604 ms | 4.4 % | 3.875 ms | 0.87 % | 1.70 % |
+| integer HVX | 0.788 ms | 25.4 % | 0.053 ms | 1.31 % | 4.08 % |
+
+Both pass the tolerance (3 % and 10 %). With HVX the first thread waits for a free place 25.3 %, weights 11.9 %, the row stage 8.0 %, first transfers 1.7 %. Layer first
+is 3.171 ms (5.9 %; the row stage 42.9 %, the last folds 25.6 %). Down's output is the same word for word in all calls of both orders, and gate's and up's N is exact.

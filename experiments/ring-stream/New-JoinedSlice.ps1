@@ -65,15 +65,23 @@ try { [byte[]]$table = $plain::Tables($rows, 256, $scales, 5120, 8, $least, 1, $
 [byte[]]$narrow = [byte[]]::new(2304 * 160)
 for ([int]$n = 0; $n -lt 160; $n++) { [Array]::Copy($table, 10496 * $n, $narrow, 2304 * $n, 2048); [Array]::Copy($table, 10496 * $n + 10240, $narrow, 2304 * $n + 2048, 128) }
 [IO.File]::WriteAllBytes("$Out/jb-tables.bin", $narrow)
-# what the row stage reads: each row's input step; 2^(Eo - 25) of gate and of up; down's signs; SiLU's factor, a table of the sigmoid and its rises over -16 to 16
-[float[]]$record = [float[]]::new(64 + 5 * 1024)
-for ([int]$r = 0; $r -lt 64; $r++) { $record[$r] = [float]$steps[$r] }
-for ([int]$i = 0; $i -lt 1024; $i++) {
-    $record[64 + $i] = [float][Math]::Pow(2.0, $leasts[0][$i] - 25); $record[64 + 1024 + $i] = [float][Math]::Pow(2.0, $leasts[1][$i] - 25); $record[64 + 2048 + $i] = $sign[$i]
-    [double]$at = -16.0 + $i / 32.0; [double]$here = 1.0 / (1.0 + [Math]::Exp(-$at)); [double]$next = 1.0 / (1.0 + [Math]::Exp(-($at + 1.0 / 32.0)))
-    $record[64 + 3072 + $i] = [float]$here; if ($i -gt 0 -and $i -lt 1023) { $record[64 + 4096 + $i] = [float]($next - $here) }
+# What the row stage reads, all 32-bit: at 0 each row's input step (float); at 256 the largest of up's exponents Emax; at 512 the SiLU table; then 1,024 numbers each:
+# at 1,024 16 - Eo of gate (the right shift of gate's N to steps of 1/512, before the step's exponent), at 5,120 Emax - Eo of up, at 9,216 down's signs as masks (0 or -1).
+# The SiLU table is PSC's RowKernels::GateTable (transfer/hexagon-kernels/Rows.ps1), written out again here: SiLU(g) = max(g, 0) - |g| / (1 + e^|g|), the second part
+# in 64 straight pieces over 0 to 8, value and rise in Q15.
+[byte[]]$record = [byte[]]::new(13312); [int]$emax = [Linq.Enumerable]::Max([int[]]$leasts[1])
+for ([int]$r = 0; $r -lt 64; $r++) { [BitConverter]::GetBytes([float]$steps[$r]).CopyTo($record, 4 * $r) }
+[BitConverter]::GetBytes($emax).CopyTo($record, 256)
+$hump = { param([double]$x) $x / (1 + [Math]::Exp($x)) }
+for ([int]$n = 0; $n -lt 64; $n++) {
+    [double]$y0 = & $hump ($n / 8.0); [double]$y1 = & $hump (($n + 1) / 8.0); [double]$mid = (& $hump (($n + 0.5) / 8.0)) - ($y0 + $y1) / 2; [int]$in = $n -lt 32 ? 4 * $n : 4 * ($n - 32) + 2
+    [BitConverter]::GetBytes([int16][Math]::Round(32768 * ($y0 + $mid / 2) + 32)).CopyTo($record, 512 + $in); [BitConverter]::GetBytes([int16][Math]::Round(32768 * ($y1 - $y0))).CopyTo($record, 640 + $in)
 }
-[byte[]]$bytes = [byte[]]::new(4 * $record.Length); [Buffer]::BlockCopy($record, 0, $bytes, 0, $bytes.Length); [IO.File]::WriteAllBytes("$Out/jb-rows.bin", $bytes)
+for ([int]$i = 0; $i -lt 1024; $i++) {
+    [BitConverter]::GetBytes([int](16 - $leasts[0][$i])).CopyTo($record, 1024 + 4 * $i); [BitConverter]::GetBytes([int]($emax - $leasts[1][$i])).CopyTo($record, 5120 + 4 * $i)
+    [BitConverter]::GetBytes([int]($sign[$i] -lt 0 ? -1 : 0)).CopyTo($record, 9216 + 4 * $i)
+}
+[IO.File]::WriteAllBytes("$Out/jb-rows.bin", $record)
 [double[]]$turned = $whole::Turned($floats[0], $floats[1], $sign)
 [byte[]]$raw = Get-Rows $source 'blk.0.ffn_down.weight' 5120 224 3808
 [double[]]$want = [double[]]::new(64 * 5120); $whole::Down($raw, 5120, $turned, $want)
