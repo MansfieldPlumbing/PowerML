@@ -18,7 +18,9 @@ end, 132 the fold thread's time at work, 136 its time waiting, 176 something tim
 stack, then in mode 1 the planes, 163,840 a tile.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath,
-    [int]$Tiles = 64, [int]$Depth = 160, [long]$VtcmBytes = 8388608, [long]$ActAt = 131072, [long]$TablesAt = 458752, [long]$PlanesAt = 524288, [string]$LibraryName = 'joined')
+    [int]$Tiles = 64, [int]$Depth = 160, [long]$VtcmBytes = 8388608, [long]$ActAt = 131072, [long]$TablesAt = 458752, [long]$PlanesAt = 524288, [string]$LibraryName = 'joined',
+    # fold threads (the chip has four vector units), each taking its share of a tile's 16 groups of 4 rows; their inner loop in packets by PSC's grouping
+    [ValidateSet(1, 2, 4)][int]$FoldThreads = 4)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -29,7 +31,7 @@ $PowerML = $Base
 [int]$groups = $Depth / 4; [int]$tileWeights = 256 * $Depth; [int]$groupBytes = 2048 * $Depth
 [int]$planeBytes = 4096 * $groups; [int]$tableBytes = 256 * $groups + 128; $tableBytes = ($tableBytes + 255) -band -256
 if (2 * $tileWeights -gt $ActAt -or $ActAt + $groupBytes -gt $TablesAt -or $TablesAt + 4096 -gt $PlanesAt -or $PlanesAt + 2 * $planeBytes -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
-$layout = [ordered]@{ Tiles = 1; InputBytes = $groupBytes; WeightBytes = 4096 + $Tiles * ($tileWeights + $tableBytes); ParameterBytes = 4096; OutputBytes = [long](4096 + $Tiles * 8192 + 16384); VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = (4096 + $Tiles * 8192 + 16384) / 2; ResidentPayloads = $true }
+$layout = [ordered]@{ Tiles = 1; InputBytes = $groupBytes; WeightBytes = 4096 + $Tiles * ($tileWeights + $tableBytes); ParameterBytes = 4096; OutputBytes = [long](4096 + $Tiles * 8192 + 32768); VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = (4096 + $Tiles * 8192 + 32768) / 2; ResidentPayloads = $true }
 
 # ---- the first thread. r14, r15 clocks; r16 the mode; r17 tile; r18 fast memory, r20 activations, r21 weights buffer, r22 column tables, r23 record; r25 a clock.
 $script:labels = 0
@@ -60,21 +62,27 @@ $above = { param([int]$at, [int]$d, [int]$by, [int]$lostAt, [int]$record = 23)
 }
 
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
-& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in 44, 112, 116, 120, 124, 128, 132, 136, 160, 176, 256, 260, 512, 640) { & $write 23 $o 0 }
+& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in 44, 112, 116, 120, 124, 128, 132, 136, 160, 176, 256, 260, 512, 1280, 1408, 1536, 1664) { & $write 23 $o 0 }
+& $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $read 16 21 8
-# the fold thread's numbers at record + 3,072: fast memory, record, tiles, mode, results, planes in DDR, tables
-& $place 1 23 3072; & $write 1 0 18; & $write 1 4 23; & $imm 5 $Tiles; & $write 1 8 5; & $write 1 12 16
-& $place 5 23 4096; & $write 1 16 5
-& $place 5 23 (4096 + $Tiles * 8192 + 16384); & $write 1 20 5
-& $place 5 21 (4096 + $Tiles * $tileWeights); & $write 1 24 5
-# its attributes at record + 832, its handle at 768; the stack stands after the results
-& $place 6 23 832; & $op @{Op = 'imm'; d = 5; i = 0 }; foreach ($o in 0, 4, 8, 12) { & $write 6 $o 5 }
-& $imm 5 0x007F0000L; & $write 6 16 5; & $imm 5 0xFFFEFF00L; & $write 6 20 5; & $imm 5 16384; & $write 6 24 5; & $place 5 23 (4096 + $Tiles * 8192); & $write 6 28 5
-& $op @{Op = 'syncht' }
-& $place 0 23 768; & $op @{Op = 'addi'; d = 1; s = 6; i = 0 }; & $place 3 23 3072
-# where the fold thread starts: filled in after the library's layout is known
-$script:pcStep = $j.Count; & $op @{Op = 'add-pc'; d = 2; i = 0 }; $script:loStep = $j.Count; & $op @{Op = 'lo'; x = 15; i = 0 }; $script:hiStep = $j.Count; & $op @{Op = 'hi'; x = 15; i = 0 }; & $op @{Op = 'add'; d = 2; s = 2; t = 15 }
-& $op @{Op = 'got-call'; Import = 'qurt_thread_create'; d = 14 }
+# each fold thread's numbers at record + 3,072 + 64 w: fast memory, record, tiles, mode, results, planes in DDR, tables, first and past-last group of 4 rows, its
+# counter; its times come back at +40 and +44. Its attributes are at record + 832 + 32 w, its handle at 768 + 4 w, its stack after the results.
+$script:pcSteps = @(); $script:loSteps = @(); $script:hiSteps = @()
+foreach ($w in 0..($FoldThreads - 1)) {
+    & $place 1 23 (3072 + 64 * $w); & $write 1 0 18; & $write 1 4 23; & $imm 5 $Tiles; & $write 1 8 5; & $write 1 12 16
+    & $place 5 23 4096; & $write 1 16 5
+    & $place 5 23 (4096 + $Tiles * 8192 + 32768); & $write 1 20 5
+    & $place 5 21 (4096 + $Tiles * $tileWeights); & $write 1 24 5
+    & $imm 5 ($w * (16 / $FoldThreads)); & $write 1 28 5; & $imm 5 (($w + 1) * (16 / $FoldThreads)); & $write 1 32 5
+    & $place 5 23 (1280 + 128 * $w); & $write 1 36 5
+    & $place 6 23 (832 + 32 * $w); & $op @{Op = 'imm'; d = 5; i = 0 }; foreach ($o in 0, 4, 8, 12) { & $write 6 $o 5 }
+    & $imm 5 0x007F0000L; & $write 6 16 5; & $imm 5 0xFFFEFF00L; & $write 6 20 5; & $imm 5 8192; & $write 6 24 5; & $place 5 23 (4096 + $Tiles * 8192 + 8192 * $w); & $write 6 28 5
+    & $op @{Op = 'syncht' }
+    & $place 0 23 (768 + 4 * $w); & $op @{Op = 'addi'; d = 1; s = 6; i = 0 }; & $place 3 23 (3072 + 64 * $w)
+    # where the fold thread starts: filled in after the library's layout is known
+    $script:pcSteps += $j.Count; & $op @{Op = 'add-pc'; d = 2; i = 0 }; $script:loSteps += $j.Count; & $op @{Op = 'lo'; x = 15; i = 0 }; $script:hiSteps += $j.Count; & $op @{Op = 'hi'; x = 15; i = 0 }; & $op @{Op = 'add'; d = 2; s = 2; t = 15 }
+    & $op @{Op = 'got-call'; Import = 'qurt_thread_create'; d = 14 }
+}
 & $from
 & $op @{Op = 'addi'; d = 2; s = 22; i = 0 }; & $place 3 18 $TablesAt; & $imm 6 4096; & $next; & $send
 & $imm 6 $groupBytes; & $op @{Op = 'addi'; d = 2; s = 20; i = 0 }; & $place 3 18 $ActAt; & $next; & $send
@@ -96,7 +104,7 @@ $script:pcStep = $j.Count; & $op @{Op = 'add-pc'; d = 2; i = 0 }; $script:loStep
 & $label 'asked'
 # mode 0: the place for this tile's planes is free when the fold has taken the tile two back (fold count + 2 > tile)
 & $when 16 1 'free'
-& $from; & $above 640 17 2 176; & $to 120
+& $from; foreach ($w in 0..($FoldThreads - 1)) { & $above (1280 + 128 * $w) 17 2 176 }; & $to 120
 & $label 'free'
 & $from
 # the multiply: 40 runs of 4 blocks, after each the two low planes out
@@ -116,7 +124,7 @@ foreach ($p in 0..1) { & $op @{Op = 'addi'; d = 6; s = 8; i = (256 * $p) }; & $o
 & $when 16 0 'publish'
 # layer first: the planes go to DDR
 & $imm 6 $planeBytes; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 2; s = 17; t = 5 }; & $op @{Op = 'mpyi'; d = 2; s = 2; t = 6 }; & $place 1 18 $PlanesAt; & $op @{Op = 'add'; d = 2; s = 2; t = 1 }
-& $op @{Op = 'mpyi'; d = 3; s = 17; t = 6 }; & $place 1 23 (4096 + $Tiles * 8192 + 16384); & $op @{Op = 'add'; d = 3; s = 3; t = 1 }
+& $op @{Op = 'mpyi'; d = 3; s = 17; t = 6 }; & $place 1 23 (4096 + $Tiles * 8192 + 32768); & $op @{Op = 'add'; d = 3; s = 3; t = 1 }
 & $next; & $send
 # every chain request must have landed before the fold thread may look: wait for this one
 & $read 1 23 160; & $op @{Op = 'addi'; d = 1; s = 1; i = -1 }; & $wait
@@ -124,8 +132,10 @@ foreach ($p in 0..1) { & $op @{Op = 'addi'; d = 6; s = 8; i = (256 * $p) }; & $o
 & $op @{Op = 'addi'; d = 5; s = 17; i = 1 }; & $op @{Op = 'syncht' }; & $write 23 512 5
 & $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $Tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile' }
 & $op @{Op = 'dmwait'; d = 0 }
-& $from; & $imm 17 ($Tiles - 1); & $above 640 17 0 176; & $to 128
-& $op @{Op = 'load'; d = 0; s = 23; Offset = 768 }; & $place 1 23 772; & $op @{Op = 'got-call'; Import = 'qurt_thread_join'; d = 14 }
+& $from; & $imm 17 ($Tiles - 1); foreach ($w in 0..($FoldThreads - 1)) { & $above (1280 + 128 * $w) 17 0 176 }; & $to 128
+foreach ($w in 0..($FoldThreads - 1)) { & $op @{Op = 'load'; d = 0; s = 23; Offset = (768 + 4 * $w) }; & $place 1 23 788; & $op @{Op = 'got-call'; Import = 'qurt_thread_join'; d = 14 } }
+& $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
+& $place 1 23 3072; & $read 2 1 40; & $write 23 132 2; & $read 2 1 44; & $write 23 136 2
 & $op @{Op = 'upcycle'; d = 2 }; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'sub-d'; d = 2; s = 2; t = 26 }; & $op @{Op = 'store-d'; s = 23; t = 2; Offset = 104 }
 & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
@@ -134,7 +144,8 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $op @{Op = 'allocframe'; Bytes = 16 }
 & $op @{Op = 'addi'; d = 16; s = 0; i = 0 }
 & $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
-& $read 17 16 0; & $read 18 16 4; & $read 19 16 8; & $read 20 16 12; & $read 21 16 16; & $read 22 16 20; & $read 24 16 24
+& $read 17 16 0; & $read 18 16 4; & $read 19 16 8; & $read 20 16 12; & $read 21 16 16; & $read 22 16 20; & $read 24 16 24; & $read 26 16 36
+& $op @{Op = 'imm'; d = 0; i = 0 }; & $write 16 40 0; & $write 16 44 0
 & $op @{Op = 'imm'; d = 23; i = 0 }
 & $label 'fold_tile'
 & $from
@@ -143,7 +154,7 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $imm 1 ($Tiles - 1); & $above 512 1 0 176 18; & $jump 'fold_there'
 & $label 'fold_next'; & $above 512 23 0 176 18
 & $label 'fold_there'
-& $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 18 136; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 18 136 15
+& $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 16 44; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 16 44 15
 & $from
 # r9 planes (0), r11 the same + 2,048; r10 the table; r8 the results
 & $when 20 0 'planes_fast'
@@ -155,43 +166,49 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $label 'planes_set'
 & $imm 5 $tableBytes; & $op @{Op = 'mpyi'; d = 6; s = 23; t = 5 }; & $op @{Op = 'add'; d = 6; s = 6; t = 24 }
 & $imm 5 8192; & $op @{Op = 'mpyi'; d = 8; s = 23; t = 5 }; & $op @{Op = 'add'; d = 8; s = 8; t = 21 }
+& $read 13 16 28; & $read 12 16 32; & $op @{Op = 'asl-i'; d = 5; s = 13; i = 9 }; & $op @{Op = 'add'; d = 8; s = 8; t = 5 }
 & $place 1 6 (256 * $groups); & $op @{Op = 'vload'; d = 31; s = 1; Offset = 0 }
-& $op @{Op = 'imm'; d = 7; i = 11 }; & $op @{Op = 'imm'; d = 12; i = 16 }; & $op @{Op = 'imm'; d = 13; i = 0 }; & $imm 4 $groups
+& $op @{Op = 'imm'; d = 7; i = 11 }; & $imm 4 $groups
 & $label 'fold_rows'
 foreach ($v in 0..7) { & $op @{Op = 'vxor'; d = $v; s = $v; t = $v } }
 # p of these four rows: group g at planes + 4,096 g + 128 (rows / 4)
 & $op @{Op = 'asl-i'; d = 1; s = 13; i = 7 }; & $op @{Op = 'add'; d = 2; s = 9; t = 1 }; & $place 3 2 2048; & $op @{Op = 'addi'; d = 10; s = 6; i = 0 }; & $imm 5 4096
 & $op @{Op = 'loop0-r'; s = 4; Label = 'fold_groups' }; & $label 'fold_groups'
+$inner = $j.Count
 & $op @{Op = 'vload'; d = 8; s = 2; Offset = 0 }; & $op @{Op = 'vload'; d = 9; s = 3; Offset = 0 }
 & $op @{Op = 'vload'; d = 10; s = 10; Offset = 0 }; & $op @{Op = 'vload'; d = 11; s = 10; Offset = 128 }
 & $op @{Op = 'vshuffe-b'; d = 12; s = 9; t = 8 }; & $op @{Op = 'vshuffo-b'; d = 13; s = 9; t = 8 }
 & $op @{Op = 'vmpy-acc-ww-h-h'; d = 0; s = 12; t = 10 }; & $op @{Op = 'vmpy-acc-ww-h-h'; d = 2; s = 13; t = 10 }
 & $op @{Op = 'vmpy-acc-ww-h-h'; d = 4; s = 12; t = 11 }; & $op @{Op = 'vmpy-acc-ww-h-h'; d = 6; s = 13; t = 11 }
 & $op @{Op = 'add'; d = 2; s = 2; t = 5 }; & $op @{Op = 'add'; d = 3; s = 3; t = 5 }; & $op @{Op = 'addi'; d = 10; s = 10; i = 256 }
+# the loop body in packets
+$body = $j.GetRange($inner, $j.Count - $inner).ToArray(); $plan = [HexagonPackets]::Plan($script:Hexagon, [HexagonStep]::FromTables($script:Hexagon, [object[]]$body), [HexagonPacketOptions]::Create(4, 15, $true))
+$j.RemoveRange($inner, $j.Count - $inner); for ($k = 0; $k -lt $body.Length; $k++) { $one = $body[$plan.Order[$k]]; if ($plan.Join[$k]) { $one = $one.Clone(); $one.Pack = 1 }; $j.Add($one) }
 & $op @{Op = 'endloop0' }
 foreach ($v in 0..3) { & $op @{Op = 'vasl-w'; d = (4 + $v); s = (4 + $v); t = 7 }; & $op @{Op = 'vadd-w'; d = $v; s = $v; t = (4 + $v) }; & $op @{Op = 'vsub-w'; d = $v; s = $v; t = 31 } }
 # v0 rows +0, v2 rows +1, v1 rows +2, v3 rows +3
 & $op @{Op = 'vstore'; t = 0; s = 8; Offset = 0 }; & $op @{Op = 'vstore'; t = 2; s = 8; Offset = 128 }; & $op @{Op = 'vstore'; t = 1; s = 8; Offset = 256 }; & $op @{Op = 'vstore'; t = 3; s = 8; Offset = 384 }
 & $op @{Op = 'addi'; d = 8; s = 8; i = 512 }; & $op @{Op = 'addi'; d = 13; s = 13; i = 1 }; & $op @{Op = 'gtu'; d = 0; s = 12; t = 13 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_rows' }
 & $op @{Op = 'syncht' }
-& $op @{Op = 'addi'; d = 23; s = 23; i = 1 }; & $write 18 640 23
-& $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 18 132; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 18 132 15
+& $op @{Op = 'addi'; d = 23; s = 23; i = 1 }; & $write 26 0 23
+& $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 16 40; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 16 40 15
 & $op @{Op = 'gtu'; d = 0; s = 19; t = 23 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_tile' }
 & $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $op @{Op = 'syncht' }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $op @{Op = 'got-call'; Import = 'qurt_thread_exit'; d = 14 }
 
 $front = @(Get-LowBitFront $j.ToArray() $layout)
 # the thread's start, from where its add-pc stands: found in the built library, then built again with it
-$pcStep = $front.IndexOf($j[$script:pcStep]); $loStep = $front.IndexOf($j[$script:loStep]); $hiStep = $front.IndexOf($j[$script:hiStep]); $at = $front.IndexOf($j[$script:threadStep])
-if ($pcStep -lt 0 -or $at -lt 0) { throw 'The wrapper changed the job steps.' }
+$at = $front.IndexOf($j[$script:threadStep]); $pcs = @(foreach ($n in $script:pcSteps) { $front.IndexOf($j[$n]) })
+if ($at -lt 0 -or $pcs -contains -1) { throw 'The wrapper changed the job steps.' }
 function Build { [HexagonLibrary]::Create($script:Hexagon, [HexagonTarget]::V73(), "libbg_${LibraryName}_skel.so", "bg_${LibraryName}_skel_handle_invoke", [HexagonStep]::FromTables($script:Hexagon, [object[]]$front)) }
-$made = Build; [long]$delta = [long]$made.Layout.At[$at] - [long]$made.Layout.At[$pcStep]
-$front[$loStep].i = $delta -band 65535; $front[$hiStep].i = ($delta -shr 16) -band 65535
-$made = Build; if ([long]$made.Layout.At[$at] - [long]$made.Layout.At[$pcStep] -ne $delta) { throw 'The layout moved.' }
+$made = Build
+[long[]]$deltas = foreach ($pc in $pcs) { [long]$made.Layout.At[$at] - [long]$made.Layout.At[$pc] }
+foreach ($w in 0..($FoldThreads - 1)) { $front[$front.IndexOf($j[$script:loSteps[$w]])].i = $deltas[$w] -band 65535; $front[$front.IndexOf($j[$script:hiSteps[$w]])].i = ($deltas[$w] -shr 16) -band 65535 }
+$made = Build; foreach ($w in 0..($FoldThreads - 1)) { if ([long]$made.Layout.At[$at] - [long]$made.Layout.At[$pcs[$w]] -ne $deltas[$w]) { throw 'The layout moved.' } }
 [byte[]]$library = $made.Bytes
 [uint32]$known = 0x920CEDE1L; [int[]]$where = for ([int]$i = 0; $i -lt $library.Length; $i += 4) { if ([BitConverter]::ToUInt32($library, $i) -eq $known) { $i } }
 [int]$loops = $script:emitted
 if ($where.Count -ne $loops) { throw "The weight.n word stands $($where.Count) times, not $loops." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_${LibraryName}_skel.so", $library)
-"Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) ThreadDelta=$delta PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"
+"Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) FoldThreads=$FoldThreads ThreadDeltas=$($deltas -join ',') PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"

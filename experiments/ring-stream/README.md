@@ -272,3 +272,16 @@ phone, medians of 10 warm calls, 64 tiles (2 x 1,024 outputs by 5,120 inputs, 2.
 All 131,072 words of N are equal to the PC's in every call of both orders (22 calls). Against double precision on the unquantized activations the exact N gives a
 relative RMS error of 0.69 %, from the 8-bit codes. The fold, on one thread and with one instruction to a packet, is now the limit; the matrix unit waits for it.
 The layer-first call also reads its planes back from DDR through the cache, so its fold time is not the fold's arithmetic alone.
+
+With four fold threads (each takes 4 of a tile's 16 groups of 4 rows; the first thread gives up its vector unit meanwhile) and then with the fold's inner loop grouped
+into packets by PSC, the same run, again exact in every call of both orders:
+
+| Fold | Depth first: call | Matrix unit | Waiting for a free place | Fold at work, one thread of four | Layer first: call |
+|---|---|---|---|---|---|
+| 1 thread, unpacked | 1.204 ms | 8.4 % | 77.2 % | 1.135 ms | 7.084 ms |
+| 4 threads, unpacked | 0.691 ms | 15.1 % | 60.6 % | 0.602 ms | 2.396 ms |
+| 4 threads, packed | 0.622 ms | 16.2 % | 57.6 % | 0.535 ms | 2.356 ms |
+
+The matrix unit's 16.2 % is 0.101 ms: about twice the 0.051 ms of the earlier run of the same matrices with one readout a tile (0.150 ms call, 33.8 %), which is what
+reading out every 128 inputs costs. The fold is still the limit. Four threads gave 1.9 times, not 4; each group takes four 16-by-16-bit multiplies that fill the
+multiply units, since a coefficient has up to 22 bits and is taken in two halves. Not yet tried: one multiply pair where an output's coefficients fit 15 bits.

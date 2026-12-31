@@ -18,7 +18,7 @@ try {
     $a = [object[]]@($path, [uint64]0); [int]$code = $Phone.Open.DynamicInvoke($a); if ($code) { throw "The library did not open, code $code." }; $handle = [uint64]$a[1]
     [byte[]]$weights = Get-File 'jn-weights.bin'; [byte[]]$tables = Get-File 'jn-tables.bin'; [byte[]]$acts = Get-File 'jn-acts.bin'; [byte[]]$expected = Get-File 'jn-expected.bin'
     if ($weights.Length -ne 40960 * $tiles -or $tables.Length -ne 10496 * $tiles -or $expected.Length -ne 8192 * $tiles -or $acts.Length -ne 327680) { throw 'The files are not these sizes.' }
-    [int]$weightBytes = 4096 + $weights.Length + $tables.Length; [int]$actBytes = $acts.Length; [int]$results = 4096 + $tiles * 8192 + 16384; [int]$largest = $results + $tiles * 163840
+    [int]$weightBytes = 4096 + $weights.Length + $tables.Length; [int]$actBytes = $acts.Length; [int]$results = 4096 + $tiles * 8192 + 32768; [int]$largest = $results + $tiles * 163840
     $map = & $abi.BindExport $native 'remote_mem_map' ([int]) ([Type[]]@([int], [int], [int], [uint64], [UIntPtr], ([uint64]).MakeByRefType())); $unmap = & $abi.BindExport $native 'remote_mem_unmap' ([int]) ([Type[]]@([int], [uint64], [UIntPtr]))
     $mapped = [Collections.Generic.List[object]]::new()
     foreach ($bytes in $weightBytes, 65536) {
