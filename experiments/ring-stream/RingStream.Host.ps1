@@ -3,6 +3,7 @@
 # The session, memory and second-runspace calls are those of bonsai/phone-test/Bonsai.Sessions.ps1 (New-Memory, Add-Memory, Open-Session, the invoke in another runspace);
 # the produced and consumed counts are the mailbox protocol of src/jobs/Kokoro.Generator60x16Run.ps1 and the RingFeed feeder of src/runspace/KokoroGeneratorTailProbe.ps1.
 # Arguments: Mode (memory or file), Passes, Reserve (MiB that must stay free). The mailbox layout is in New-RingStreamLibrary.ps1.
+# To try the ways of giving up: StallAt:k fills nothing from slot k on, so the chip has to give up by itself (state 2); AbortAt:k raises the host's abort flag there (state 4).
 param([hashtable]$Phone)
 $ErrorActionPreference = 'Stop'
 $M = [Runtime.InteropServices.Marshal]; $native = $Phone.Native; $abi = $Phone.Abi; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -20,6 +21,7 @@ $map = & $abi.BindExport $native 'remote_mem_map' ([int]) ([Type[]]@([int], [int
 
 [int]$MB = 1048576; [int]$slotBytes = 64 * $MB; [int]$ring = 4; [int]$count = 48; [int]$mailBytes = 65536; [int]$inBytes = 26624; [int]$outBytes = 65536; [int]$domain = 3
 [int]$stride = $MB + 4096; [int]$poolBytes = $slotBytes + ($count - 1) * $stride; [uint32]$waitTicks = 96000000
+[int]$stallAt = $want.ContainsKey('StallAt') ? $want.StallAt : -1; [int]$abortAt = $want.ContainsKey('AbortAt') ? $want.AbortAt : -1
 $mapped = [Collections.Generic.List[object]]::new(); $handle = [uint64]0; $tally = @{ Now = 0L; Peak = 0L }; $running = $null; $shell = $null; $file = [IO.Path]::Combine($Phone.Directory, 'ring-stream.bin')
 
 # Memory both the processor and the chip reach, registered in the session
@@ -62,12 +64,14 @@ try {
     [uint32[]]$words = @([uint32]$count, $waitTicks) + @($slots | ForEach-Object { [uint32]$_.At }) + @([uint32]$mail.At, [uint32]($slotBytes / $MB))
     [byte[]]$head = [byte[]]::new($inBytes); [Buffer]::BlockCopy($words, 0, $head, 0, 4 * $words.Length); $M::Copy($head, 0, $in, $inBytes)
     $base = $mail.Pointer; [byte[]]$zero = [byte[]]::new($mailBytes)
+    # The call waits in a second runspace, made as the RingFeed feeder of the harness makes its own
+    $space = [runspacefactory]::CreateRunspace([initialsessionstate]::CreateDefault2()); $space.Open()
 
     foreach ($pass in 1..[int]$want.Passes) {
         $M::Copy($zero, 0, $base, $mailBytes); for ([int]$n = 0; $n -lt 128; $n += 8) { $M::WriteInt64($out, $n, 0L) }; [Threading.Thread]::MemoryBarrier()
         if ($want.Mode -eq 'file') { $stream = [IO.FileStream]::new($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read, 1, [IO.FileOptions]::SequentialScan) }
         [double]$waitMs = 0; [double]$sourceMs = 0; [double]$copyMs = 0; [int]$waits = 0; [string]$gaveUp = ''
-        $shell = [powershell]::Create(); $null = $shell.AddScript('param($call,$handle,$block) $call.DynamicInvoke([object[]]@($handle,[uint32]0x03020100,$block))').AddArgument($Phone.Invoke).AddArgument($handle).AddArgument($args3)
+        $shell = [powershell]::Create(); $shell.Runspace = $space; $null = $shell.AddScript('param($call,$handle,$block) $call.DynamicInvoke([object[]]@($handle,[uint32]0x03020100,$block))').AddArgument($Phone.Invoke).AddArgument($handle).AddArgument($args3)
         $start = [Diagnostics.Stopwatch]::GetTimestamp(); $running = $shell.BeginInvoke()
         for ([int]$k = 0; $k -lt $count; $k++) {
             # a slot is free once the chip has taken all but the last three before this one
@@ -79,6 +83,8 @@ try {
                 [Threading.Thread]::Sleep(0)
             }
             $t1 = [Diagnostics.Stopwatch]::GetTimestamp(); if ($held) { $waits++ }; $waitMs += Ms $t0 $t1; if ($gaveUp) { break }
+            if ($k -eq $stallAt) { break }
+            if ($k -eq $abortAt) { $M::WriteInt32($base, 4, 1); [Threading.Thread]::MemoryBarrier(); break }
             [IntPtr]$to = $slots[$k % $ring].Pointer
             if ($want.Mode -eq 'file') { $stream.ReadExactly($staging, 0, $slotBytes); $t2 = [Diagnostics.Stopwatch]::GetTimestamp(); $sourceMs += Ms $t1 $t2; $M::Copy($staging, 0, $to, $slotBytes) }
             else { $t2 = $t1; $M::Copy($pool, $k * $stride, $to, $slotBytes) }
@@ -92,7 +98,7 @@ try {
         $end = [Diagnostics.Stopwatch]::GetTimestamp(); $codes = @($shell.EndInvoke($running)); $running = $null; $shell.Dispose(); $shell = $null
         if ($stream) { $stream.Dispose(); $stream = $null }
         [int]$code = $codes[-1]; [int]$consumed = $M::ReadInt32($base, 128); [int]$state = $M::ReadInt32($base, 132)
-        [long]$ticks = [uint32]$M::ReadInt32($base, 136); [long]$cycles = [uint32]$M::ReadInt32($base, 140)
+        [long]$ticks = ($M::ReadInt32($base, 136) -band 4294967295L); [long]$cycles = ($M::ReadInt32($base, 140) -band 4294967295L)
         Say "pass=$pass code=$code state=$state consumed=$consumed produced=$($M::ReadInt32($base, 0)) done=$($M::ReadInt32($out, 44)) stage=$($M::ReadInt32($out, 36)) gave_up=$gaveUp"
         Say "pass_ms=$pass wall=$(Show (Ms $start $end)) host_loop=$(Show (Ms $start $filled)) host_wait=$(Show $waitMs) host_waits=$waits source=$(Show $sourceMs) copy=$(Show $copyMs) dsp_call=$(Show ($ticks / 19200.0)) dsp_mhz=$(if ($ticks) { Show ($cycles * 19.2 / $ticks) } else { 0 })"
         if ($code -or $state -ne 1 -or $consumed -ne $count) { throw "Pass $pass did not finish. $gaveUp" }
@@ -100,7 +106,7 @@ try {
         for ([int]$k = 0; $k -lt $count; $k++) {
             $M::Copy([IntPtr]::Add($base, 4096 + 256 * $k), $d, 0, 256); Say "digest=$pass $k $([Convert]::ToHexString($d))"
             [int]$r = 32768 + 64 * $k
-            Say "slot=$pass $k $([uint32]$M::ReadInt32($base, $r)) $([uint32]$M::ReadInt32($base, $r + 4)) $([uint32]$M::ReadInt32($base, $r + 8)) $([uint32]$M::ReadInt32($base, $r + 12)) $([uint32]$M::ReadInt32($base, $r + 16))"
+            Say "slot=$pass $k $(($M::ReadInt32($base, $r) -band 4294967295L)) $(($M::ReadInt32($base, $r + 4) -band 4294967295L)) $(($M::ReadInt32($base, $r + 8) -band 4294967295L)) $(($M::ReadInt32($base, $r + 12) -band 4294967295L)) $(($M::ReadInt32($base, $r + 16) -band 4294967295L))"
         }
     }
     Say "finished=$($want.Mode)"

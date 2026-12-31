@@ -19,6 +19,8 @@ param(
     [string]$DeviceModel = 'CPH2451',
     [ValidateSet('memory', 'file')][string[]]$Modes = @('memory', 'file'),
     [ValidateRange(1, 8)][int]$Passes = 3,
+    # Appended to the job's arguments, to try the ways of giving up: StallAt:5 or AbortAt:5
+    [ValidatePattern('^((StallAt|AbortAt):[0-9]+)?$')][string]$GiveUp,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -98,7 +100,7 @@ try {
         $said = [Collections.Generic.List[string]]::new()
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
-                -HostScript 'RingStream.Host.ps1' -HostArguments "Mode:$mode;Passes:$Passes;Reserve:3000" -StageFiles @{ 'kokoro/generator-tail/RingStream.Host.ps1' = "$PSScriptRoot/RingStream.Host.ps1" } | ForEach-Object { $said.Add([string]$_) }
+                -HostScript 'RingStream.Host.ps1' -HostArguments "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" -StageFiles @{ 'kokoro/generator-tail/RingStream.Host.ps1' = "$PSScriptRoot/RingStream.Host.ps1" } | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
         $text = $said -join "`n"; [IO.File]::WriteAllText("$work/$mode-$stamp-runner.txt", $text)
