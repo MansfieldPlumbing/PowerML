@@ -62,7 +62,7 @@ function New-DemucsPhoneJob {
 param([Parameter(Mandatory)]$Program,[Parameter(Mandatory)][byte[]]$Weights,[ValidateSet(1,6)][int]$Threads=6,[ValidateRange(1,20)][int]$Turns=3,[switch]$Emulate,[long]$Patience=($Emulate ? $script:StepPatience*200 : $script:StepPatience))
 $ErrorActionPreference='Stop'; [object[]]$lists=if($Threads -eq 1){ ,$Program.Lists[0] }else{ $Program.Lists[1..6] }; [int]$row=320
 if(8*($Program.Names.Count+1)+8 -gt $row){ throw 'A row of times is too short.' }
-$phase=[StepPhase]::new([long[]]$lists.At,[int[]]@(foreach($l in $lists){ $l.Count }),$Turns,$Program.Steps.Count+1); $runner=[StepRunner]::new($Threads,[StepPhase[]]@($phase),$row,$Program.TensorRoom,$Patience,$Emulate)
+$phase=[StepPhase]::new([long[]]$lists.At,[int[]]@(foreach($l in $lists){ $l.Count }),$Turns,$Program.Steps.Count+1); $runner=[StepRunner]::new($Threads,[StepPhase[]]@($phase),$row,$Program.TensorRoom,@{Patience=$Patience;Emulate=[bool]$Emulate})
 $kernels=[Collections.Generic.List[object]]::new(); foreach($one in $Program.Routines){ if($one -cnotin 'copy','wait','tell','mark'){ $kernels.Add((Get-DemucsKernel $one $(if($Program.Calls.Specs.ContainsKey($one)){ $Program.Calls.Specs[$one] }))) } }
 New-PowerMLStepJob -Runner $runner -Routines $Program.Routines -Kernels $kernels.ToArray() -Given $Weights -Fast $Program.Calls.Fast -OutputBytes (($runner.Small+$Program.RecordBytes+$Program.More+4095) -band -4096L) -AnswerEnd ($runner.Head+$Program.AnswerBytes)
 }

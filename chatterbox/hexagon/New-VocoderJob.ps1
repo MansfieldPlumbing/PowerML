@@ -60,7 +60,7 @@ $packed=@(foreach($one in $routines){ if($one -cnotin 'copy','wait','tell','mark
 # ---- One job: the library, or with -Emulate the same code for QEMU, and what each routine's number in this job's lists became. PSC's StepRunner goes through the lists, a thread for each.
 function New-VocoderJob([string]$Folder,[ValidateSet(1,6)][int]$Threads,[int]$Turns,[switch]$Emulate){
 [int]$row=320; if(8*($layerNames.Count+1)+8 -gt $row){ throw 'A row of times is too short.' }; [object[]]$mine=if($Threads -eq 1){ ,$lists[0] }else{ $lists.GetRange(1,6) }
-$runner=[StepRunner]::new($Threads,[StepPhase[]]@([StepPhase]::new([long[]]$mine.At,[int[]]$mine.Steps,$Turns,$count)),$row,$net.Room,($Emulate ? 200*$Patience : $Patience),$Emulate); [long]$outBytes=($runner.Small+$recordBytes+4095) -band -4096L
+$runner=[StepRunner]::new($Threads,[StepPhase[]]@([StepPhase]::new([long[]]$mine.At,[int[]]$mine.Steps,$Turns,$count)),$row,$net.Room,@{Patience=($Emulate ? 200*$Patience : $Patience);Emulate=[bool]$Emulate}); [long]$outBytes=($runner.Small+$recordBytes+4095) -band -4096L
 $job=New-PowerMLStepJob -Runner $runner -Routines $routines -Kernels $packed -Given $script:bytes -Fast $net.Fast -OutputBytes $outBytes -AnswerEnd ($runner.Head+$answerAt+$answerBytes); $script:bytes=$job.Weights
 $null=New-Item -ItemType Directory -Force -Path $Folder; [IO.File]::WriteAllBytes("$Folder/$($Emulate ? 'job.bin' : 'libkokoro_generator_tail_skel.so')",$job.Library); [IO.File]::WriteAllText("$Folder/runner.txt",$runner.Write()); if(!$Emulate){ $job.Layout|Export-Clixml -LiteralPath "$Folder/runner-layout.clixml" }
 # At and Bytes: the answer, from the head on. Row: bytes of a thread's times in a turn, from Ticks on

@@ -17,7 +17,7 @@ function New-PowerMLStepJob {
     [byte[]]$bytes=$Given.Clone(); $all,$code=$Runner.Link([HexagonStep].Assembly,$script:Hexagon,$front,$Routines,$Kernels,$bytes)
     [byte[]]$library=if($Runner.Emulate){ [StepRunner]::Image([HexagonStep].Assembly,$script:Hexagon,$all,$code) }else{ [HexagonLibrary]::Create($script:Hexagon,[HexagonTarget]::V73(),'libkokoro_generator_tail_skel.so','kokoro_generator_tail_skel_handle_invoke',$all).Bytes }
     [int]$turns=0; foreach($p in $Runner.Phases){ $turns+=$p.Turns }
-    [pscustomobject]@{Library=$library;Weights=$bytes;Layout=$layout;Threads=$Runner.Threads;Turns=$turns;Ticks=[StepRunner]::Ticks;Row=$Runner.Row;Head=$Runner.Head;Runner=$Runner}
+    [pscustomobject]@{Library=$library;Weights=$bytes;Layout=$layout;Threads=$Runner.Threads;Turns=$turns;Ticks=$Runner.Ticks;Row=$Runner.Row;Head=$Runner.Head;Runner=$Runner}
 }
 
 # The wrapper up to the job, with this job's sizes in place of its own.
