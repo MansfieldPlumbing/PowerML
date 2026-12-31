@@ -25,6 +25,29 @@ One Hexagon V73 session on an SM8550 phone registered four slots of 64 MiB and a
 
 Library SHA-256 `1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02`, PSC.ps1 SHA-256 `A017FEFEC1AE7BEBE16A7DA4AAFCEAA0E443F5956C4AB4A2F03EF20948C75894`.
 
+## Delayed handles, no copies: they do not get past the window
+
+`-Handles -HandleMode count` (`RingStream.Handles.Host.ps1`): buffers are allocated and filled once in place, then registered one after another with `fastrpc_mmap(..., FASTRPC_MAP_FD_DELAYED)` in one session and kept. No call to the chip is made.
+
+| Buffer | Registered before one is refused (code 1) | Bytes | First register ms | Release ms | Register again ms |
+|---:|---:|---:|---:|---:|---:|
+| 64 MiB | 37 of 96 | 2,483,027,968 | 0.6 to 3.7 | 0.4 to 0.7 | 0.50 |
+| 256 MiB | 9 of 24 | 2,415,919,104 | 1.5 to 4.5 | 0.6 to 0.9 | 0.73 |
+| 1024 MiB | 2 of 6 | 2,147,483,648 | about 7 to 9 | 1.7 (one reading) | not taken |
+
+The same at every size:
+
+- After releasing one, then after releasing **all** of them (`fastrpc_munmap` returned 0 each time), the refused buffer was still refused.
+- A buffer registered before registered again at once.
+- After **freeing** four buffers, the refused one went in.
+- `FASTRPC_MAP_FD_NOMAP` (16) was refused (code 1) even with nothing registered.
+
+So registering takes address space at once, delayed or not, and releasing does not give it back while the buffer lives. Rotating registration with every allocation kept cannot get further either. A published copy of the driver for this chip family (LineageOS `android_kernel_qcom_sm8550`, `drivers/char/adsprpc.c`, `fastrpc_mmap_create`) sets `DMA_ATTR_DELAYED_UNMAP` for every ordinary buffer it maps, which fits; it has not been shown that the phone's build is the same. Its `NOMAP` branch asks for a buffer in one physical piece, which these are not.
+
+**Not run:** mapping and unmapping on the chip with `HAP_mmap` and `HAP_munmap`, the broker, any digest through this route, the granted VTCM, and map overlap with chip work. The chip's mapping of a delayed handle comes after the host's registration, which already takes the room.
+
+Every run left the app's 18 files as they were.
+
 ## Reuse check
 
 | Taken | From |
