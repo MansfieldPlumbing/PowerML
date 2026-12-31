@@ -35,6 +35,8 @@ param(
     [switch]$Read,
     # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
     [ValidateRange(0, 8)][int]$Arenas,
+    # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
+    [switch]$Hmx,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -57,6 +59,13 @@ if ($Gate) {
     if (!(Test-Path -LiteralPath "$work/gatelib/variants.txt")) { & "$PSScriptRoot/New-GateTimingLibraries.ps1" -Out "$work/gatelib" -Gate "$work/gate" -PscPath $Psc -Production $Gate }
     $stage['kokoro/generator-tail/gate-variants.txt'] = "$work/gatelib/variants.txt"
     foreach ($line in [IO.File]::ReadAllLines("$work/gatelib/variants.txt")) { $tag = $line.Split(' ')[0]; $stage["kokoro/dsp/libbg_${tag}_skel.so"] = "$work/gatelib/libbg_${tag}_skel.so"; $stage["kokoro/generator-tail/gate-given-$tag.bin"] = "$work/gatelib/given-$tag.bin" }
+}
+if ($Hmx) {
+    $job = 'RingStream.Hmx.Host.ps1'; $run = @('hmx'); $Handles = $true
+    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/hmx" -Base $base -PscPath $Psc
+    $stage['kokoro/dsp/libbg_hmx_skel.so'] = "$work/hmx/libbg_hmx_skel.so"
+    $reference = "$work/HmxRunPlain-$((Get-FileHash "$PSScriptRoot/HmxRun.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
+    if (!(Test-Path -LiteralPath $reference)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/HmxRun.Arithmetic.ps1" -OutputPath $reference -Deterministic -ClassName HmxRunPlain }
 }
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
@@ -132,6 +141,7 @@ try {
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
+        if ($Hmx) { $arguments = "Warm:10" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
@@ -147,7 +157,8 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=') { "  $l" } }
+        if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
             $calls = @([regex]::Matches($answer, '(?m)^call engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))

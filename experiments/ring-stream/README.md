@@ -107,3 +107,19 @@ One block, from the marks (turbo): float rescale on one thread 2.18 ms (10 calls
 For scale: 10.5 million multiplies in 15 us is 0.7 TMAC/s; `yue2/phone-test/low-bit/README.md` measured 2-bit weights loaded by the matrix unit itself at about 16 TMAC/s from VTCM.
 
 Estimate from this one block, not a measurement: 52.48 million scale quartets are 164,000 such blocks, about 360 s for one 64-row pass (0.18 tokens/s), about the same at 32, 128 or 256 rows because the rescale grows with the rows. The matrix time alone would be about 2.3 s, and 6.7 GB of weights at 49 GB/s about 0.14 s.
+
+## A long matrix run over 2-bit weights
+
+`Invoke-RingStream.ps1 -Hmx` (`New-HmxRunLibrary.ps1`): the matrix unit loads 2-bit weights itself, and an output tile's sums stay in the unit over all 5,120 inputs (160 multiplies) before they are read out. 96 tiles, 3,932,160 bytes of weights, in VTCM; core 1,402 MHz; 10 warm calls a case on the OnePlus 11. The weights were random codes, not Bonsai's (the time does not depend on the values). Sums of tiles 0, 47 and 95 were checked against plain arithmetic: none wrong. The 18 app files were as before afterwards.
+
+The timed loop is matrix work only (it was 68 % of the whole call; the rest copies weights in and sums out).
+
+| Rows | A pass over the 96 tiles | A row |
+|---|---|---|
+| 1 | 63.0 us | 63.0 us |
+| 32 | 63.1 us | 1.97 us |
+| 64 | 63.2 us (15.9 TMAC/s) | 0.99 us |
+| 128, both groups on each tile in turn | 126.6 us | 0.99 us |
+| 128, two 64-row jobs back to back | 126.3 us | 0.99 us |
+
+A multiply takes 64 rows whether or not they are used. 128 rows are two multiplies, so two 64-row jobs cost the same and keep the working buffers 64 rows wide (320 KB of activations and 8 KB of sums a tile, against 640 KB and 16 KB).
