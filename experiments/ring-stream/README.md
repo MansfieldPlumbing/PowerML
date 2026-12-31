@@ -349,5 +349,5 @@ one vector at a time); table lookups were not tried, so it is what this kernel c
 | digit decode alone, four threads at once | 3.23 us |
 
 So as written, decoding alone takes twice as long as the matrix unit needs for the tile, with all four vector threads and before any reordering, and these are the
-threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs at least 0.5 s of
+threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs about 0.5 s of
 decoding by this kernel. The 2-bit layout is the one to stream unless a much cheaper unpacking is found.
