@@ -1,0 +1,158 @@
+#requires -Version 7.4
+<#
+.SYNOPSIS
+Builds and runs the ring stream measurement: one Hexagon session streams 48 slots of 64 MiB through a ring of four registered slots; the PC checks every digest.
+
+.DESCRIPTION
+Experiment only. Everything it makes goes to build/ring-stream, which git ignores. The runner is tools/Invoke-GeneratorTailProbe.ps1 of the pinned commit of
+branch bonsai-phone-test, taken out with git archive and used unchanged. It borrows the installed Kokoro app and puts its files back. That runner's harness
+binds setenv natively, which PowerML's policy forbids in the canonical path; none of it is copied here.
+The ADB client is platform-tools' adb.ps1 with its own settings passed in; set PLATFORM_TOOLS_ADB_KEY before running.
+Before the first launch every file under the app's files directory is hashed and the small ones are copied to the PC; afterwards they are put back and compared.
+#>
+param(
+    [Parameter(Mandatory)][string]$NativeArtifact,
+    [Parameter(Mandatory)][string]$NativeSha256,
+    [Parameter(Mandatory)][string]$RegistryRoot,
+    [string]$Adb = "$PSScriptRoot/../../../platform-tools/android/adb.ps1",
+    [string]$Psc = "$PSScriptRoot/../../../PSC/PSC.ps1",
+    [string]$DeviceModel = 'CPH2451',
+    [ValidateSet('memory', 'file')][string[]]$Modes = @('memory', 'file'),
+    [ValidateRange(1, 8)][int]$Passes = 3,
+    [switch]$BuildOnly
+)
+$ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
+$repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path; $work = Join-Path $repo 'build/ring-stream'; $base = "$work/base"; $emission = "$work/library"
+$pin = '04379280ec97704a335cfa2a73b81854b6bb3c21'
+$null = New-Item -ItemType Directory -Force -Path $work
+if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
+    $null = New-Item -ItemType Directory -Force -Path $base
+    git -C $repo archive --format=tar -o "$work/base.tar" $pin Invoke-HexagonDevelopment.ps1 PowerML.psd1 src tools yue2/phone-test bonsai/phone-test
+    if ($LASTEXITCODE) { throw 'git archive failed.' }
+    tar -xf "$work/base.tar" -C $base; if ($LASTEXITCODE) { throw 'tar failed.' }
+}
+& "$PSScriptRoot/New-RingStreamLibrary.ps1" -Out $emission -Base $base -PscPath $Psc
+# The PC's arithmetic, compiled by PSC
+$plain = "$work/RingPlain-$((Get-FileHash "$PSScriptRoot/RingStream.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
+if (!(Test-Path -LiteralPath $plain)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/RingStream.Arithmetic.ps1" -OutputPath $plain -Deterministic -ClassName RingPlain }
+$null = [Reflection.Assembly]::LoadFrom($plain)
+if ($BuildOnly) { return }
+
+$Adb = (Resolve-Path -LiteralPath $Adb).Path
+$global:PSDefaultParameterValues['adb.ps1:RegistryRoot'] = $RegistryRoot
+$global:PSDefaultParameterValues['adb.ps1:NativeArtifact'] = $NativeArtifact
+$global:PSDefaultParameterValues['adb.ps1:NativeSha256'] = $NativeSha256
+$app = 'dev.mansfieldplumbing.kokoro'
+$found = @(& $Adb devices -Api | Where-Object { $_.IsAccessible -or $_.Connected } | ForEach-Object { [string]$_.Index } | Where-Object {
+        ([string](& $Adb shell -Api -Device $_ 'getprop ro.product.model').Stdout).Trim() -ceq $DeviceModel })
+if ($found.Count -ne 1) { throw "Expected one $DeviceModel, found $($found.Count)." }
+$device = $found[0]
+$ask = { param([string]$c) $r = & $Adb shell -Api -Device $device $c; if ([int]$r.ExitCode) { throw "Device command failed: $c" }; ([string]$r.Stdout).Trim() }
+if ((& $ask 'getprop ro.soc.model') -cne 'SM8550') { throw 'Not SM8550.' }
+
+function Get-PhoneState {
+    $t = & $ask 'grep -E "^(MemAvailable|Cached):" /proc/meminfo; dumpsys thermalservice | grep -E "Thermal Status:|mName=(nsp0|battery|skin)," | sort -u; dumpsys battery | grep -E "temperature|level"; cat /sys/class/power_supply/battery/temp 2>/dev/null || true; dumpsys power | grep -E "mWakefulness=|mLastUserActivityTime|mLastWakeTime"'
+    $one = { param($p) $m = [regex]::Match($t, $p); if ($m.Success) { $m.Groups[1].Value } else { $null } }
+    $wake = [regex]::Match($t, 'mLastWakeTime=(\d+) \((\d+) ms ago\)'); $user = & $one 'mLastUserActivityTime[^=]*=(\d+)'
+    [pscustomobject]@{
+        AvailableMB = [int]([long](& $one 'MemAvailable:\s+(\d+)') / 1024); CachedMB = [int]([long](& $one '(?m)^Cached:\s+(\d+)') / 1024)
+        ThermalStatus = [int](& $one 'Thermal Status: (\d+)'); BatteryC = [double](& $one '(?m)^\s*temperature: (\d+)') / 10
+        Nsp0 = & $one 'mValue=([0-9.]+), mType=\d+, mName=nsp0'
+        IdleSeconds = if ($wake.Success -and $user) { [int](([long]$wake.Groups[1].Value + [long]$wake.Groups[2].Value - [long]$user) / 1000) } else { -1 }
+        Awake = $t -match 'mWakefulness=Awake'
+    }
+}
+function Show-State([string]$when) { $s = Get-PhoneState; [string]::Format($culture, 'state {0}: available {1} MiB, cached {2} MiB, thermal status {3}, battery {4} C, nsp0 {5} C, user idle {6} s, awake {7}', $when, $s.AvailableMB, $s.CachedMB, $s.ThermalStatus, $s.BatteryC, $s.Nsp0, $s.IdleSeconds, $s.Awake) }
+function Assert-Phone {
+    $s = Get-PhoneState
+    if ($s.ThermalStatus -ne 0 -or $s.BatteryC -gt 41) { throw "The phone is warm: thermal status $($s.ThermalStatus), battery $($s.BatteryC) C." }
+    if ($s.AvailableMB -lt 4096) { throw "Memory is low: $($s.AvailableMB) MiB." }
+    if (!$s.Awake -or $s.IdleSeconds -lt 120) { throw "The phone may be in use or asleep: awake $($s.Awake), idle $($s.IdleSeconds) s." }
+    if (& $ask "pidof $app || true") { throw 'The app is running.' }
+}
+function Get-Inventory {
+    $map = [ordered]@{}
+    foreach ($l in (& $ask "run-as $app find files -type f -exec sha256sum {} +") -split "`r?`n") { if ($l -match '^([0-9a-f]{64})\s+(.+)$') { $map[$Matches[2]] = $Matches[1] } }
+    $map
+}
+
+Assert-Phone; Show-State 'before all runs'
+$before = Get-Inventory
+foreach ($startup in 'files/Start.ps1', 'files/PROFILE.PS1') { if ($before.Contains($startup)) { "note: $startup exists and is in the inventory" } }
+$stamp = [DateTime]::Now.ToString('yyyyMMdd-HHmmss'); $backup = "$work/phone-backup-$stamp"; $null = New-Item -ItemType Directory -Force -Path $backup
+# A copy on the PC of every file of the runner's working folders that is small enough, leaving out other runs' backup folders
+$saved = @{}; $n = 0
+foreach ($path in $before.Keys) {
+    if ($path -match 'generator-tail-backup-' -or $path -notmatch '^files/kokoro/(generator-tail/[^/]+|dsp/[^/]+|[^/]+)$') { continue }
+    $local = "$backup/$n"; $n++
+    [IO.File]::WriteAllBytes($local, [byte[]](& $Adb exec-out -Api -Device $device "run-as $app cat $path"))
+    if ((Get-FileHash -LiteralPath $local).Hash -ine $before[$path]) { throw "Backup of $path did not match." }
+    $saved[$path] = $local
+}
+"inventory: $($before.Count) files, $($saved.Count) copied to the PC"
+
+$pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = 'files/kokoro/generator-tail/RingStream.Host.ps1', 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
+try {
+    foreach ($mode in $Modes) {
+        Assert-Phone; "== $mode"; Show-State "before $mode"
+        $said = [Collections.Generic.List[string]]::new()
+        try {
+            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
+                -HostScript 'RingStream.Host.ps1' -HostArguments "Mode:$mode;Passes:$Passes;Reserve:3000" -StageFiles @{ 'kokoro/generator-tail/RingStream.Host.ps1' = "$PSScriptRoot/RingStream.Host.ps1" } | ForEach-Object { $said.Add([string]$_) }
+        }
+        catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
+        $text = $said -join "`n"; [IO.File]::WriteAllText("$work/$mode-$stamp-runner.txt", $text)
+        foreach ($l in $said) { if ($l -match '^(StartupRestored|BackupRemoved|BackupKept|Passed|LibrarySHA256|UnsignedPdRc|The runner|Exception|Error|ProbeStage)') { "  runner: $l" } }
+        Show-State "after $mode"
+        $pcm = [regex]::Match($text, '(?m)^PcmPath=(.+?)\s*$')
+        if (!$pcm.Success) {
+            "  no result. Lines the job wrote:"; & $ask "run-as $app cat files/kokoro/generator-tail/ring-stream-progress.txt 2>/dev/null || true"
+            throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
+        }
+        $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=') { "  $l" } }
+        # ---- The digests, worked out here
+        if (!$pool) { $pool = [byte[]]::new(64MB + 47 * (1MB + 4096)); [Random]::new(7).NextBytes($pool) }
+        $rows = [regex]::Matches($answer, '(?m)^digest=(\d+) (\d+) ([0-9A-F]{512})')
+        $seen = [Collections.Generic.HashSet[string]]::new()
+        foreach ($pass in 1..$Passes) {
+            $right = 0; $all = @($rows | Where-Object { [int]$_.Groups[1].Value -eq $pass })
+            foreach ($row in $all) {
+                $k = [int]$row.Groups[2].Value
+                if ([Convert]::ToHexString([RingPlain]::Digest($pool, $k * (1MB + 4096), 64MB, $pass, $k)) -ceq $row.Groups[3].Value) { $right++ }
+                $null = $seen.Add($row.Groups[3].Value)
+            }
+            $line = "$mode pass ${pass}: $right of 48 digests right ($($all.Count) returned)"; "  $line"; $results.Add($line)
+            # ---- Times of this pass
+            $slots = @([regex]::Matches($answer, "(?m)^slot=$pass (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)"))
+            $p = [regex]::Match($answer, "(?m)^pass_ms=$pass wall=([0-9.]+)")
+            if ($slots.Count -and $p.Success) {
+                $sum = { param($g) ($slots | ForEach-Object { [double]$_.Groups[$g].Value } | Measure-Object -Sum).Sum / 19200.0 }
+                $wall = [double]::Parse($p.Groups[1].Value, $culture); $bytes = 48 * 64MB
+                $t = [string]::Format($culture, '{0} pass {1}: {2:0.000} GB/s ({3} bytes in {4:0.0} ms); chip: waited for a slot {5:0.0} ms, waited for DMA {6:0.0} ms, digest {7:0.0} ms', $mode, $pass, ($bytes / $wall / 1e6), $bytes, $wall, (& $sum 2), (& $sum 3), (& $sum 4))
+                "  $t"; $results.Add($t)
+            }
+        }
+        "  distinct digests: $($seen.Count) of $($rows.Count)"
+    }
+}
+finally {
+    # ---- Put back and compare
+    if (& $ask "pidof $app || true") { $null = & $ask "am force-stop $app" }
+    $after = Get-Inventory
+    $temp = "/data/local/tmp/ring-stream-$stamp"; $null = & $ask "mkdir -p $temp"
+    foreach ($path in @($saved.Keys)) {
+        if ($after[$path] -ceq $before[$path]) { continue }
+        $null = & $Adb push -Api -Device $device $saved[$path] "$temp/restore"
+        $null = & $ask "run-as $app cp $temp/restore $path"; "restored from the PC copy: $path"
+    }
+    $null = & $ask "rm -rf $temp"
+    foreach ($path in @($after.Keys)) { if (!$before.Contains($path) -and $mine -ccontains $path) { $null = & $ask "run-as $app rm -f $path"; "removed: $path" } }
+    $final = Get-Inventory
+    $differs = @($before.Keys | Where-Object { $final[$_] -cne $before[$_] }); $extra = @($final.Keys | Where-Object { !$before.Contains($_) })
+    "restore: $($before.Count) files before, $($final.Count) after; changed or missing: $($differs.Count); new: $($extra.Count)"
+    $differs | ForEach-Object { "  differs: $_" }; $extra | ForEach-Object { "  new: $_" }
+    Show-State 'at the end'
+    foreach ($key in 'adb.ps1:RegistryRoot', 'adb.ps1:NativeArtifact', 'adb.ps1:NativeSha256') { $global:PSDefaultParameterValues.Remove($key) }
+}
+$results
