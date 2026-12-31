@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::Invaria
 function Median($values) { $s = @($values | Sort-Object); ($s[[int][math]::Floor(($s.Count - 1) / 2)] + $s[[int][math]::Ceiling(($s.Count - 1) / 2)]) / 2.0 }
 $text = [IO.File]::ReadAllText($Answer)
 foreach ($mode in 0, 1) {
-    $all = @([regex]::Matches($text, "(?m)^block=$mode (\d+) rc=0 done=1 differ=(\d+) call=(\d+) cycles=(\d+) split=([0-9,]+)"))
+    $all = @([regex]::Matches($text, "(?m)^block=$mode (\d+) rc=0 done=1 differ=(\d+) call=(\d+) cycles=(\d+) decode=\d+ split=([0-9,]+)"))
     if (!$all.Count) { "mode $mode gave nothing"; continue }
     $warm = @($all | Where-Object { [int]$_.Groups[1].Value -gt 0 })
     [long]$differ = ($all | ForEach-Object { [long]$_.Groups[2].Value } | Measure-Object -Sum).Sum
@@ -16,6 +16,12 @@ foreach ($mode in 0, 1) {
     [string]::Format($culture, '{0}: call {1:0.000} ms; matrix {2:0.0} % ({3:0.000} ms); the first thread waited for weights {4:0.0} %, a free place {5:0.0} %, first transfers {6:0.0} %, the row stage {7:0.0} %, the last folds {8:0.0} %; one fold thread folding {9:0.000} ms, waiting {10:0.000} ms, its row stage {11:0.000} ms; core {12:0} MHz; timed out {13}; words differing from the first call {14} over {15} calls',
         @('depth first', 'layer first')[$mode], ($call / 19200.0), (& $share $split[0]), ($split[0] / 19200.0), (& $share $split[1]), (& $share $split[2]), (& $share $split[3]), (& $share $split[7]), (& $share $split[4]),
         ($split[5] / 19200.0), ($split[6] / 19200.0), ($split[8] / 19200.0), ($cycles / ($call / 19.2)), $lost, $differ, $all.Count)
+}
+$decode = @([regex]::Matches($text, '(?m)^block=4 (\d+) rc=0 done=1 .*? decode=(\d+)') | Where-Object { [int]$_.Groups[1].Value -gt 0 } | ForEach-Object { [long]$_.Groups[2].Value })
+if ($decode.Count) {
+    $checks = @([regex]::Matches($text, '(?m)^decodecheck=\d+ wrong=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $us = (Median $decode) / 19.2
+    [string]::Format($culture, 'PTQ1_0 digit decode alone, not the whole unpacking: a thread does the bytes of 10 gate tiles (358,400) in {0:0.0} us, {1:0.00} us a tile; four at once, {2:0.00} us a tile; wrong digits {3} in {4} checks', $us, ($us / 10), ($us / 40), ($checks | Measure-Object -Sum).Sum, $checks.Count)
 }
 [regex]::Match($text, '(?m)^gateup .*$').Value
 $m = [regex]::Match($text, '(?m)^results=(\S+)')

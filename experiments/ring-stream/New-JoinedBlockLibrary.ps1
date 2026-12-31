@@ -296,9 +296,33 @@ function Add-RowStage {
     & $label 'row_next'
     & $op @{Op = 'addi'; d = 23; s = 23; i = 1 }; & $r3 'gtu' 0 24 23; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
 }
+# ---- what part of unpacking PTQ1_0 costs on the vector unit, not the whole unpacking: only the base-3 digits of the bytes are got out (five a byte, the work every
+# block needs), a vector at a time, from fast memory to fast memory. Putting the codes where the matrix unit wants them would come on top. 2,800 vectors a thread:
+# the bytes of ten gate tiles of 32 outputs by 5,120 inputs (35,840 each).
+function Add-Decode {
+    & $op @{Op = 'hwticks'; d = 14 }; & $write 16 56 14
+    & $imm 1 1; & $imm 2 8; & $imm 3 255; & $op @{Op = 'vsplat-h'; d = 30; s = 3 }; & $r3 'vxor' 31 31 31
+    & $op @{Op = 'addi'; d = 4; s = 17; i = 0 }; & $imm 5 (1835008 + 0); & $r3 'add' 5 17 5; & $imm 6 1024; & $r3 'mpyi' 6 19 6; & $r3 'add' 5 5 6
+    & $imm 7 2800; & $op @{Op = 'loop0-r'; s = 7; Label = 'decode' }; & $label 'decode'
+    $inner = $j.Count
+    & $op @{Op = 'vload'; d = 0; s = 4; Offset = 0 }; & $r3 'vshuffe-b' 1 31 0; & $r3 'vshuffo-b' 2 31 0
+    foreach ($n in 0..4) {
+        foreach ($y in 1, 2) { & $r3 'vasl-h' (2 + $y) $y 1; & $r3 'vadd-h' $y $y (2 + $y); & $r3 'vasr-h' (4 + $y) $y 2; & $r3 'vand' $y $y 30 }
+        & $r3 'vshuffe-b' 7 6 5; & $op @{Op = 'vstore'; t = 7; s = 5; Offset = (128 * $n) }
+    }
+    & $op @{Op = 'addi'; d = 4; s = 4; i = 128 }
+    Group-Body $inner
+    & $op @{Op = 'endloop0' }
+    & $op @{Op = 'hwticks'; d = 14 }; & $read 15 16 56; & $r3 'sub' 14 14 15; & $write 16 56 14
+    # for the PC's check: the last input vector and its five digit vectors, to this thread's buffer at 9,216
+    & $op @{Op = 'addi'; d = 4; s = 4; i = -128 }; & $op @{Op = 'asl-i'; d = 1; s = 19; i = 14 }; & $place 6 18 ($RowBuffers + 9216); & $r3 'add' 6 6 1
+    & $op @{Op = 'vload'; d = 0; s = 4; Offset = 0 }; & $op @{Op = 'vstore'; t = 0; s = 6; Offset = 0 }
+    foreach ($n in 0..4) { & $op @{Op = 'vload'; d = 0; s = 5; Offset = (128 * $n) }; & $op @{Op = 'vstore'; t = 0; s = 6; Offset = (128 * ($n + 1)) } }
+}
+
 $script:emitted = 0
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
-& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in 44, 112, 116, 120, 124, 128, 132, 136, 140, 160, 176, 180, 256, 260, 512, 1280, 1408, 1536, 1664, 3584, 3712, 3840, 3968) { & $write 23 $o 0 }
+& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in 44, 112, 116, 120, 124, 128, 132, 136, 140, 160, 176, 180, 184, 256, 260, 512, 1280, 1408, 1536, 1664, 3584, 3712, 3840, 3968) { & $write 23 $o 0 }
 & $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 # r16: layer first
 & $read 16 21 8; & $op @{Op = 'imm'; d = 5; i = 1 }; & $r3 'and' 16 16 5
@@ -330,7 +354,7 @@ Add-MatrixPass $two
 & $label 'no_copy'
 foreach ($w in 0..($FoldThreads - 1)) { & $op @{Op = 'load'; d = 0; s = 23; Offset = (768 + 4 * $w) }; & $place 1 23 788; & $op @{Op = 'got-call'; Import = 'qurt_thread_join'; d = 14 } }
 & $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
-& $place 1 23 3072; & $read 2 1 40; & $write 23 132 2; & $read 2 1 44; & $write 23 136 2; & $read 2 1 52; & $write 23 180 2
+& $place 1 23 3072; & $read 2 1 40; & $write 23 132 2; & $read 2 1 44; & $write 23 136 2; & $read 2 1 52; & $write 23 180 2; & $read 2 1 56; & $write 23 184 2
 & $op @{Op = 'upcycle'; d = 2 }; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'sub-d'; d = 2; s = 2; t = 26 }; & $op @{Op = 'store-d'; s = 23; t = 2; Offset = 104 }
 & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
@@ -340,7 +364,7 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $op @{Op = 'addi'; d = 16; s = 0; i = 0 }
 & $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $read 17 16 0; & $read 18 16 4; & $read 19 16 8; & $read 20 16 12; & $read 21 16 16; & $read 26 16 36
-& $op @{Op = 'imm'; d = 0; i = 0 }; & $write 16 40 0; & $write 16 44 0
+& $op @{Op = 'imm'; d = 0; i = 0 }; & $write 16 40 0; & $write 16 44 0; & $write 16 56 0
 Add-FoldPass $one
 # every thread's gate and up must be there before any row
 & $imm 1 63; foreach ($w in 0..($FoldThreads - 1)) { & $above (1280 + 128 * $w) 1 0 176 18 }
@@ -349,6 +373,9 @@ Add-RowStage
 & $op @{Op = 'hwticks'; d = 14 }; & $read 15 16 52; & $r3 'sub' 14 14 15; & $write 16 52 14
 & $op @{Op = 'syncht' }; & $read 5 16 24; & $op @{Op = 'imm'; d = 6; i = 1 }; & $write 5 0 6
 Add-FoldPass $two
+& $read 5 21 8; & $op @{Op = 'imm'; d = 6; i = 4 }; & $r3 'and' 5 5 6; & $when 5 0 'no_decode'
+Add-Decode
+& $label 'no_decode'
 & $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $op @{Op = 'syncht' }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $op @{Op = 'got-call'; Import = 'qurt_thread_exit'; d = 14 }
 $front = @(Get-LowBitFront $j.ToArray() $layout)

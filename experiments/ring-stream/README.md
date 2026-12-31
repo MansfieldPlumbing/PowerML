@@ -330,3 +330,24 @@ median rate within a call is 48.8 or 48.9 GB/s (lowest single call 46.1), the co
 40.8 to 42.3 GB/s. The highest temperatures the thermal service listed while it ran: nsp0 56.4 C, skin 39.9 C, battery 33.6 C; thermal status 0 before and after.
 (The log mixes the service's cached and current entries, so only the highest values are used.) So about 49 GB/s is a rate that holds for a minute, not only a burst.
 It does not show what holds when the matrix and vector units work at the same time for that long.
+
+### The two weight layouts
+
+The layout streamed in everything above is the 2-bit one (affine2 codes in the matrix unit's order): 6.80 GB of codes and scales for one full pass of the model
+without `token_embd`. PTQ1_0 holds the same weights in 5.60 GB, five base-3 digits a byte, and the matrix unit cannot take it as it is.
+
+A run now also times, in the same library (mode 4), getting the digits out of PTQ1_0 bytes on the four vector threads, fast memory to fast memory, their values
+checked. This is only part of the unpacking: the codes are not put where the matrix unit wants them. The method is the plain one (times 3, take the carry, five times,
+one vector at a time); table lookups were not tried, so it is what this kernel costs, not a proven least.
+
+| | For a gate or up tile (32 outputs, 5,120 inputs) |
+|---|---|
+| matrix unit multiplies it (measured in stage 1) | about 1.6 us |
+| 2-bit bytes read, 40,960 and 1,280 of scales, at 49 GB/s | 0.86 us (calculated) |
+| PTQ1_0 bytes read, 35,840 | 0.73 us (calculated) |
+| digit decode alone, one thread | 12.94 us |
+| digit decode alone, four threads at once | 3.23 us |
+
+So as written, decoding alone takes twice as long as the matrix unit needs for the tile, with all four vector threads and before any reordering, and these are the
+threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs at least 0.5 s of
+decoding by this kernel. The 2-bit layout is the one to stream unless a much cheaper unpacking is found.

@@ -43,10 +43,20 @@ try {
         [Threading.Thread]::MemoryBarrier(); $M::Copy($out, $record, 0, 192); $M::Copy([IntPtr]::Add($out, 4096), $got, 0, $kept)
         if ($null -eq $keep.First) { $keep.First = [byte[]]$got.Clone() }
         [int]$differ = 0; if (![Linq.Enumerable]::SequenceEqual([byte[]]$got, [byte[]]$keep.First)) { for ([int]$i = 0; $i -lt $kept; $i += 4) { if ([BitConverter]::ToInt32($got, $i) -ne [BitConverter]::ToInt32($keep.First, $i)) { $differ++ } } }
-        Say "block=$mode $tag rc=$code done=$([BitConverter]::ToInt32($record, 44)) differ=$differ call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0)) cycles=$([BitConverter]::ToInt64($record, 104)) split=$((112, 116, 120, 124, 128, 132, 136, 140, 180, 176 | ForEach-Object { [BitConverter]::ToUInt32($record, $_) }) -join ',')"
+        Say "block=$mode $tag rc=$code done=$([BitConverter]::ToInt32($record, 44)) differ=$differ call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0)) cycles=$([BitConverter]::ToInt64($record, 104)) decode=$([BitConverter]::ToUInt32($record, 184)) split=$((112, 116, 120, 124, 128, 132, 136, 140, 180, 176 | ForEach-Object { [BitConverter]::ToUInt32($record, $_) }) -join ',')"
         $code
     }
     :modes foreach ($mode in 0, 1) { for ([int]$pass = 0; $pass -le [int]$want.Warm; $pass++) { if (Invoke-One $mode "$pass") { break modes } } }
+    # mode 4: the block as in mode 0, then the digit decode on the four threads; its digits are checked for every thread's last vector
+    for ([int]$pass = 0; $pass -le [int]$want.Warm; $pass++) {
+        $null = Invoke-One 4 "$pass"
+        [int]$bad = 0; [byte[]]$seen = [byte[]]::new(768)
+        foreach ($w in 0..3) {
+            $M::Copy([IntPtr]::Add($out, 1875968 + 16384 * $w + 9216), $seen, 0, 768)
+            for ([int]$k = 0; $k -lt 128; $k++) { [int]$x = $seen[$k]; [int]$power = 1; for ([int]$n = 1; $n -le 5; $n++) { if ($seen[128 * $n + $k] -ne (((($x * $power) -band 255) * 3) -shr 8)) { $bad++ }; $power *= 3 } }
+        }
+        Say "decodecheck=$pass wrong=$bad of 2560"
+    }
     $null = Invoke-One 2 '0'
     [byte[]]$n = [byte[]]::new($expected.Length); $M::Copy([IntPtr]::Add($out, 1318912), $n, 0, $n.Length); [int]$wrong = 0
     for ([int]$i = 0; $i -lt $n.Length; $i += 4) { if ([BitConverter]::ToInt32($n, $i) -ne [BitConverter]::ToInt32($expected, $i)) { $wrong++ } }
