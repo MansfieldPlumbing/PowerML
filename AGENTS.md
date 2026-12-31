@@ -47,10 +47,20 @@ Treat physical resources as complementary capabilities, not fixed workload categ
 - Investigate mature hardware primitives. Retained graphics state, tiling, visibility, compaction, reductions, indirect execution, texture-oriented operations and pipeline overlap may be useful outside rendering; DSP and accelerator mechanisms can likewise transfer across domains. Establish applicability.
 - Characterize throughput, occupancy, bandwidth, transfer latency, cache behavior, on-chip storage, residency, alignment, synchronization, dispatch overhead, energy and sustained thermal behavior. Peak arithmetic throughput is not end-to-end performance.
 - Treat data movement as a cost. Investigate packing, retention, reuse, procedural generation, overlap and transformation at transfer boundaries. Optimize the whole producer/consumer chain.
-- Favor depth-first execution for locality and continuity. Evaluate dependencies, working sets and continuation state. Preserve established depth-first production paths; do not silently substitute layer-first processing.
+- Execute depth-first. The reference pipeline below is binding.
 - Prioritize low bits and edge devices. Select precision by measured quality, stability, arithmetic behavior and total cost; fewer bits do not establish speed or quality.
 - An authorized heterogeneous design is not a fallback. Never silently transfer required native accelerator work to another backend to pass a test. Distinguish reference, experimental and production execution.
 - Use permitted platform and hardware facilities directly through PSC. DirectML is not an implementation backend. Do not reintroduce it or another external ML runtime to bypass missing native capabilities.
+
+### Reference pipeline for Hexagon model execution
+
+**Kokoro's depth-first streaming generator is the reference pipeline for running models on Hexagon, Bonsai included. This section is binding.** When in doubt, and before designing anything, read `src/jobs/Kokoro.Generator60x16Run.ps1`.
+
+- Each result goes straight to its consumer and its space is reused. No whole-layer intermediate inside a layer, no layer-first path outside test oracles, no copying weights through staging buffers, no scatter/gather.
+- Live state stays in VTCM, in one long call with fixed thread roles. Keep HMX fed and queue weights in sweep order. No generic list runner in the inner loop.
+- Language models have two schedules, prefill and generation.
+- Do not fall back on common ML-runtime designs. A departure needs a measurement and Scott's approval.
+- Why this pipeline: it measured 214.5 times real time for the generator alone (median of 15 runs) and 200.1 times end to end, warm (one run; a repeat gave 197.3). The numbers and their conditions live in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## 5. Formats, representation and native ownership
 
