@@ -36,9 +36,9 @@ Say "Mage layer test 3, $([DateTime]::Now.ToString('yyyy-MM-dd HH:mm',$culture))
 foreach($name in $layer.Hashes.Keys|Sort-Object){ if((Get-FileHash -LiteralPath "$Library/$name").Hash -ne $layer.Hashes[$name]){ throw "$name is not the file this test was made with. Delete it and run New-MageLayer.ps1 again." }; Say "  $name $($layer.Hashes[$name])" }
 [byte[]]$tiles=[IO.File]::ReadAllBytes("$Library/answer-tiles.bin"); [int]$size=$layer.Program.Answer; [string[]]$names=$layer.Program.Layers; $best=[Collections.Generic.List[double]]::new()
 
-function Read-Answer([byte[]]$got,[string]$Job){
-    $m=Import-Clixml -LiteralPath "$Library/$Job/times.clixml"; [int]$n=$names.Length; [int]$many=$m.Threads
-    if([BitConverter]::ToInt32($got,44) -eq 2){ . "$PowerML/src/jobs/PowerML.StepJob.ps1"; Say '  A thread waited a second for another, and the job gave up.'; Say (Get-PowerMLStepStall $PowerML "$Library/$Job/runner.txt" $got ([IO.File]::ReadAllBytes("$Library/weights.bin"))); return }
+function Read-Answer([byte[]]$got,[string]$job){
+    $m=Import-Clixml -LiteralPath "$Library/$job/times.clixml"; [int]$n=$names.Length; [int]$many=$m.Threads
+    if([BitConverter]::ToInt32($got,44) -eq 2){ . "$PowerML/src/jobs/PowerML.StepJob.ps1"; Say '  A thread waited a second for another, and the job gave up.'; Say (Get-PowerMLStepStall $PowerML "$Library/$job/runner.txt" $got ([IO.File]::ReadAllBytes("$Library/weights.bin"))); return }
     if([BitConverter]::ToInt32($got,44) -ne 1){ Say "  It did not run to its end (stage $([BitConverter]::ToInt32($got,36)), $([BitConverter]::ToInt32($got,24)) bytes of fast memory). At stage 2 the phone had no fast memory in pages of 4 MB to give."; return }
     if($got.Length -ne $m.Head+$size){ Say "  The phone sent $($got.Length) bytes, not $($m.Head+$size)."; return }
     [string]$hash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([ArraySegment[byte]]::new($got,$m.Head,$size).ToArray())); [bool]$right=$hash -eq $layer.Answer
