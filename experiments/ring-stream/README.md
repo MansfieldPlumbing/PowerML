@@ -322,3 +322,11 @@ turned by `vshuff` into the matrix unit's order. Bits are dropped in two places 
 
 Both pass the tolerance (3 % and 10 %). With HVX the first thread waits for a free place 25.3 %, weights 11.9 %, the row stage 8.0 %, first transfers 1.7 %. Layer first
 is 3.171 ms (5.9 %; the row stage 42.9 %, the last folds 25.6 %). Down's output is the same word for word in all calls of both orders, and gate's and up's N is exact.
+
+### The rate over 72 seconds
+
+`-Read -Buffers 8 -Passes 1400 -Temps`: 2 GiB a call, user DMA, 2 engines, sums checked in every call. 3,006.5 GB read in 72.2 s. In every five-second window the
+median rate within a call is 48.8 or 48.9 GB/s (lowest single call 46.1), the core 1402 MHz, no wrong sums; over the wall clock, the gaps between calls counted,
+40.8 to 42.3 GB/s. The highest temperatures the thermal service listed while it ran: nsp0 56.4 C, skin 39.9 C, battery 33.6 C; thermal status 0 before and after.
+(The log mixes the service's cached and current entries, so only the highest values are used.) So about 49 GB/s is a rate that holds for a minute, not only a burst.
+It does not show what holds when the matrix and vector units work at the same time for that long.

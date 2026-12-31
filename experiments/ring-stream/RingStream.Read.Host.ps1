@@ -45,10 +45,11 @@ try {
         [int]$chunks = 128 * $count
         foreach ($e in 0..($engines - 1)) { $words[40 + 2 * $e] = [uint32]($chunks * $e / $engines); $words[41 + 2 * $e] = [uint32]($chunks * ($e + 1) / $engines) }
         [byte[]]$head = [byte[]]::new(26624); [Buffer]::BlockCopy($words, 0, $head, 0, 192)
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         foreach ($pass in 1..([int]$want.Passes)) {
             $M::Copy($zero, 0, $base, 65536); $M::Copy($head, 0, $in, 26624); [Threading.Thread]::MemoryBarrier()
             [int]$code = $Phone.Invoke.DynamicInvoke([object[]]@($handle, [uint32]0x03020100, $args3))
-            Say "call variant=$tag power=$($M::ReadInt32($out, 16)) engines=$engines pass=$pass rc=$code state=$($M::ReadInt32($base, 132)) ticks=$(Get-Word $base 136) cycles=$(Get-Word $base 140)"
+            Say "call variant=$tag power=$($M::ReadInt32($out, 16)) engines=$engines pass=$pass rc=$code state=$($M::ReadInt32($base, 132)) ticks=$(Get-Word $base 136) cycles=$(Get-Word $base 140) at=$($clock.ElapsedMilliseconds)"
             foreach ($e in 0..($engines - 1)) { [int]$r = 32768 + 64 * $e; Say "engine=$tag $engines $pass $e $(Get-Word $base $r) $(Get-Word $base ($r + 4)) $(Get-Word $base ($r + 8)) $(Get-Word $base ($r + 12))" }
         }
         foreach ($one in $set) { Remove-Mapped $one }; $set.Clear()

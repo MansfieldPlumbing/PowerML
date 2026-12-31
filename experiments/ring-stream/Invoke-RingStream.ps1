@@ -18,7 +18,7 @@ param(
     [string]$Psc = "$PSScriptRoot/../../../PSC/PSC.ps1",
     [string]$DeviceModel = 'CPH2451',
     [ValidateSet('memory', 'file')][string[]]$Modes = @('memory', 'file'),
-    [ValidateRange(1, 8)][int]$Passes = 3,
+    [ValidateRange(1, 2000)][int]$Passes = 3,
     # Appended to the job's arguments, to try the ways of giving up: StallAt:5 or AbortAt:5
     [ValidatePattern('^((StallAt|AbortAt):[0-9]+)?$')][string]$GiveUp,
     # Delayed handles instead of the copying ring: no buffer is copied (RingStream.Handles.Host.ps1). It only registers until one is refused.
@@ -47,6 +47,8 @@ param(
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
     [string]$Joined,
+    # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
+    [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
     [switch]$Whole,
     [switch]$BuildOnly
@@ -74,6 +76,8 @@ if ($Read) {
     $bus = 'HvxPower,CoreTurbo,HmxPower,BusMax'
     $all = @{ on = 0x3000, '', 0, '1,2'; off = 0x1000, '', 0, '1,2'; onbus = 0x3000, $bus, 0, '1,2'; offbus = 0x1000, $bus, 0, '1,2'; nodst = 0x2000, '', 0, '2'; cached = 0x3000, '', 1, '2' }
     $hi, $votes, $flags, $engines = $all[$ReadVariant]
+    # a long run is one number of engines, the better one
+    if ($Passes -gt 20) { $engines = '2' }
     & "$PSScriptRoot/New-RingStreamLibrary.ps1" -Out "$work/library-read" -Base $base -PscPath $Psc -Dma -Tag $ReadVariant -DmaHi $hi -Votes $votes
     $stage["kokoro/dsp/libbg_rd_${ReadVariant}_skel.so"] = "$work/library-read/libbg_rd_${ReadVariant}_skel.so"; $lines = @("$ReadVariant $flags $engines")
     [IO.File]::WriteAllLines("$work/library-read/read-variants.txt", [string[]]$lines); $stage['kokoro/generator-tail/read-variants.txt'] = "$work/library-read/read-variants.txt"
@@ -192,11 +196,21 @@ try {
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp -or $Joined) { $arguments = "Warm:10" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500;Pass:$([int][bool]$VtcmPass)" }
+        $log = '/data/local/tmp/ring-stream-temps.txt'
+        if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
                 -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
+        if ($Temps) {
+            # removing the file ends the loop
+            $seen = & $ask "cat $log 2>/dev/null || true"; [IO.File]::WriteAllText("$work/$mode-$stamp-temps.txt", $seen); $null = & $ask "rm -f $log"
+            foreach ($name in 'nsp0', 'skin', 'battery') {
+                $all = @([regex]::Matches($seen, "mValue=([0-9.]+), mType=-?\d+, mName=$name\b") | ForEach-Object { [double]$_.Groups[1].Value })
+                if ($all.Count) { $line = [string]::Format($culture, 'temperature {0}: first {1}, highest {2}, last {3} C over {4} readings about a second apart', $name, $all[0], ($all | Measure-Object -Maximum).Maximum, $all[-1], $all.Count); "  $line"; $results.Add($line) }
+            }
+        }
         $text = $said -join "`n"; [IO.File]::WriteAllText("$work/$mode-$stamp-runner.txt", $text)
         foreach ($l in $said) { if ($l -match '^(StartupRestored|BackupRemoved|BackupKept|Passed|LibrarySHA256|UnsignedPdRc|The runner|Exception|Error|ProbeStage)') { "  runner: $l" } }
         Show-State "after $mode"
@@ -206,7 +220,7 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
@@ -215,6 +229,7 @@ try {
         if ($Read) {
             $calls = @([regex]::Matches($answer, '(?m)^call variant=(?<tag>\S+) power=(?<power>-?\d+) engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
             $rows = @([regex]::Matches($answer, '(?m)^engine=(?<tag>\S+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'))
+            $long = [Collections.Generic.List[object]]::new()
             foreach ($call in $calls) {
                 $engines = [int]$call.Groups[1].Value; $pass = [int]$call.Groups[2].Value
                 $these = @($rows | Where-Object { $_.Groups['tag'].Value -ceq $call.Groups['tag'].Value -and [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
@@ -230,8 +245,20 @@ try {
                 $first = ($these | ForEach-Object { [long]$_.Groups[4].Value } | Measure-Object -Minimum).Minimum; $last = ($these | ForEach-Object { [long]$_.Groups[5].Value } | Measure-Object -Maximum).Maximum
                 $bytes = 268435456L * $Buffers; $seconds = ($last - $first) / 19200000.0
                 $mhz = [double]$call.Groups[4].Value / ([double]$call.Groups[3].Value / 19.2)
+                if ($Passes -gt 20) { $long.Add([pscustomobject]@{ GBs = $bytes / $seconds / 1e9; MHz = $mhz; Wrong = [int]($right -ne $engines); At = [long][regex]::Match($answer.Substring($call.Index, 200), ' at=(\d+)').Groups[1].Value; Bytes = $bytes }); continue }
                 $line = $call.Groups['tag'].Value + " (power rc $($call.Groups['power'].Value)): " + [string]::Format($culture, 'engines {0} pass {1} ({2}): {3:0.00} GB/s, {4} bytes in {5:0.0} ms; core {6:0} MHz; sums right {7} of {0}', $engines, $pass, $(if ($pass -eq 1) { 'cold' } else { 'warm' }), ($bytes / $seconds / 1e9), $bytes, ($seconds * 1000), $mhz, $right)
                 "  $line"; $results.Add($line)
+            }
+            if ($long.Count) {
+                # by five-second windows of the host's clock: the engines' own rate within a call, and the rate over the window, calls and gaps together
+                $from = 0L
+                foreach ($window in ($long | Group-Object { [int][math]::Floor($_.At / 5000) } | Sort-Object { [int]$_.Name })) {
+                    $rates = @($window.Group.GBs | Sort-Object); $clocks = @($window.Group.MHz | Sort-Object); $last = $window.Group[-1].At
+                    $line = [string]::Format($culture, 'seconds {0,3} to {1,3}: {2} calls; GB/s within a call median {3:0.0}, lowest {4:0.0}; over the wall clock {5:0.0}; core {6:0} MHz; calls with wrong sums {7}',
+                        (5 * [int]$window.Name), (5 * [int]$window.Name + 5), $window.Count, $rates[$rates.Count -shr 1], $rates[0], ((($window.Group.Bytes | Measure-Object -Sum).Sum / [math]::Max(1, $last - $from)) / 1e6), $clocks[$clocks.Count -shr 1], ($window.Group.Wrong | Measure-Object -Sum).Sum)
+                    $from = $last; "  $line"; $results.Add($line)
+                }
+                $line = [string]::Format($culture, '{0} calls, {1:0.0} GB read in {2:0.0} s', $long.Count, (($long.Bytes | Measure-Object -Sum).Sum / 1e9), ($long[-1].At / 1000.0)); "  $line"; $results.Add($line)
             }
             continue
         }
