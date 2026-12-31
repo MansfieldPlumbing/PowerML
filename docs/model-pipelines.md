@@ -43,6 +43,8 @@ One path was followed through each model: weights in, layout, kernels, fast-memo
 
 Fix 1 changes the libraries of four models, so each needs its simulator check again, and the phone after that. Kokoro isn't touched by any of these.
 
+**Where they stand, Dec 31 2026.** Fix 1 is written: `StepRunner` in PSC (`transfer/hexagon-kernels/Runner.ps1`) and `src/jobs/PowerML.StepJob.ps1` here. All four models give the same bytes as before in the simulator. None of them has run on a phone in that form, so main keeps the versions that have. For fix 3 the phone answered the first question, below. The others haven't started.
+
 ## Drop
 
 - Borrowing the Kokoro app for models that aren't Kokoro, once fix 2 has run on the phone.
@@ -89,7 +91,31 @@ What is missing is one class for the buffer and the rule for which one leaves wh
 
 What it would cost for Bonsai, from the phone's own numbers: with windows of 256 MB the median switch took 2.8 to 3.6 ms. 5.98 GB is 23 of those, so about 65 to 80 ms for each word if nothing overlaps. Reading those bytes takes about 120 ms at 50 GB/s. So overlap matters.
 
-What isn't known: whether one session can go through 6 GB at all. Two GB in at once is the most seen, as eight pieces and as twelve. A run that kept only one window in at a time was refused too, once 3 GB of buffers existed (`evidence/window-only-limit.txt`). `Test-PhoneRoot.ps1 -Runs turns` asks exactly that.
+### What the phone said (measured, OnePlus 11, Dec 31 2026)
+
+`Test-PhoneRoot.ps1`, log in `docs/results/oneplus11-root-test.txt` on the branch `phone-root-test`:
+
+- Pieces of 256 MB and pieces of 64 MB both stop at about 2.4 GB, so it is an amount that runs out, not a number of pieces.
+- One piece in at a time stops there too, after nine pieces of 256 MB, though nothing is mapped at that moment.
+- A piece that was in before goes in again at any time, in 0.46 ms. A new one takes 3.5 ms.
+- After four pieces are freed, not just unmapped, the refused one goes in.
+
+So a buffer keeps its room on the chip until it is freed. Qualcomm's driver asks for that: in the published source of an older version it sets a flag for a late unmap, and the header says that such a mapping goes away when the buffer is freed ([adsprpc.c, 4.14](https://android.googlesource.com/kernel/msm/+/refs/heads/android-msm-sunfish-4.14-android11-qpr1/drivers/char/adsprpc.c), [msm_dma_iommu_mapping.h](https://android.googlesource.com/kernel/msm/+/refs/tags/android-t-beta-1_r0.1/include/linux/msm_dma_iommu_mapping.h)). The phone runs 5.15, whose source I haven't read. Its behavior matches.
+
+**For the table** this means two states, not one: a buffer can be *mapped*, and it can be *holding room*. Unmapping ends the first. Only freeing ends the second. The table has to count room by the second.
+
+### Getting 6 GB through (open)
+
+| Way | Extra memory traffic for each pass over the weights | Open question |
+|---|---|---|
+| Weights in memory whose room comes back on unmap, and a window that is pointed at the next part | none | Does the phone have such memory, and does the driver take it? |
+| Weights in ordinary pages, a new short-lived buffer over the same pages for each window | none | The same, and what making the buffer costs |
+| A fixed ring of buffers, refilled by copying | 6 GB read and 6 GB written on top of the 6 GB the chip reads | None, it works today. Too slow for writing one word at a time, bearable for prompts read 64 tokens at a time |
+| About 2 GB always in, a ring for the rest | About 4 GB read and 4 GB written | As above |
+
+Pointing a window at other memory doesn't change the weights, so nothing is written and the latest window simply wins. The one rule: an old window goes only after the chip has finished with it.
+
+`Test-PhoneRoot.ps1 -Runs swap` on the branch `phone-root-test` tries the first two ways with four kinds of memory. It times each swap, swaps on while the chip reads another piece, and checks every number.
 
 ## Gemini's review, point by point
 
