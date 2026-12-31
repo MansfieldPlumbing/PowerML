@@ -20,7 +20,11 @@ fold thread at work and waiting, 140 the first thread's wait for the row stage, 
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath,
     # multiply pairs a coefficient takes in gate and up, and in down: as their tables were made
-    [ValidateSet(1, 2)][int]$Pairs = 1, [ValidateSet(1, 2)][int]$DownPairs = 1, [long]$VtcmBytes = 8388608, [string]$LibraryName = 'block')
+    [ValidateSet(1, 2)][int]$Pairs = 1, [ValidateSet(1, 2)][int]$DownPairs = 1, [long]$VtcmBytes = 8388608, [string]$LibraryName = 'block',
+    # Which: First is the block as it first ran. Tight folds with PSC's FoldPlanes, its tables brought into fast memory by DMA before the first tile; First's threads read
+    # them from DDR through the cache. Close is Tight with PSC's SiluTimes in place of the table SiLU; gate and up then have one unit each and up's outputs have down's signs.
+    # The files of a folder of New-BlockFixture.ps1 fit one of the three. Tight gives First's numbers to the bit.
+    [ValidateSet('First', 'Tight', 'Close')][string]$Which = 'First')
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -33,6 +37,16 @@ $PowerML = $Base
 $one = @{ Name = 'up'; Tiles = 64; Depth = 160; Offset = 0; ActAt = $ActAt; PlanesAt = $PlanesAt; Pairs = $Pairs }
 $two = @{ Name = 'down'; Tiles = 160; Depth = 32; Offset = 64; ActAt = $DownActAt; PlanesAt = $DownPlanesAt; Pairs = $DownPairs }
 foreach ($pass in $one, $two) { $pass.Groups = $pass.Depth / 4; $pass.WeightBytes = 256 * $pass.Depth; $pass.PlaneBytes = 4096 * $pass.Groups; $pass.TableBytes = (256 * $pass.Groups + 128 + 255) -band -256 }
+if ($Which -ne 'First') {
+    if ($Pairs -ne 1 -or $DownPairs -ne 1) { throw 'The tight fold takes one multiply pair.' }
+    # PSC's kernels are scripts on top of its compiled HexagonExecution faculty
+    $kernels = Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Folds.ps1'; if (!(Test-Path -LiteralPath $kernels)) { throw "This PSC has no $(Split-Path -Leaf $kernels)." }
+    . "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out; . $kernels
+    # a table is 64 bytes a group and then the seed; both passes' tables one behind the other in fast memory
+    [long]$tight = 2097152; foreach ($pass in $one, $two) { $pass.TightTile = 64 * $pass.Groups + 128; $pass.TightBytes = $pass.Tiles * $pass.TightTile; $pass.TightAt = $tight; $tight += $pass.TightBytes }
+}
+# a kernel's steps between its own Enter and Leave: here the thread's registers are already saved, and a kernel only takes r0 to r15
+function Add-Kernel([hashtable[]]$Steps) { foreach ($step_ in $Steps[7..($Steps.Length - 8)]) { & $op $step_ } }
 # buffer 2
 [long]$at = 4096
 foreach ($pass in $one, $two) { $pass.Weights = $at; $at += $pass.Tiles * $pass.WeightBytes; $pass.Tables = $at; $at += $pass.Tiles * $pass.TableBytes }
@@ -128,6 +142,7 @@ function Add-FoldPass($pass) {
     & $label "planes_fast_$n"; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 9; s = 23; t = 5 }; & $imm 5 $pass.PlaneBytes; & $op @{Op = 'mpyi'; d = 9; s = 9; t = 5 }; & $place 1 17 $pass.PlanesAt; & $op @{Op = 'add'; d = 9; s = 9; t = 1 }
     & $label "planes_set_$n"
     & $imm 5 $pass.TableBytes; & $op @{Op = 'mpyi'; d = 6; s = 23; t = 5 }; & $place 1 21 $pass.Tables; & $op @{Op = 'add'; d = 6; s = 6; t = 1 }
+    if ($Which -ne 'First') { Add-TightFold $pass; return }
     # gate's and up's N stays in fast memory, down's goes to the output
     & $imm 5 8192; & $op @{Op = 'mpyi'; d = 8; s = 23; t = 5 }
     if ($pass.Name -eq 'up') { & $place 1 17 $NAt } else { & $place 1 18 4096 }
@@ -151,10 +166,30 @@ function Add-FoldPass($pass) {
     foreach ($v in 0..3) { if ($pairs -eq 2) { & $op @{Op = 'vasl-w'; d = (4 + $v); s = (4 + $v); t = 7 }; & $op @{Op = 'vadd-w'; d = $v; s = $v; t = (4 + $v) } }; & $op @{Op = 'vsub-w'; d = $v; s = $v; t = 31 } }
     & $op @{Op = 'vstore'; t = 0; s = 8; Offset = 0 }; & $op @{Op = 'vstore'; t = 2; s = 8; Offset = 128 }; & $op @{Op = 'vstore'; t = 1; s = 8; Offset = 256 }; & $op @{Op = 'vstore'; t = 3; s = 8; Offset = 384 }
     & $op @{Op = 'addi'; d = 8; s = 8; i = 512 }; & $op @{Op = 'addi'; d = 13; s = 13; i = 1 }; & $op @{Op = 'gtu'; d = 0; s = 12; t = 13 }; & $op @{Op = 'jump-p'; u = 0; Label = "fold_rows_$n" }
+    Add-FoldEnd $pass
+}
+function Add-FoldEnd($pass) {
+    $n = $pass.Name; $tiles = $pass.Tiles
     & $op @{Op = 'syncht' }
     & $op @{Op = 'addi'; d = 23; s = 23; i = 1 }; & $place 5 23 $pass.Offset; & $write 26 0 5
     & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 16 40; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 16 40 15
     & $imm 5 $tiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 23 }; & $op @{Op = 'jump-p'; u = 0; Label = "fold_tile_$n" }
+}
+# One tile by FoldPlanes: r9 has its planes, r23 its number.
+function Add-TightFold($pass) {
+    $n = $pass.Name
+    & $imm 5 $pass.TightTile; & $op @{Op = 'mpyi'; d = 6; s = 23; t = 5 }; & $place 1 17 $pass.TightAt; & $op @{Op = 'add'; d = 6; s = 6; t = 1 }
+    & $read 13 16 28; & $op @{Op = 'asl-i'; d = 1; s = 13; i = 7 }; & $op @{Op = 'add'; d = 0; s = 9; t = 1 }
+    if ($n -eq 'down') { & $place 1 18 4096 } else { & $place 1 17 $NAt }
+    if ($Which -eq 'Close' -and $n -eq 'up') {
+        # a row of gate's 1,024 numbers in one piece, 4,096 bytes a row, and up's behind all of gate's
+        & $op @{Op = 'imm'; d = 5; i = 31 }; & $op @{Op = 'and'; d = 3; s = 23; t = 5 }; & $op @{Op = 'asl-i'; d = 3; s = 3; i = 7 }; & $op @{Op = 'lsr-i'; d = 5; s = 23; i = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 18 }
+        & $op @{Op = 'add'; d = 3; s = 3; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 13; i = 14 }
+    } else { & $imm 5 8192; & $op @{Op = 'mpyi'; d = 3; s = 23; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 13; i = 9 } }
+    & $op @{Op = 'add'; d = 3; s = 3; t = 5 }; & $op @{Op = 'add'; d = 3; s = 3; t = 1 }
+    & $op @{Op = 'addi'; d = 1; s = 6; i = 0 }; & $op @{Op = 'addi'; d = 2; s = 6; i = (64 * $pass.Groups) }; & $imm 4 $pass.Groups; & $op @{Op = 'imm'; d = 5; i = 1 }
+    if ($Which -eq 'Close' -and $n -eq 'up') { & $imm 6 4096; Add-Kernel ([FoldKernels]::FoldPlanes("tight_$n", $true)) } else { Add-Kernel ([FoldKernels]::FoldPlanes("tight_$n")) }
+    Add-FoldEnd $pass
 }
 
 # the steps from $from_ on, in packets by PSC's grouping
@@ -183,6 +218,11 @@ function Add-RowStage {
     & $place 22 21 $RowsAt
     & $op @{Op = 'asl-i'; d = 1; s = 19; i = 14 }; & $place 27 18 $RowBuffers; & $r3 'add' 27 27 1
     & $label 'row'
+    if ($Which -eq 'Close') { Add-CloseGate } else { Add-TableGate }
+    Add-RowRest
+}
+# part 1 as it first ran
+function Add-TableGate {
     # the row's step: M its mantissa in 15 bits, r8 its exponent es (step = M 2^-15 2^es), r12 the float itself
     & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0
     & $op @{Op = 'lsr-i'; d = 8; s = 12; i = 23 }; & $op @{Op = 'addi'; d = 8; s = 8; i = -126 }
@@ -219,6 +259,20 @@ function Add-RowStage {
     & $op @{Op = 'addi'; d = 11; s = 11; i = 512 }; & $op @{Op = 'addi'; d = 10; s = 10; i = 512 }
     Group-Body $inner
     & $op @{Op = 'endloop0' }
+}
+# part 1 by PSC's SiluTimes: h = SiLU(g) u in steps of 2^30 of g's unit times u's. Its record stands behind the row in the thread's buffer.
+function Add-CloseGate {
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0; & $read 4 22 260; & $r3 'sfmpy' 4 4 12
+    & $place 2 27 4096; & $imm 5 8; & $write 2 0 5; & $write 2 4 4
+    foreach ($k in 0..2) { & $op @{Op = 'vload'; d = $k; s = 22; Offset = (512 + 128 * $k) }; & $op @{Op = 'vstore'; t = $k; s = 2; Offset = (256 + 128 * $k) } }
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 12 }; & $place 0 17 $NAt; & $r3 'add' 0 0 1; & $imm 1 262144; & $r3 'add' 1 0 1; & $op @{Op = 'addi'; d = 3; s = 27; i = 0 }
+    [hashtable[]]$steps = [GateKernels]::SiluTimes('close_gate'); $from_ = $j.Count; Add-Kernel $steps
+    # its loop in packets, as the others here
+    $first = -1; $last = -1; for ($k = $from_; $k -lt $j.Count; $k++) { if ($j[$k].Op -eq 'label') { $first = $k + 1 } elseif ($j[$k].Op -eq 'endloop0') { $last = $k } }
+    $rest = $j.GetRange($last, $j.Count - $last).ToArray(); $j.RemoveRange($last, $j.Count - $last); Group-Body $first; $j.AddRange([hashtable[]]$rest)
+    & $r3 'vor' 24 25 25
+}
+function Add-RowRest {
     # ---- 2: r9 = p, the places dropped: the largest |h| stays under 2^20
     Add-Fold-Lanes 24 21 'vmax-w'
     & $place 1 27 8192; & $op @{Op = 'vstore'; t = 24; s = 1; Offset = 0 }; & $read 2 1 0; & $imm 3 1; & $r3 'max' 2 2 3; & $op @{Op = 'conv-w2sf'; d = 2; s = 2 }; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 23 }
@@ -277,7 +331,7 @@ function Add-RowStage {
     # step', with p from the first peak: it is kept at 8,320
     & $place 1 27 8320; & $read 9 1 0
     & $r3 'add' 3 3 9; & $op @{Op = 'addi'; d = 3; s = 3; i = 108 }; & $op @{Op = 'asl-i'; d = 3; s = 3; i = 23 }
-    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0; & $op @{Op = 'conv-w2sf'; d = 8; s = 8 }; & $r3 'sfmpy' 8 8 12; & $r3 'sfmpy' 8 8 3; & $float 4 (1.0 / 4064.0); & $r3 'sfmpy' 8 8 4
+    & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $r3 'add' 1 22 1; & $read 12 1 0; & $op @{Op = 'conv-w2sf'; d = 8; s = 8 }; & $r3 'sfmpy' 8 8 12; if ($Which -eq 'Close') { & $r3 'sfmpy' 8 8 12 }; & $r3 'sfmpy' 8 8 3; & $float 4 (1.0 / 4064.0); & $r3 'sfmpy' 8 8 4
     & $op @{Op = 'asl-i'; d = 1; s = 23; i = 2 }; & $place 2 18 $StepsOut; & $r3 'add' 2 2 1; & $write 2 0 8
     # after every fourth row, the four rows' codes into fast memory
     & $op @{Op = 'imm'; d = 1; i = 3 }; & $r3 'and' 1 23 1; & $op @{Op = 'imm'; d = 0; i = 3 }; & $r3 'eq' 0 1 0; & $op @{Op = 'jump-p'; u = 0; Label = 'row_put' }; & $jump 'row_next'
@@ -342,6 +396,7 @@ foreach ($w in 0..($FoldThreads - 1)) {
 & $from
 & $op @{Op = 'addi'; d = 2; s = 22; i = 0 }; & $place 3 18 $TablesAt; & $imm 6 4096; & $next; & $send
 & $imm 6 (2048 * $one.Depth); & $op @{Op = 'addi'; d = 2; s = 20; i = 0 }; & $place 3 18 $ActAt; & $next; & $send
+if ($Which -ne 'First') { foreach ($pass in $one, $two) { & $place 2 21 $pass.Tables; & $place 3 18 $pass.TightAt; & $imm 6 $pass.TightBytes; & $next; & $send; & $wait } }
 & $op @{Op = 'upcycle'; d = 26 }
 Add-MatrixPass $one
 # the row stage is the fold threads'
@@ -393,4 +448,4 @@ $made = Build; foreach ($w in 0..($FoldThreads - 1)) { if ([long]$made.Layout.At
 if ($where.Count -ne $loops) { throw "The weight.n word stands $($where.Count) times, not $loops." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_${LibraryName}_skel.so", $library)
-"Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) Pairs=$Pairs DownPairs=$DownPairs GivenBytes=$GivenBytes ThreadDeltas=$($deltas -join ',') PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"
+"Which=$Which Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) Pairs=$Pairs DownPairs=$DownPairs GivenBytes=$GivenBytes ThreadDeltas=$($deltas -join ',') PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"
