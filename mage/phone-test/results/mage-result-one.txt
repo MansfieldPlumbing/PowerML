@@ -20,4 +20,4 @@ Mage layer test 3, 2026-12-27 23:35, SM8550. Measured by the chip's own 19.2 MHz
 
   No weights of this test are left on the phone.
 
-Written to C:\Dev\tmp\powerml-mage-provenance-output\mage-result.txt. Please send that file back.
+Written to mage-result.txt. Please send that file back.

@@ -26,4 +26,4 @@ RESULT: 33.7 ms a layer, side by side (1 run(s), median of medians; slowest run 
 Twelve layers would take 0.81 s for a two-step picture and 1.62 s for four steps, without the reader and the decoder (calculated from this layer).
 VERDICT: under 60 ms. It goes on.
 
-Written to C:\Dev\tmp\powerml-mage-provenance-output\mage-result.txt. Please send that file back.
+Written to mage-result.txt. Please send that file back.
