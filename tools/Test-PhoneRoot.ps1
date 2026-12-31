@@ -49,22 +49,22 @@ function New-Program {
     @{ Words = [Collections.Generic.List[uint]]::new(); Fixups = [Collections.Generic.List[PscElfFixup]]::new(); Imports = [ordered]@{}; Texts = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
         Places = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal); Values = [Collections.Generic.List[long]]::new(); Labels = @{}; Jumps = [Collections.Generic.List[object]]::new(); State = [PscElfExport]::CreateWritable('places', [byte[]]::new(8)) }
 }
-function Get-Place($P, [string] $Name, [long] $First = 0) {
-    $at = 0; if (!$P.Places.TryGetValue($Name, [ref]$at)) { $at = 8 * $P.Values.Count; if ($at -gt 32760) { throw 'The program has too many places.' }; $P.Places.Add($Name, $at); $P.Values.Add($First) }; $at
+function Get-Place($P, [string] $Key, [long] $First = 0) {
+    $at = 0; if (!$P.Places.TryGetValue($Key, [ref]$at)) { $at = 8 * $P.Values.Count; if ($at -gt 32760) { throw 'The program has too many places.' }; $P.Places.Add($Key, $at); $P.Values.Add($First) }; $at
 }
-function Add-Address($P, [int] $Register, $Of) {
-    $P.Fixups.Add([PscElfFixup]::ToExport(4 * $P.Words.Count, [PscElfFixupKind]::A64PageAdd, $Of)); $P.Words.Add($enc::A64Adr('adrp', $Register, 0)); $P.Words.Add($enc::A64AddImmediate($Register, $Register, 0))
+function Add-Address($P, [int] $Register, $Export) {
+    $P.Fixups.Add([PscElfFixup]::ToExport(4 * $P.Words.Count, [PscElfFixupKind]::A64PageAdd, $Export)); $P.Words.Add($enc::A64Adr('adrp', $Register, 0)); $P.Words.Add($enc::A64AddImmediate($Register, $Register, 0))
 }
 # What an argument can be: a number, 'text:...', '&place' for the address of a place, or a place's name for what is in it.
 function Add-Load($P, [int] $Register, $What) {
-    $from = { param($at) $P.Words.Add($enc::A64LoadStore('ldr64', $Register, 19, $at)) }
-    if ($What -isnot [string]) { & $from (Get-Place $P "=$What" $What) }
+    $bring = { param($at) $P.Words.Add($enc::A64LoadStore('ldr64', $Register, 19, $at)) }
+    if ($What -isnot [string]) { & $bring (Get-Place $P "=$What" $What) }
     elseif ($What.StartsWith('text:')) {
         $text = $What.Substring(5); if (!$P.Texts.Contains($text)) { $one = [PscElfExport]::CreateData("text$($P.Texts.Count)", [Text.Encoding]::UTF8.GetBytes($text + [char]0)); $one.Hidden = $true; $P.Texts.Add($text, $one) }
         Add-Address $P $Register $P.Texts[[object]$text]
     }
-    elseif ($What.StartsWith('&')) { $at = Get-Place $P $What.Substring(1); & $from (Get-Place $P "=$at" $at); $P.Words.Add($enc::A64AddRegister($Register, 19, $Register)) }
-    else { & $from (Get-Place $P $What) }
+    elseif ($What.StartsWith('&')) { $at = Get-Place $P $What.Substring(1); & $bring (Get-Place $P "=$at" $at); $P.Words.Add($enc::A64AddRegister($Register, 19, $Register)) }
+    else { & $bring (Get-Place $P $What) }
 }
 # Calls a function of a library that the program links to or, with '*', one whose address is in a place.
 function Add-Call($P, [string] $Function, [object[]] $Arguments, [string] $Result) {
@@ -79,7 +79,7 @@ function Add-Call($P, [string] $Function, [object[]] $Arguments, [string] $Resul
 function Add-Set($P, [string] $Place, $What) { Add-Load $P 9 $What; $P.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $P $Place))) }
 # The 32 bits at an address that a place holds.
 function Add-Fetch($P, [string] $Place, [string] $Address) { Add-Load $P 9 $Address; $P.Words.Add($enc::A64LoadStore('ldr32', 9, 9, 0)); $P.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $P $Place))) }
-function Add-Label($P, [string] $Name) { $P.Labels.Add($Name, $P.Words.Count) }
+function Add-Label($P, [string] $Key) { $P.Labels.Add($Key, $P.Words.Count) }
 # Goes to a label if a place is zero ('cbz') or is not ('cbnz'): its lower 32 bits, or with -Whole all of it. 'b' always goes.
 function Add-Jump($P, [string] $Kind, [string] $Place, [string] $Label, [switch] $Whole) { if ($Kind -ne 'b') { Add-Load $P 9 $Place }; $P.Jumps.Add(@($P.Words.Count, $Kind, [bool]$Whole, $Label)); $P.Words.Add(0) }
 function Build-Program($P, [string[]] $Needed) {
@@ -187,7 +187,7 @@ function New-MapRun([int] $Size, [int] $Many, [switch] $Turns, [string] $From) {
         foreach ($k in 'p', 'fd') { Add-Load $p 9 $k; Add-Load $p 10 1L; $p.Words.Add($enc::A64AddRegister(9, 9, 10)); $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'no'))); Add-Jump $p 'cbnz' 'no' "$name $k is"; Add-Label $p "$name $k no"; Add-Set $p 'p' 0; Add-Label $p "$name $k is" }
         Add-Label $p "$name none" }
     $drop = { param([string] $name, [long] $bytes) if ($From) { Add-Call $p 'munmap' "$name p", $bytes; Add-Call $p 'close' "$name fd" } else { Add-Call $p '*rpcmem_free' "$name p" } }
-    if ($From) { foreach ($n in 'ask 0', 'ask 1', 'ask 2', 'sync', 'pages', 'fd') { $null = Get-Place $p $n }; $device = $From -eq 'udmabuf' ? '/dev/udmabuf' : "/dev/dma_heap/$($From.Substring(5))"; Add-Call $p 'open' "text:$device", 2 'source'; & $say "source=$device fd=%d" 'source' }
+    if ($From) { foreach ($n in 'ask 0', 'ask 1', 'ask 2', 'sync', 'pages', 'fd') { $null = Get-Place $p $n }; $node = $From -eq 'udmabuf' ? '/dev/udmabuf' : "/dev/dma_heap/$($From.Substring(5))"; Add-Call $p 'open' "text:$node", 2 'source'; & $say "source=$node fd=%d" 'source' }
     # Gets memory, fills it with a number of its own and maps it. Goes to $refused with it in 'p', 'fd' and 'size'
     $map = { param([string] $name, [int] $bytes, [int] $fill, [string] $refused, [bool] $quiet)
         Add-Set $p 'size' $bytes; Add-Set $p 'fill' $fill; if ($From) { & $get $name $bytes } else { Add-Call $p '*rpcmem_alloc' 25, 0, $bytes 'p' }; Add-Jump $p 'cbnz' 'p' "$name got" -Whole; & $say "piece=$name bytes=$bytes alloc=none"; Add-Jump $p 'b' '' 'full'
@@ -247,8 +247,8 @@ if (!$which) {
     if ($found.Count -ne 1) { throw "$($found.Count) phones with the chip $Soc answer. Plug one in with USB debugging on, or pass -Device or -Soc." }; $which = $found[0]
 }
 $lines = [Collections.Generic.List[string]]::new(); $say = { param([string] $text) $lines.Add($text); Write-Host $text }
-$of = { param([string] $text, [string] $name) ([regex]::Match($text, "(?m)^$name[=:]\s*(\S+)")).Groups[1].Value }
-$free = { [long](& $of (& $ask 'cat /proc/meminfo') 'MemAvailable') / 1024 }
+$value = { param([string] $text, [string] $name) ([regex]::Match($text, "(?m)^$name[=:]\s*(\S+)")).Groups[1].Value }
+$free = { [long](& $value (& $ask 'cat /proc/meminfo') 'MemAvailable') / 1024 }
 $folder = "/data/local/tmp/powerml-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"; $wasRoot = (& $ask 'id -u') -eq '0'; $made2 = $false; $commit = git -C $root rev-parse HEAD 2>$null; $global:LASTEXITCODE = 0
 $words = 'powerml:|fastrpc|adsprpc|cdsp|smmu|iommu|iova|dma-?buf|dma_heap'; $sums = [ordered]@{}
 try {
@@ -257,7 +257,7 @@ try {
     & $say "$(& $ask 'getprop ro.product.model'), $(& $ask 'getprop ro.soc.model'), Android $(& $ask 'getprop ro.build.version.release'), security patch $(& $ask 'getprop ro.build.version.security_patch'), kernel $(& $ask 'uname -r')."
     $uid = & $ask 'id -u'; & $say "Root: user $uid$($wasRoot ? ', as it already was' : ', after adb root'). SELinux: $(& $ask 'getenforce'), as $(& $ask 'cat /proc/self/attr/current' | ForEach-Object { $_.Trim([char]0) })."
     if ($uid -ne '0') { throw 'adb root did not make this phone answer as root, so nothing was run.' }
-    & $say "Memory: $([int]([long](& $of (& $ask 'cat /proc/meminfo') 'MemTotal') / 1024)) MB, $([int](& $free)) MB free to use. The chip's library: $(& $ask 'ls /vendor/lib64/libcdsprpc.so /system/lib64/libcdsprpc.so 2>/dev/null' | ForEach-Object { $_ -replace '\s+', ' ' })."
+    & $say "Memory: $([int]([long](& $value (& $ask 'cat /proc/meminfo') 'MemTotal') / 1024)) MB, $([int](& $free)) MB free to use. The chip's library: $(& $ask 'ls /vendor/lib64/libcdsprpc.so /system/lib64/libcdsprpc.so 2>/dev/null' | ForEach-Object { $_ -replace '\s+', ' ' })."
     $null = & $ask "mkdir $folder"; $made2 = $true
     foreach ($name in $made.Keys) {
         $null = & $Adb push -Api -Device $which "$Out/$name" "$folder/$name"; $there = (& $ask "sha256sum $folder/$name").Split(' ')[0]
@@ -271,28 +271,28 @@ try {
         & $say "Chip addresses: $((& $ask 'for f in $(find /proc/device-tree/ -name "qcom,iommu-dma-addr-pool" 2>/dev/null | grep -i fastrpc); do echo $(echo $f | sed "s/.*fastrpc.//") $(xxd -p $f); done') -replace '\r?\n', '; ')"
     }
     foreach ($run in $these) {
-        if ($kinds[$run][2]) { $device = $kinds[$run][2] -eq 'udmabuf' ? '/dev/udmabuf' : "/dev/dma_heap/$($kinds[$run][2].Substring(5))"; if ((& $ask "ls $device 2>/dev/null") -ne $device) { & $say ''; & $say "== $run`: this phone has no $device."; continue } }
+        if ($kinds[$run][2]) { $node = $kinds[$run][2] -eq 'udmabuf' ? '/dev/udmabuf' : "/dev/dma_heap/$($kinds[$run][2].Substring(5))"; if ((& $ask "ls $node 2>/dev/null") -ne $node) { & $say ''; & $say "== $run`: this phone has no $node."; continue } }
         $has = & $free; & $say ''; & $say "== $run`: up to $($kinds[$run][1]) pieces of $($kinds[$run][0]) MB"; $needs = $run -eq 'turns' ? 8200 : $kinds[$run][2] ? 4900 : 4500; if ($has -lt $needs) { & $say "Skipped: $([int]$has) MB free, and it needs $needs. Close some apps and run it again with -Runs $run."; continue }
         $began = & $ask 'date +%s.%N' | ForEach-Object { $_ -replace '(\.\d{3})\d*', '$1' }; $null = & $ask "echo 'powerml: run $run begins' > /dev/kmsg"
         $exit = & $ask "cd $folder && ADSP_LIBRARY_PATH='$folder;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='$folder;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 $folder/run-$run > run-$run.txt 2>&1; echo `$?"
         $null = & $ask "echo 'powerml: run $run ends' > /dev/kmsg"; $said = & $ask "cat $folder/run-$run.txt"; [IO.File]::WriteAllText("$Out/$run.txt", $said)
         foreach ($l in $said -split "`r?`n") { & $say $l }; if ($exit -ne '0' -or $said -notmatch '(?m)^finished=yes') { & $say "It did not run to its end: exit $exit$($exit -eq '124' ? ', stopped after two minutes' : '')." }
         # What the kernel said between the two marks, and what the phone's log said since then. All of it stays on this PC; the lines about this go into the result.
-        $kernel = [Text.Encoding]::UTF8.GetString([byte[]](& $Adb exec-out -Api -Device $which 'dmesg')) -split "`r?`n"; $from = [Array]::FindLastIndex([string[]]$kernel, [Predicate[string]] { param($x) $x.Contains("powerml: run $run begins") }); $kernel = $from -ge 0 ? $kernel[$from..($kernel.Length - 1)] : $kernel; [IO.File]::WriteAllLines("$Out/$run-kernel.log", [string[]]$kernel)
+        $kernel = [Text.Encoding]::UTF8.GetString([byte[]](& $Adb exec-out -Api -Device $which 'dmesg')) -split "`r?`n"; $since = [Array]::FindLastIndex([string[]]$kernel, [Predicate[string]] { param($x) $x.Contains("powerml: run $run begins") }); $kernel = $since -ge 0 ? $kernel[$since..($kernel.Length - 1)] : $kernel; [IO.File]::WriteAllLines("$Out/$run-kernel.log", [string[]]$kernel)
         $log = [Text.Encoding]::UTF8.GetString([byte[]](& $Adb exec-out -Api -Device $which "logcat -d -v threadtime -T $began")) -split "`r?`n"; [IO.File]::WriteAllLines("$Out/$run-logcat.log", [string[]]$log)
         & $say '-- kernel'; $kept = @($kernel -match $words); foreach ($l in $kept | Select-Object -First 80) { & $say $l }; if ($kept.Count -gt 80) { & $say "... and $($kept.Count - 80) more in $run-kernel.log" }
         & $say "-- phone's log"; $kept = @($log -match 'fastrpc|adsprpc|cdsp|remote_mem_map|phone_reader'); foreach ($l in $kept | Select-Object -First 80) { & $say $l }; if ($kept.Count -gt 80) { & $say "... and $($kept.Count - 80) more in $run-logcat.log" }
         # What it comes to
-        $pieces = [regex]::Matches($said, '(?m)^piece=\w+ bytes=(\d+) rc=0 errno=\d+ at=0x([0-9a-f]+)'); $mb = [long](& $of $said 'read_mb'); $places = @($pieces | ForEach-Object { , @([Convert]::ToInt64($_.Groups[2].Value, 16), [long]$_.Groups[1].Value) } | Sort-Object { $_[0] })
+        $pieces = [regex]::Matches($said, '(?m)^piece=\w+ bytes=(\d+) rc=0 errno=\d+ at=0x([0-9a-f]+)'); $mb = [long](& $value $said 'read_mb'); $places = @($pieces | ForEach-Object { , @([Convert]::ToInt64($_.Groups[2].Value, 16), [long]$_.Groups[1].Value) } | Sort-Object { $_[0] })
         $sums[$run] = @{ Done = $exit -eq '0' -and $said -match '(?m)^finished=yes'; MB = $mb; Refused = $said -match '(?m)^refused=yes'; Nomap = $said -match '(?m)^again=nomap rc=0'; Traded = $said -match '(?m)^trade_in rc=0'; Wrong = $said -match '(?m)^read=.*WRONG' }
         if ($run -match '^(turns|swap)' -and $sums[$run].Done) {
-            $size = $kinds[$run][0]; $many = $kinds[$run][1]; $twice = [regex]::Matches($said, '(?m)^again=p\d+ from=(\d+)\.(\d+) to=(\d+)\.(\d+)'); $took = [double[]]@($twice | ForEach-Object { 1000 * ([long]$_.Groups[3].Value - [long]$_.Groups[1].Value) + ([long]$_.Groups[4].Value - [long]$_.Groups[2].Value) / 1e6 } | Sort-Object)
+            $every = $kinds[$run][0]; $wanted = $kinds[$run][1]; $twice = [regex]::Matches($said, '(?m)^again=p\d+ from=(\d+)\.(\d+) to=(\d+)\.(\d+)'); $took = [double[]]@($twice | ForEach-Object { 1000 * ([long]$_.Groups[3].Value - [long]$_.Groups[1].Value) + ([long]$_.Groups[4].Value - [long]$_.Groups[2].Value) / 1e6 } | Sort-Object)
             $span = { param([string] $line) @([regex]::Matches($said, "(?m)^$line.*?from=(?<s>\d+)\.(?<t>\d+) to=(?<u>\d+)\.(?<v>\d+)") | ForEach-Object { , @((1000 * [long]$_.Groups['s'].Value + [long]$_.Groups['t'].Value / 1e6), (1000 * [long]$_.Groups['u'].Value + [long]$_.Groups['v'].Value / 1e6)) }) }
             $middle = { param($list) $x = [double[]]@($list | ForEach-Object { $_[1] - $_[0] } | Sort-Object); $x[$x.Count -shr 1] }; $long = @(& $span 'beside_read'); $swaps = @(& $span 'beside=p\d+ rc=0'); $fresh = @(& $span 'fresh=\d rc=0'); $beside = ''
-            if ($long.Count) { $during = @($swaps | Where-Object { $_[0] -ge $long[0][0] -and $_[1] -le $long[0][1] }); $right = $said -match "(?m)^beside_read rc=0 sum=0x1$('{0:x8}' -f ((0x01010101L * $size * 8192) -band 0xffffffffL))\s*$"
+            if ($long.Count) { $during = @($swaps | Where-Object { $_[0] -ge $long[0][0] -and $_[1] -le $long[0][1] }); $right = $said -match "(?m)^beside_read rc=0 sum=0x1$('{0:x8}' -f ((0x01010101L * $every * 8192) -band 0xffffffffL))\s*$"
                 $beside = ' While the chip read one piece for {0:0} ms, {1} others went in, were read and went out{2}; {3}.' -f ($long[0][1] - $long[0][0]), $during.Count, ($during.Count ? ', {0:0.00} ms each to go in' -f (& $middle $during) : ''), ($right ? 'the long read came out right' : 'the long read came out WRONG') }
             if ($fresh.Count) { $beside += ' A new buffer over pages that were there took {0:0.00} ms with its mapping ({1} of 8 went in).' -f (& $middle $fresh), $fresh.Count }
-            $sums[$run].Turns = "$run`: $($pieces.Count) pieces of $size MB went in one after the other, $($size * $pieces.Count) MB in all$($sums[$run].Wrong ? ', with WRONG numbers' : ', all read right')$(!$sums[$run].Refused ? $($said -match "(?m)^again=p$($many - 1) rc=0" ? ", and all of them a second time$($took.Count ? ', {0:0.00} ms each (median)' -f $took[$took.Count -shr 1] : '').$($sums[$run].Wrong ? '' : ' Unmapping gives the room back.')$beside" : ', but not all of them a second time.') : ". Then a new one was refused though none was in. A piece that was in before $($said -match '(?m)^again=p0 rc=0' ? 'still went in' : 'was refused too'), and after four earlier pieces were given back the refused one $($said -match '(?m)^again=left rc=0' ? 'went in: unmapping alone does not free the room' : 'was still refused').")"
+            $sums[$run].Turns = "$run`: $($pieces.Count) pieces of $every MB went in one after the other, $($every * $pieces.Count) MB in all$($sums[$run].Wrong ? ', with WRONG numbers' : ', all read right')$(!$sums[$run].Refused ? $($said -match "(?m)^again=p$($wanted - 1) rc=0" ? ", and all of them a second time$($took.Count ? ', {0:0.00} ms each (median)' -f $took[$took.Count -shr 1] : '').$($sums[$run].Wrong ? '' : ' Unmapping gives the room back.')$beside" : ', but not all of them a second time.') : ". Then a new one was refused though none was in. A piece that was in before $($said -match '(?m)^again=p0 rc=0' ? 'still went in' : 'was refused too'), and after four earlier pieces were given back the refused one $($said -match '(?m)^again=left rc=0' ? 'went in: unmapping alone does not free the room' : 'was still refused').")"
         } elseif ($kinds[$run][2]) { $sums[$run].Turns = "$run`: did not run to its end, so it settles nothing." }
         if ($places.Count) { $end = $places[-1][0] + $places[-1][1]; $sums[$run].Text = '{0} pieces between 0x{1:x} and 0x{2:x}, {3} MB apart end to end, {4} MB of it in use' -f $places.Count, $places[0][0], $end, (($end - $places[0][0]) / 1MB), ([Linq.Enumerable]::Sum([long[]]@($places | ForEach-Object { $_[1] })) / 1MB) }
         if ($t = [regex]::Match($said, '(?m)^trade_read rc=0 fill=(\d+) mb=(\d+) sum=0x([0-9a-f]+)')) { if ($t.Success) { $sums[$run].TradeRead = (0x01010101L * [long]$t.Groups[1].Value * [long]$t.Groups[2].Value -band 0xffffffffL) -eq ([Convert]::ToInt64($t.Groups[3].Value, 16) -band 0xffffffffL) } }
