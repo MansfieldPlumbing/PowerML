@@ -61,6 +61,18 @@ So registering takes address space at once, delayed or not, and releasing does n
 
 `rpcmem_alloc` was enough; `/dev/dma_heap` was not needed. Every run left the app's 18 files as they were.
 
+## DMA read speed from mapped weights into fast memory
+
+`-Read -Buffers 8 -Passes 5` (`RingStream.Read.Host.ps1`, the library's `-Dma` mode). One arena: 8 buffers of 256 MiB (2 GiB) mapped as delayed handles. Each engine is a QuRT thread with its own user DMA queue, moving its part of the set in order, 2 MiB a transfer (two chained descriptors, `PowerML.DmaCopy.ps1`), one transfer in flight, into its own 2 MiB of VTCM. Time is from the first thread's start to the last one's end; thread creation is outside it. Buffers were allocated, filled and mapped anew for each engine count.
+
+| Engines | Cold pass (first read through a new mapping) | Warm passes 2 to 5 |
+|---|---|---|
+| 1 | 47.6 GB/s | 47.5 to 47.8 GB/s |
+| 2 | 49.3 GB/s | 49.3 to 49.5 GB/s |
+| 4 | 49.2 GB/s | 48.0 to 48.9 GB/s |
+
+One engine nearly reaches what four do, and there is no cold penalty to speak of. Core clock read from the chip's cycle counter: 1,402 MHz (the runner's wrapper's vote; none added). `nsp0` 39.4 C and battery 35.4 C before and after, thermal status 0. Each engine's sum of three words per 2 MiB chunk matched the PC's; the rest of the bytes moved were not compared. The whole measurement is under 1.5 s of reading, so this is not a thermal soak.
+
 ## Reuse check
 
 | Taken | From |

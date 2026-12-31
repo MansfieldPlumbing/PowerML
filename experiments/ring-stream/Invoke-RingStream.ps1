@@ -29,6 +29,8 @@ param(
     [uint32]$AllocFlags = 0,
     [ValidateRange(1, 2)][int]$Sessions = 1,
     [switch]$Probe,
+    # How fast DMA reads mapped buffers into fast memory (RingStream.Read.Host.ps1): -Buffers of 256 MiB, -Passes reads of each set
+    [switch]$Read,
     # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
     [ValidateRange(0, 8)][int]$Arenas,
     [switch]$BuildOnly
@@ -45,6 +47,7 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 }
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
+if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true; $build.Dma = $true; $build.Out = $emission = "$work/library-read" }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
 if ($Arenas) {
@@ -118,6 +121,7 @@ try {
         Assert-Phone; "== $mode"; Show-State "before $mode"
         $said = [Collections.Generic.List[string]]::new()
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
+        if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
@@ -133,7 +137,30 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=') { "  $l" } }
+        if ($Read) {
+            $calls = @([regex]::Matches($answer, '(?m)^call engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
+            $rows = @([regex]::Matches($answer, '(?m)^engine=(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'))
+            foreach ($call in $calls) {
+                $engines = [int]$call.Groups[1].Value; $pass = [int]$call.Groups[2].Value
+                $these = @($rows | Where-Object { [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
+                $right = 0
+                foreach ($row in $these) {
+                    $e = [int]$row.Groups[3].Value; [long]$sum = 0
+                    for ([int]$c = 128 * $Buffers * $e / $engines; $c -lt 128 * $Buffers * ($e + 1) / $engines; $c++) {
+                        $b = $c -shr 7; $m = 2 * ($c -band 127)
+                        $sum = ($sum + 0x01010101L * ((29 * $b + $m) -band 255) + 2 * 0x01010101L * ((29 * $b + $m + 1) -band 255)) -band 0xFFFFFFFFL
+                    }
+                    if ($sum -eq [long]$row.Groups[6].Value) { $right++ }
+                }
+                $first = ($these | ForEach-Object { [long]$_.Groups[4].Value } | Measure-Object -Minimum).Minimum; $last = ($these | ForEach-Object { [long]$_.Groups[5].Value } | Measure-Object -Maximum).Maximum
+                $bytes = 268435456L * $Buffers; $seconds = ($last - $first) / 19200000.0
+                $mhz = [double]$call.Groups[4].Value / ([double]$call.Groups[3].Value / 19.2)
+                $line = [string]::Format($culture, 'engines {0} pass {1} ({2}): {3:0.00} GB/s, {4} bytes in {5:0.0} ms; core {6:0} MHz; sums right {7} of {0}', $engines, $pass, $(if ($pass -eq 1) { 'cold' } else { 'warm' }), ($bytes / $seconds / 1e9), $bytes, ($seconds * 1000), $mhz, $right)
+                "  $line"; $results.Add($line)
+            }
+            continue
+        }
         if ($Arenas) {
             # every quarter of every buffer of every arena, worked out here. Label $Arenas is the child that replaced the first
             $got = @{}

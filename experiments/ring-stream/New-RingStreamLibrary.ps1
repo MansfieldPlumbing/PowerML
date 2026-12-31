@@ -13,15 +13,19 @@ The mailbox, in bytes: 0 produced, 4 abort (the host's line); 128 consumed, 132 
 4096 + 256 k the digest of slot k; 32768 + 64 k its record: ticks waited for the slot, ticks waited for DMA, ticks digesting, tick when it was ready, tick when it was done.
 With -Probe the call streams nothing. The input buffer: 0 a count, 2 the size in bytes, 6 the mailbox, from 8 on that many file numbers. For each, HAP_mmap(0, size, read, 0, fd, 0); if that gives an
 address, the first word of the buffer is read and HAP_munmap is called. The record of number k, at 32768 + 64 k: the address (all ones if refused), the word read, the ticks of HAP_mmap, what HAP_munmap answered.
+With -Dma the call only reads: DMA from mapped buffers into fast memory, by 1 to 4 threads with a DMA queue each. The input buffer: word 0 the number of engines, 6 the
+mailbox, from word 9 the DSP address of each buffer of 256 MiB, from word 40 the first and end chunk (2 MiB) of each engine. Each engine moves its chunks in order, one
+2 MiB transfer (PowerML.DmaCopy.ps1, two chained descriptors) after another, into its own 2 MiB of fast memory, and adds up three words of each chunk as proof of what
+arrived. The record of engine k, at 32768 + 64 k: its first tick, its last tick, the sum, what qurt_thread_create answered.
 The digest of a slot: for each of 32 word lanes, over its vectors in order, a += word, b += a, both modulo 2^32; a then b, 256 bytes.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe, [switch]$Dma)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
-. "$Base/yue2/phone-test/LowBit.Common.ps1"; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Kernels.ps1'); . "$Base/bonsai/phone-test/BonsaiKernels.ps1"; . "$PSScriptRoot/RingStream.Kernels.ps1"
+. "$Base/yue2/phone-test/LowBit.Common.ps1"; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Kernels.ps1'); . "$Base/bonsai/phone-test/BonsaiKernels.ps1"; . "$PSScriptRoot/RingStream.Kernels.ps1"; . "$PSScriptRoot/../../src/hexagon/PowerML.DmaCopy.ps1"
 
 
 $at = @{ Now = 256; Requests = 2048 }
@@ -47,7 +51,26 @@ $waited = { param([int]$from, [int]$o) & $op @{Op='upcycle';d=2}; & $op @{Op='su
 & $place 1 17 128; & $op @{Op='dcinva';s=1}; & $op @{Op='syncht'}; & $write 17 128 16; & $write 17 132 16; & $flush 1; & $op @{Op='syncht'}
 & $op @{Op='imm';d=0;i=0}; foreach ($o in 0, 4, 8, 12, 56) { & $nowWrite $o 0 }
 & $ticks 0; & $write 17 136 0; & $op @{Op='upcycle';d=0}; & $write 17 140 0
-if ($Probe) {
+if ($Dma) {
+# r16 an engine's block in the output buffer: 0 first chunk, 4 end chunk, 8 fast memory, 12 the input buffer, 16 its record, 20 its thread, 24 what join gave, 28 its descriptors
+foreach ($k in 0..3) {
+    & $read 2 20 0; & $op @{Op='imm';d=3;i=$k}; & $over 2 3 "spawn_$k"; & $jump "spawned_$k"; & $label "spawn_$k"
+    & $place 16 23 (1024 + 128 * $k)
+    & $read 1 20 (160 + 8 * $k); & $write 16 0 1; & $read 1 20 (164 + 8 * $k); & $write 16 4 1
+    & $place 1 18 ([long]$k * 2097152); & $write 16 8 1; & $write 16 12 20; & $place 1 17 (32768 + 64 * $k); & $write 16 16 1; & $place 1 23 (2048 + 64 * $k); & $write 16 28 1
+    & $place 1 23 (3072 + 64 * $k); & $op @{Op='imm';d=0;i=0}; foreach ($w in 0..15) { & $write 1 (4 * $w) 0 }
+    & $imm 0 0x007F0000L; & $write 1 16 0; & $imm 0 0xFFFEFF00L; & $write 1 20 0; & $imm 0 8192; & $write 1 24 0; & $place 0 23 (8192 + 8192 * $k); & $write 1 28 0; & $op @{Op='syncht'}
+    & $op @{Op='addi';d=0;s=16;i=20}; & $address 2 'reader'; & $op @{Op='addi';d=3;s=16;i=0}; & $op @{Op='got-call';Import='qurt_thread_create';d=14}
+    & $read 1 16 16; & $write 1 12 0
+    & $label "spawned_$k"
+}
+foreach ($k in 0..3) {
+    & $read 2 20 0; & $op @{Op='imm';d=3;i=$k}; & $over 2 3 "join_$k"; & $jump "joined_$k"; & $label "join_$k"
+    & $place 16 23 (1024 + 128 * $k); & $read 0 16 20; & $op @{Op='addi';d=1;s=16;i=24}; & $op @{Op='got-call';Import='qurt_thread_join';d=14}
+    & $label "joined_$k"
+}
+& $jump 'all_done'
+} elseif ($Probe) {
 & $label 'slot'; & $same 16 24 'all_done'
 & $op @{Op='asl-i';d=26;s=16;i=6}; & $plus 26 26 17; & $place 26 26 32768
 & $op @{Op='asl-i';d=1;s=16;i=2}; & $plus 1 1 20; & $read 4 1 32; & $nowWrite 20 4; & $ticks 10; & $nowWrite 16 10; & $nowRead 4 20
@@ -98,6 +121,19 @@ foreach ($n in 0, 1) { & $op @{Op='addi';d=1;s=19;i=$n}; & $place 2 22 ([long]$n
 & $place 1 17 128; & $flush 1; & $op @{Op='syncht'}
 & $ticks 0; & $op @{Op='store-d';s=23;t=0;Offset=8}; & $op @{Op='imm';d=0;i=1}; & $write 23 44 0; & $leave
 
+if ($Dma) {
+# ---- One engine's thread. r16 its block, r17 the chunk, r18 fast memory, r19 the end chunk, r20 the input buffer, r21 its record, r22 the sum, r24 the first tick
+& $label 'reader'; & $op @{Op='allocframe';Bytes=16}; & $move 16 0; & $read 17 16 0; & $read 19 16 4; & $read 18 16 8; & $read 20 16 12; & $read 21 16 16; & $op @{Op='imm';d=22;i=0}; & $ticks 24
+& $label 'read_next'; & $over 19 17 'read_one'; & $jump 'read_end'; & $label 'read_one'
+# the chunk's address: its buffer is chunk / 128, its place in it the rest
+& $op @{Op='lsr-i';d=2;s=17;i=7}; & $op @{Op='asl-i';d=2;s=2;i=2}; & $plus 2 2 20; & $read 1 2 36; & $op @{Op='imm';d=3;i=127}; & $op @{Op='and';d=3;s=17;t=3}; & $op @{Op='asl-i';d=3;s=3;i=21}; & $plus 1 1 3
+& $move 2 18; & $imm 3 2097152; & $read 0 16 28; & $call 'dma_copy'
+& $read 1 18 0; & $plus 22 22 1; & $place 2 18 1048576; & $read 1 2 0; & $plus 22 22 1; & $place 2 18 2097148; & $read 1 2 0; & $plus 22 22 1
+& $op @{Op='addi';d=17;s=17;i=1}; & $jump 'read_next'
+& $label 'read_end'; & $ticks 12; & $write 21 0 24; & $write 21 4 12; & $write 21 8 22; & $flush 21; & $op @{Op='syncht'}
+& $op @{Op='imm';d=0;i=0}; & $op @{Op='got-call';Import='qurt_thread_exit';d=14}
+& $label 'dma_copy'; foreach ($step in @(New-PowerMLDmaCopySteps)) { & $op $step }
+}
 # ---- DMA, as in bonsai/phone-test/New-BonsaiLibrary.ps1
 # sends request r1: r6 bytes from r2 to r3
 & $label 'job_send'; & $op @{Op='imm';d=4;i=3}; & $op @{Op='and';d=4;s=1;t=4}; & $op @{Op='asl-i';d=4;s=4;i=6}; & $plus 4 4 23; & $op @{Op='addi';d=4;s=4;i=$at.Requests}; & $op @{Op='imm';d=5;i=0}; & $write 4 0 5; & $imm 5 0x30000000L; & $op @{Op='or';d=5;s=5;t=6}; & $write 4 4 5; & $write 4 8 2; & $write 4 12 3; & $op @{Op='dccleana';s=4}; & $op @{Op='syncht'}; & $op @{Op='release-at';s=4}
