@@ -21,13 +21,10 @@ param(
     [ValidateRange(1, 8)][int]$Passes = 3,
     # Appended to the job's arguments, to try the ways of giving up: StallAt:5 or AbortAt:5
     [ValidatePattern('^((StallAt|AbortAt):[0-9]+)?$')][string]$GiveUp,
-    # Delayed handles instead of the copying ring: no buffer is copied (RingStream.Handles.Host.ps1). count only registers until one is refused.
+    # Delayed handles instead of the copying ring: no buffer is copied (RingStream.Handles.Host.ps1). It only registers until one is refused.
     [switch]$Handles,
-    [ValidateSet('ring', 'count')][string]$HandleMode = 'count',
     [ValidateRange(8, 1984)][int]$BufferMB = 256,
     [ValidateRange(2, 112)][int]$Buffers = 24,
-    [ValidateRange(1, 8)][int]$Laps = 2,
-    [ValidateRange(1, 4)][int]$Live = 4,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -41,7 +38,7 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
     tar -xf "$work/base.tar" -C $base; if ($LASTEXITCODE) { throw 'tar failed.' }
 }
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
-if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @($HandleMode); if ($HandleMode -eq 'ring') { $build.Handles = $true; $build.Out = $emission = "$work/library-handles" } }
+if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count') }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 # The PC's arithmetic, compiled by PSC
 $plain = "$work/RingPlain-$((Get-FileHash "$PSScriptRoot/RingStream.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
@@ -107,7 +104,7 @@ try {
     foreach ($mode in $run) {
         Assert-Phone; "== $mode"; Show-State "before $mode"
         $said = [Collections.Generic.List[string]]::new()
-        $arguments = if ($Handles) { "Mode:$mode;Size:$BufferMB;Buffers:$Buffers;Laps:$Laps;Live:$Live;Reserve:2500" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
+        $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
                 -HostScript $job -HostArguments $arguments -StageFiles @{ "kokoro/generator-tail/$job" = "$PSScriptRoot/$job" } | ForEach-Object { $said.Add([string]$_) }
@@ -123,7 +120,7 @@ try {
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=') { "  $l" } }
-        if ($Handles -and $mode -eq 'count') { continue }
+        if ($Handles) { continue }
         # ---- The digests, worked out here
         if (!$pool) { $pool = [byte[]]::new(64MB + 47 * (1MB + 4096)); [Random]::new(7).NextBytes($pool) }
         $rows = [regex]::Matches($answer, '(?m)^digest=(\d+) (\d+) ([0-9A-F]{512})')

@@ -27,7 +27,7 @@ Library SHA-256 `1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A0
 
 ## Delayed handles, no copies: they do not get past the window
 
-`-Handles -HandleMode count` (`RingStream.Handles.Host.ps1`): buffers are allocated and filled once in place, then registered one after another with `fastrpc_mmap(..., FASTRPC_MAP_FD_DELAYED)` in one session and kept. No call to the chip is made.
+`-Handles` (`RingStream.Handles.Host.ps1`): buffers are allocated and filled once in place, then registered one after another with `fastrpc_mmap(..., FASTRPC_MAP_FD_DELAYED)` in one session and kept. No call to the chip is made.
 
 | Buffer | Registered before one is refused (code 1) | Bytes | First register ms | Release ms | Register again ms |
 |---:|---:|---:|---:|---:|---:|
