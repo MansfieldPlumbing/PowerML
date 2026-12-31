@@ -47,6 +47,8 @@ param(
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
     [string]$Joined,
+    # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
+    [switch]$Whole,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -106,6 +108,13 @@ if ($Joined) {
     & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc -Pairs ([int][IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' ')[1])
     $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
     foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
+}
+if ($Whole) {
+    $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
+    $pairs = [IO.File]::ReadAllText("$Joined/jb-run.txt").Split(' ')
+    & "$PSScriptRoot/New-JoinedBlockLibrary.ps1" -Out "$work/blocklib" -Base $base -PscPath $Psc -Pairs ([int]$pairs[0]) -DownPairs ([int]$pairs[1])
+    $stage['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
+    foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $stage["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
 }
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
@@ -197,7 +206,8 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=') { "  $l" } }
+        if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }

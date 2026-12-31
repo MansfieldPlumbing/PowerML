@@ -289,3 +289,21 @@ multiply units, since a coefficient has up to 22 bits and is taken in two halves
 The gate and up coefficients of this slice are small (the largest is 2,694, so each fits int16): with one multiply pair a coefficient (`-Pairs 1`, which
 `New-JoinedSlice.ps1` refuses where a coefficient does not fit) the same run is 0.434 ms depth first, matrix unit 22.8 %, waiting for a free place 45.1 %,
 weights 6.1 %, a fold thread at work 0.366 ms; layer first 1.906 ms. All words equal the PC's in all 22 calls. The two-pair form stays for wider coefficients.
+
+### Stage 2: the whole block in one call
+
+`New-JoinedBlockLibrary.ps1`, `RingStream.Block.Host.ps1`, `Show-BlockRun.ps1`; run with `Invoke-RingStream.ps1 -Joined <folder> -Whole`. Gate and up (64 tiles), then
+each of the four threads takes 16 rows through the row stage, then down over the 1,024 inner channels (160 tiles, 5,120 outputs), its fold on the same threads. The row
+stage is **scalar float code with an APPROXIMATE SiLU** (the sigmoid from a table of 1,024 straight pieces), not PSC's integer kernel, which goes straight to bytes and
+leaves no place for the transform. Its float operations are IEEE ones in a fixed order, so both orders give the same bytes. Gate's and up's N stays in fast memory, and
+the codes are written there for down.
+
+| Order | Call | Matrix unit | The first thread waited for | One thread's row stage |
+|---|---|---|---|---|
+| depth first | 4.604 ms | 4.4 % (0.201 ms) | the row stage 84.6 %, a free place 4.1 %, weights 1.9 % | 3.875 ms |
+| layer first | 7.004 ms | 2.5 % | the row stage 74.4 %, the last folds 11.7 %, weights 1.3 % | 3.148 ms |
+
+Down's output is the same word for word in all 22 calls of both orders. Against double precision with the exact SiLU and nothing quantized it is 0.87 % relative RMS
+(allowed 3 %), the largest element off by 1.70 % of its row's largest (allowed 10 %): **pass**. A last call that copies gate's and up's N out finds all 131,072 words
+exact. The first version of the row stage read N from fast memory and wrote codes there one word at a time and took 4.760 ms; both now move by vectors. The row stage
+is where nearly all of the time goes: it is scalar, one instruction to a packet.

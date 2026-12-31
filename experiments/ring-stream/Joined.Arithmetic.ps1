@@ -59,7 +59,7 @@ class JoinedPlain {
     }
     # raw: PTQ1_0 rows (28 bytes a 128 inputs). Adds N for these outputs into made (64 rows of 32 int32 a tile), checks each block's scale against the safetensors one,
     # and gives the double-precision float answer beside it.
-    static [void] Expected([byte[]]$raw, [byte[]]$scales, [int]$outputs, [int]$groups, [byte[]]$acts, [float[]]$x, [double[]]$steps, [int[]]$least, [int[]]$made, [double[]]$error) {
+    static [void] Expected([byte[]]$raw, [byte[]]$scales, [int]$outputs, [int]$groups, [byte[]]$acts, [float[]]$x, [double[]]$steps, [int[]]$least, [int[]]$made, [double[]]$error, [double[]]$floats) {
         [int]$width = 128 * $groups; [int[]]$pair = [int[]]::new(2); [int[]]$t = [int[]]::new($width)
         for ([int]$n = 0; $n -lt $outputs; $n++) {
             for ([int]$k = 0; $k -lt $width; $k++) {
@@ -82,8 +82,62 @@ class JoinedPlain {
                 if ($sum -gt 2147483647L -or $sum -lt -2147483648L) { throw 'A fold does not fit in 32 bits.' }
                 $made[2048 * ($n -shr 5) + 32 * $row + ($n % 32)] = [int]$sum
                 [double]$got = $steps[$row] * [Math]::Pow(2.0, $least[$n] - 25) * $sum
+                $floats[64 * $n + $row] = $float
                 $error[0] += ($got - $float) * ($got - $float); $error[1] += $float * $float
                 if ([Math]::Abs($got - $float) -gt $error[2]) { $error[2] = [Math]::Abs($got - $float) }
+            }
+        }
+    }
+}
+# The PC's answer for the whole block in double precision, with the exact SiLU and nothing quantized: gate and up as above (64 rows an output, one after the other),
+# SiLU(gate) up, times the signs, each row's 1,024 through a Walsh-Hadamard transform over 32, and down (weights s t, from the PTQ1_0 rows of its first 1,024 inputs).
+class JoinedBlockPlain {
+    static [double[]] Turned([double[]]$gate, [double[]]$up, [float[]]$signs) {
+        [double[]]$made = [double[]]::new(64 * 1024); [double[]]$one = [double[]]::new(1024)
+        for ([int]$r = 0; $r -lt 64; $r++) {
+            for ([int]$i = 0; $i -lt 1024; $i++) { [double]$g = $gate[64 * $i + $r]; $one[$i] = ($g / (1.0 + [Math]::Exp(-$g))) * $up[64 * $i + $r] * $signs[$i] }
+            for ([int]$half = 1; $half -lt 1024; $half += $half) {
+                for ([int]$from = 0; $from -lt 1024; $from += 2 * $half) {
+                    for ([int]$i = $from; $i -lt $from + $half; $i++) { [double]$a = $one[$i]; [double]$b = $one[$i + $half]; $one[$i] = $a + $b; $one[$i + $half] = $a - $b }
+                }
+            }
+            for ([int]$i = 0; $i -lt 1024; $i++) { $made[1024 * $r + $i] = $one[$i] / 32.0 }
+        }
+        return $made
+    }
+    static [void] Down([byte[]]$raw, [int]$outputs, [double[]]$x, [double[]]$made) {
+        [int[]]$t = [int[]]::new(1024); [int[]]$pair = [int[]]::new(2); [double[]]$s = [double[]]::new(8)
+        for ([int]$n = 0; $n -lt $outputs; $n++) {
+            for ([int]$k = 0; $k -lt 1024; $k++) {
+                [int]$r = 28 * (8 * $n + ($k -shr 7)); [int]$i = $k -band 127; [int]$lane = 0; [int]$digit = 0
+                if ($i -lt 80) { $lane = $i % 16; $digit = $i -shr 4 }
+                elseif ($i -lt 120) { $lane = 16 + (($i - 80) % 8); $digit = ($i - 80) -shr 3 }
+                else { $lane = 24 + (($i - 120) % 2); $digit = ($i - 120) -shr 1 }
+                [int]$power = 1; for ([int]$j = 0; $j -lt $digit; $j++) { $power *= 3 }
+                $t[$k] = ((((([int]$raw[$r + $lane]) * $power) -band 255) * 3) -shr 8) - 1
+            }
+            for ([int]$g = 0; $g -lt 8; $g++) { [JoinedPlain]::Split([BitConverter]::ToUInt16($raw, 28 * (8 * $n + $g) + 26), $pair); $s[$g] = $pair[0] * [Math]::Pow(2.0, $pair[1] - 25) }
+            for ([int]$row = 0; $row -lt 64; $row++) {
+                [double]$sum = 0.0
+                for ([int]$g = 0; $g -lt 8; $g++) {
+                    [double]$f = 0.0
+                    for ([int]$k = 128 * $g; $k -lt 128 * $g + 128; $k++) { $f += $t[$k] * $x[1024 * $row + $k] }
+                    $sum += $s[$g] * $f
+                }
+                $made[5120 * $row + $n] = $sum
+            }
+        }
+    }
+    # got: the chip's N, a tile of 32 outputs after the other, 64 rows of 32; steps: each row's; least: Eo of each output.
+    # error: squares of the differences, squares of the reference, the largest difference over its row's largest reference value
+    static [void] Compare([int[]]$got, [float[]]$steps, [int[]]$least, [double[]]$want, [double[]]$error) {
+        for ([int]$row = 0; $row -lt 64; $row++) {
+            [double]$peak = 0.0; for ([int]$n = 0; $n -lt 5120; $n++) { if ([Math]::Abs($want[5120 * $row + $n]) -gt $peak) { $peak = [Math]::Abs($want[5120 * $row + $n]) } }
+            for ([int]$n = 0; $n -lt 5120; $n++) {
+                [double]$v = [double]$steps[$row] * [Math]::Pow(2.0, $least[$n] - 25) * $got[2048 * ($n -shr 5) + 32 * $row + ($n % 32)]
+                [double]$off = $v - $want[5120 * $row + $n]
+                $error[0] += $off * $off; $error[1] += $want[5120 * $row + $n] * $want[5120 * $row + $n]
+                if ($peak -gt 0.0 -and [Math]::Abs($off) / $peak -gt $error[2]) { $error[2] = [Math]::Abs($off) / $peak }
             }
         }
     }
