@@ -11,7 +11,7 @@ function Say([string]$text) { $lines.Add($text); [IO.File]::AppendAllText($progr
 function Get-File([string]$name) { , [IO.File]::ReadAllBytes([IO.Path]::Combine($Phone.Directory, $name)) }
 $allocate = & $abi.BindExport $native 'rpcmem_alloc' ([IntPtr]) ([Type[]]@([int], [uint32], [int])); $release = & $abi.BindExport $native 'rpcmem_free' ([void]) ([Type[]]@([IntPtr])); $toFile = & $abi.BindExport $native 'rpcmem_to_fd' ([int]) ([Type[]]@([IntPtr]))
 try {
-    [int]$tiles = [IO.File]::ReadAllText([IO.Path]::Combine($Phone.Directory, 'jn-run.txt'))
+    [int]$tiles = [IO.File]::ReadAllText([IO.Path]::Combine($Phone.Directory, 'jn-run.txt')).Split(' ')[0]
     $block = $M::AllocHGlobal(16); $M::WriteInt32($block, 0, 3); $M::WriteInt32($block, 4, 1)
     [int]$code = $Phone.Control.DynamicInvoke([object[]]@([uint32]2, $block, [uint32]8)); if ($code) { throw "Unsigned code was refused, code $code." }
     $path = $M::StringToCoTaskMemUTF8('file:///libbg_joined_skel.so?bg_joined_skel_handle_invoke&_modver=1.0&_dom=cdsp')

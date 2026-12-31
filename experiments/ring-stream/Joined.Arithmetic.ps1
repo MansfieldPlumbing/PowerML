@@ -27,8 +27,9 @@ class JoinedPlain {
     }
     static [int] Code([byte[]]$rows, [int]$rowBytes, [int]$n, [int]$k) { return (([int]$rows[$n * $rowBytes + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1 }
     # rows: 2-bit codes, rowBytes a row; scales: FP16, 40 a row; record bytes for a tile: 40 groups of two vectors of 64 int16 (c and 2,047, then c >> 11, each output
-    # twice), then C as 32 int32; padded to 10,496. least: Eo of each output.
-    static [byte[]] Tables([byte[]]$rows, [int]$rowBytes, [byte[]]$scales, [int]$outputs, [int]$groups, [int[]]$least) {
+    # twice), then C as 32 int32; padded to 10,496. least: Eo of each output. With pairs = 1 every coefficient has to fit int16 and the first vector holds it whole.
+    # most[0] gets the largest coefficient.
+    static [byte[]] Tables([byte[]]$rows, [int]$rowBytes, [byte[]]$scales, [int]$outputs, [int]$groups, [int[]]$least, [int]$pairs, [long[]]$most) {
         [byte[]]$made = [byte[]]::new(10496 * ($outputs / 32)); [int[]]$pair = [int[]]::new(2); [int[]]$m = [int[]]::new($groups); [int[]]$e = [int[]]::new($groups)
         for ([int]$n = 0; $n -lt $outputs; $n++) {
             [int]$eo = 99
@@ -39,12 +40,16 @@ class JoinedPlain {
             for ([int]$g = 0; $g -lt $groups; $g++) {
                 [long]$c = 0; if ($m[$g] -ne 0) { $c = [long]$m[$g] -shl ($e[$g] - $eo) }
                 if ($c -ge 4194304) { throw 'A coefficient needs more than 22 bits.' }
+                if ($pairs -eq 1 -and $c -ge 32768) { throw 'A coefficient does not fit int16.' }
+                if ($c -gt $most[0]) { $most[0] = $c }
+                [long]$low = $c; [long]$high = 0
+                if ($pairs -eq 2) { $low = $c -band 2047; $high = $c -shr 11 }
                 [int]$z = 0; for ([int]$k = 128 * $g; $k -lt 128 * $g + 128; $k++) { $z += [JoinedPlain]::Code($rows, $rowBytes, $n, $k) }
                 $seed += 128 * $c * $z
                 for ([int]$half = 0; $half -lt 2; $half++) {
                     [int]$at = $tile + 256 * $g + 4 * $o + 2 * $half
-                    $made[$at] = [byte]($c -band 255); $made[$at + 1] = [byte](($c -shr 8) -band 7)
-                    $made[$at + 128] = [byte](($c -shr 11) -band 255); $made[$at + 129] = [byte](($c -shr 19) -band 255)
+                    $made[$at] = [byte]($low -band 255); $made[$at + 1] = [byte](($low -shr 8) -band 255)
+                    $made[$at + 128] = [byte]($high -band 255); $made[$at + 129] = [byte](($high -shr 8) -band 255)
                 }
             }
             [byte[]]$word = [BitConverter]::GetBytes([int]((($seed + 2147483648L) -band 4294967295L) - 2147483648L))

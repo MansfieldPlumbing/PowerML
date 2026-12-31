@@ -8,7 +8,9 @@ Experiment only. The weights are read in place; the activations are the gate inp
 what git tracks: the weights in the matrix unit's order, the fold's tables, the activation codes and the expected int32 results (Joined.Arithmetic.ps1).
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Gguf, [Parameter(Mandatory)][string]$Safetensors, [Parameter(Mandatory)][string]$Replay,
-    [Parameter(Mandatory)][string]$PscPath, [int]$Inner = 1024)
+    [Parameter(Mandatory)][string]$PscPath, [int]$Inner = 1024,
+    # multiply pairs a fold takes: 1 where every coefficient fits int16 (the tables are refused otherwise), 2 for up to 22 bits
+    [ValidateSet(1, 2)][int]$Pairs = 1)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force -Path "$Out/faculty"; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors', 'Gguf') {
@@ -33,18 +35,19 @@ function Get-Rows($model, [string]$name, [int]$rows, [int]$take, [long]$rowBytes
     for ([int]$n = 0; $n -lt $rows; $n++) { [byte[]]$row = [ByteSource]::Read($model.Source, ([long]$tensor.Start + $n * $rowBytes), $take); [Array]::Copy($row, 0, $made, [long]$n * $take, $take) }
     , $made
 }
-$weights = [IO.MemoryStream]::new(); $tables = [IO.MemoryStream]::new(); $expected = [Collections.Generic.List[int]]::new(); [double[]]$error2 = [double[]]::new(3)
+$weights = [IO.MemoryStream]::new(); $tables = [IO.MemoryStream]::new(); $expected = [Collections.Generic.List[int]]::new(); [double[]]$error2 = [double[]]::new(3); [long[]]$largest = [long[]]::new(1)
 foreach ($name in 'blk.0.ffn_gate', 'blk.0.ffn_up') {
     [byte[]]$rows = Get-Rows $packed "$name.weight" $Inner 1280 1280
     [byte[]]$scales = Get-Rows $packed "$name.scales" $Inner 80 80
     [byte[]]$made = $repack::Repack($rows, 1280, $Inner, 160); $weights.Write($made, 0, $made.Length)
     [int[]]$least = [int[]]::new($Inner)
-    [byte[]]$table = $plain::Tables($rows, 1280, $scales, $Inner, 40, $least); $tables.Write($table, 0, $table.Length)
+    [byte[]]$table = $plain::Tables($rows, 1280, $scales, $Inner, 40, $least, $Pairs, $largest); $tables.Write($table, 0, $table.Length)
     [byte[]]$raw = Get-Rows $source "$name.weight" $Inner 1120 1120
     [int[]]$sums = [int[]]::new(64 * $Inner); $plain::Expected($raw, $scales, $Inner, 40, $acts, $x, $steps, $least, $sums, $error2); $expected.AddRange($sums)
 }
 [byte[]]$bytes = [byte[]]::new(4 * $expected.Count); [Buffer]::BlockCopy($expected.ToArray(), 0, $bytes, 0, $bytes.Length)
 [IO.File]::WriteAllBytes("$Out/jn-weights.bin", $weights.ToArray()); [IO.File]::WriteAllBytes("$Out/jn-tables.bin", $tables.ToArray()); [IO.File]::WriteAllBytes("$Out/jn-acts.bin", $acts); [IO.File]::WriteAllBytes("$Out/jn-expected.bin", $bytes)
-[IO.File]::WriteAllText("$Out/jn-run.txt", "$($Inner / 16)")
+[IO.File]::WriteAllText("$Out/jn-run.txt", "$($Inner / 16) $Pairs")
+"largest coefficient $($largest[0]), $Pairs multiply pair(s)"
 [string]::Format([Globalization.CultureInfo]::InvariantCulture, 'gate and up, {0} outputs: {1} expected words. Against double precision on the unquantized activations: relative RMS {2:E3}, largest difference {3:E3}',
     (2 * $Inner), $expected.Count, [Math]::Sqrt($error2[0] / $error2[1]), $error2[2])

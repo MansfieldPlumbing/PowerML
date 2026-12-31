@@ -103,7 +103,7 @@ if ($Mlp) {
 }
 if ($Joined) {
     $job = 'RingStream.Joined.Host.ps1'; $run = @('joined'); $Handles = $true; $Joined = (Resolve-Path -LiteralPath $Joined).Path
-    & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc
+    & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc -Pairs ([int][IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' ')[1])
     $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
     foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
 }

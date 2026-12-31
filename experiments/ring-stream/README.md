@@ -285,3 +285,7 @@ into packets by PSC, the same run, again exact in every call of both orders:
 The matrix unit's 16.2 % is 0.101 ms: about twice the 0.051 ms of the earlier run of the same matrices with one readout a tile (0.150 ms call, 33.8 %), which is what
 reading out every 128 inputs costs. The fold is still the limit. Four threads gave 1.9 times, not 4; each group takes four 16-by-16-bit multiplies that fill the
 multiply units, since a coefficient has up to 22 bits and is taken in two halves. Not yet tried: one multiply pair where an output's coefficients fit 15 bits.
+
+The gate and up coefficients of this slice are small (the largest is 2,694, so each fits int16): with one multiply pair a coefficient (`-Pairs 1`, which
+`New-JoinedSlice.ps1` refuses where a coefficient does not fit) the same run is 0.434 ms depth first, matrix unit 22.8 %, waiting for a free place 45.1 %,
+weights 6.1 %, a fold thread at work 0.366 ms; layer first 1.906 ms. All words equal the PC's in all 22 calls. The two-pair form stays for wider coefficients.

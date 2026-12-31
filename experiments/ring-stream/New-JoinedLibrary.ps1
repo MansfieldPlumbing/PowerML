@@ -20,7 +20,9 @@ stack, then in mode 1 the planes, 163,840 a tile.
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath,
     [int]$Tiles = 64, [int]$Depth = 160, [long]$VtcmBytes = 8388608, [long]$ActAt = 131072, [long]$TablesAt = 458752, [long]$PlanesAt = 524288, [string]$LibraryName = 'joined',
     # fold threads (the chip has four vector units), each taking its share of a tile's 16 groups of 4 rows; their inner loop in packets by PSC's grouping
-    [ValidateSet(1, 2, 4)][int]$FoldThreads = 4)
+    [ValidateSet(1, 2, 4)][int]$FoldThreads = 4,
+    # multiply pairs for a coefficient: must be what the tables were made with (New-JoinedSlice.ps1 -Pairs)
+    [ValidateSet(1, 2)][int]$Pairs = 2)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -176,16 +178,16 @@ foreach ($v in 0..7) { & $op @{Op = 'vxor'; d = $v; s = $v; t = $v } }
 & $op @{Op = 'loop0-r'; s = 4; Label = 'fold_groups' }; & $label 'fold_groups'
 $inner = $j.Count
 & $op @{Op = 'vload'; d = 8; s = 2; Offset = 0 }; & $op @{Op = 'vload'; d = 9; s = 3; Offset = 0 }
-& $op @{Op = 'vload'; d = 10; s = 10; Offset = 0 }; & $op @{Op = 'vload'; d = 11; s = 10; Offset = 128 }
+& $op @{Op = 'vload'; d = 10; s = 10; Offset = 0 }; if ($Pairs -eq 2) { & $op @{Op = 'vload'; d = 11; s = 10; Offset = 128 } }
 & $op @{Op = 'vshuffe-b'; d = 12; s = 9; t = 8 }; & $op @{Op = 'vshuffo-b'; d = 13; s = 9; t = 8 }
 & $op @{Op = 'vmpy-acc-ww-h-h'; d = 0; s = 12; t = 10 }; & $op @{Op = 'vmpy-acc-ww-h-h'; d = 2; s = 13; t = 10 }
-& $op @{Op = 'vmpy-acc-ww-h-h'; d = 4; s = 12; t = 11 }; & $op @{Op = 'vmpy-acc-ww-h-h'; d = 6; s = 13; t = 11 }
+if ($Pairs -eq 2) { & $op @{Op = 'vmpy-acc-ww-h-h'; d = 4; s = 12; t = 11 }; & $op @{Op = 'vmpy-acc-ww-h-h'; d = 6; s = 13; t = 11 } }
 & $op @{Op = 'add'; d = 2; s = 2; t = 5 }; & $op @{Op = 'add'; d = 3; s = 3; t = 5 }; & $op @{Op = 'addi'; d = 10; s = 10; i = 256 }
 # the loop body in packets
 $body = $j.GetRange($inner, $j.Count - $inner).ToArray(); $plan = [HexagonPackets]::Plan($script:Hexagon, [HexagonStep]::FromTables($script:Hexagon, [object[]]$body), [HexagonPacketOptions]::Create(4, 15, $true))
 $j.RemoveRange($inner, $j.Count - $inner); for ($k = 0; $k -lt $body.Length; $k++) { $one = $body[$plan.Order[$k]]; if ($plan.Join[$k]) { $one = $one.Clone(); $one.Pack = 1 }; $j.Add($one) }
 & $op @{Op = 'endloop0' }
-foreach ($v in 0..3) { & $op @{Op = 'vasl-w'; d = (4 + $v); s = (4 + $v); t = 7 }; & $op @{Op = 'vadd-w'; d = $v; s = $v; t = (4 + $v) }; & $op @{Op = 'vsub-w'; d = $v; s = $v; t = 31 } }
+foreach ($v in 0..3) { if ($Pairs -eq 2) { & $op @{Op = 'vasl-w'; d = (4 + $v); s = (4 + $v); t = 7 }; & $op @{Op = 'vadd-w'; d = $v; s = $v; t = (4 + $v) } }; & $op @{Op = 'vsub-w'; d = $v; s = $v; t = 31 } }
 # v0 rows +0, v2 rows +1, v1 rows +2, v3 rows +3
 & $op @{Op = 'vstore'; t = 0; s = 8; Offset = 0 }; & $op @{Op = 'vstore'; t = 2; s = 8; Offset = 128 }; & $op @{Op = 'vstore'; t = 1; s = 8; Offset = 256 }; & $op @{Op = 'vstore'; t = 3; s = 8; Offset = 384 }
 & $op @{Op = 'addi'; d = 8; s = 8; i = 512 }; & $op @{Op = 'addi'; d = 13; s = 13; i = 1 }; & $op @{Op = 'gtu'; d = 0; s = 12; t = 13 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_rows' }
@@ -211,4 +213,4 @@ $made = Build; foreach ($w in 0..($FoldThreads - 1)) { if ([long]$made.Layout.At
 if ($where.Count -ne $loops) { throw "The weight.n word stands $($where.Count) times, not $loops." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_${LibraryName}_skel.so", $library)
-"Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) FoldThreads=$FoldThreads ThreadDeltas=$($deltas -join ',') PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"
+"Library SHA256=$((Get-FileHash "$Out/libbg_${LibraryName}_skel.so").Hash) Bytes=$($library.Length) FoldThreads=$FoldThreads Pairs=$Pairs ThreadDeltas=$($deltas -join ',') PscCommit=$($script:Psc.Commit) PscSHA256=$($script:Psc.SHA256)"
