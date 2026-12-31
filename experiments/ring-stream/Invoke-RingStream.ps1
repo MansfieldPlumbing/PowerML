@@ -45,6 +45,8 @@ param(
     [string]$Mlp, [ValidateSet('gateup', 'down', 'downfull')][string]$Slice = 'gateup',
     # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
+    # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
+    [string]$Joined,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -98,6 +100,12 @@ if ($Mlp) {
     [IO.File]::WriteAllText("$Mlp/mlp-$Slice-run.txt", "$tiles $depth $most")
     $stage['kokoro/dsp/libbg_mlp_skel.so'] = "$work/mlplib-$Slice/libbg_mlp_skel.so"
     foreach ($part in 'weights.bin', 'acts.bin', 'run.txt') { $stage["kokoro/generator-tail/mlp-$part"] = "$Mlp/mlp-$Slice-$part" }
+}
+if ($Joined) {
+    $job = 'RingStream.Joined.Host.ps1'; $run = @('joined'); $Handles = $true; $Joined = (Resolve-Path -LiteralPath $Joined).Path
+    & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc
+    $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
+    foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
 }
 if ($Arenas) {
     $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
@@ -173,7 +181,7 @@ try {
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
-        if ($Hmx -or $Mlp) { $arguments = "Warm:10" }
+        if ($Hmx -or $Mlp -or $Joined) { $arguments = "Warm:10" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500;Pass:$([int][bool]$VtcmPass)" }
         try {
             & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
@@ -189,7 +197,8 @@ try {
             throw "The $mode run gave no result; see $mode-$stamp-runner.txt in build/ring-stream."
         }
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
-        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=') { "  $l" } }
+        foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=') { "  $l" } }
+        if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }

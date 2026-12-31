@@ -240,3 +240,35 @@ Kokoro's figures are from PowerML main, `docs/results/generator-150x-study-sm855
 | Threads | A controller that issues the convolutions and vector workers that overlap them; workers 93% busy in the lockstep section | One thread does everything; no vector workers |
 
 What Kokoro does that this does not yet: passes results to the next stage in fast memory; runs vector work while the matrix unit multiplies, on other threads; keeps state and often the weights resident for a long run without returning; and queues the next weights a whole phase ahead, not one tile.
+
+## The joined MLP block: what it computes and what counts as right
+
+Written before the first run of this block. The slice is layer 0's MLP for inner channels 0 to 1,023 on 64 rows: gate and up (2 x 1,024 outputs by 5,120 inputs), then
+SiLU(gate) x up, then down's signs and 1,024-point Walsh-Hadamard transform over 32, 8-bit codes, and down over those 1,024 inputs (5,120 outputs). The inputs are the
+pinned replay's gate inputs, which are already rotated. Stages, each with its own check:
+
+1. **Fold.** Per output o and group g of 128 inputs the scale is s = M 2^(E - 25) with M odd or zero; with Eo the least E of the output, the chip makes
+   `N[r,o] = sum_g (M_g << (E_g - Eo)) p[r,o,g] - C[o]`, p the matrix unit's sum of t (q + 128), C the part the 128 adds. N is an int32 and exact
+   (on layer 0 the coefficients need at most 22 bits and N at most 31). gate = step_r 2^(Eo - 25) N.
+   Right means: every word of N equals the PC's N, worked out from the GGUF file's blocks, in both orders (fold beside the matrix unit, and layer first).
+2. **Gate, turn and down.** SiLU on the chip will be an integer table (PSC's GateBytes kind): **approximate**, for this experiment only, never a production path.
+   Right means, for down's output against a PC reference in double precision with the exact SiLU and no quantization: relative RMS error at most 3 %, and no
+   element off by more than 10 % of its row's largest absolute value. The two orders must give identical bytes.
+
+One weight layout is streamed: the affine2 file's 2-bit codes in the matrix unit's order, 32 bytes for 128 inputs of an output, with the 2-byte scale kept in a table
+(the bias is its negative). One token through every ternary matrix (the token table left out: only looked-up rows are read) is 6,399,590,400 bytes of codes and
+399,974,400 of scales, 6.80 GB; the same weights as PTQ1_0 are 5.60 GB.
+
+### Stage 1: gate and up, folded on a second thread
+
+`New-JoinedSlice.ps1`, `New-JoinedLibrary.ps1`, `RingStream.Joined.Host.ps1`, `Show-JoinedRun.ps1`; run with `Invoke-RingStream.ps1 -Joined <folder>`. One SM8550
+phone, medians of 10 warm calls, 64 tiles (2 x 1,024 outputs by 5,120 inputs, 2.6 MB of weights), one 64-row group, the existing runner (with its `setenv` binding).
+
+| Order | Call | Matrix unit at work | What the first thread waited for | Fold thread at work |
+|---|---|---|---|---|
+| fold beside the matrix unit | 1.204 ms | 8.4 % | a free place for planes 77.2 %, the fold's end 2.8 %, weights 2.4 % | 1.135 ms (94 %) |
+| all matrix work, then the fold | 7.084 ms | 1.1 % | the fold's end 93.2 % | 6.601 ms (93 %) |
+
+All 131,072 words of N are equal to the PC's in every call of both orders (22 calls). Against double precision on the unquantized activations the exact N gives a
+relative RMS error of 0.69 %, from the 8-bit codes. The fold, on one thread and with one instruction to a packet, is now the limit; the matrix unit waits for it.
+The layer-first call also reads its planes back from DDR through the cache, so its fold time is not the fold's arithmetic alone.
