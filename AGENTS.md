@@ -56,6 +56,7 @@ Treat physical resources as complementary capabilities, not fixed workload categ
 
 **Kokoro's depth-first streaming generator is the reference pipeline for running models on Hexagon, Bonsai included. This section is binding.** When in doubt, and before designing anything, read `src/jobs/Kokoro.Generator60x16Run.ps1`.
 
+- **Before any Bonsai work, read [docs/bonsai-on-hexagon-design.md](docs/bonsai-on-hexagon-design.md).** llama.cpp and other runtimes may be read for facts about the chip, never as the design.
 - Each result goes straight to its consumer and its space is reused. No whole-layer intermediate inside a layer, no layer-first path outside test oracles, no copying weights through staging buffers, no scatter/gather.
 - Live state stays in VTCM, in one long call with fixed thread roles. Keep HMX fed and queue weights in sweep order. No generic list runner in the inner loop.
 - Language models have two schedules, prefill and generation.
