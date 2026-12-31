@@ -43,7 +43,7 @@ One path was followed through each model: weights in, layout, kernels, fast-memo
 
 Fix 1 changes the libraries of four models, so each needs its simulator check again, and the phone after that. Kokoro isn't touched by any of these.
 
-**Where they stand, Dec 31 2026.** Fix 1 is written: `StepRunner` in PSC (`transfer/hexagon-kernels/Runner.ps1`) and `src/jobs/PowerML.StepJob.ps1` here. All four models give the same bytes as before in the simulator. None of them has run on a phone in that form, so main keeps the versions that have. For fix 3 the phone answered the first question, below. The others haven't started.
+**Where they stand, Dec 31 2026.** Fix 1 is written: `StepRunner` in PSC (`transfer/hexagon-kernels/Runner.ps1`) and `src/jobs/PowerML.StepJob.ps1` here. All four models give the same bytes as before in the simulator. None of them has run on a phone in that form, so main keeps the versions that have. For fix 3 the phone answered the first question, below. The kernels that fix 7 lacked are written, below. The others haven't started.
 
 ## Drop
 
@@ -79,6 +79,34 @@ tried yet. It would take most of the 1.3 ms off the vectors.
 
 What to measure first on the phone: one linear layer with a block of 64, its step sizes applied by the vectors.
 
+### The kernels for one matrix (simulated)
+
+PSC has them now, in `transfer/hexagon-kernels/Ternary.ps1`. Everything on the vector unit is exact in whole numbers, checked in QEMU, which counts packets and not time:
+
+| | Packets | For each token of a prompt, whole model |
+|---|---:|---:|
+| Weights from 1.75 bits to the 2 that the matrix unit reads | 0.8 for 128 weights | 2.5 million, once for 64 tokens |
+| Sums of 128 products times their step sizes | 1.3 for 64 sums | 3.9 million with 8-bit numbers in, twice that with 16 |
+| Hadamard transform | 6.8 for 32 numbers | 0.5 million |
+
+One real matrix went through them: the joined inputs of layer 0, 32 of its outputs, with the first 64 tokens of a prompt. The matrix unit's own part was plain arithmetic that read the unpacked weights in the unit's order, since no open simulator has one. Against the same matrix in double precision:
+
+| Numbers going in | Error |
+|---|---:|
+| 8 bits, a scale for each row and each 1,024 inputs | -54.5 dB |
+| 16 bits, as two rows of bytes | -98.5 dB |
+
+**8 bits are enough, as far as one text shows.** The whole model ran on a PC with the numbers going into every ternary matrix rounded to 8 bits, over the same 404 tokens as in `docs/results/bonsai-2.5-27b-text-20261230.md`. Compared with the model that rounds nothing:
+
+| Scale | Drift, mean | Median | Worst place | Same likeliest token |
+|---|---:|---:|---:|---:|
+| Largest value of each row's 1,024 inputs | 1.0e-4 | 2.9e-5 | 1.4e-3 | 400 of 404 |
+| One for each row, 6 times its root mean square, cut there | 3.6e-4 | 1.4e-4 | 5.0e-3 | 402 of 404 |
+
+Drift is the KL divergence of the next token's chances, in nats. The transform before each matrix spreads single large values over 1,024 numbers, which is likely why so few bits do. That halves the matrix unit's work against 16 bits. Attention's keys and values and the recurrent tables were not rounded, and neither were the step sizes.
+
+Not run on a phone.
+
 ## One table for big buffers (proposal)
 
 The question was whether mapping, changing the runspace and issuing handles are different things. They are different jobs that can share one record:
@@ -106,16 +134,11 @@ So a buffer keeps its room on the chip until it is freed. Qualcomm's driver asks
 
 ### Getting 6 GB through (open)
 
-| Way | Extra memory traffic for each pass over the weights | Open question |
-|---|---|---|
-| Weights in memory whose room comes back on unmap, and a window that is pointed at the next part | none | Does the phone have such memory, and does the driver take it? |
-| Weights in ordinary pages, a new short-lived buffer over the same pages for each window | none | The same, and what making the buffer costs |
-| A fixed ring of buffers, refilled by copying | 6 GB read and 6 GB written on top of the 6 GB the chip reads | None, it works today. Too slow for writing one word at a time, bearable for prompts read 64 tokens at a time |
-| About 2 GB always in, a ring for the rest | About 4 GB read and 4 GB written | As above |
+A second phone run asked whether other memory gives its room back on unmap (`-Runs swap`, log in `docs/results/oneplus11-swap-test.txt` on the branch `phone-root-test`). **It doesn't.** The phone has two ordinary heaps, `system` and `qcom,system`. Both keep a buffer's room until the buffer is freed: nine pieces of 256 MB, then a refusal, and four pieces freed let the refused one in. It has no `udmabuf` and no uncached heap, so the two runs for those were skipped. Swapping while the chip reads was not reached.
 
-Pointing a window at other memory doesn't change the weights, so nothing is written and the latest window simply wins. The one rule: an old window goes only after the chip has finished with it.
+The room is 2,432 MB. That is the size that the phone's device tree gives the address pool of each of the chip's compute banks, and a session gets one bank.
 
-`Test-PhoneRoot.ps1 -Runs swap` on the branch `phone-root-test` tries the first two ways with four kinds of memory. It times each swap, swaps on while the chip reads another piece, and checks every number.
+So a window that rolls over 6 GB with nothing copied is out on a stock phone, as far as these runs can tell. Copying through fixed buffers, several sessions and anything that needs root while running are ruled out by choice. How all of the 27B's weights get in is open.
 
 ## Gemini's review, point by point
 
