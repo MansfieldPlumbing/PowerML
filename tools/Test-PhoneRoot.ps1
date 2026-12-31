@@ -6,16 +6,19 @@ Runs a program of our own on a phone as root, over USB, and brings back what it 
 The phone needs USB debugging and a build where "adb root" works. No app is used or installed. PSC writes both programs here, from the steps in this file:
 an arm64 one that calls the phone's own FastRPC library, and a small Hexagon one that it opens on the chip.
 
-The test that it runs is one open question: one session on a OnePlus 11's chip took eight pieces of 256 MB and refused the ninth with code 14. Each run is one
+The test that it runs is one open question: one session on a OnePlus 11's chip took eight pieces of 256 MB and refused the ninth with code 14.
+Another took 2 GB as twelve pieces, so it is not a limit of eight. Each run is one
 session, and three of them tell what ran out:
   big     pieces of 256 MB until one is refused
   small   pieces of 64 MB until one is refused: the same total means bytes ran out, not places
   many    512 pieces of 1 MB: whether there is a limit on their number
+  turns   24 pieces of 256 MB, 6 GB in all, each mapped, read and unmapped in turn: whether more weights than fit at once can go through one session. On
+          December 30 a run that did this was refused, also with code 14, once 3 GB of pieces existed
 When a piece is refused, the program asks for it again without a place among the chip's own addresses (the driver's NOMAP kind). If the driver takes it then, the
 memory was fine and the chip's addresses had run out. It then fills up with smaller pieces, has the chip read every piece, and trades one piece for the refused one.
 
 What it changes on the phone: "adb root" restarts the phone's debugging service as root, and this puts it back if it was not root before. A folder in /data/local/tmp
-holds the programs and is removed at the end. Lines that start with "powerml:" go into the kernel's log, which the phone forgets by itself. A run takes up to 2.6 GB of memory for some seconds, and is skipped if less than 4.5 GB is free. No setting, app or
+holds the programs and is removed at the end. Lines that start with "powerml:" go into the kernel's log, which the phone forgets by itself. A run takes up to 2.6 GB of memory for some seconds, or 6 GB for turns, and is skipped if there isn't 2 GB more than that free. No setting, app or
 system file is touched, and SELinux stays as it is.
 
 Everything that comes back is in build/phone-root on this PC. phone-root-result.txt is the one to send: it has no serial number or account, only lines about FastRPC, memory maps and the chip.
@@ -25,7 +28,7 @@ Everything that comes back is in build/phone-root on this PC. phone-root-result.
 ./tools/Test-PhoneRoot.ps1 -BuildOnly
 #>
 param(
-    [ValidateSet('big', 'small', 'many')][string[]] $Runs = @('big', 'small', 'many'),
+    [ValidateSet('big', 'small', 'many', 'turns')][string[]] $Runs = @('big', 'small', 'many', 'turns'),
     [string] $Soc = 'SM8550',
     [string] $Device = '',
     [string] $Out,
@@ -97,8 +100,38 @@ function New-ReaderLibrary {
     , [HexagonLibrary]::Create($catalog, [HexagonTarget]::V73(), 'libphone_reader_skel.so', 'phone_reader_skel_handle_invoke', [HexagonStep]::FromTables($catalog, [object[]]$steps.ToArray())).Bytes
 }
 
+$script:AskChip = { param([string] $name, [int] $mb, [int] $fill)
+        # In: address, how many, how far apart. Out: their sum and a 1. Two places each: the second half of the first is 'how many'
+        $want = (0x01010101L * $fill * $mb) -band 0xffffffffL
+        Add-Fetch $p 'low' "&$name at"; Add-Set $p 'in 0' ([long]$mb -shl 32); Add-Load $p 9 'low'; Add-Load $p 10 'in 0'; $p.Words.Add($enc::A64AddRegister(9, 9, 10)); $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'in 0'))); Add-Set $p 'out' 0
+        Add-Call $p '*remote_handle64_invoke' 'handle', 0x02010100, '&list 0' 'rc'; Add-Set $p 'want' ($want -bor (1L -shl 32))
+        # Same if want - out is 0: both are one 64-bit number, so compare by adding the negative that memcmp gives
+        Add-Call $p 'memcmp' '&want', '&out', 8 'other'; Add-Call $p 'labs' 'other' 'other' }
+# Pieces one after the other: get it, fill it, map it, have the chip read it, unmap it, keep it. Then the whole round again. Runs inside New-MapRun.
+$script:TakeTurns = {
+    $see = { param([string] $name, [int] $fill, [string] $lap)      # the chip reads a piece that is mapped, and then it goes out
+        & $ask $name $Size $fill; Add-Jump $p 'cbnz' 'rc' "$name bad $lap"; Add-Jump $p 'cbnz' 'other' "$name bad $lap"; Add-Load $p 9 'good'; Add-Load $p 10 ([long]$Size); $p.Words.Add($enc::A64AddRegister(9, 9, 10)); $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'good'))); Add-Jump $p 'b' '' "$name out $lap"
+        Add-Label $p "$name bad $lap"; & $say "read=$name WRONG rc=%d want=0x%llx got=0x%llx" 'rc', 'want', 'out'; Add-Set $p 'wrong' 1
+        Add-Label $p "$name out $lap"; Add-Call $p '*remote_mem_unmap' 3, "$name at", ($Size * $MB) 'rc'; Add-Jump $p 'cbz' 'rc' "$name went $lap"; & $say "unmap=$name rc=%d" 'rc'; Add-Label $p "$name went $lap" }
+    $again = { param([string] $name, [string] $bad) & $clock 'a'; Add-Call $p $errno @() 'errno at'; Add-Call $p 'memset' 'errno at', 0, 4; Add-Call $p '*remote_mem_map' 3, "$name fd", 0, "$name p", ($Size * $MB), "&$name at" 'rc'; & $clock 'b'; Add-Fetch $p 'errno' 'errno at'
+        & $say "again=$name rc=%d errno=%d at=0x%llx" 'rc', 'errno', "$name at"; & $say "again=$name from=%lld.%09lld to=%lld.%09lld" 'a s', 'a n', 'b s', 'b n'; Add-Jump $p 'cbnz' 'rc' $bad }
+    for ($k = 0; $k -lt $Many; $k++) { & $map "p$k" ($Size * $MB) (1 + $k) 'refused' $false; & $see "p$k" (1 + $k) 'one' }
+    & $say "refused=none pieces=$Many"; & $note 'every piece again'
+    for ($k = 0; $k -lt $Many; $k++) { & $again "p$k" 'end'; & $see "p$k" (1 + $k) 'two' }
+    Add-Jump $p 'b' '' 'end'
+    Add-Label $p 'refused'; & $note 'refused with rc %d' 'rc'; & $say 'refused=yes bytes=%lld rc=%d errno=%d' 'size', 'rc', 'errno'; Add-Set $p 'left p' 'p'; Add-Set $p 'left fd' 'fd'; Add-Set $p 'left size' 'size'
+    # Does a piece that was in before still go in?
+    & $note 'a piece that was in before'; & $again 'p0' 'new'; & $see 'p0' 1 'more'
+    # Does the refused one go in once four earlier pieces are given back?
+    Add-Label $p 'new'; & $note 'four pieces given back, then the refused one'; foreach ($k in 0..3) { Add-Jump $p 'cbz' "p$k p" "p$k back" -Whole; Add-Call $p '*rpcmem_free' "p$k p"; Add-Set $p "p$k p" 0; Add-Label $p "p$k back" }
+    & $again 'left' 'end'; Add-Call $p '*remote_mem_unmap' 3, 'left at', 'left size' 'rc'; & $say 'unmap=left rc=%d' 'rc'
+    Add-Label $p 'full'; Add-Label $p 'end'; & $say 'read_mb=%lld wrong=%lld' 'good', 'wrong'
+    foreach ($n in @(0..($Many - 1) | ForEach-Object { "p$_" }) + 'left') { Add-Jump $p 'cbz' "$n p" "$n gone" -Whole; Add-Call $p '*rpcmem_free' "$n p"; Add-Label $p "$n gone" }
+    Add-Call $p '*remote_handle64_close' 'handle' 'rc'; & $say 'close_rc=%d' 'rc'; & $say 'finished=yes'; Add-Label $p 'out'; Add-Call $p 'exit' 0
+}
+
 # ---- One run: open a session on the chip, map pieces until one is refused, and find out what ran out
-function New-MapRun([int] $Size, [int] $Many) {
+function New-MapRun([int] $Size, [int] $Many, [switch] $Turns) {
     $p = New-Program; $MB = 1048576; Add-Address $p 19 $p.State
     $say = { param([string] $text, [object[]] $more = @()) Add-Call $p 'dprintf' (@(1, "text:$text`n") + $more) }
     $chip = 'remote_session_control', 'remote_handle64_open', 'remote_handle64_invoke', 'remote_handle64_close', 'rpcmem_alloc', 'rpcmem_free', 'rpcmem_to_fd', 'remote_mem_map', 'remote_mem_unmap', 'fastrpc_mmap', 'fastrpc_munmap'
@@ -123,7 +156,10 @@ function New-MapRun([int] $Size, [int] $Many) {
         if (!$quiet) { & $say "piece=$name bytes=$bytes rc=%d errno=%d at=0x%llx" 'rc', 'errno', "$name at" }
         Add-Jump $p 'cbnz' 'rc' $refused; Add-Set $p "$name p" 'p'; Add-Set $p "$name fd" 'fd'
     }
-    $tail = 128, 64, 32, 16, 8, 4, 2, 1
+    $tail = $Turns ? @() : @(128, 64, 32, 16, 8, 4, 2, 1); $ask = $script:AskChip
+    foreach ($n in 'in 0', 'in 1', 'out', 'want', 'list 0', 'list 1', 'list 2', 'list 3') { $null = Get-Place $p $n }
+    Add-Set $p 'in 1' $MB; Add-Load $p 9 '&in 0'; $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'list 0'))); Add-Set $p 'list 1' 12; Add-Load $p 9 '&out'; $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'list 2'))); Add-Set $p 'list 3' 8
+    if ($Turns) { . $script:TakeTurns; return Build-Program $p ($System -eq 'Android' ? @('libc.so', 'libdl.so') : @('libc.so.6')) }
     for ($k = 0; $k -lt $Many; $k++) { & $map "p$k" ($Size * $MB) (1 + $k % 250) 'refused' ($Many -gt 100) }
     & $say "refused=none pieces=$Many"; Add-Jump $p 'b' '' 'read'
     Add-Label $p 'refused'; & $note 'refused with rc %d' 'rc'; & $say 'refused=yes bytes=%lld rc=%d errno=%d' 'size', 'rc', 'errno'; & $say 'refused_from=%lld.%09lld to=%lld.%09lld' 'a s', 'a n', 'b s', 'b n'
@@ -137,15 +173,6 @@ function New-MapRun([int] $Size, [int] $Many) {
     Add-Jump $p 'b' '' 'read'; Add-Label $p 'full'; Add-Set $p 'short' 1
     # The chip reads a number out of every MB of every piece
     Add-Label $p 'read'; $all = @(0..($Many - 1) | ForEach-Object { , @("p$_", $Size, (1 + $_ % 250)) }) + @($tail | Where-Object { $_ -lt $Size } | ForEach-Object { , @("s$_", $_, (251 + $_ % 4)) })
-    $ask = { param([string] $name, [int] $mb, [int] $fill)
-        # In: address, how many, how far apart. Out: their sum and a 1. Two places each: the second half of the first is 'how many'
-        $want = (0x01010101L * $fill * $mb) -band 0xffffffffL
-        Add-Fetch $p 'low' "&$name at"; Add-Set $p 'in 0' ([long]$mb -shl 32); Add-Load $p 9 'low'; Add-Load $p 10 'in 0'; $p.Words.Add($enc::A64AddRegister(9, 9, 10)); $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'in 0'))); Add-Set $p 'out' 0
-        Add-Call $p '*remote_handle64_invoke' 'handle', 0x02010100, '&list 0' 'rc'; Add-Set $p 'want' ($want -bor (1L -shl 32))
-        # Same if want - out is 0: both are one 64-bit number, so compare by adding the negative that memcmp gives
-        Add-Call $p 'memcmp' '&want', '&out', 8 'other'; Add-Call $p 'labs' 'other' 'other' }
-    foreach ($n in 'in 0', 'in 1', 'out', 'want', 'list 0', 'list 1', 'list 2', 'list 3') { $null = Get-Place $p $n }
-    Add-Set $p 'in 1' $MB; Add-Load $p 9 '&in 0'; $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'list 0'))); Add-Set $p 'list 1' 12; Add-Load $p 9 '&out'; $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'list 2'))); Add-Set $p 'list 3' 8
     foreach ($one in $all) {
         Add-Jump $p 'cbz' "$($one[0]) at" "$($one[0]) skip" -Whole; & $ask $one[0] $one[1] $one[2]
         Add-Jump $p 'cbnz' 'rc' "$($one[0]) bad"; Add-Jump $p 'cbnz' 'other' "$($one[0]) bad"; Add-Load $p 9 'good'; Add-Load $p 10 ([long]$one[1]); $p.Words.Add($enc::A64AddRegister(9, 9, 10)); $p.Words.Add($enc::A64LoadStore('str64', 9, 19, (Get-Place $p 'good'))); Add-Jump $p 'b' '' "$($one[0]) skip"
@@ -166,8 +193,8 @@ function New-MapRun([int] $Size, [int] $Many) {
     Build-Program $p ($System -eq 'Android' ? @('libc.so', 'libdl.so') : @('libc.so.6'))
 }
 
-$kinds = @{ big = @(256, 12); small = @(64, 48); many = @(1, 512) }
-$made = [ordered]@{ 'libphone_reader_skel.so' = New-ReaderLibrary }; foreach ($run in $Runs) { $made["run-$run"] = New-MapRun $kinds[$run][0] $kinds[$run][1] }
+$kinds = @{ big = @(256, 12); small = @(64, 48); many = @(1, 512); turns = @(256, 24) }
+$made = [ordered]@{ 'libphone_reader_skel.so' = New-ReaderLibrary }; foreach ($run in $Runs) { $made["run-$run"] = New-MapRun $kinds[$run][0] $kinds[$run][1] -Turns:($run -eq 'turns') }
 foreach ($name in $made.Keys) { [IO.File]::WriteAllBytes("$Out/$name", $made[$name]); '{0,-26}{1,9:N0} bytes  {2}' -f $name, $made[$name].Length, (Get-FileHash -LiteralPath "$Out/$name").Hash }
 if ($BuildOnly) { return }
 
@@ -198,7 +225,7 @@ try {
     # A file with this name beside the program lets the chip's own messages into the phone's log for this program alone
     $null = & $ask "for n in linker64 $(@($Runs.ForEach({ "run-$_" })) -join ' '); do echo 0x1f > $folder/`$n.farf; done"
     foreach ($run in $Runs) {
-        $has = & $free; & $say ''; & $say "== $run`: up to $($kinds[$run][1]) pieces of $($kinds[$run][0]) MB"; if ($has -lt 4500) { & $say "Skipped: only $([int]$has) MB free. Close some apps and run it again with -Runs $run."; continue }
+        $has = & $free; & $say ''; & $say "== $run`: up to $($kinds[$run][1]) pieces of $($kinds[$run][0]) MB"; $needs = $run -eq 'turns' ? 8200 : 4500; if ($has -lt $needs) { & $say "Skipped: $([int]$has) MB free, and it needs $needs. Close some apps and run it again with -Runs $run."; continue }
         $began = & $ask 'date +%s.%N' | ForEach-Object { $_ -replace '(\.\d{3})\d*', '$1' }; $null = & $ask "echo 'powerml: run $run begins' > /dev/kmsg"
         $exit = & $ask "cd $folder && ADSP_LIBRARY_PATH='$folder;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='$folder;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 $folder/run-$run > run-$run.txt 2>&1; echo `$?"
         $null = & $ask "echo 'powerml: run $run ends' > /dev/kmsg"; $said = & $ask "cat $folder/run-$run.txt"; [IO.File]::WriteAllText("$Out/$run.txt", $said)
@@ -211,11 +238,14 @@ try {
         # What it comes to
         $pieces = [regex]::Matches($said, '(?m)^piece=\w+ bytes=(\d+) rc=0 errno=\d+ at=0x([0-9a-f]+)'); $mb = [long](& $of $said 'read_mb'); $places = @($pieces | ForEach-Object { , @([Convert]::ToInt64($_.Groups[2].Value, 16), [long]$_.Groups[1].Value) } | Sort-Object { $_[0] })
         $sums[$run] = @{ Done = $exit -eq '0' -and $said -match '(?m)^finished=yes'; MB = $mb; Refused = $said -match '(?m)^refused=yes'; Nomap = $said -match '(?m)^again=nomap rc=0'; Traded = $said -match '(?m)^trade_in rc=0'; Wrong = $said -match '(?m)^read=.*WRONG' }
+        if ($run -eq 'turns' -and $sums[$run].Done) {
+            $sums[$run].Turns = "turns: $($pieces.Count) pieces of 256 MB went in one after the other, $(256 * $pieces.Count) MB in all$($sums[$run].Wrong ? ', with WRONG numbers' : ', all read right')$(!$sums[$run].Refused ? $($said -match '(?m)^again=p23 rc=0' ? ", and all of them a second time.$($sums[$run].Wrong ? '' : ' So one session can go through 6 GB.')" : ', but not all of them a second time.') : ". Then a new one was refused though none was in. A piece that was in before $($said -match '(?m)^again=p0 rc=0' ? 'still went in' : 'was refused too'), and after four earlier pieces were given back the refused one $($said -match '(?m)^again=left rc=0' ? 'went in: unmapping alone does not free the room' : 'was still refused').")"
+        }
         if ($places.Count) { $end = $places[-1][0] + $places[-1][1]; $sums[$run].Text = '{0} pieces between 0x{1:x} and 0x{2:x}, {3} MB apart end to end, {4} MB of it in use' -f $places.Count, $places[0][0], $end, (($end - $places[0][0]) / 1MB), ([Linq.Enumerable]::Sum([long[]]@($places | ForEach-Object { $_[1] })) / 1MB) }
         if ($t = [regex]::Match($said, '(?m)^trade_read rc=0 fill=(\d+) mb=(\d+) sum=0x([0-9a-f]+)')) { if ($t.Success) { $sums[$run].TradeRead = (0x01010101L * [long]$t.Groups[1].Value * [long]$t.Groups[2].Value -band 0xffffffffL) -eq ([Convert]::ToInt64($t.Groups[3].Value, 16) -band 0xffffffffL) } }
     }
     & $say ''; & $say '== What it comes to'
-    foreach ($run in $sums.Keys) { $x = $sums[$run]; if (!$x.Done) { & $say "$run`: did not run to its end, so it settles nothing."; continue }; & $say "$run`: the chip read $($x.MB) MB$($x.Wrong ? ', with WRONG numbers' : ', all right')$($x.Refused ? '; then a piece was refused' : '; nothing was refused')$($x.Refused ? ", and $($x.Nomap ? 'taken' : 'refused again') when it needed no address on the chip" : '')$($x.Refused ? "; with one piece out the refused one $($x.Traded ? "went in$($x.TradeRead ? ' and the chip read it right' : ', but the chip did not read it right')" : 'still did not go in')" : '').$($x.Text ? " $($x.Text)." : '')" }
+    foreach ($run in $sums.Keys) { $x = $sums[$run]; if ($x.Turns) { & $say $x.Turns; continue }; if (!$x.Done) { & $say "$run`: did not run to its end, so it settles nothing."; continue }; & $say "$run`: the chip read $($x.MB) MB$($x.Wrong ? ', with WRONG numbers' : ', all right')$($x.Refused ? '; then a piece was refused' : '; nothing was refused')$($x.Refused ? ", and $($x.Nomap ? 'taken' : 'refused again') when it needed no address on the chip" : '')$($x.Refused ? "; with one piece out the refused one $($x.Traded ? "went in$($x.TradeRead ? ' and the chip read it right' : ', but the chip did not read it right')" : 'still did not go in')" : '').$($x.Text ? " $($x.Text)." : '')" }
     if ($sums['big'].Done -and $sums['small'].Done -and $sums['big'].Refused -and $sums['small'].Refused) {
         $same = [Math]::Abs($sums['big'].MB - $sums['small'].MB) -le 64
         & $say $($same ? "Pieces of 256 MB and of 64 MB stop at the same total, so it is an amount that runs out, not a number of pieces." : 'Pieces of 256 MB and of 64 MB stop at different totals, so it is not simply an amount that runs out.')
