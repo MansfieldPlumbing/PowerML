@@ -136,3 +136,10 @@ Generate README.md from docs/README.template.md with `tools/Update-Readme.ps1`. 
 - Report actual results, limitations, consequential decisions, reuse evidence, changed symbols and commits, test and CI receipts, integration and cleanup status. Escalate blockers; no surrogate successes. Do not publish beyond authorization.
 
 Re-read governing instructions after compaction or handoff.
+
+## Repository hygiene
+
+- Keep secrets, credentials, private identifiers and workstation-specific absolute paths out of tracked code, documentation and comments. Keep private data out of logs and artifacts.
+- Discover paths portably or accept explicit parameters. Use portable examples and document supported defaults.
+- Scan staged changes and the pull request diff for secrets and local paths. Run the repository checks before committing and publishing.
+- Preserve published history. Do not rewrite it or force-push. If exposure is detected, stop publication and notify Scott. Removing a file does not remove it from history.
