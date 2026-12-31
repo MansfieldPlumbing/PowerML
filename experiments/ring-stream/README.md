@@ -237,6 +237,6 @@ Kokoro's figures are from PowerML main, `docs/results/generator-150x-study-sm855
 | Chained transfers | Queued work behind the running job | One chain of four descriptors, written one at a time as they are asked |
 | State | Histories, level rings and records stay in fast memory across blocks | Only the activations of the call; nothing is kept between calls, and fast memory does not survive a return (above) |
 | Results | A convolution's output goes to the vector threads in fast memory and into the next stage | Sums leave fast memory as 32-bit planes |
-| Threads | A controller, the matrix work and vector workers that overlap it; lockstep sections keep workers 93% busy | One thread does everything; no vector workers |
+| Threads | A controller that issues the convolutions and vector workers that overlap them; workers 93% busy in the lockstep section | One thread does everything; no vector workers |
 
-What Kokoro does that this does not yet: passes results to the next stage in fast memory; runs vector work while the matrix unit multiplies, on other threads; keeps state and often the weights resident for a long run without returning; and keeps transfers queued from a thread that does not also multiply.
+What Kokoro does that this does not yet: passes results to the next stage in fast memory; runs vector work while the matrix unit multiplies, on other threads; keeps state and often the weights resident for a long run without returning; and queues the next weights a whole phase ahead, not one tile.
