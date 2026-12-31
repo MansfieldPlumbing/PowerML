@@ -570,31 +570,31 @@ class QwenLayer {
 # Draws the next token the way the model's makers say to: less for what was already said, then by heat, the likeliest few, and of
 # those the ones that make up a share of the chances. The same seed draws the same tokens from the same numbers.
 class QwenPick {
-    [float] $Heat                # temperature
-    [int] $Few                   # top-k
-    [double] $Share              # top-p
-    [float] $Again               # presence penalty: what a token's score loses once it has been written
+    [float] $Warmth              # temperature
+    [int] $TopK                   # top-k
+    [double] $Mass              # top-p
+    [float] $Penalty             # presence penalty: what a token's score loses once it has been written
     [System.Random] $Dice
     [bool[]] $Said
     static [QwenPick] Create([float] $heat, [int] $few, [double] $share, [float] $again, [int] $seed) {
         [QwenPick] $p = [QwenPick]::new()
-        $p.Heat = $heat
-        $p.Few = $few
-        $p.Share = $share
-        $p.Again = $again
+        $p.Warmth = $heat
+        $p.TopK = $few
+        $p.Mass = $share
+        $p.Penalty = $again
         $p.Dice = [System.Random]::new($seed)
         return $p
     }
     [int] Draw([float[]] $scores, [int] $many) {
         if ($null -eq $this.Said) { $this.Said = [bool[]]::new($many) }
-        [int[]] $who = [int[]]::new($this.Few)
-        [double[]] $high = [double[]]::new($this.Few)
+        [int[]] $who = [int[]]::new($this.TopK)
+        [double[]] $high = [double[]]::new($this.TopK)
         [int] $held = 0
         for ([int] $i = 0; $i -lt $many; $i++) {
             [double] $s = $scores[$i]
-            if ($this.Said[$i]) { $s -= $this.Again }
-            if ($held -eq $this.Few -and $s -le $high[$held - 1]) { continue }
-            if ($held -lt $this.Few) { $held++ }
+            if ($this.Said[$i]) { $s -= $this.Penalty }
+            if ($held -eq $this.TopK -and $s -le $high[$held - 1]) { continue }
+            if ($held -lt $this.TopK) { $held++ }
             [int] $at = $held - 1
             while ($at -gt 0 -and $high[$at - 1] -lt $s) { $high[$at] = $high[$at - 1]; $who[$at] = $who[$at - 1]; $at-- }
             $high[$at] = $s
@@ -602,11 +602,11 @@ class QwenPick {
         }
         [double] $all = 0.0
         [double] $top = $high[0]
-        for ([int] $i = 0; $i -lt $held; $i++) { $high[$i] = [Math]::Exp(($high[$i] - $top) / $this.Heat); $all += $high[$i] }
+        for ([int] $i = 0; $i -lt $held; $i++) { $high[$i] = [Math]::Exp(($high[$i] - $top) / $this.Warmth); $all += $high[$i] }
         # The last one taken is the one that brings the sum to the share.
         [double] $sum = 0.0
         [int] $taken = 0
-        while ($taken -lt $held -and $sum -lt $this.Share * $all) { $sum += $high[$taken]; $taken++ }
+        while ($taken -lt $held -and $sum -lt $this.Mass * $all) { $sum += $high[$taken]; $taken++ }
         [double] $point = $this.Dice.NextDouble() * $sum
         [int] $one = 0
         while ($one -lt $taken - 1 -and $point -ge $high[$one]) { $point -= $high[$one]; $one++ }

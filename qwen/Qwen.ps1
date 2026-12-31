@@ -123,7 +123,9 @@ function Convert-Bonsai([string] $Folder, [int] $Threads = [Math]::Min(16, [Envi
                 weight = 'U8 tensors of three directions are packed ternary weights, not bytes: outputs, then 128 inputs, then a block of 28 bytes. Five weights a byte, as digits 0, 1, 2 for -1, 0, 1 of ceil(256 v / 243), the first the most significant: byte j below 16 has weights j + 16 t, byte 16 + j has 80 + j + 8 t, bytes 24 + j have four, 120 + j + 2 t, and a last digit of 0. Bytes 26 and 27 are the step as F16, and a weight is its digit less 1, times the step'
                 signs = 'a matrix takes its inputs times signs, then each 1024 of them through a Walsh-Hadamard transform over 32; a row of embed_tokens is turned back: the transform, then the signs' } }
         $at = 0L; foreach ($one in $plan) { $one.At = $at; $at += $one.Bytes; $head[$one.Name] = [ordered]@{ dtype = $one.Type; shape = @($one.Shape); data_offsets = @($one.At, $at) } }
-        $json = ConvertTo-Json $head -Compress -Depth 5; $json = $json.PadRight(([int][Math]::Ceiling(($json.Length + 8) / 4096) * 4096) - 8); $data = $json.Length + 8
+        $quote = { param($s) '"' + ([string]$s).Replace('\', '\\').Replace('"', '\"') + '"' }
+        $json = '{' + (@(foreach ($name in $head.Keys) { $one = $head[$name]; "$(& $quote $name):{" + $(if ($name -eq '__metadata__') { @(foreach ($key in $one.Keys) { "$(& $quote $key):$(& $quote $one[$key])" }) -join ',' } else { "$(& $quote 'dtype'):$(& $quote $one.dtype),$(& $quote 'shape'):[$($one.shape -join ',')],$(& $quote 'data_offsets'):[$($one.data_offsets -join ',')]" }) + '}' }) -join ',') + '}'
+        $json = $json.PadRight(([int][Math]::Ceiling(($json.Length + 8) / 4096) * 4096) - 8); $data = $json.Length + 8
         $f = [IO.File]::Create("$to.part"); try { $f.SetLength($data + $at); $f.Write([BitConverter]::GetBytes([long]$json.Length)); $f.Write([Text.Encoding]::ASCII.GetBytes($json)); foreach ($one in $plan.Where({ $_.Signs })) { $f.Position = $data + $one.At; $f.Write([byte[]]$one.Signs.ForEach({ [int]$_ -band 255 })) } } finally { $f.Dispose() }
         $wrong = 0L; $numbers = 0L
         foreach ($check in $false, $true) {
