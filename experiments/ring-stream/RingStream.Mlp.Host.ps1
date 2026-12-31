@@ -35,14 +35,14 @@ try {
     $in = [IntPtr](($in.ToInt64() + 127) -band -128L); $out = [IntPtr](($out.ToInt64() + 127) -band -128L)
     [int]$k = 0; foreach ($word in 1L, [long]$mapped[0].At, [long]$weightBytes, [long]$mapped[1].At, 4096L) { $M::Copy([BitConverter]::GetBytes([uint32]$word), 0, [IntPtr]::Add($config, $k), 4); $k += 4 }
     [int]$k = 0; foreach ($pair in @($config, 20), @($in, $actBytes), @($out, $output)) { $M::WriteIntPtr($args3, 16 * $k, $pair[0]); $M::WriteInt64($args3, 16 * $k + 8, [long]$pair[1]); $k++ }
-    $M::Copy($acts, 0, $in, $actBytes); [byte[]]$record = [byte[]]::new(128); [byte[]]$zero = [byte[]]::new($output)
-    foreach ($groups in @(1, 2, 4, $most | Sort-Object -Unique)) {
+    $M::Copy($acts, 0, $in, $actBytes); [byte[]]$record = [byte[]]::new(192); [byte[]]$zero = [byte[]]::new($output)
+    foreach ($groups in @(1, 2, 4, 6, 16, $most | Where-Object { $_ -le $most } | Sort-Object -Unique)) {
         $M::WriteInt32($weightsAt, 0, 1); $M::WriteInt32($weightsAt, 4, $groups); $M::WriteInt32($weightsAt, 8, 0)
         for ([int]$pass = 0; $pass -le [int]$want.Warm; $pass++) {
             $M::Copy($zero, 0, $out, $output); [Threading.Thread]::MemoryBarrier()
             $code = $Phone.Invoke.DynamicInvoke([object[]]@($handle, [uint32]0x03020100, $args3))
-            [Threading.Thread]::MemoryBarrier(); $M::Copy($out, $record, 0, 128)
-            Say "pass=$groups $pass rc=$code done=$([BitConverter]::ToInt32($record, 44)) power=$([BitConverter]::ToInt32($record, 16)) ticks=$([BitConverter]::ToInt64($record, 96)) cycles=$([BitConverter]::ToInt64($record, 104)) call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0))"
+            [Threading.Thread]::MemoryBarrier(); $M::Copy($out, $record, 0, 192)
+            Say "pass=$groups $pass rc=$code done=$([BitConverter]::ToInt32($record, 44)) power=$([BitConverter]::ToInt32($record, 16)) ticks=$([BitConverter]::ToInt64($record, 96)) cycles=$([BitConverter]::ToInt64($record, 104)) call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0)) split=$((112, 116, 120, 124, 128, 176 | ForEach-Object { [BitConverter]::ToUInt32($record, $_) }) -join ',')"
             if ($code) { break }
         }
         if ($groups -eq 1 -or $groups -eq $most) { [byte[]]$sums = [byte[]]::new($tiles * $groups * 8192); $M::Copy([IntPtr]::Add($out, 4096), $sums, 0, $sums.Length); Say "sums=$groups $([Convert]::ToBase64String($sums))" }

@@ -179,3 +179,19 @@ The matrix unit multiplies at 15.4 to 15.8 TMAC/s (gate and up) and 11.5 to 12.3
 ## The packed rescale after 8-bit quantization
 
 The verified block's activations are real ones (rotated activations of 64 rows from two documents, from the replay `experiments/bonsai-resident` pins), its weights the real gate slice. The pages of `t1` (exact) and `p1` (packed) were quantized on the PC by rows of 32 outputs, symmetric 8 bits, peak / 127, ties to even. Tolerance set before computing it: no code may change. **0 of 2,048 codes changed.** This is the gate's rescale output; the model quantizes later, after SiLU times up and the transform, which this did not test. The float differences above had been seen before this rule was set.
+
+### The same three products with DMA and no processor copy
+
+`-Dma`: the chip's user DMA (L2 bypass both ways) brings the tables and the activations, then one tile's weights while the tile before it is multiplied, and takes each tile's sums out while the next is multiplied. Weights and sums pass through two-place rings in fast memory; the activations of all the groups stay. One chain of four descriptors. Every group of a tile runs before the next tile, so one load of a tile's weights serves them all. One thread; no vector work in this job. All sums against the GGUF blocks were right at 1 group and at the most (24 for gate and up, 16 for down, capped there to keep the read-back small). No transfer was lost.
+
+| Run | Groups a weight load | Call ms | Call ms a group | Matrix busy | Waited: weights | place for sums | first transfers | last sums | asking and the rest |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| gate and up | 1 | 0.150 | 0.150 | 33.8% | 13.5% | 15.7% | 10.3% | 0.7% | 26.0% |
+| | 6 | 0.404 | 0.067 | 64.7% | 7.6% | 4.0% | 12.5% | 0.4% | 10.8% |
+| | 16 | 0.904 | 0.056 | 75.9% | 3.8% | 1.7% | 13.1% | 0.4% | 5.1% |
+| | 24 | 1.309 | 0.055 | 78.3% | 3.5% | 1.1% | 13.4% | 0.4% | 3.3% |
+| down | 1 | 0.257 | 0.257 | 16.7% | 31.9% | 14.0% | 2.9% | 0.3% | 34.1% |
+| | 6 | 0.395 | 0.066 | 44.6% | 16.5% | 9.2% | 3.8% | 0.4% | 25.4% |
+| | 16 | 0.693 | 0.043 | 64.0% | 10.6% | 5.7% | 4.4% | 0.4% | 14.9% |
+
+Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms. "First transfers" is the wait for the tables, all the activations and the first tile's weights before anything can multiply; a pipeline that keeps state in fast memory would not pay it each time. The sums here leave fast memory as 32-bit values, which a real slice would not send out: it would requantize or add them in place.

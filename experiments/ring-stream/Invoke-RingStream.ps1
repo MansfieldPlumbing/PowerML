@@ -41,6 +41,8 @@ param(
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
     [string]$Mlp, [ValidateSet('gateup', 'down')][string]$Slice = 'gateup',
+    # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory
+    [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -85,12 +87,11 @@ if ($Hmx) {
 if ($Mlp) {
     $job = 'RingStream.Mlp.Host.ps1'; $run = @("mlp-$Slice"); $Handles = $true; $Mlp = (Resolve-Path -LiteralPath $Mlp).Path
     $tiles, $depth = @{ gateup = 64, 160; down = 160, 32 }[$Slice]
-    # typed here so that another chip's fast memory only changes this number
-    [long]$vtcm = 8388608
-    # as many groups of 64 rows as fit beside one tile set of weights: a group is its activations and its output planes
-    [int]$most = [math]::Floor(($vtcm - $tiles * 256 * $depth - 4096) / (2048 * $depth + $tiles * 8192))
-    [long]$actAt = $tiles * 256 * $depth
-    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/mlplib-$Slice" -Base $base -PscPath $Psc -Tiles $tiles -Depth $depth -Groups $most -VtcmBytes $vtcm -ActAt $actAt -TablesAt ($actAt + $most * 2048 * $depth) -PlanesAt ($vtcm - [long]$tiles * $most * 8192) -LibraryName mlp
+    # as many groups of 64 rows as fit beside the weights in fast memory: all the tiles' weights and sums, or with -Dma two tiles' of each
+    [long]$held = if ($Dma) { 2 } else { $tiles }
+    [long]$actAt = $held * 256 * $depth
+    [int]$most = [math]::Min($MostGroups, [math]::Floor(($Vtcm - $actAt - 4096) / (2048 * $depth + $held * 8192)))
+    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/mlplib-$Slice" -Base $base -PscPath $Psc -Tiles $tiles -Depth $depth -Groups $most -VtcmBytes $Vtcm -ActAt $actAt -TablesAt ($actAt + $most * 2048 * $depth) -PlanesAt ($Vtcm - $held * $most * 8192) -LibraryName mlp -Dma:$Dma
     [IO.File]::WriteAllText("$Mlp/mlp-$Slice-run.txt", "$tiles $depth $most")
     $stage['kokoro/dsp/libbg_mlp_skel.so'] = "$work/mlplib-$Slice/libbg_mlp_skel.so"
     foreach ($part in 'weights.bin', 'acts.bin', 'run.txt') { $stage["kokoro/generator-tail/mlp-$part"] = "$Mlp/mlp-$Slice-$part" }
@@ -187,7 +188,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=') { "  $l" } }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
             $calls = @([regex]::Matches($answer, '(?m)^call variant=(?<tag>\S+) power=(?<power>-?\d+) engines=(\d+) pass=(\d+) rc=0 state=1 ticks=(\d+) cycles=(\d+)'))
