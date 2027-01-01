@@ -51,7 +51,9 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 [long]$SumAt = 1441792; [long]$UpTablesAt = $SumAt + $SumBytes; [long]$DownTablesAt = $UpTablesAt + $UpTotal
 # after the tables, each thread's room for the row step
 [long]$ThreadRowAt = $DownTablesAt + $DownTotal; [long]$RowRoom = 45056
-if ($ThreadRowAt + $Threads * $RowRoom -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+# then the inner stage's parameters, multipliers, signs and down's places a column (buffer 2's first bytes), which were read from DDR row by row
+[long]$ParamsAt = $ThreadRowAt + 4 * $RowRoom; [long]$ParamsBytes = 296192
+if ($ParamsAt + $ParamsBytes -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 # (after the places above: the parts' blocks name them, and read an undefined one as 0)
 # the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
 # largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
@@ -83,6 +85,26 @@ $RowWords = {
 }
 # a piece's codes are down_proj's activations in fast memory, one piece's room
 $CodesBase = { & $place 25 20 $CodesAt }
+# the loops four vectors a turn; the codes of a row are kept, and every fourth row the four rows' codes go into the activations together, turned by shuffles as the row
+# step turns its own (New-RowLibrary.ps1): the thread's room for the row step is free by then
+$InnerUnroll = 4
+$CodesStart = { & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 10 20 1; & $place 10 10 $ThreadRowAt; & $imm 1 3; & $r3 'and' 1 16 1; & $op @{Op = 'asl-i'; d = 1; s = 1; i = 7 }; & $r3 'add' 10 10 1 }
+$CodesEach = { & $store 8 10; & $more 10 512 }
+$CodesEnd = {
+    & $imm 1 3; & $r3 'and' 1 16 1; & $when 1 3 'four'; & $jump 'kept'
+    & $label 'four'
+    & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 1 20 1; & $place 1 1 $ThreadRowAt
+    & $CodesBase; & $op @{Op = 'addi'; d = 2; s = 16; i = -3 }; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $r3 'add' 2 25 2
+    & $imm 5 2048; & $imm 6 32; & $imm 7 64
+    & $loop 8 'give'
+    foreach ($k in 0..3) { & $load $k 1 (128 * $k) }
+    & $op @{Op = 'vshuff'; d = 4; s = 1; t = 0; r = 6 }; & $op @{Op = 'vshuff'; d = 6; s = 3; t = 2; r = 6 }
+    & $op @{Op = 'vshuff'; d = 8; s = 6; t = 4; r = 7 }; & $op @{Op = 'vshuff'; d = 10; s = 7; t = 5; r = 7 }
+    foreach ($v_ in 8, 10, 9, 11) { & $store $v_ 2; & $r3 'add' 2 2 5 }
+    & $more 1 512
+    & $op @{Op = 'endloop0' }
+    & $label 'kept'
+}
 . "$PSScriptRoot/Inner.Steps.ps1"
 
 # ---- the first thread's transfers. r1 the descriptor's number, r2 from, r3 to, r6 bytes; r23 record
@@ -182,6 +204,7 @@ foreach ($w in 0..($Threads - 1)) {
 & $place 2 21 (4096 + $ColsFrom); & $place 3 18 $ColsAt; & $imm 6 4096; & $next; & $send
 & $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 $UpTotal; & $next; & $send; & $wait
 & $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 $DownTotal; & $next; & $send; & $wait
+& $place 2 21 4096; & $place 3 18 $ParamsAt; & $imm 6 $ParamsBytes; & $next; & $send; & $wait
 & $place 26 21 (4096 + $WeightsFrom); & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $place 3 18 0; & $imm 6 $UpWeights; & $place 26 26 $UpWeights; & $next; & $write 23 144 1; & $send
 & $to 72
 # every row's activations, from all four threads, before the first multiply
@@ -241,6 +264,8 @@ Add-Part 'b_' $rowPart
 & $op @{Op = 'endloop0' }
 & $place 9 19 $RecordAt; & $imm 5 8; & $write 9 0 5; & $imm 5 (104 -shl 23); & $write 9 4 5; & $place 10 18 896
 foreach ($k in 0..2) { & $load $k 10 (128 * $k); & $store $k 9 (256 + 128 * $k) }
+# from here on the parameters are the copy in fast memory: it is used only after the first up tile, which the first thread multiplies after the copy is done
+& $place 18 20 $ParamsAt
 # its 16 rows of every tile's sums start at 0
 & $r3 'vxor' 0 0 0; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 11 }; & $place 2 20 $SumAt; & $r3 'add' 1 1 2; & $imm 2 $DownTiles; & $imm 3 1024; & $imm 4 7168
 & $op @{Op = 'loop0-r'; s = 2; Label = 'start' }; & $label 'start'
@@ -343,4 +368,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($ThreadRowAt + $Threads * $RowRoom) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($ParamsAt + $ParamsBytes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"

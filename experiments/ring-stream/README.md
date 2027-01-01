@@ -709,3 +709,13 @@ The first phone run of step 1 (1f8e75e6) was wrong in every x2 word, with and wi
 ### MLP half, first tuning step on the phone (2027-01-01)
 
 Join and row step moved onto the four fold threads. Exact over 22 calls on each of the three fixtures, app files restored: about 14.4 ms for 64 rows (was 21.0). The matrix unit waits about 2.1 ms for the rows before its first multiply; the 17-slice loop is still 11.8 ms. The first build of this step was wrong in nearly every word (addresses read before they were set) and was not merged on its own.
+
+#### Faster, step 2: a cheaper inner stage (not yet run on the phone)
+
+Step 1 was exact on the phone at about 14.4 ms (inner about 5.0 ms and folds 2.72 ms a thread, matrix 3.43 ms). In the inner stage, per row: the convert and gated loops now work on four vectors a turn; the codes of four rows go into the activations together by shuffles, in place of 512 scalar reads and writes of fast memory a row; and the parameters, multipliers and signs stand in fast memory in place of DDR. One row goes from about 2,900 packets to about 2,060. On the PC, one thread's 16 rows give the same codes, work rows and cut counts from the new steps as from the steps that ran on the phone, on two random inputs (SiLU's kernel, which did not change, stepped over in both). `New-InnerLibrary.ps1`'s own library changed bytes with this (SHA-256 89E17218...) and has not been run again.
+
+Running the inner stage a slice ahead was not built. The matrix unit's only consumers are the four threads that also do the inner stage, and the planes have two places, 163,840 bytes each: the matrix unit can be two tiles ahead and then waits. A gate and up pass makes 10 MB of planes a slice, so this needs another design: an inner stage that stops between tiles, or far more room for planes than fast memory has free (about 0.5 MB).
+
+### MLP half, cheaper inner stage on the phone (2027-01-01)
+
+Exact over 22 calls on each of the three fixtures, app files restored: about 10.4 ms for 64 rows (was 14.4). Inner stage about 1.0 ms a thread (was 5.0), folds 2.7 ms, matrix unit 3.43 ms (44 % of the 7.8 ms loop). The loop still waits about 1.6 ms for weights and 1.1 ms for codes, and 2.1 ms for the rows before it starts.
