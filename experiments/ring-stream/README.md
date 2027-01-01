@@ -737,3 +737,85 @@ b4c99c84 was wrong the same way on every call of all three fixtures (about 60 % 
 ### MLP half, weights fetched ahead through a ring (2027-01-01)
 
 Exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 10.25 ms for 64 rows (was 10.4). The four-place weight ring takes `wait_weights` from 1.59 to 1.28 ms and the loop from 7.81 to 7.58. A vector float join was built as well and is left off (`-VectorJoin`): with it nearly every result was wrong, the same on every call (call about 9.25 ms). The suspect, not confirmed here, is plain `.sf` vector arithmetic on this chip.
+
+## Design, not built: the matrix unit and the row threads at once
+
+**Why.** At step 3 the loop is 7.58 ms. Matrix work (3.46), fold and inner work on each row thread (2.4 and 1.0) and `wait_weights` (1.28) add to about 8.1, so the two sides hardly overlap: each slice goes up pass, inner stage, down pass, and the planes have only two places, so the matrix unit cannot go on while the row threads do the inner stage.
+
+### Who owns what
+
+| Owner | Does | Reads | Writes |
+|---|---|---|---|
+| Matrix thread (no vector unit) | weight and table DMA, matrix unit | weights ring; a pass's activations | planes ring |
+| Row thread w of 4 (vector unit) | its fixed rows of every tile | planes ring, tables ring | N, codes, sums for its rows |
+
+A call is a list of passes, each {weights, activations, tiles, groups a tile, which row counter it waits for}. Row work is of two kinds: **take a tile** (fold its planes, its rows only) and **row stage** (work on one row that needs whole tiles before it; here SiLU and gate). A row thread does one unit at a time: a tile if one is ready (this frees a place), else one row of the row stage if ready, else it pauses. Nothing in this names the MLP: attention supplies other passes and another row stage.
+
+**Order of passes.** up(0), up(1), down(0), up(2), down(1), ... up(16), down(15), down(16). The row threads do the row stage of slice p between the tiles of up(p+1). This needs N and codes twice over (slice parity).
+
+### Progress
+
+As in the Kokoro generator (`src/jobs/Kokoro.Generator60x16Run.ps1`: tile-indexed rings, lockstep, a progress word after `syncht`, no lock between stages): every word only counts up and has one writer, 128 bytes apart.
+
+- matrix thread: tiles multiplied;
+- each row thread: tiles folded, and slices whose row stage is done.
+
+The matrix thread starts tile t when every thread's folded count is above t - P (P places), and a down pass of slice p when every thread's row stage count is above p. A row thread takes tile t when the multiplied count is above t.
+
+### Fast memory
+
+N and codes twice need 589,824 bytes more; 409,600 are free. So the fold tables (4,665,344 bytes, now all resident) go through a ring of slices as the weights go through theirs. One slice of tables is 274,432 bytes.
+
+| Part | Now | New |
+|---|---|---|
+| fold tables, up and down | 4,665,344 | 823,296 (3 slices) |
+| column sums (down) | 1,310,720 | 1,310,720 |
+| planes | 327,680 (2 places) | 1,310,720 (8 places) |
+| N | 524,288 | 1,048,576 |
+| codes | 65,536 | 131,072 |
+| activations | 327,680 | 327,680 |
+| parameters | 296,192 | 296,192 |
+| threads' row and work rooms | 278,528 | 278,528 |
+| weights ring | 163,840 | 163,840 |
+| column tables | 4,096 | 4,096 |
+| total, before alignment | about 7,964,000 | about 5,695,000 |
+
+**How many places.** As the Kokoro layout does, the builder adds up the parts and stops if they pass 8 MiB. N and codes: 2 slices, fixed by the order above. Planes: the largest power of two that fits what is left, at least 2; with the table above, 8 (16 would also fit, about 7.0 MB, but is not expected to help: tiles are taken as they come).
+
+**Bytes read.** Unchanged: every weight and table once, 71,812,352 bytes given.
+
+### Estimate (not measured)
+
+Assumed: matrix and fold time split 2 to 1 between up and down (as their plane counts, 2,560 to 1,280 a slice); the measured fold and inner times are work without waiting; DMA and the two sides do not slow each other.
+
+Per slice: matrix up 136 us, down 68; row threads fold up 94, fold down 47, inner 59. A slice then takes max(136, 94 + 59) + max(68, 47) = 221 us, and the loop about **3.8 ms**.
+
+`wait_weights` is the open point. 66.8 MB at 49 GB/s is 1.36 ms, which would hide under 3.5 ms of other work. But 1.28 ms over 3,808 tiles is 336 ns a tile, about one read of DDR, and the wait reads its descriptor from DDR each time (a guess at the cause, not measured). If it is that, it stays, the matrix thread sets the pace at about 4.7 to 5.1 ms, and one descriptor for several tiles is the next thing to try.
+
+Outside the loop stays about 2.7 ms (10.25 - 7.58: join and row, setup, residual). **Call: about 6.5 ms if the wait hides, about 7.8 if not**, against 10.25. Both are clearly below 10.
+
+### Risks
+
+- The row thread's state (which tile, which row) must be kept in memory between units: the fold and the inner stage use nearly all registers.
+- Units are not equal (a row about 3.7 us, an up tile about 2.1 us of matrix work), so 8 places do not cover a long run of rows; the order "tile first" does.
+- The order of events in time cannot be checked on the PC. A `-Serial` switch and the present order should stay buildable.
+
+### Vector join
+
+It is independent (before the loop, about 1.7 ms of the 2.7), but I would not put it in the same change. Plain `.sf` arithmetic does not work on this chip. The qf forms are not known to round as the scalar `sfmpy` and `conv-w2sf` do, and the output must stay exact; that needs its own one-call probe comparing every value. An integer form (normalise and round int32 to float in vector integer operations) can be exact by construction, if PSC's catalog has the shift counts needed (not checked). If it works it saves perhaps 0.9 ms more (not in the estimate).
+
+### The roles, built (not yet run on the phone)
+
+Built as designed, in `MlpHalf.Roles.ps1`; `-OldRoles` builds the library that ran before (SHA-256 D378A96E..., byte for byte). Three differences from the design: the tables go through a ring of **4** slices for up and another for down (with 3, the matrix thread would have had to wait for the fourth slice's folds before queueing); fast memory used is 6.0 MB; and the codes' and N's two copies are by the slice's parity.
+
+Checked on the PC with the emitted steps:
+
+- The matrix thread and the four row threads run together in random interleavings (three runs completed, on the build before the `weight_looks_again` count was added: plain, transfers only when waited for, and that with one row thread slowed; runs with the matrix thread slowed, and of `-Serial`, did not finish). The matrix unit, folds and row stage are replaced by code that checks tags. In each all 3,808 tiles were multiplied and folded by all four threads and all 272 rows a thread done, each operand (weights, tables, planes, N, codes) being the one the order calls for, no planes place, N or descriptor reused early, and no wait gave up.
+- The row stage's own steps (odd and even slice) and down's add give the same bytes as the old roles' steps on the same random inputs.
+- Not covered: the folding kernels' own steps (unchanged from PSC), real transfer times, and the memory system's ordering between threads.
+
+The `phases_ms` line now also has `weight_looks_again`: looks that found a weight tile not yet there. If it is near 0 while `wait_weights` is not, the time is the cost of the one look (a read of the descriptor in DDR) and not late transfers.
+
+### New thread roles on the phone (2027-01-01)
+
+Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.

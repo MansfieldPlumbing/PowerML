@@ -30,8 +30,9 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # down's shifted add one row a turn, as before step 3
     [switch]$PlainAdd,
     # the join's floats and squares by the vector unit (vadd, vsub and vmpy of .sf: not used on the chip before b4c99c84, and the suspected fault), off unless asked for
-    [switch]$VectorJoin)
-$ErrorActionPreference = 'Stop'
+    [switch]$VectorJoin,
+    # the roles before "the matrix unit and the row threads at once" (README): a slice at a time, gate and up's tiles, then the row stage, then down's
+    [switch]$OldRoles)$ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
@@ -61,8 +62,16 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 [long]$ParamsAt = $ThreadRowAt + 4 * $RowRoom; [long]$ParamsBytes = 296192
 # then the weights ring: four places of the larger tile
 [long]$RingAt = ($ParamsAt + $ParamsBytes + 4095) -band -4096; [int]$Places = 4
-if ($TwoPlaces) { $RingAt = 0; $Places = 2 }
-if ($RingAt + $Places * $UpWeights -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+if ($TwoPlaces) { if (!$OldRoles) { throw '-TwoPlaces is for -OldRoles only.' }; $RingAt = 0; $Places = 2 }
+# The roles of README's "the matrix unit and the row threads at once": the planes have 8 places, N and the codes two slices each (the slice's parity), the fold
+# tables a ring of 4 slices; every place is set again here, before the parts' blocks name any
+[int]$PlanePlaces = 8; [int]$TableSlices = 4; [int]$UpSlice = $UpTiles * $UpTable; [int]$DownSlice = $DownTiles * $DownTable
+if (!$OldRoles) {
+    $Behind = $Serial ? 1 : $PlanePlaces
+    $RingAt = 0; $ColsAt = 163840; $ParamsAt = 167936; $ActsAt = 491520; $CodesAt = 819200; $NAt = 950272; $WorkAt = 1998848; $SumAt = 2097152
+    $UpTablesAt = 3407872; $DownTablesAt = $UpTablesAt + $TableSlices * $UpSlice; $ThreadRowAt = $DownTablesAt + $TableSlices * $DownSlice; $PlanesAt = 4718592
+    if ($ParamsAt + $ParamsBytes -gt $ActsAt -or $ThreadRowAt + 4 * $RowRoom -gt $PlanesAt -or $PlanesAt + $PlanePlaces * $UpPlanes -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+}if ($RingAt + $Places * $UpWeights -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 # (after the places above: the parts' blocks name them, and read an undefined one as 0)
 # the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
 # largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
@@ -95,8 +104,7 @@ $RowWords = {
     & $op @{Op = 'asl-i'; d = 1; s = 16; i = 3 }; & $r3 'add' 1 21 1; & $place 1 1 $FoundOut; & $read 3 1 0; & $read 5 1 4
 }
 # a piece's codes are down_proj's activations in fast memory, one piece's room
-$CodesBase = { & $place 25 20 $CodesAt }
-# the loops four vectors a turn; the codes of a row are kept, and every fourth row the four rows' codes go into the activations together, turned by shuffles as the row
+$CodesBase = { & $place 25 20 $CodesAt; if (!$OldRoles) { & $imm 5 1; & $r3 'and' 5 17 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 16 }; & $r3 'add' 25 25 5 } }# the loops four vectors a turn; the codes of a row are kept, and every fourth row the four rows' codes go into the activations together, turned by shuffles as the row
 # step turns its own (New-RowLibrary.ps1): the thread's room for the row step is free by then
 $InnerUnroll = 4
 $CodesStart = { & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 10 20 1; & $place 10 10 $ThreadRowAt; & $imm 1 3; & $r3 'and' 1 16 1; & $op @{Op = 'asl-i'; d = 1; s = 1; i = 7 }; & $r3 'add' 10 10 1 }
@@ -131,6 +139,8 @@ $wait = {
     $n = $script:labels++
     & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }; & $imm 7 16777216
     & $label "look_$n"; & $op @{Op = 'dmpoll'; d = 0 }; & $op @{Op = 'dcinva'; s = 4 }; & $op @{Op = 'syncht' }; & $read 2 4 4; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 31 }; & $when 2 1 "here_$n"
+    # the new roles count the looks that found the tile not there (phase word 68, as a count): none, and the wait's time is the cost of looking
+    if (!$OldRoles) { & $read 3 23 (68 + $Phases); & $more 3 1; & $write 23 (68 + $Phases) 3 }
     & $op @{Op = 'addi'; d = 7; s = 7; i = -1 }; & $when 7 0 "lost_$n"; & $op @{Op = 'pause'; i = 8 }; & $jump "look_$n"
     & $label "lost_$n"; & $op @{Op = 'imm'; d = 1; i = 1 }; & $write 23 176 1; & $label "here_$n"
 }
@@ -220,6 +230,7 @@ foreach ($w in 0..($Threads - 1)) {
     & $op @{Op = 'got-call'; Import = 'qurt_thread_create'; d = 14 }
 }
 # column tables and fold tables and gate's and up's activations into fast memory, then the first tile's weights
+if ($OldRoles) {
 & $place 2 21 (4096 + $ColsFrom); & $place 3 18 $ColsAt; & $imm 6 4096; & $next; & $send
 & $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 $UpTotal; & $next; & $send
 & $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 $DownTotal; & $next; & $send
@@ -235,6 +246,10 @@ foreach ($one in 1..($Places - 1)) { Add-Ask }
 Add-MatrixPass 'up' $UpTiles 40 $ActsAt $false
 Add-MatrixPass 'down' $DownTiles 8 $CodesAt $true
 & $more 19 1; & $imm 1 $Pieces; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'piece' }
+} else {
+. "$PSScriptRoot/MlpHalf.Roles.ps1"
+Add-MatrixRole
+}
 & $op @{Op = 'dmwait'; d = 0 }
 & $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 136; & $r3 'sub' 14 14 15; & $write 23 (76 + $Phases) 14
 & $from; & $imm 17 ($Total - 1); foreach ($w in 0..($Threads - 1)) { & $above (1280 + 128 * $w) 17 0 176 }
@@ -257,7 +272,7 @@ foreach ($part in 0, 1) {
 function Add-Wait { & $above 512 23 0 176 21 }
 function Add-Folded { & $op @{Op = 'syncht' }; & $more 23 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $write 1 1280 23 }
 # FoldPlanes's r0: the planes of tile r23 and this thread's rows
-function Add-Planes { & $op @{Op = 'imm'; d = 5; i = 1 }; & $r3 'and' 0 23 5; & $imm 5 $UpPlanes; & $r3 'mpyi' 0 0 5; & $place 1 20 $PlanesAt; & $r3 'add' 0 0 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 9 }; & $r3 'add' 0 0 1 }
+function Add-Planes { & $op @{Op = 'imm'; d = 5; i = ($OldRoles ? 1 : $PlanePlaces - 1) }; & $r3 'and' 0 23 5; & $imm 5 $UpPlanes; & $r3 'mpyi' 0 0 5; & $place 1 20 $PlanesAt; & $r3 'add' 0 0 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 9 }; & $r3 'add' 0 0 1 }
 $script:threadStep = $j.Count; & $label 'fold_thread'
 & $op @{Op = 'allocframe'; Bytes = 16 }
 & $op @{Op = 'addi'; d = 16; s = 0; i = 0 }
@@ -291,34 +306,7 @@ foreach ($k in 0..2) { & $load $k 10 (128 * $k); & $store $k 9 (256 + 128 * $k) 
 & $op @{Op = 'loop0-r'; s = 2; Label = 'start' }; & $label 'start'
 foreach ($half in 0, 1) { foreach ($k in 0..7) { & $store 0 1 (128 * $k) }; & $r3 'add' 1 1 $(if ($half) { 4 } else { 3 }) }
 & $op @{Op = 'endloop0' }
-& $op @{Op = 'imm'; d = 23; i = 0 }; & $op @{Op = 'imm'; d = 17; i = 0 }
-& $label 'fold_piece'
-# ---- gate's and up's 64 tiles: N of its rows
-& $op @{Op = 'imm'; d = 26; i = 0 }
-& $label 'fold_up'
-Add-Wait; & $mine
-Add-Planes
-& $op @{Op = 'asl-i'; d = 5; s = 17; i = 6 }; & $r3 'add' 5 5 26; & $imm 1 $UpTable; & $r3 'mpyi' 1 5 1; & $place 2 20 $UpTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = 2560 }
-& $op @{Op = 'asl-i'; d = 3; s = 26; i = 13 }; & $r3 'add' 3 3 22; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 3 3 5; & $imm 4 40; & $imm 5 1
-Add-Kernel ([FoldKernels]::FoldPlanes('up'))
-Add-Folded; & $spent 116
-& $more 26 1; & $imm 5 $UpTiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 26 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_up' }
-# ---- the inner stage of its 16 rows
-& $mine
-& $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }
-& $label 'inner_row'
-Add-InnerRow
-& $more 16 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $more 1 16; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'inner_row' }
-& $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $op @{Op = 'addi'; d = 5; s = 17; i = 1 }; & $write 1 $CodedWords 5
-& $spent 100
-# ---- down's 160 tiles: N of its rows, shifted and added
-& $op @{Op = 'imm'; d = 26; i = 0 }
-& $label 'fold_down'
-Add-Wait; & $mine
-Add-Planes
-& $imm 1 $DownTiles; & $r3 'mpyi' 5 17 1; & $r3 'add' 5 5 26; & $imm 1 $DownTable; & $r3 'mpyi' 1 5 1; & $place 2 20 $DownTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = 512 }
-& $place 3 19 $FoldAt; & $imm 4 8; & $imm 5 1
-Add-Kernel ([FoldKernels]::FoldPlanes('down'))
+$addDown = {
 # v = (N >> shift) + ((N >> (shift - 1)) & 1); sum' = sum + v; where that overflows, the largest or smallest int32, by the sum's sign, and one more count
 & $read 1 18 16; & $op @{Op = 'addi'; d = 2; s = 1; i = -1 }; & $imm 3 31
 & $splat 30 1; & $splat 29 2147483647L; & $r3 'vxor' 31 31 31
@@ -352,9 +340,43 @@ foreach ($k in 0, 1) {
 & $op @{Op = 'endloop0' }
 }
 & $store 20 10
+}
+if ($OldRoles) {
+& $op @{Op = 'imm'; d = 23; i = 0 }; & $op @{Op = 'imm'; d = 17; i = 0 }
+& $label 'fold_piece'
+# ---- gate's and up's 64 tiles: N of its rows
+& $op @{Op = 'imm'; d = 26; i = 0 }
+& $label 'fold_up'
+Add-Wait; & $mine
+Add-Planes
+& $op @{Op = 'asl-i'; d = 5; s = 17; i = 6 }; & $r3 'add' 5 5 26; & $imm 1 $UpTable; & $r3 'mpyi' 1 5 1; & $place 2 20 $UpTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = 2560 }
+& $op @{Op = 'asl-i'; d = 3; s = 26; i = 13 }; & $r3 'add' 3 3 22; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 3 3 5; & $imm 4 40; & $imm 5 1
+Add-Kernel ([FoldKernels]::FoldPlanes('up'))
+Add-Folded; & $spent 116
+& $more 26 1; & $imm 5 $UpTiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 26 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_up' }
+# ---- the inner stage of its 16 rows
+& $mine
+& $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }
+& $label 'inner_row'
+Add-InnerRow
+& $more 16 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $more 1 16; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'inner_row' }
+& $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $op @{Op = 'addi'; d = 5; s = 17; i = 1 }; & $write 1 $CodedWords 5
+& $spent 100
+# ---- down's 160 tiles: N of its rows, shifted and added
+& $op @{Op = 'imm'; d = 26; i = 0 }
+& $label 'fold_down'
+Add-Wait; & $mine
+Add-Planes
+& $imm 1 $DownTiles; & $r3 'mpyi' 5 17 1; & $r3 'add' 5 5 26; & $imm 1 $DownTable; & $r3 'mpyi' 1 5 1; & $place 2 20 $DownTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = 512 }
+& $place 3 19 $FoldAt; & $imm 4 8; & $imm 5 1
+Add-Kernel ([FoldKernels]::FoldPlanes('down'))
+& $addDown
 Add-Folded; & $spent 116
 & $more 26 1; & $imm 5 $DownTiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 26 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_down' }
 & $more 17 1; & $imm 5 $Pieces; & $op @{Op = 'gtu'; d = 0; s = 5; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_piece' }
+} else {
+    Add-RowRole
+}
 # ---- x2 = x1 + ((sum R + 2^14) >> 15, shifted down by the column's places with rounding), in place, its 16 rows: a tile's row is 32 columns in a row
 & $mine
 & $read 5 18 20; & $op @{Op = 'vsplat'; d = 30; s = 5 }; & $splat 29 1
@@ -405,4 +427,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($RingAt + $Places * $UpWeights) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($OldRoles ? $RingAt + $Places * $UpWeights : $PlanesAt + $PlanePlaces * $UpPlanes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) OldRoles=$([int][bool]$OldRoles) PscSHA256=$($script:Psc.SHA256)"
