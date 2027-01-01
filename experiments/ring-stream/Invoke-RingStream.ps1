@@ -56,6 +56,8 @@ param(
     [switch]$OldRoles,
     # with -Check of a projections folder (New-RecurrentModel.ps1 -Fixture): New-MlphalfLibrary.ps1 -Projections
     [switch]$Projections,
+    # with -Check of an outproj folder (New-RecurrentModel.ps1 -Fixture): New-MlphalfLibrary.ps1 -OutProj
+    [switch]$OutProj,
     [switch]$NearDescriptors,
     [switch]$ScalarJoin,
     # How long handing 64 rows from arena to arena takes, three arenas in three processes (New-Handover.ps1, RingStream.Handover.Host.ps1): -Forms 0 a call a turn, 1 one call with a part of fast memory each, 2 one
@@ -144,7 +146,7 @@ if ($Check) {
     $job = 'RingStream.Check.Host.ps1'; $run = @('check'); $Handles = $true
     $serially = @{}; if ($Serial) { if ($name -ne 'mlphalf') { throw '-Serial is for mlphalf only.' }; $serially.Serial = $true }
     if ($NearDescriptors) { throw '-NearDescriptors is not to be run: the phone restarted during its one run (README).' }
-    foreach ($one_ in 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections') { if ($PSBoundParameters[$one_]) { if ($name -ne 'mlphalf') { throw "-$one_ is for mlphalf only." }; $serially[$one_] = $true } }
+    foreach ($one_ in 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections', 'OutProj') { if ($PSBoundParameters[$one_]) { if ($name -ne 'mlphalf') { throw "-$one_ is for mlphalf only." }; $serially[$one_] = $true } }
     & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially
     $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }

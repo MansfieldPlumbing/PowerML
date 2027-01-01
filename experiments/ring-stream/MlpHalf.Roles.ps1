@@ -43,7 +43,7 @@ function Add-Tables {
 
 # ---- one pass of the matrix unit. r17 the tile of all, r18 fast memory, r19 the pass's slice, r21 buffer 2, r23 record, r24 the tile in the pass
 function Add-Pass([string]$n, [bool]$down, [bool]$queue) {
-    [int]$count = $down ? $DownTiles : $UpTiles; [int]$groups = $down ? 8 : 40
+    [int]$count = $down ? $DownTiles : $UpTiles; [int]$groups = $down ? 8 : ($OutProj ? 24 : 40)
     & $op @{Op = 'imm'; d = 24; i = 0 }
     & $label "tile_$n"
     & $imm 5 ($Places - 1); & $r3 'and' 5 17 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $r3 'add' 5 5 23; & $read 1 5 144
@@ -70,6 +70,8 @@ function Add-Pass([string]$n, [bool]$down, [bool]$queue) {
     }
     & $from
     if ($down) { & $place 10 18 $CodesAt; & $imm 5 1; & $r3 'and' 5 19 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 16 }; & $r3 'add' 10 10 5 } else { & $place 10 18 $ActsAt }
+    # out_proj: the second half of a tile starts 24 groups of 8,192 bytes of codes further on
+    if ($OutProj) { & $imm 5 1; & $r3 'and' 5 17 5; & $imm 1 196608; & $r3 'mpyi' 5 5 1; & $r3 'add' 10 10 5 }
     & $imm 5 ($Places - 1); & $r3 'and' 12 17 5; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 }; & $r3 'add' 12 12 18; & $place 12 12 $RingAt
     & $imm 5 ($PlanePlaces - 1); & $r3 'and' 9 17 5; & $imm 5 $UpPlanes; & $op @{Op = 'mpyi'; d = 9; s = 9; t = 5 }; & $place 1 18 $PlanesAt; & $r3 'add' 9 9 1
     & $op @{Op = 'imm'; d = 11; i = 31 }; & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 4096; & $place 8 18 $ColsAt; & $imm 7 $groups
@@ -90,6 +92,7 @@ function Add-MatrixRole {
     & $place 2 21 (4096 + $ColsFrom); & $place 3 18 $ColsAt; & $imm 6 4096; & $next; & $send
     & $place 2 21 4096; & $place 3 18 $ParamsAt; & $imm 6 $ParamsBytes; & $next; & $send
     & $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 (2 * $UpSlice); & $next; & $send
+    if ($OutProj) { & $place 2 21 (4096 + $CodesFrom); & $place 3 18 $ActsAt; & $imm 6 $CodesBytes; & $next; & $send }
     if (!$Projections) { & $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 (2 * $DownSlice); & $next; & $send }
     & $op @{Op = 'imm'; d = 5; i = 0 }; & $write 23 200 5; & $place 5 21 (4096 + $WeightsFrom); & $write 23 204 5; & $place 5 5 ($UpTiles * $UpWeights); & $write 23 208 5
     & $op @{Op = 'imm'; d = 20; i = 0 }; & $op @{Op = 'imm'; d = 16; i = 0 }
@@ -151,11 +154,27 @@ function Add-RowRole {
 
     & $label 'take_up'
     & $mine; Add-Planes
-    & $imm 5 ($TableSlices - 1); & $r3 'and' 5 17 5; & $imm 1 $UpSlice; & $r3 'mpyi' 5 5 1; & $imm 1 $UpTable; & $r3 'mpyi' 1 26 1; & $r3 'add' 1 1 5; & $place 2 20 $UpTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = 2560 }
+    & $imm 5 ($TableSlices - 1); & $r3 'and' 5 17 5; & $imm 1 $UpSlice; & $r3 'mpyi' 5 5 1; & $imm 1 $UpTable; & $r3 'mpyi' 1 26 1; & $r3 'add' 1 1 5; & $place 2 20 $UpTablesAt; & $r3 'add' 1 1 2; & $op @{Op = 'addi'; d = 2; s = 1; i = ($OutProj ? 1536 : 2560) }
     & $place 22 20 $NAt; & $imm 5 1; & $r3 'and' 5 17 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 19 }; & $r3 'add' 22 22 5
+    if ($OutProj) {
+        # r22: this thread's N of the tile r26 / 2; the first half folds there, the second into the work room, and is then added
+        & $op @{Op = 'lsr-i'; d = 3; s = 26; i = 1 }; & $op @{Op = 'asl-i'; d = 3; s = 3; i = 13 }; & $r3 'add' 22 22 3; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 22 22 5; & $op @{Op = 'addi'; d = 3; s = 22; i = 0 }
+        & $imm 5 1; & $r3 'and' 5 26 5; & $imm 6 0; & $op @{Op = 'gtu'; d = 0; s = 5; t = 6 }; & $op @{Op = 'jump-p'; u = 0; Label = 'second' }; & $jump 'folds'
+        & $label 'second'; & $place 3 19 $FoldAt
+        & $label 'folds'; & $imm 4 24; & $imm 5 1
+    } else {
     & $op @{Op = 'asl-i'; d = 3; s = 26; i = 13 }; & $r3 'add' 3 3 22; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 3 3 5; & $imm 4 40; & $imm 5 1
+    }
     & $label 'hook_up'
     Add-Kernel ([FoldKernels]::FoldPlanes('up'))
+    if ($OutProj) {
+        & $imm 5 1; & $r3 'and' 5 26 5; & $imm 6 0; & $op @{Op = 'gtu'; d = 0; s = 5; t = 6 }; & $op @{Op = 'jump-p'; u = 0; Label = 'add_half' }; & $jump 'added'
+        & $label 'add_half'; & $place 6 19 $FoldAt; & $op @{Op = 'addi'; d = 7; s = 22; i = 0 }
+        & $loop 16 'halves'
+        & $load 0 6; & $load 1 7; & $r3 'vadd-w' 1 1 0; & $store 1 7; & $more 6 128; & $more 7 128
+        & $op @{Op = 'endloop0' }
+        & $label 'added'
+    }
     & $label 'hook_up_end'
     Add-Folded; & $spent 116
     & $imm 3 $UpTiles; & $jump 'advance'

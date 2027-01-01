@@ -1,6 +1,6 @@
-# The PC's runner of New-RecallfourLibrary.ps1's thread steps, for Test-Recallfour.ps1: Test-Projections.ps1's way (one step after another, a packet reads before it
-# writes), compiled by PSC because a thread has tens of millions of steps. Only the operations the thread uses are known. Memory is picked by the top 4 bits of an
-# address. Compiled with PSC: Test-Recallfour.ps1.
+# The PC's runner of New-RecallfourLibrary.ps1's thread steps, for Test-Recallfour.ps1, and of New-ConvfourLibrary.ps1's, for Test-Convfour.ps1: Test-Projections.ps1's
+# way (one step after another, a packet reads before it writes), compiled by PSC because a thread has tens of millions of steps. Only the operations those threads use
+# are known. Memory is picked by the top 4 bits of an address. Compiled with PSC: Test-Recallfour.ps1.
 class RecallfourSteps {
     [int[]]$Code; [int[]]$Into; [int[]]$First; [int[]]$Second; [int[]]$Num; [int[]]$Extra; [int[]]$Offset; [int[]]$Pack; [int[]]$Target
     [byte[]]$Vtcm; [byte[]]$In; [byte[]]$Tables; [byte[]]$Out; [byte[]]$Arguments
@@ -28,7 +28,7 @@ class RecallfourSteps {
         if ($which -eq 5) { return $this.Arguments }
         throw [InvalidOperationException]::new('A step reads or writes outside the buffers.')
     }
-    # 0: the end. 1: at the label hook_silu. 2: at the label hook_group_end.
+    # 0: the end. 1: at the label hook_silu. 2: at the label hook_group_end. 3: after a pause, a thread waiting for another.
     [int] Run() {
         [int[]]$rg = $this.Reg; [int[]]$vr = $this.Vec
         while ($this.At -lt $this.Code.Length) {
@@ -43,6 +43,7 @@ class RecallfourSteps {
                 if ($op -eq 26) { return 0 }
                 if ($op -eq 27) { return 1 }
                 if ($op -eq 28) { return 2 }
+                if ($op -eq 29) { return 3 }
                 if ($op -ge 30) {
                     # vector operations: 32 lanes of 32 bits
                     if ($op -eq 31) {
@@ -77,6 +78,14 @@ class RecallfourSteps {
                         elseif ($op -eq 39) { $w = $vr[$y + $l] -shr ($rg[$b] -band 31) }
                         elseif ($op -eq 40) { $w = [int][Math]::Min(2147483647L, ((([long]$vr[$y + $l]) * ($vr[$z + $l] -shr 16)) + 16384L) -shr 15) }
                         elseif ($op -eq 41) { $w = [int]((([long]$vr[$y + $l]) * ($vr[$z + $l] -band 65535)) -shr 16) }
+                        elseif ($op -eq 44) { $w = $vr[$y + $l] -band $vr[$z + $l] }
+                        elseif ($op -eq 45) { $w = $vr[$y + $l] -bor $vr[$z + $l] }
+                        elseif ($op -eq 46) {
+                            # a shift by a vector: only 0 to 31 is known here, anything else stops the run
+                            [int]$places = $vr[$z + $l]
+                            if ($places -lt 0 -or $places -gt 31) { throw [InvalidOperationException]::new('A vector shift outside 0 to 31.') }
+                            $w = $vr[$y + $l] -shr $places
+                        }
                         else { throw [InvalidOperationException]::new('An unknown vector step.') }
                         $this.Vector[$to + $l] = $w
                     }
