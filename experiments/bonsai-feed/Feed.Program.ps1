@@ -15,7 +15,7 @@ class FeedCall {
         $m.Planes = $at; $at += $places * $groups * [FeedCall]::JobBytes; $m.Codes = $at; $at += $groups * [FeedCall]::CodeBytes; $m.Inner = $at; $at += [FeedCall]::Rooms * $groups * [FeedCall]::PieceBytes
         $m.Small = $at; $at += [FeedCall]::SmallBytes; $m.Product = $at; $at += $groups * 262144; $m.X = $at; $at += $groups * [FeedCall]::XBytes
         # a hand's own: a row on its way to codes, then for each 64 rows 16 KB of gate's and up's sums and what down's sums are worth in each row, for two blocks
-        $m.Work = $at; $m.Sums = 40960; $m.Into = 40960 + 16384 * $groups; $m.WorkBytes = ($m.Into + 20480 * $groups + 2047) -band -2048; $at += 4 * $m.WorkBytes; $m.End = $at
+        $m.Work = $at; $m.Sums = 40960; $m.Into = 40960 + 16384 * $groups; $m.WorkBytes = ($m.Into + 24576 * $groups + 2047) -band -2048; $at += 4 * $m.WorkBytes; $m.End = $at
         return $m
     }
     # The 17 pieces of 1,024 of the 17,408 columns go through down in blocks: 0 to 4, 5 to 8, 9 to 12 and 13 to 16. Piece s has place s % 9, so a block's codes lie in one piece, and the next block's first piece never
@@ -54,7 +54,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 436; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
     $d_ = @{ Tiles = 2 * $Ring; X = 2 * $Ring; Small = 2 * $Ring + $Groups }
     # a hand's room, 4,096 bytes of cached memory: what is read and written by scalars
-    $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Pass = 2056; PassLeft = 2060; Made = 2064; Look = 2068; Shift = 2112 }; $fast_ = @{ Turned = 0; Codes = 20480 }
+    $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Pass = 2056; PassLeft = 2060; Made = 2064; Look = 2068 }; $fast_ = @{ Turned = 0; Codes = 20480 }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
     . "$PSScriptRoot/../bonsai-attention/AttentionCall.Steps.ps1"
 
@@ -119,7 +119,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     }
     foreach ($one in [FeedCall]::Blocks()) {
         IfIs 16 ($one[0] + $one[1] - 1) "block$($one[0])"; Goto "not$($one[0])"; Label "block$($one[0])"
-        foreach ($g in 0..($Groups - 1)) { Pieces 0 $g; Mov 0 0 (64 * ($one[0] % 9)); Number 1 'DownUnit'; $half = [int]($one[0] % 9 -ne 0); Near 2 ($f.Into + 20480 * $g + 10240 * $half); Put 3 19 ($h_.Shift + 128 * $g + 64 * $half); Imm 4 $one[1]; Call 'piece_scales' }; Label "not$($one[0])"
+        foreach ($g in 0..($Groups - 1)) { Pieces 0 $g; Mov 0 0 (64 * ($one[0] % 9)); Number 1 'DownUnit'; $half = [int]($one[0] % 9 -ne 0); Near 2 ($f.Into + 24576 * $g + 12288 * $half); Imm 4 $one[1]; Call 'piece_scales' }; Label "not$($one[0])"
     }
     Tell; Mov 1 16 2; Keep 1 22 4
     Digest 1 @(foreach ($g in 0..($Groups - 1)) { , @({ param($g) Mine 0 18 ($f.Inner + $g * [FeedCall]::Rooms * [FeedCall]::PieceBytes) 32; Left 1 17 16; Sum 0 0 1 }, 32, 4, 2048, $g) }) { Left 1 16 1; Sum 0 0 1 }
@@ -173,7 +173,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Label 'into'; Imm 2 255; $script:k.R3('and', 2, 26, 2); IfIs 2 40 'five0'; IfIs 1 1 'four0'
         foreach ($one in @('four', 1), @('four', 0), @('five', 0)) {
             $size, $half = $one; Label "$size$half"
-            foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * 32768 * ($size -eq 'five' ? 5 : 4)); Mov 1 25; Mine 3 18 ($f.X + $g * [FeedCall]::XBytes) 20480; Left 4 27 7; Sum 3 3 4; Imm 6 20480; Near 7 ($f.Into + 20480 * $g + 10240 * $half); Put 8 19 ($h_.Shift + 128 * $g + 64 * $half); Call "fold_$size" }
+            foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * 32768 * ($size -eq 'five' ? 5 : 4)); Mov 1 25; Mine 3 18 ($f.X + $g * [FeedCall]::XBytes) 20480; Left 4 27 7; Sum 3 3 4; Imm 6 20480; Near 7 ($f.Into + 24576 * $g + 12288 * $half); Call "fold_$size" }
             if ($size -ne 'five') { Goto 'folded' }
         }
         Label 'folded'; Tell; Mov 16 16 1; Keep 16 22 0; Mov 27 27 1; Put 2 19 $h_.Pass; Get 1 2 4; Mov 1 1 -1; IfMoreThan 1 0 'same'; Mov 17 17 32; Keep 17 2 0; Get 1 17 0; Imm 27 0; Label 'same'; Keep 1 2 4; Keep 27 2 8; $script:k.Leave()
