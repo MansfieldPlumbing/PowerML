@@ -819,3 +819,35 @@ The `phases_ms` line now also has `weight_looks_again`: looks that found a weigh
 ### New thread roles on the phone (2027-01-01)
 
 Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
+
+## The recurrent half of layer 0 (norm1 to the residual add): the PC model
+
+`New-RecurrentModel.ps1` (with `Recurrent.Arithmetic.ps1`) runs x to x1 on blocks 0 and 1 in the chip's arithmetic, block 1 on block 0's tables and kept rows. It is `New-ChainModel.ps1` up to x1 with the PC's double rounding between stages replaced: a matrix's N is exact from the 2-bit weights, and goes to fixed point by the row's factor as the MLP inner stage makes it (a 15-bit mantissa and a shift), but with the column's shift after the multiply: these matrices' columns are 3 to 5 places apart, and shifting N up first leaves int32. The taps' result goes to 2^-24 by one shift (2 places up on both blocks). It ends at out_proj's result in 2^-20, which is what the MLP half's join adds to x (that join and the second norm's row step are built and run).
+
+| Block | What | Relative RMS | Worst, of its row's largest | Rows outside 10 % |
+|---|---|---|---|---|
+| 0 | x1 | 0.317 % | 0.289 % | 0 of 64 |
+| 1 | x1 | 0.293 % | 0.195 % | 0 of 64 |
+| 0 | 48 tables | 0.146 % | 115 % | 66 |
+| 1 | 48 tables | 0.133 % | 89 % | 71 |
+
+Both blocks are within the layer's marks (the tables' rows are printed, not judged). The largest converted number is 0.404 of int32. out_proj's result, which the chip has to give to the bit: SHA-256 `17BFF6D9...` on block 0, `E77613E1...` on block 1.
+
+### Plan for the chip's code
+
+**Reuse check.** PSC 127 (`26fde50`, `Heads.ps1`) and PowerML 69 (`4e63ee6`, the cloud track's full attention layer 3) were read. Their row kernels (`RowTimes`, `RowTurn`, `RowCodes`) and `AddRow`, `Align` are close to this half's steps but round differently from the models layer 0 was held against, and none has run on a phone; the plan does not take them. `FoldPlanes`, `SiluTimes` and the two roles (`MlpHalf.Roles.ps1`) are taken as they are.
+
+| Step | Arithmetic proven on the chip by | What the one call needs |
+|---|---|---|
+| norm1 row step and codes | `New-RowLibrary.ps1` | built (as the MLP's row step) |
+| qkv, z, out_proj products | matrix parts; `FoldPlanes` | new pass list: 320 + 192 + 160 tiles of 32 outputs (the MLP has 3,808). out_proj has 48 groups a tile, 196,608 bytes of planes: more than a place (163,840) |
+| N to fixed point | the inner stage's factor and multiply | **new order**: multiply, then shift by the column's difference; other widths and scales |
+| normed rows for the dense matrices | none (the checks were fed them) | **new**: two single-precision multiplies a number, scalar first |
+| fade and rate sums | `New-SsmLibrary.ps1` | make callable on a thread's rows, packed, in fast memory |
+| mixed to float | none in this form | **new**, small: int32 to float times 2^-24 (`Join.Integer.ps1`'s way, or scalar) |
+| taps and SiLU | `New-ConvLibrary.ps1` | by channels on 4 threads; **its one exponent is the largest over all rows and channels**, so the threads meet once before it |
+| taps' result to 2^-24 | none | **new**, small: one shift |
+| recurrence and gate | `New-RecallLibrary.ps1` (one thread, no fast memory) | by heads, 12 a thread, rows in order; its 3 tables a thread in fast memory. The long part |
+| turn to codes | `New-TurnLibrary.ps1` | by rows |
+
+Order of work proposed: (1) the matrix passes with convert, qkv and z, checked against the model's words; (2) taps and recurrence by threads; (3) turn, out_proj, the join. The kernels proven so far are one thread, unpacked and without fast memory, so their being exact says nothing about time; no time is estimated here.
