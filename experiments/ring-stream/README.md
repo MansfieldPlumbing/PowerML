@@ -207,6 +207,26 @@ Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms.
 - So handing state from arena to arena goes through shared DDR: 8 MiB in took 0.164 ms and out 0.170 ms of DMA (about 50 GB/s). An empty call by the app, taking and giving back fast memory, took 0.44 ms on the host (median of 20); the children's calls were not timed, and the gaps between processes include the test's own signalling through pipes.
 - Not tried: one long call that keeps fast memory, and two arenas holding parts of it at once. Whether it is cleared when given back or when taken is not known.
 
+### How long a handover takes. NOT run on a phone
+
+`New-Handover.ps1`, `RingStream.Handover.Host.ps1`. Three arenas, each a process with a session of its own, pass one shared buffer round: 64 rows of 5,120 numbers, 1,310,720 bytes. In its turn an arena reads them into fast memory by DMA, makes each word 3 x + 65,537 (arena + 1), writes them back by DMA and sets the next arena's word. At the end every word has to be what that many turns make of it, so a turn that was lost, doubled or read too early shows.
+
+| `-Forms` | How an arena takes its turn | Fast memory in a turn |
+|---|---|---|
+| 0 | the processor looks for the word, then calls; the wrapper takes everything and gives it back | 8 MiB |
+| 1 | one call for all turns; the chip's thread looks for the word; vector and matrix unit are taken and given back each turn | 2 MiB of its own, kept |
+| 2 | one call for all turns, and fast memory too is taken and given back each turn, on the chip | 8 MiB |
+
+**A handover** is the time from the last byte written back to the next arena having all it needs to start reading. The two DMA copies stand beside it, as `in` and `out`.
+
+On a PC: the chip's steps give the right words and ticks in order in QEMU, with stand-ins for DMA and the calls that take and give (forms 0 to 2, and no turn coming). The phone script and the arm64 program ran all three forms against a stand-in library, three processes at once, `wrong=0`. Not shown by either: whether two sessions may hold parts of fast memory, and contexts for the matrix unit, at the same time (form 1). If not, its children end with `how=0`, and the run goes on to the other forms.
+
+```powershell
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover    # all three forms, 1,000 turns an arena
+```
+
+Passes if each form says `turns=1000,1000,1000 of=1000 wrong=0 of=327680` and the run ends with `finished=handover` and no `error=`. Times are in microseconds: median, 99 in 100, worst.
+
 ### `ffn_down` at its full width
 
 `New-MlpSlice.ps1 -Full`, `-Slice downfull -Dma`: all 5,120 rows over all 17,408 inputs (22.3 MB of real weights, 544 multiplies a tile against 32 before). Seven groups of 64 rows fit. 0 wrong sums at 1 and at 7 groups.
