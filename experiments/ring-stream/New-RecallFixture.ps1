@@ -34,8 +34,8 @@ $fade = Get-Floats "$from/block1/coded/fade.f32" 3072; $rate = Get-Floats "$from
 # 2^r for r from 0 to 1: the series of exp(r ln 2)
 $c = [float[]]::new(8); $term = 1.0; for ($k = 0; $k -lt 8; $k++) { $c[$k] = $term; $term *= [Math]::Log(2.0) / ($k + 1) }
 $silu = ([type]'GateKernels')::SiluTable()
-$input = [byte[]]::new(7364608); $at = 0
-foreach ($part in @($y, $side, $fade, $rate, $state)) { [Buffer]::BlockCopy($part, 0, $input, $at, 4 * $part.Length); $at += 4 * $part.Length }
+$checkIn = [byte[]]::new(7364608); $at = 0
+foreach ($part in @($y, $side, $fade, $rate, $state)) { [Buffer]::BlockCopy($part, 0, $checkIn, $at, 4 * $part.Length); $at += 4 * $part.Length }
 $tables = [byte[]]::new(1536)
 [Buffer]::BlockCopy($speed, 0, $tables, 0, 192); [Buffer]::BlockCopy($shift, 0, $tables, 256, 192); [Buffer]::BlockCopy($c, 0, $tables, 448, 32)
 [Buffer]::BlockCopy($gains, 0, $tables, 512, 512); [Array]::Copy($silu, 0, $tables, 1024, 384)
@@ -57,7 +57,7 @@ foreach ($one in @(@('e', $e, 6144, [Math]::Pow(2.0, -18)), @('state', $state, 1
     if ($relative -gt 0.03 -or $over) { $bad = $true }
 }
 $words = [byte[]]::new(4718592); [Buffer]::BlockCopy($e, 0, $words, 0, 1572864); [Buffer]::BlockCopy($state, 0, $words, 1572864, 3145728)
-[IO.File]::WriteAllBytes("$Out/check-in.bin", $input); [IO.File]::WriteAllBytes("$Out/check-tables.bin", $tables); [IO.File]::WriteAllBytes("$Out/check-expected.bin", $words)
+[IO.File]::WriteAllBytes("$Out/check-in.bin", $checkIn); [IO.File]::WriteAllBytes("$Out/check-tables.bin", $tables); [IO.File]::WriteAllBytes("$Out/check-expected.bin", $words)
 [IO.File]::WriteAllText("$Out/check-run.txt", 'recall 7364608 1536 4800384')
 "expected words SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($words)))"
 if ($bad) { throw 'The PC model is outside the tolerance.' }

@@ -246,13 +246,13 @@ try {
                 $engines = [int]$call.Groups[1].Value; $pass = [int]$call.Groups[2].Value
                 $these = @($rows | Where-Object { $_.Groups['tag'].Value -ceq $call.Groups['tag'].Value -and [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
                 $right = 0
-                foreach ($row in $these) {
-                    $e = [int]$row.Groups[3].Value; [long]$sum = 0
+                foreach ($hit in $these) {
+                    $e = [int]$hit.Groups[3].Value; [long]$sum = 0
                     for ([int]$c = 128 * $Buffers * $e / $engines; $c -lt 128 * $Buffers * ($e + 1) / $engines; $c++) {
                         $b = $c -shr 7; $m = 2 * ($c -band 127)
                         $sum = ($sum + 0x01010101L * ((29 * $b + $m) -band 255) + 2 * 0x01010101L * ((29 * $b + $m + 1) -band 255)) -band 0xFFFFFFFFL
                     }
-                    if ($sum -eq [long]$row.Groups[6].Value) { $right++ }
+                    if ($sum -eq [long]$hit.Groups[6].Value) { $right++ }
                 }
                 $first = ($these | ForEach-Object { [long]$_.Groups[4].Value } | Measure-Object -Minimum).Minimum; $last = ($these | ForEach-Object { [long]$_.Groups[5].Value } | Measure-Object -Maximum).Maximum
                 $bytes = 268435456L * $Buffers; $seconds = ($last - $first) / 19200000.0
@@ -281,10 +281,10 @@ try {
         $seen = [Collections.Generic.HashSet[string]]::new()
         foreach ($pass in 1..$Passes) {
             $right = 0; $all = @($rows | Where-Object { [int]$_.Groups[1].Value -eq $pass })
-            foreach ($row in $all) {
-                $k = [int]$row.Groups[2].Value
-                if ([Convert]::ToHexString([RingPlain]::Digest($pool, $k * (1MB + 4096), 64MB, $pass, $k)) -ceq $row.Groups[3].Value) { $right++ }
-                $null = $seen.Add($row.Groups[3].Value)
+            foreach ($hit in $all) {
+                $k = [int]$hit.Groups[2].Value
+                if ([Convert]::ToHexString([RingPlain]::Digest($pool, $k * (1MB + 4096), 64MB, $pass, $k)) -ceq $hit.Groups[3].Value) { $right++ }
+                $null = $seen.Add($hit.Groups[3].Value)
             }
             $line = "$mode pass ${pass}: $right of 48 digests right ($($all.Count) returned)"; "  $line"; $results.Add($line)
             # ---- Times of this pass
