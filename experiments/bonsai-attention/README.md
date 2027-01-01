@@ -241,7 +241,7 @@ Every call passes with `rc=0 done=1 wrong=0 of=40960`, and the run ends with `fi
 | `half-1` right | the earlier half of a chunk comes back from the cache |
 | `whole-0` right | the whole layer |
 | `whole-0-320` right | older chunks are streamed |
-| `done=2` | a thread waited too long; record word 176 says for what: 1 or 2 the first copies, 3 weights, 4 a place for planes, 5 codes, 6 the start, 7 all keys and values folded, 8 all kept, 9 older chunks, 10 the matrix unit |
+| `done=2` | a thread waited too long; record word 176 says for what: the number of the `Wait` in the order in which New-AttentionCallSteps writes them |
 | `rc` not 0 | the job faulted; nothing else can be read from it |
 | `wrong` above 0 | byte / 512 of the first wrong one is the step, byte % 512 / 128 the thread |
 
