@@ -10,7 +10,9 @@ Buffers: 1: x, then what is added to it. 2 and 3: unused. 4: record (0, 8 first 
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
     # give New-ChainLibrary.ps1 the job's steps and build nothing
-    [switch]$Part)
+    [switch]$Part,
+    # the rows done: $Begin leaves the first in r16 with the row pointers at it, $End leaves the one past the last in r1 (New-MlphalfLibrary.ps1 gives each thread its own)
+    [scriptblock]$Begin = { & $op @{Op = 'imm'; d = 16; i = 0 } }, [scriptblock]$End = { & $imm 1 64 })
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -24,7 +26,7 @@ $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt3
 # r16 the row, r17 x, r18 what is added, r19 x1, r24 the floats, r25 the scales, r23 the record
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
 & $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 20 1310720; & $place 19 23 4096; & $place 24 23 1314816; & $place 25 23 2625536
-& $op @{Op = 'imm'; d = 16; i = 0 }
+& $Begin
 & $label 'row'
 & $imm 4 160; & $op @{Op = 'loop0-r'; s = 4; Label = 'add' }; & $label 'add'
 & $op @{Op = 'vload'; d = 0; s = 17; Offset = 0 }; & $op @{Op = 'vload'; d = 1; s = 18; Offset = 0 }; & $r3 'vadd-w' 2 0 1; & $op @{Op = 'vstore'; t = 2; s = 19; Offset = 0 }
@@ -41,7 +43,7 @@ $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt3
 & $op @{Op = 'lsr-i'; d = 2; s = 0; i = 1 }; & $imm 1 0x5F3759DFL; & $r3 'sub' 1 1 2; & $set 4 0.5; & $r3 'sfmpy' 2 0 4; & $set 4 1.5
 foreach ($n in 1..3) { & $r3 'sfmpy' 3 2 1; & $r3 'sfmpy' 3 3 1; & $r3 'sfsub' 3 4 3; & $r3 'sfmpy' 1 1 3 }
 & $write 25 0 1; & $more 25 4
-& $more 16 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
+& $more 16 1; & $End; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
 # New-ChainLibrary.ps1 takes the steps between entry and timing
 if ($Part) { return , $j.GetRange($first, $j.Count - $first).ToArray() }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave

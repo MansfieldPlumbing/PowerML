@@ -5,10 +5,11 @@ Emits the Hexagon V73 library of the MLP half of layer 0 in one call: x1's norm 
 (160 tiles), then the residual add. 64 rows. NOT RUN on a phone.
 .DESCRIPTION
 Experiment only; not part of PowerML.ps1. PSC emits everything. The arithmetic is MlpHalf.Arithmetic.ps1's. Nothing here is new arithmetic: the residual add and the
-norm are New-JoinLibrary.ps1's steps and the row step New-RowLibrary.ps1's (both run once, on the first thread), the matrix passes New-JoinedLibrary.ps1's, the folds
+norm are New-JoinLibrary.ps1's steps and the row step New-RowLibrary.ps1's (each fold thread for its own 16 rows, before its folds, loops packed), the matrix passes New-JoinedLibrary.ps1's, the folds
 PSC's FoldPlanes, the inner stage Inner.Steps.ps1's (New-InnerLibrary.ps1), the shifted saturating sum New-DownloopLibrary.ps1's. What is new is how they are put
 together. Fixed roles: the first thread moves weights by DMA and runs the matrix unit; four threads fold, each 16 of the 64 rows, do the inner stage of their rows and at
 the end the residual add. The pieces run one after another: the matrix unit waits for a piece's codes before it starts on that piece's slice of down_proj.
+The first thread's words: 16 the wait for the threads' activations, 18 threads and tables to fast memory; 34 to 37 each thread's join, 38 to 41 its row step.
 The number of rows (64) is not yet a parameter of the builder: that waits until this call works.
 
 Buffers: 1: x in 2^-20 (64 rows of 5,120 int32), then what is added to it before the norm (the fixtures give zeros). 2, from 4,096: the inner stage's parameters
@@ -17,7 +18,7 @@ up's fold tables at 296,192, down's at 3,220,736, and from 4,961,536 the weights
 4: record (0 and 8 ticks, 44 done, 1,024 to 1,095 the phases' ticks, 176 something timed out), from 4,096 x2 (int32), then 32 counts of codes cut and 32 of saturated
 additions, by column modulo 32; further on the parts' work.
 
-The phases, in record words (ticks of 19.2 MHz; each word is 960 further on than named here): 16 residual add and norm, 17 row step, 18 threads and transfers to fast memory, 19 the tiles' loop, and of that 20
+The phases, in record words (ticks of 19.2 MHz; each word is 960 further on than named here): 16 the wait for activations, 18 threads and transfers to fast memory, 19 the tiles' loop, and of that 20
 multiplying, 21 waiting for weights, 22 waiting for a free place for planes, 23 waiting for codes; 24 after the loop until the threads end; 25 to 28 each thread's inner
 stage, 29 to 32 each thread's folds, 33 the first thread's residual add.
 #>
@@ -31,7 +32,6 @@ $PowerML = $Base
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
 . "$Base/yue2/phone-test/LowBit.Common.ps1"
 $with = @{ Out = $Out; Base = $Base; PscPath = $PscPath; Part = $true }
-$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with; $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with
 . "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Folds.ps1')
 
 $r3 = { param([string]$o, [int]$d, [int]$s, [int]$t) & $op @{Op = $o; d = $d; s = $s; t = $t } }
@@ -49,7 +49,18 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 # fast memory: the weights ring at 0 (two places of the larger tile), then
 [long]$ColsAt = 81920; [long]$PlanesAt = 98304; [long]$ActsAt = 425984; [long]$CodesAt = 753664; [long]$NAt = 819200; [long]$WorkAt = 1343488; [int]$WorkBytes = 24576
 [long]$SumAt = 1441792; [long]$UpTablesAt = $SumAt + $SumBytes; [long]$DownTablesAt = $UpTablesAt + $UpTotal
-if ($DownTablesAt + $DownTotal -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+# after the tables, each thread's room for the row step
+[long]$ThreadRowAt = $DownTablesAt + $DownTotal; [long]$RowRoom = 45056
+if ($ThreadRowAt + $Threads * $RowRoom -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+# (after the places above: the parts' blocks name them, and read an undefined one as 0)
+# the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
+# largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
+$first_ = { & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 2 16 1; foreach ($r in 17, 18, 19, 24) { & $r3 'add' $r $r 2 }; & $op @{Op = 'asl-i'; d = 2; s = 16; i = 2 }; & $r3 'add' 25 25 2 }
+$last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 16 } }
+$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_
+$rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
+    -Work { if (!$ThreadRowAt -or !$RowRoom) { throw 'The row room is not placed yet.' }; & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
+    -Acts { if (!$ActsAt) { throw 'The activations are not placed yet.' }; & $read 3 22 0; & $place 3 3 $ActsAt }
 # in a thread's work room (Inner.Steps.ps1 names the first seven)
 [long]$GAt = 0; [long]$UAt = 4096; [long]$SAt = 8192; [long]$HAt = 12288; [long]$OnesAt = 16384; [long]$RecordAt = 20480; [long]$PackAt = 21248; [long]$CountAt = 21376; [long]$SatAt = 21504; [long]$FoldAt = 22528
 # The record's shared words. DMA descriptors take 2,048 to 2,303 and the threads' numbers 3,072 to 3,327: the code-ready words were at 1,792 + 128 w, and w = 2 and 3
@@ -57,11 +68,13 @@ if ($DownTablesAt + $DownTotal -gt $VtcmBytes) { throw 'The parts do not fit in 
 [int]$CodedWords = 3584
 # the phases' words are named 64 to 132 below and stand $Phases further on: at 64 to 79 two 64-bit times that this job does not write came back from the phone
 [int]$Phases = 960
+# each thread's word that its rows' activations are in fast memory
+[int]$ActsWords = 2560
 # buffer 2, from its byte 4,096
 [long]$ColsFrom = 210176; [long]$RowFrom = 214272; [long]$PlacesFrom = 275712; [long]$UpTablesFrom = 296192; [long]$DownTablesFrom = 3220736; [long]$WeightsFrom = 4961536
 [long]$WeightsEnd = $WeightsFrom + $Pieces * ($UpTiles * $UpWeights + $DownTiles * $DownWeights)
 # the output: the join's x1, floats and 1 / RMS, then the row step's, then the stacks
-[long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776; [long]$ActsOut = $RowOut + 4096
+[long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
 [long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
 
 $RowWords = {
@@ -151,25 +164,13 @@ function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [lon
 }
 
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
-& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in @(44, 160, 176, 256, 260, 512) + @(0..17 | ForEach-Object { 64 + $Phases + 4 * $_ }) + @(0..3 | ForEach-Object { 1280 + 128 * $_; $CodedWords + 128 * $_ })) { & $write 23 $o 0 }
-# ---- the residual add, floats and 1 / RMS; then the row step on those floats. The parts take r16 to r19 and r24 to r26.
-# fast memory's address comes in r18, which both parts take: kept in record word 168
-& $write 23 168 18
-& $mark; Add-Part 'a_' $joinPart; & $since 64
-& $mark
-& $place 20 23 $FloatsOut; & $place 21 21 $RowFrom; & $place 23 23 $RowOut
-Add-Part 'b_' $rowPart
-& $place 23 23 (-$RowOut); & $place 21 21 (-$RowFrom)
-# the activations must be in memory before the engine reads them
-& $place 1 23 $ActsOut; & $imm 2 2560; & $op @{Op = 'loop0-r'; s = 2; Label = 'clean' }; & $label 'clean'; & $op @{Op = 'dccleana'; s = 1 }; & $more 1 128; & $op @{Op = 'endloop0' }
-& $op @{Op = 'syncht' }; & $since 68
-& $read 18 23 168
+& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in @(44, 160, 176, 256, 260, 512) + @(0..25 | ForEach-Object { 64 + $Phases + 4 * $_ }) + @(0..3 | ForEach-Object { 1280 + 128 * $_; $CodedWords + 128 * $_; $ActsWords + 128 * $_ })) { & $write 23 $o 0 }
 & $from
 & $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 # a fold thread's numbers at record + 3,072 + 64 w: fast memory, record, w, parameters
 $script:pcSteps = @(); $script:loSteps = @(); $script:hiSteps = @()
 foreach ($w in 0..($Threads - 1)) {
-    & $place 1 23 (3072 + 64 * $w); & $write 1 0 18; & $write 1 4 23; & $imm 5 $w; & $write 1 8 5; & $place 5 21 4096; & $write 1 12 5
+    & $place 1 23 (3072 + 64 * $w); & $write 1 0 18; & $write 1 4 23; & $imm 5 $w; & $write 1 8 5; & $place 5 21 4096; & $write 1 12 5; & $write 1 16 20
     & $place 6 23 (832 + 32 * $w); & $op @{Op = 'imm'; d = 5; i = 0 }; foreach ($o in 0, 4, 8, 12) { & $write 6 $o 5 }
     & $imm 5 0x007F0000L; & $write 6 16 5; & $imm 5 0xFFFEFF00L; & $write 6 20 5; & $imm 5 8192; & $write 6 24 5; & $place 5 23 ($Stacks + 8192 * $w); & $write 6 28 5
     & $op @{Op = 'syncht' }
@@ -181,9 +182,10 @@ foreach ($w in 0..($Threads - 1)) {
 & $place 2 21 (4096 + $ColsFrom); & $place 3 18 $ColsAt; & $imm 6 4096; & $next; & $send
 & $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 $UpTotal; & $next; & $send; & $wait
 & $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 $DownTotal; & $next; & $send; & $wait
-& $place 2 23 $ActsOut; & $place 3 18 $ActsAt; & $imm 6 327680; & $next; & $send; & $wait
 & $place 26 21 (4096 + $WeightsFrom); & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $place 3 18 0; & $imm 6 $UpWeights; & $place 26 26 $UpWeights; & $next; & $write 23 144 1; & $send
 & $to 72
+# every row's activations, from all four threads, before the first multiply
+& $from; & $op @{Op = 'imm'; d = 17; i = 0 }; foreach ($w in 0..($Threads - 1)) { & $above ($ActsWords + 128 * $w) 17 0 176 }; & $to 64
 & $op @{Op = 'hwticks'; d = 14 }; & $write 23 136 14
 & $op @{Op = 'imm'; d = 17; i = 0 }; & $op @{Op = 'imm'; d = 19; i = 0 }
 & $label 'piece'
@@ -217,7 +219,18 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $op @{Op = 'allocframe'; Bytes = 16 }
 & $op @{Op = 'addi'; d = 16; s = 0; i = 0 }
 & $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
-& $read 20 16 0; & $read 21 16 4; & $read 27 16 8; & $read 18 16 12
+& $op @{Op = 'addi'; d = 22; s = 16; i = 0 }; & $read 27 22 8
+# its rows: residual add, floats, 1 / RMS (x1 stays in the output for the end)
+& $mine; & $read 21 22 4; & $read 20 22 16; & $op @{Op = 'addi'; d = 23; s = 21; i = 0 }
+Add-Part 'a_' $joinPart
+& $spent 136
+# its rows' step: floats from the join, tables from buffer 2, activations straight into fast memory
+& $mine; & $place 23 21 $RowOut; & $place 20 21 $FloatsOut; & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 1 16 1; & $r3 'add' 20 20 1
+& $read 21 22 12; & $place 21 21 ($RowFrom - 4096)
+Add-Part 'b_' $rowPart
+& $read 21 22 4; & $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $imm 5 1; & $write 1 $ActsWords 5
+& $spent 152
+& $read 20 22 0; & $read 18 22 12
 & $imm 1 $WorkBytes; & $r3 'mpyi' 19 27 1; & $place 1 20 $WorkAt; & $r3 'add' 19 19 1
 & $place 22 20 $NAt; & $place 24 19 $HAt
 # its counts, SiluTimes' second factor (2^30) and record (8 sets of 128, the value of 1 = 2^-23, its tables at 256)
@@ -330,4 +343,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($DownTablesAt + $DownTotal) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($ThreadRowAt + $Threads * $RowRoom) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
