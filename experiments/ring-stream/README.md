@@ -719,3 +719,11 @@ Running the inner stage a slice ahead was not built. The matrix unit's only cons
 ### MLP half, cheaper inner stage on the phone (2027-01-01)
 
 Exact over 22 calls on each of the three fixtures, app files restored: about 10.4 ms for 64 rows (was 14.4). Inner stage about 1.0 ms a thread (was 5.0), folds 2.7 ms, matrix unit 3.43 ms (44 % of the 7.8 ms loop). The loop still waits about 1.6 ms for weights and 1.1 ms for codes, and 2.1 ms for the rows before it starts.
+
+#### Faster, step 3: weights asked for ahead (not yet run on the phone)
+
+- **Weights.** The ring has four places of 40,960 bytes (was two), after the parameters in fast memory. The first thread queues the tables and the first three tiles' weights as one linked chain while the rows are still being joined, and at each tile asks for the tile three turns on. Before, a tile was asked for one turn ahead and the first only after the tables had arrived.
+- **Join.** The floats and their squares are made by the vector unit (each int32 as two exact halves, so one rounding, as the scalar conversion). The sum of the squares stays scalar and in the same order, eight loads and eight adds a turn.
+- **Folds.** Down's shifted, saturating add takes two rows a turn.
+
+Checked on the PC with the emitted, packed steps. Join and row steps of all four threads: x1, floats, scales, E and P, and activations all equal the PC model's. Down's add: fast memory equals step 2's steps' on random inputs. The first thread's transfers and tile loop, with transfers taken as immediate: 3,812 transfers, and at each of the 3,808 multiplies that tile's weights are whole in their place. That last check says nothing about the order of events in time.
