@@ -8,13 +8,13 @@ Experiment only. The folds that give N, the row step that gives the codes and f,
 model's N by New-RecurrentModel.ps1 -Fixture, the others are built and have run on the phone. The steps interpreted are the ones in the library (the builder's
 -RowSteps), packets included; only the operations this stage uses are known, any other stops the run.
 .EXAMPLE
-./experiments/ring-stream/Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.json
+./experiments/ring-stream/Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.clixml
 #>
 param([Parameter(Mandatory)][string]$Fixture, [Parameter(Mandatory)][string]$Steps,
     # every this many rows (1: all 64)
     [int]$Stride = 1)
 $ErrorActionPreference = 'Stop'; $Fixture = (Resolve-Path -LiteralPath $Fixture).Path
-$st = @(Get-Content -Raw -LiteralPath $Steps | ConvertFrom-Json -AsHashtable)
+$st = @([Management.Automation.PSSerializer]::Deserialize([IO.File]::ReadAllText((Resolve-Path -LiteralPath $Steps).Path)))
 $labels = @{}; for ($k = 0; $k -lt $st.Count; $k++) { if ($st[$k].Op -eq 'label') { $labels[$st[$k].Name] = $k } }
 $n = [IO.File]::ReadAllBytes("$Fixture/n.bin"); $row = [IO.File]::ReadAllBytes("$Fixture/row.bin")
 $tables = [IO.File]::ReadAllBytes("$Fixture/check-tables.bin"); $expected = [IO.File]::ReadAllBytes("$Fixture/check-expected.bin")

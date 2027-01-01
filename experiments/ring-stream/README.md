@@ -820,9 +820,9 @@ The `phases_ms` line now also has `weight_looks_again`: looks that found a weigh
 
 Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
 
-### Descriptors in fast memory (`-NearDescriptors`, one phone run, lost; do not rerun as it stands)
+### Descriptors in fast memory (`-NearDescriptors`: the phone restarted in its one run; the runner refuses it)
 
-With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262... (built on the scalar join). In its one phone run the laptop lost the phone during the check; whether the switch caused that is not known.
+With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262... (built on the scalar join). In its one phone run (2027-01-01) the phone restarted while the check was running, with this library on it; very likely the cause. The app files were intact.
 
 ### Join in integer vector operations (the default since 2027-01-01; `-ScalarJoin` for the scalar join)
 
@@ -889,8 +889,8 @@ PC checks, in order:
 
 ```
 New-RecurrentModel.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recurrent -Fixture build/ring-stream/recurrent-fixture
-New-MlphalfLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -Projections -RowSteps build/ring-stream/project-row.json
-Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.json
+New-MlphalfLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -Projections -RowSteps build/ring-stream/project-row.clixml
+Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.clixml
 ```
 
 The last one runs the library's convert steps on the model's N: `projections row stage: 1048576 of 1048576 words equal to the model's`. The fixture builder also makes N again from the fold tables and the 2-bit weights on rows 0 and 63 and stops if a column differs. Not run on the PC as code: the folds, the row step and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/projections -Projections`; right is `rc=0 done=1 wrong=0 of=4194304` on every call. The convert is the first use of a vector shift by a negative number of places on this chip; if the words are wrong there, look at that first.
@@ -901,8 +901,8 @@ The second step of that order, the recurrence and gate, which the plan calls the
 
 ```
 New-RecallfourFixture.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recallfour
-New-RecallfourLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -ThreadSteps build/ring-stream/recallfour-thread.json
-Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.json -PscPath <PSC.ps1>
+New-RecallfourLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -ThreadSteps build/ring-stream/recallfour-thread.clixml
+Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.clixml -PscPath <PSC.ps1>
 ```
 
 The last one runs all four threads' whole code from the library's steps, packets included, and prints `recallfour threads: 1179648 of 1179648 words equal to the model's, nothing else written`. PSC's `SiluTimes` is not interpreted there (the model's SiLU stands in its place), and the first thread's making and joining of the threads is not run. On the phone: `Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/recallfour`; right is all 11 calls with `rc=0 done=1 wrong=0 of=4718592`, `finished=check`, no `error=`, and the app's files as before. `call=` is the whole call, the tables' way in and out included. Each head and row still reads 384 scalar words of k and q from fast memory in its two long loops; if the time is poor, look at that first (not measured).

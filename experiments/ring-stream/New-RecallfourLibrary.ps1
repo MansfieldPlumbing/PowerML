@@ -213,7 +213,7 @@ while ($k -lt $j.Count) {
     }
     $k = $end + 1
 }
-if ($ThreadSteps) { [IO.File]::WriteAllText($ThreadSteps, (ConvertTo-Json -Compress -InputObject @($j.GetRange($script:threadStep, $j.Count - $script:threadStep)))) }
+if ($ThreadSteps) { [IO.File]::WriteAllText($ThreadSteps, ([Management.Automation.PSSerializer]::Serialize($j.GetRange($script:threadStep, $j.Count - $script:threadStep).ToArray(), 4))) }
 
 $layout = [ordered]@{ Tiles = 1; InputBytes = 7364608; WeightBytes = 8192; ParameterBytes = 4096; OutputBytes = $OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutputBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $j.ToArray() $layout)

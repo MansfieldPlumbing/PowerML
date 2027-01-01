@@ -464,7 +464,7 @@ while ($k -lt $j.Count) {
 }
 if ($RowSteps) {
     $a_ = 0; while ($j[$a_].Op -ne 'label' -or $j[$a_].Name -ne 'hook_row') { $a_++ }; $b_ = $a_; while ($j[$b_].Op -ne 'label' -or $j[$b_].Name -ne 'hook_row_end') { $b_++ }
-    [IO.File]::WriteAllText($RowSteps, (ConvertTo-Json -Compress -InputObject @($j.GetRange($a_, $b_ - $a_ + 1))))
+    [IO.File]::WriteAllText($RowSteps, ([Management.Automation.PSSerializer]::Serialize($j.GetRange($a_, $b_ - $a_ + 1).ToArray(), 4)))
 }
 $layout = [ordered]@{ Tiles = 1; InputBytes = 2621440; WeightBytes = 4096 + $WeightsEnd; ParameterBytes = 4096; OutputBytes = $OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutputBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $j.ToArray() $layout)

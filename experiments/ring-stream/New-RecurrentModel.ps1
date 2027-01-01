@@ -64,7 +64,7 @@ function Get-Floats([string]$path) { $b = [IO.File]::ReadAllBytes($path); $x = [
 $state = [int[]]::new(786432); $kept = [float[]]::new(30720); $bad = $false
 $largestN = [long[]]::new(1)
 foreach ($block in 0, 1) {
-    $values = (Resolve-Path -LiteralPath $Values).Path; $exact = "$values/layer0/block$block/exact"
+    $referenceRoot = (Resolve-Path -LiteralPath $Values).Path; $exact = "$referenceRoot/layer0/block$block/exact"
     # ---- x in 2^-20, its floats, the first norm's row step: codes of 128 rows' worth, E and P, 1 / RMS
     $x = $C::Whole([double[]]$P::Wide((Get-Floats "$exact/x.f32")), 1048576.0); $xf = $C::Floats($x, [Math]::Pow(2, -20))
     $codes = [byte[]]::new(327680); $found = [int[]]::new(128); $Row::Codes($xf, $rows1, 64, $codes, $found)

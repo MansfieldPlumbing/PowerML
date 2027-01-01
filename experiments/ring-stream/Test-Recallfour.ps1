@@ -9,7 +9,7 @@ the run. One stand-in: PSC's SiluTimes (unchanged, and run on the phone inside N
 fixture's compiled model, after a look at the registers it was given, and every register it may use is spoiled. The threads run one after another, each from spoiled fast
 memory. Not checked: the first thread's making and joining of the threads, the real chip's handling of the packets and of fast memory, and time.
 .EXAMPLE
-./experiments/ring-stream/Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.json -PscPath <PSC.ps1>
+./experiments/ring-stream/Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.clixml -PscPath <PSC.ps1>
 #>
 param([Parameter(Mandatory)][string]$Fixture, [Parameter(Mandatory)][string]$Steps, [Parameter(Mandatory)][string]$PscPath)
 $ErrorActionPreference = 'Stop'; $Fixture = (Resolve-Path -LiteralPath $Fixture).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
@@ -20,7 +20,7 @@ $model = "$Fixture/RecallPlain-$((Get-FileHash "$PSScriptRoot/Recall.Arithmetic.
 if (!(Test-Path -LiteralPath $model)) { throw 'The fixture has no PC model of this Recall.Arithmetic.ps1; make it again.' }
 $plain = [Reflection.Assembly]::LoadFrom($model).GetType('RecallPlain', $true)
 
-$st = @(Get-Content -Raw -LiteralPath $Steps | ConvertFrom-Json -AsHashtable)
+$st = @([Management.Automation.PSSerializer]::Deserialize([IO.File]::ReadAllText((Resolve-Path -LiteralPath $Steps).Path)))
 $labels = @{}; for ($k = 0; $k -lt $st.Count; $k++) { if ($st[$k].Op -ceq 'label') { $labels[$st[$k].Name] = $k } }
 $codes = @{ 'label' = 0; 'lo' = 1; 'hi' = 2; 'imm' = 3; 'add' = 4; 'addi' = 5; 'sub' = 6; 'and' = 7; 'or' = 8; 'mpyi' = 9; 'asl-i' = 10; 'lsr-i' = 11; 'max' = 12; 'min' = 13
     'gtu' = 14; 'eq' = 15; 'jump-p' = 16; 'sfmpy' = 17; 'sfsub' = 18; 'conv-w2sf' = 19; 'conv-sf2w-chop' = 20; 'load' = 21; 'store' = 22; 'loop0-r' = 23; 'endloop0' = 24
