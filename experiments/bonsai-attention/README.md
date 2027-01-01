@@ -68,6 +68,7 @@ Vector packets for a block of 64 rows, one thread, all in memory that answers at
 | to `x2`, the same | 0.15 %, 0.13 %; 0.13 %, 0.12 % | the cache too |
 | to `x2` after 320 earlier positions | 0.13 %, 0.12 % | two older chunks of 128 streamed for every kept head |
 | the copies stop after 100 | every thread leaves, `done` says 2 | |
+| the copying thread pauses after every 16th copy | `x1`, digests and cache are the same bytes | |
 
 One flipped bit in one weight changes the digests of the step that uses it and of those behind it, and none before. Fast memory is full of noise before each run.
 
@@ -96,6 +97,7 @@ Fast memory: 8,054,784 of 8,388,608 bytes.
 - **The DMA.** A thread of its own walks the same descriptors in the same order. The chip's start, link and poll steps and the cache steps around them have not run here. A copy from fast memory back to the mapped buffer is new to this work.
 - **Fast memory, QuRT's threads, the vector lock, and the wrapper** around the job.
 - The attention kernels themselves (`HeadKernels`) have only run in QEMU.
+- **When the chip's DMA reads a descriptor's link.** In QEMU the copying thread reads it after it has said that the copy is done. With as many descriptors as places, a descriptor could be filled in again in between, and the call then waited for ever (found by the track that builds the model's ends). There are twice as many now, 16 for the 8 tiles and 4 for the 2 older chunks, so one is only used again once the copy behind it is done too. Whether the chip needs that isn't known.
 - LLVM 18 was asked once about the library: it decodes every word but the matrix unit's 13, and accepts all 5,110 packets (registers, slots, pipes). The 13 are all in the down loop's library, which has run on the phone.
 
 ### On the phone

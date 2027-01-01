@@ -4,8 +4,8 @@ function ConvertTo-CallSteps([object]$made, [object[]]$job) {
     foreach ($part in $made.Parts) { $list = $step::FromTables($catalog, [object[]]$part.Steps); if ($part.Mode -eq 'Group') { $list = $packets::Group($catalog, $list, $option::Create(4, 31, $true)) }; $all.AddRange($list) }
     $typed = [Array]::CreateInstance($step, $all.Count); $all.ToArray().CopyTo($typed, 0); , $typed
 }
-function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall) {
-    $made = New-AttentionCallSteps -Emulate -Half:$Half -Stall:$Stall; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = Get-AttentionCallStream -Half:$Half; if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
+function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late) {
+    $made = New-AttentionCallSteps -Emulate -Half:$Half -Stall:$Stall -Late:$Late; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = Get-AttentionCallStream -Half:$Half; if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
     [long]$codeAt = 0x100000; [long]$fast = 0x10000000; [long]$inAt = 0x20000000; [long]$givenAt = 0x30000000; [long]$outAt = 0x40000000; $outBytes = $made.OutputBytes
     $s = [StepList]::new('start'); foreach ($pair in @(29, ($outAt + $outBytes + 65536)), @(18, $fast), @(20, $inAt), @(21, $givenAt), @(23, $outAt)) { $s.Imm($pair[0], $pair[1]) }; $s.Steps.Add(@{ Op = 'call-direct'; Label = 'connected_job' })
     foreach ($pair in @($outAt, (Get-AttentionCallStacks 0)), @(($givenAt + 4096 + $cacheAt), ($given.Length - $cacheAt))) { $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $pair[0]); $s.Imm(2, $pair[1]); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }) }

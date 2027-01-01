@@ -8,14 +8,15 @@ routine gives the same sums from the same weights and codes), the DMA (a thread 
 QuRT's threads and locks (Linux threads). QEMU says nothing about time.
 
 Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. whole: x to x2, likewise. phone: the two blocks as the phone gets them, block 1's cache from
-the reference, and the long one. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here. stall: the copies stop early, and every thread has to leave.
+the reference, and the long one. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here. late: the copying thread pauses between
+marking a copy done and looking for the next, which a descriptor used again too soon does not survive. stall: the copies stop early, and every thread has to leave.
 Limits are Test-Attention.ps1's for a run: 3 % relative RMS, no number off by more than 10 % of its row's largest.
 -Keep is the folder that Test-Attention.ps1 -Keep wrote: then x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
 without it they have to be the ones that are there. Each of half, whole, phone and long takes one to two minutes or less.
 .EXAMPLE
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case half, whole
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'phone', 'long', 'stall')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'stall'), [string]$Keep, [switch]$Write, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'phone', 'long', 'late', 'stall')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'late', 'stall'), [string]$Keep, [switch]$Write, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
 $ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $keep_ = $Keep ? (Resolve-Path -LiteralPath $Keep).Path : ''; $write_ = [bool]$Write; $threads_ = $Threads
 $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work; $clock = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock.Elapsed.TotalSeconds, $text) }
 $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
@@ -77,6 +78,10 @@ if ($cases -contains 'long') {
         else { Test-Run "long, $($one[1]) before" $one[0] (Invoke-AttentionCall $at $qemu_) $want }
     }
     $file.Close()
+}
+if ($cases -contains 'late') {
+    $at = New-Fixture 1 64 $true; $prompt = Invoke-AttentionCall $at $qemu_ -Half; $late = Invoke-AttentionCall $at $qemu_ -Half -Late -Seconds 120
+    Test-Same 'x1 with a copying thread that pauses, and with one that doesn''t' $prompt.X $late.X; Test-Same 'the digests' $prompt.Digests $late.Digests; Test-Same 'the cache' $prompt.Cache $late.Cache
 }
 if ($cases -contains 'stall') { $run = Invoke-AttentionCall (New-Fixture 0 0 $true) $qemu_ -Half -Stall; if ($run.Done -ne 2 -or !$run.Quit) { $bad++; Say 'The copies stopped and the program did not say so.' } else { Say "stall: the copies stopped, wait $($run.Quit) gave up, all threads left, done says 2" } }
 $table | Format-Table -AutoSize | Out-String -Width 160 | Write-Host
