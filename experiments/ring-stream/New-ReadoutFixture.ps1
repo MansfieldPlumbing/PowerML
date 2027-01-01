@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Writes the five folders of the readout probe, one a form of New-ReadoutLibrary.ps1, for Invoke-RingStream.ps1 -Check. No phone.
+Writes the six folders of the readout probe, one a form of New-ReadoutLibrary.ps1, for Invoke-RingStream.ps1 -Check. No phone.
 .DESCRIPTION
 Experiment only. Made-up activations (bytes) and 2-bit weights (only 0, 1 and -1, as Bonsai's), from a fixed seed. The expected bytes are
 Readout.Arithmetic.ps1's, compiled by PSC.
@@ -19,8 +19,8 @@ $weights = [byte[]]::new($tiles * $tileWeights); $random.NextBytes($weights)
 # a code of 10 (-2) becomes 00
 for ($i = 0; $i -lt $weights.Length; $i++) { $b = [int]$weights[$i]; foreach ($s in 0, 2, 4, 6) { if ((($b -shr $s) -band 3) -eq 2) { $b = $b -band (-bnot (3 -shl $s)) } }; $weights[$i] = [byte]($b -band 255) }
 [long]$tablesBytes = 8192 + $weights.Length + $planeBytes
-foreach ($form in 0..4) {
-    $name = ('today', 'noclear', 'onetable', 'oneplane', 'noreadout')[$form]
+foreach ($form in 0..5) {
+    $name = ('today', 'noclear', 'onetable', 'oneplane', 'noreadout', 'turns')[$form]
     $tables = [byte[]]::new($tablesBytes)
     [BitConverter]::GetBytes($form).CopyTo($tables, 0)
     # column tables: table p is 32 scales of 2^(e - 24) as half precision words, then 32 offsets of 0. Table 0 gives the low byte, table 1 the next.

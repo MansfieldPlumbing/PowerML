@@ -12,6 +12,7 @@ for the check. Which form runs is word 0 of the tables file (New-ReadoutFixture.
   2  as 1 with one column table for both planes (both are the low byte): what loading the second table costs
   3  the low plane only, one table and one store: what the second 2,048 bytes cost
   4  no readout between groups, one at the tile's end: the multiplies alone
+  5  as 1 with the planes in turns (low, high, then high, low), so a column table is loaded once a group and not twice: 1 and PowerML 84's order together
 The record's words 0 and 8 are the ticks (19.2 MHz) before and after the passes, so RingStream.Check.Host.ps1's "call=" is the timed part only.
 The buffers: 1: the activations, 327,680 bytes. 2, from 4,096: the form, then column tables at 4,096 more, weights at 8,192 more, then zeros for the planes' places.
 4: record, from 4,096 the planes (163,840 bytes a tile).
@@ -56,8 +57,8 @@ $store = { param([int]$plane, [int]$table, [bool]$keep)
 & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 4096; & $place 8 18 $ColsAt
 & $imm 16 $Repeats
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
-foreach ($form in 1..4) { & $when 19 $form "form_$form" }
-foreach ($form in 0..4) {
+foreach ($form in 1..5) { & $when 19 $form "form_$form" }
+foreach ($form in 0..5) {
     & $label "form_$form"
     & $label "pass_$form"; & $op @{Op = 'imm'; d = 17; i = 0 }
     & $label "tile_$form"
@@ -65,7 +66,9 @@ foreach ($form in 0..4) {
     & $imm 5 $TileWeights; & $op @{Op = 'mpyi'; d = 12; s = 17; t = 5 }; & $place 12 12 $WeightsAt; & $op @{Op = 'add'; d = 12; s = 12; t = 18 }
     & $imm 5 $TilePlanes; & $op @{Op = 'mpyi'; d = 9; s = 17; t = 5 }; & $place 9 9 $PlanesAt; & $op @{Op = 'add'; d = 9; s = 9; t = 18 }
     & $op @{Op = 'mxclracc' }
-    & $imm 7 $Groups
+    # form 5: two groups a turn, and table 0 stands loaded when the turns begin
+    if ($form -eq 5) { & $op @{Op = 'bias-mxmem2'; s = 8 } }
+    & $imm 7 ($form -eq 5 ? $Groups / 2 : $Groups)
     & $op @{Op = 'loop0-r'; s = 7; Label = "groups_$form" }; & $label "groups_$form"
     if ($form -eq 0) { & $op @{Op = 'mxclracc' } }
     & $multiply
@@ -73,6 +76,11 @@ foreach ($form in 0..4) {
     if ($form -eq 1) { & $store 0 0 $true; & $store 1 1 $false }
     if ($form -eq 2) { & $store 0 0 $true; & $store 1 -1 $false }
     if ($form -eq 3) { & $store 0 0 $false }
+    if ($form -eq 5) {
+        & $store 0 -1 $true; & $store 1 1 $false; & $op @{Op = 'add'; d = 9; s = 9; t = 4 }
+        & $multiply
+        & $store 1 -1 $true; & $store 0 0 $false
+    }
     if ($form -ne 4) { & $op @{Op = 'add'; d = 9; s = 9; t = 4 } }
     & $op @{Op = 'endloop0' }
     if ($form -eq 4) { & $store 0 0 $true; & $store 1 1 $false }

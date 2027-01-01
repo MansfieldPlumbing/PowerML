@@ -1,7 +1,7 @@
 # The PC side of the readout probe (New-ReadoutLibrary.ps1), compiled by PSC. A tile is 32 outputs by 40 groups of 128 inputs of 2-bit weights (00 is 0, 01 is 1,
 # 11 is -1, 10 is -2), 256 bytes a block of 32 inputs: the code of input i of output o is number 512 (i / 16) + 16 o + 4 (i % 4) + (i % 16) / 4 in it, lowest bits
 # first. Row r of a block of activations is byte 32 r + i. The chip gives the two low bytes of each sum: byte 128 (r / 4) + 4 o + r % 4 of a plane, the low plane
-# and then the high one, 4,096 bytes a group, 163,840 bytes a tile. Forms: 0 and 1 both planes of every group; 2 the low plane twice; 3 the low plane only;
+# and then the high one, 4,096 bytes a group, 163,840 bytes a tile. Forms: 0, 1 and 5 both planes of every group; 2 the low plane twice; 3 the low plane only;
 # 4 one sum of all 40 groups for the whole tile, in the place of group 0.
 class ReadoutPlain {
     static [byte[]] Expected([byte[]]$acts, [byte[]]$weights, [int]$tiles, [int]$form) {
