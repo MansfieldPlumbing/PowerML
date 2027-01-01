@@ -113,6 +113,24 @@ foreach ($block in 0, 1) {
     $one = [float[]]::new(64); [Array]::Fill($one, [float]1.0); for ($r = 0; $r -lt 64; $r++) { $top[$r] = 152 - $found[2 * $r]; $peak[$r] = $found[2 * $r + 1] }
     $o = Invoke-Matrix 'linear_attn.out_proj' $codes; $back = Convert-N $o $one $top $peak ($o.Base - 28)
     $x1 = $Glue::Added($x, $back)
+    if ($Fixture -and $block -eq 0) {
+        # what New-MlphalfLibrary.ps1 -OutProj runs on: parameters (K, each row's places a and largest sum P, each column's E less the base), column tables, the codes
+        # as the chip lays activations (32 inputs' 64 rows in 2,048 bytes), the half tiles' fold tables and the weights
+        $all = [byte[]]::new(9089024); $Repack = Get-Type "$PSScriptRoot/MlpSlice.Arithmetic.ps1" MlpSlicePlain
+        [BitConverter]::GetBytes([int]($o.Base - 28)).CopyTo($all, 0); [Buffer]::BlockCopy($found, 0, $all, 1280, 512)
+        $by = [int[]]::new(5120); for ($i = 0; $i -lt 5120; $i++) { $by[$i] = $o.Least[$i] - $o.Base }; [Buffer]::BlockCopy($by, 0, $all, 4096, 20480)
+        $pass = 0; foreach ($e_ in 24, 16, 8, 1) { for ($column = 0; $column -lt 32; $column++) { [BitConverter]::GetBytes([uint32]($e_ -shl 10)).CopyTo($all, 210176 + 256 * $pass + 4 * $column) }; $pass++ }
+        for ($line = 0; $line -lt 64; $line++) { for ($i = 0; $i -lt 6144; $i += 32) { [Array]::Copy($codes, 6144 * $line + $i, $all, 831488 + 2048 * ($i -shr 5) + 32 * $line, 32) } }
+        0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $Glue = $using:Glue; $w = $using:o; $n = $using:threads; $Glue::HalfTables($w.Two, $w.Scales, $using:all, 296192, [int][Math]::Floor(5120 * $_ / $n), [int][Math]::Floor(5120 * ($_ + 1) / $n)) }
+        foreach ($line in 0, 63) { $wrong = $Glue::HalfDiffer($o.Two, $all, 296192, $codes, $o.N, $line); if ($wrong) { throw "The half tiles' tables and the weights give another N in $wrong columns of row $line." } }
+        $tiled = $Repack::Repack($o.Two, 1536, 5120, 192); [Buffer]::BlockCopy($tiled, 0, $all, 1224704, $tiled.Length)
+        $to = "$Fixture/outproj"; $null = New-Item -ItemType Directory -Force -Path $to
+        [IO.File]::WriteAllBytes("$to/check-in.bin", [byte[]]::new(2621440)); [IO.File]::WriteAllBytes("$to/check-tables.bin", $all)
+        $expected = [byte[]]::new(1310720); [Buffer]::BlockCopy($back, 0, $expected, 0, 1310720); [IO.File]::WriteAllBytes("$to/check-expected.bin", $expected)
+        $words = [byte[]]::new(1310720); [Buffer]::BlockCopy($o.N, 0, $words, 0, 1310720); [IO.File]::WriteAllBytes("$to/n.bin", $words)
+        [IO.File]::WriteAllText("$to/check-run.txt", "mlphalf 2621440 $($all.Length) 4346240 3035520")
+        "outproj: expected SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($expected)))"
+    }
     "block $block`: least E: qkv $($qkv.Base), z $($z.Base), out $($o.Base); largest converted number so far $($largestN[0]) ($(($largestN[0] / 2147483647.0).ToString('0.000', $culture)) of int32); the taps' result shifted by $places"
     foreach ($one_ in @(@('x1', $C::Doubles($x1, [Math]::Pow(2, -20)), 5120), @('state', $C::Doubles($state, [Math]::Pow(2, -24)), 128))) {
         $name, $got, $width = $one_; $off = $C::Off($got, (Get-Floats "$exact/$name.f32"), $width)

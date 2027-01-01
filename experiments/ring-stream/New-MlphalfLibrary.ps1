@@ -36,6 +36,10 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # not the MLP half: the recurrent half's norm1 row step, then in_proj_qkv and in_proj_z (512 tiles of the MLP's gate and up kind) in the same roles, each row's N
     # brought to fixed point (Recurrent.Arithmetic.ps1). New-RecurrentModel.ps1 -Fixture writes what it runs on.
     [switch]$Projections,
+    # not the MLP half: out_proj of the recurrent half, 160 tiles of 32 outputs on 48 groups, in the roles of -Projections. A tile does not fit a place of the weight
+    # ring or of the planes, so it goes as two half tiles of 24 groups; the second's fold is added to the first's N (the same int32 sum as one fold of 48 groups). The
+    # result is out_proj's, in 2^-20, before it is added to x. New-RecurrentModel.ps1 -Fixture writes what it runs on, in <Fixture>/outproj.
+    [switch]$OutProj,
     # a file that gets the row stage's steps as they stand in the library, for Test-Projections.ps1
     [string]$RowSteps,
     # the 8 DMA descriptors in fast memory (at 8,126,464, free in both layouts) in place of the record, with no cache operations: the done check then reads no DDR
@@ -43,7 +47,8 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # the join's floats and squares by scalar operations, as before the integer vector operations (Join.Integer.ps1, the same bits) became the way
     [switch]$ScalarJoin)
 $ErrorActionPreference = 'Stop'
-if ($Projections -and $OldRoles) { throw '-Projections is for the new roles only.' }
+if ($OutProj) { if ($Projections) { throw '-OutProj and -Projections are two libraries.' }; $Projections = $true }
+if ($Projections -and $OldRoles) { throw '-Projections and -OutProj are for the new roles only.' }
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
@@ -64,6 +69,8 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 [int]$Behind = $Serial ? 1 : 2; [int]$Pieces = 17; [int]$Threads = 4; [int]$UpTiles = 64; [int]$DownTiles = 160; [int]$Total = $Pieces * ($UpTiles + $DownTiles)
 if ($Projections) { $Pieces = 8; $Total = $Pieces * $UpTiles }
 [int]$UpWeights = 40960; [int]$DownWeights = 8192; [int]$UpPlanes = 163840; [int]$UpTable = 2688; [int]$DownTable = 640; [int]$SumBytes = $DownTiles * 8192
+# out_proj: 320 half tiles of 24 groups, 64 a slice (32 tiles of 32 outputs); a half tile's table is 24 groups of 64 bytes and the 32 seeds
+if ($OutProj) { $Pieces = 5; $Total = $Pieces * $UpTiles; $UpWeights = 24576; $UpTable = 1664 }
 [long]$UpTotal = $Pieces * $UpTiles * $UpTable; [long]$DownTotal = $Pieces * $DownTiles * $DownTable
 # fast memory: the weights ring at 0 (two places of the larger tile), then
 [long]$ColsAt = 81920; [long]$PlanesAt = 98304; [long]$ActsAt = 425984; [long]$CodesAt = 753664; [long]$NAt = 819200; [long]$WorkAt = 1343488; [int]$WorkBytes = 24576
@@ -114,11 +121,24 @@ $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op
 # the projections' tables and weights are shorter, and their result stands behind everything else the job writes: 64 rows of 16,384 (mixed's 10,240, side's 6,144)
 [long]$ProjectOut = $Stacks + 32768; [long]$ProjectBytes = 4194304
 if ($Projections) { $WeightsFrom = 1675264; $WeightsEnd = $WeightsFrom + $Total * $UpWeights; $OutputBytes = $ProjectOut + $ProjectBytes }
+# out_proj's codes, 64 rows of 6,144 laid out as the row step lays activations, come from the tables file and take the activations' place in fast memory
+[long]$CodesFrom = 831488; [long]$CodesBytes = 393216
+if ($OutProj) {
+    $ProjectBytes = 1310720; $WeightsFrom = 1224704; $WeightsEnd = $WeightsFrom + $Total * $UpWeights; $OutputBytes = $ProjectOut + $ProjectBytes
+    if ($ActsAt + $CodesBytes -gt $NAt) { throw 'The codes do not fit in fast memory.' }
+}
 # the output: the join's x1, floats and 1 / RMS, then the row step's, then the stacks
 
 $RowWords = {
     & $op @{Op = 'asl-i'; d = 1; s = 16; i = 2 }; & $r3 'add' 1 21 1; & $place 1 1 $ScalesOut; & $read 2 1 0
     & $op @{Op = 'asl-i'; d = 1; s = 16; i = 3 }; & $r3 'add' 1 21 1; & $place 1 1 $FoundOut; & $read 3 1 0; & $read 5 1 4
+}
+# out_proj's row has no norm: its codes' places a and largest sum P stand with the parameters (from byte 1,280), so f is 1 and E is 152 - a
+if ($OutProj) {
+    $RowWords = {
+        & $op @{Op = 'asl-i'; d = 1; s = 16; i = 3 }; & $r3 'add' 1 18 1; & $read 3 1 1280; & $read 5 1 1284
+        & $imm 1 0; & $r3 'sub' 3 1 3; & $set 2 1.0
+    }
 }
 # a piece's codes are down_proj's activations in fast memory, one piece's room
 $CodesBase = { & $place 25 20 $CodesAt; if (!$OldRoles) { & $imm 5 1; & $r3 'and' 5 17 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 16 }; & $r3 'add' 25 25 5 } }# the loops four vectors a turn; the codes of a row are kept, and every fourth row the four rows' codes go into the activations together, turned by shuffles as the row
@@ -154,10 +174,12 @@ function Add-ProjectRow {
     & $label 'factored'
     & $splat 29 1; & $op @{Op = 'vsplat'; d = 28; s = 6 }
     & $op @{Op = 'asl-i'; d = 9; s = 16; i = 7 }; & $r3 'add' 9 22 9
-    & $op @{Op = 'asl-i'; d = 10; s = 17; i = 13 }; & $r3 'add' 10 10 18; & $imm 1 4096; & $r3 'add' 10 10 1
-    & $op @{Op = 'asl-i'; d = 11; s = 16; i = 16 }; & $op @{Op = 'asl-i'; d = 1; s = 17; i = 13 }; & $r3 'add' 11 11 1; & $r3 'add' 11 11 21; & $imm 1 $ProjectOut; & $r3 'add' 11 11 1
+    # a slice is 2,048 columns and a row of the result 65,536 bytes; for out_proj 1,024 and 20,480
+    & $op @{Op = 'asl-i'; d = 10; s = 17; i = ($OutProj ? 12 : 13) }; & $r3 'add' 10 10 18; & $imm 1 4096; & $r3 'add' 10 10 1
+    if ($OutProj) { & $imm 1 20480; & $r3 'mpyi' 11 16 1 } else { & $op @{Op = 'asl-i'; d = 11; s = 16; i = 16 } }
+    & $op @{Op = 'asl-i'; d = 1; s = 17; i = ($OutProj ? 12 : 13) }; & $r3 'add' 11 11 1; & $r3 'add' 11 11 21; & $imm 1 $ProjectOut; & $r3 'add' 11 11 1
     & $imm 1 8192
-    & $loop 16 'project'
+    & $loop ($OutProj ? 8 : 16) 'project'
     # five vector registers a group (v28 p, v29 1 and v30 m stay): N then t, E - base then the rounding bit, down, down less 1, the result
     foreach ($k in 0..3) { & $load (5 * $k) 9; & $r3 'add' 9 9 1; & $load (5 * $k + 1) 10 (128 * $k) }
     foreach ($k in 0..3) {
@@ -326,6 +348,7 @@ $script:threadStep = $j.Count; & $label 'fold_thread'
 & $op @{Op = 'imm'; d = 0; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $op @{Op = 'addi'; d = 22; s = 16; i = 0 }; & $read 27 22 8
 # its rows: residual add, floats, 1 / RMS (x1 stays in the output for the end)
+if (!$OutProj) {
 & $mine; & $read 21 22 4; & $read 20 22 16; & $op @{Op = 'addi'; d = 23; s = 21; i = 0 }
 Add-Part 'a_' $joinPart
 & $spent 136
@@ -333,6 +356,7 @@ Add-Part 'a_' $joinPart
 & $mine; & $place 23 21 $RowOut; & $place 20 21 $FloatsOut; & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 1 16 1; & $r3 'add' 20 20 1
 & $read 21 22 12; & $place 21 21 ($RowFrom - 4096)
 Add-Part 'b_' $rowPart
+} else { & $mine }
 & $read 21 22 4; & $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $imm 5 1; & $write 1 $ActsWords 5
 & $spent 152
 & $read 20 22 0; & $read 18 22 12
