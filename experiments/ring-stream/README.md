@@ -437,3 +437,22 @@ Tolerance, set before the first run: the PC model differs from double precision'
 ```
 
 Passes if all 11 calls give `rc=0 done=1 wrong=0 words_wrong=0`, the run ends with `finished=row` and no `error=`, and the app's files are as before.
+
+### Stage 1, fade and rate matrices (in_proj_a, in_proj_b). NOT run on a phone.
+
+`New-SsmLibrary.ps1` takes 64 normed rows of 5,120 floats times two dense matrices of 48 x 5,120 each. A row is whole numbers under its largest exponent E, a weight
+row int16 under its own G, products rounded to their upper bits, sums in 32 bits: value = sum x 2^(E + G - 144). The input is the reference's normed rows
+(`coded/n1.f32`): the norm's scale is not made on the chip yet, and neither is the sums' conversion to float. One vector thread; its time means nothing.
+`Ssm.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row of 48 (measured on the PC: 0.000292
+for the fade, 0.000214 for the rate); **the chip has to give the PC model's words to the bit.**
+
+`RingStream.Check.Host.ps1` (`-Check <folder>`) is a host for any such one-call check: `check-run.txt` names the library and the sizes.
+
+```powershell
+./experiments/ring-stream/New-SsmFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/ssm
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/ssm
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=24832`, the run ends with `finished=check` and no `error=`, and the app's files are as before.

@@ -49,6 +49,8 @@ param(
     [string]$Joined,
     # The layer's first row step (RingStream.Row.Host.ps1): the folder New-RowFixture.ps1 wrote. NOT run on a phone yet.
     [string]$Row,
+    # Any one-call check (RingStream.Check.Host.ps1): a fixture folder with check-run.txt, such as New-SsmFixture.ps1's. NOT run on a phone yet.
+    [string]$Check,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -124,6 +126,13 @@ if ($Row) {
     & "$PSScriptRoot/New-RowLibrary.ps1" -Out "$work/rowlib" -Base $base -PscPath $Psc
     $stage['kokoro/dsp/libbg_row_skel.so'] = "$work/rowlib/libbg_row_skel.so"
     foreach ($part in 'in', 'tables', 'expected', 'found') { $stage["kokoro/generator-tail/row-$part.bin"] = "$Row/row-$part.bin" }
+}
+if ($Check) {
+    $Check = (Resolve-Path -LiteralPath $Check).Path; $name = [IO.File]::ReadAllText("$Check/check-run.txt").Split(' ')[0]; if ($name -cnotmatch '^[a-z]+$') { throw 'check-run.txt does not name a library.' }
+    $job = 'RingStream.Check.Host.ps1'; $run = @('check'); $Handles = $true
+    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc
+    $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
+    foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
 if ($Whole) {
     $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
@@ -206,7 +215,7 @@ try {
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
-        if ($Hmx -or $Mlp -or $Joined -or $Row) { $arguments = "Warm:10" }
+        if ($Hmx -or $Mlp -or $Joined -or $Row -or $Check) { $arguments = "Warm:10" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
         if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500;Pass:$([int][bool]$VtcmPass)" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
@@ -235,7 +244,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Row) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Row -or $Check) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
