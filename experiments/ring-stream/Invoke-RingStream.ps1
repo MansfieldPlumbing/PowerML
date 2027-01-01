@@ -152,7 +152,7 @@ if ($Check) {
 if ($Handover) {
     $job = 'RingStream.Handover.Host.ps1'; $run = @('handover'); $Handles = $true; if ($Turns * $Hands * 128 -gt 2097152) { throw 'The baton has room for 16,384 turns in all.' }
     & "$PSScriptRoot/New-Handover.ps1" -Out "$work/hand" -Base $base -PscPath $Psc
-    foreach ($one in 'hand', 'handpart') { $stage["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; $stage['kokoro/generator-tail/hand-child'] = "$work/hand/hand-child"
+    foreach ($one in 'hand', 'handpart') { $stage["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; foreach ($one in 'hand-child', 'libhand-calls.so') { $stage["kokoro/generator-tail/$one"] = "$work/hand/$one" }
 }
 if ($Whole) {
     $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}

@@ -138,3 +138,6 @@ Add-Label $p 'end'; & $sum 'where' 'out_' 36; Add-Fetch $p 'stage' 'where'; & $s
 & $say 'done'; Add-Call $p 'read' 0, '&byte', 1 'got'; Add-Call $p '*remote_handle64_close' 'handle' 'rc'; & $say 'close_rc=%d' 'rc'
 Add-Label $p 'out'; Add-Call $p 'exit' 0
 $bytes = Build-Program $p @('libc.so', 'libdl.so'); [IO.File]::WriteAllBytes("$Out/hand-child", $bytes); "Child SHA256=$((Get-FileHash "$Out/hand-child").Hash) Bytes=$($bytes.Length)"
+# What the app itself asks the kernel for, to hand a file number to a child: four system calls of arm64 Linux, without a C runtime (RingStream.Handover.Host.ps1). Each gives back what the kernel says, so -errno when refused
+$calls = foreach ($one in @('dup3', 24), @('close', 57), @('socketpair', 199), @('sendmsg', 211)) { $code = [byte[]]::new(12); [Buffer]::BlockCopy([uint32[]]@($enc::A64MovWide('movz', 8, $one[1], $true), 0xD4000001L, $enc::A64BranchRegister('ret', 30)), 0, $code, 0, 12); [PscElfExport]::Create("ask_$($one[0])", $code) }
+$bytes = [PscElfCodeLibrary]::Build(64, 183, 0, 'libhand-calls.so', [PscElfExport[]]$calls, 16384); [IO.File]::WriteAllBytes("$Out/libhand-calls.so", $bytes); "Calls SHA256=$((Get-FileHash "$Out/libhand-calls.so").Hash) Bytes=$($bytes.Length)"
