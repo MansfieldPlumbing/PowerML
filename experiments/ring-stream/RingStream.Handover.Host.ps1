@@ -1,6 +1,7 @@
 #requires -Version 7.4
 # Runs on the phone, inside PowerML's runner (-HostScript): how long a handover between arenas takes (New-Handover.ps1 says what is timed). The app allocates and fills the baton and starts one child per arena; no arena is the
-# app's own here, so that all of them are the same program. Each form has children and a baton of its own. Arguments: Arenas, Turns (of each arena), Bytes (that move, a multiple of 128), Forms (such as 012), Reserve.
+# app's own here, so that all of them are the same program. Each form has children and a baton of its own. Arguments: Arenas, Turns (of each arena), Bytes (that move, a multiple of 128), Forms (such as 2013; 3 is form 2
+# without dropping the line before a look, the control), Reserve.
 param([hashtable]$Phone)
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
 $M = [Runtime.InteropServices.Marshal]; $native = $Phone.Native; $abi = $Phone.Abi
@@ -23,7 +24,7 @@ function Read-Child($one, [string]$until) {
 function Start-Arena([int]$arena, [int]$form, [IntPtr]$baton) {
     $pair = $M::AllocHGlobal(8); if ($socketpair.Invoke(1, 0x80001, 0, $pair)) { throw 'socketpair failed' }; [int]$mine = $M::ReadInt32($pair, 0); [int]$theirs = $M::ReadInt32($pair, 4); $M::FreeHGlobal($pair); if ($dup2.Invoke($theirs, 900) -ne 900) { throw 'dup2 failed' }
     $start = [Diagnostics.ProcessStartInfo]::new('/system/bin/linker64'); $start.ArgumentList.Add([IO.Path]::Combine($Phone.Directory, 'hand-child')); $start.UseShellExecute = $false; $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
-    $library = $form -eq 1 ? 'handpart' : 'hand'; foreach ($one in @('ADSP_LIBRARY_PATH', $search), @('DSP_LIBRARY_PATH', $search), @('LD_LIBRARY_PATH', '/vendor/lib64'), @('ARENA_LIBRARY', "file:///libbg_${library}_skel.so?bg_${library}_skel_handle_invoke&_modver=1.0&_dom=cdsp"), @('ARENA', "$arena"), @('ARENAS', "$arenas"), @('TURNS', "$turns"), @('FORM', "$form"), @('BYTES', "$bytes")) { $start.Environment[$one[0]] = $one[1] }
+    $plain = [int]($form -eq 3); $library = $form -eq 1 ? 'handpart' : 'hand'; foreach ($one in @('ADSP_LIBRARY_PATH', $search), @('DSP_LIBRARY_PATH', $search), @('LD_LIBRARY_PATH', '/vendor/lib64'), @('ARENA_LIBRARY', "file:///libbg_${library}_skel.so?bg_${library}_skel_handle_invoke&_modver=1.0&_dom=cdsp"), @('ARENA', "$arena"), @('ARENAS', "$arenas"), @('TURNS', "$turns"), @('FORM', "$($plain ? 2 : $form)"), @('BYTES', "$bytes"), @('PLAIN', "$plain"), @('TICKS', ($plain ? '19200000' : '96000000'))) { $start.Environment[$one[0]] = $one[1] }
     $process = [Diagnostics.Process]::Start($start); $null = $close.Invoke(900); $null = $close.Invoke($theirs); $one = [pscustomobject]@{ Number = $arena; Process = $process; Errors = $process.StandardError.ReadToEndAsync(); Reading = $null }; $children.Add($one)
     # the baton's file number, as RingStream.Children.Host.ps1 sent a whole arena's
     $block = $M::AllocHGlobal(512); for ([int]$i = 0; $i -lt 512; $i += 8) { $M::WriteInt64($block, $i, 0) }; $M::WriteIntPtr($block, 16, [IntPtr]::Add($block, 64)); $M::WriteInt64($block, 24, 1); $M::WriteIntPtr($block, 64, [IntPtr]::Add($block, 96)); $M::WriteInt64($block, 72, 1)
@@ -46,7 +47,7 @@ try {
             [long]$times = 1; [long]$more = 0; for ([int]$n = 0; $n -lt $had; $n++) { $times = 3 * $times -band 0xFFFFFFFFL; $more = (3 * $more + 65537 * ($n % $arenas + 1)) -band 0xFFFFFFFFL }
             [byte[]]$got = [byte[]]::new($bytes); $M::Copy($baton, $got, 0, $bytes); [int]$wrong = 0; for ([int]$i = 0; $i -lt $words; $i++) { if ([long][BitConverter]::ToUInt32($got, 4 * $i) -ne (($times * $given[$i] + $more) -band 0xFFFFFFFFL)) { $wrong++ } }
             Say "form=$form arenas=$arenas bytes=$bytes turns=$($counts -join ',') of=$turns wrong=$wrong of=$words$($failed ? " failed:$failed" : '')"
-            [int]$last = [Math]::Min($had, $arenas * $turns); $t = { param([int]$n, [int]$o) [long][BitConverter]::ToUInt32([BitConverter]::GetBytes($M::ReadInt32($baton, $turnsAt + 64 * $n + $o)), 0) }; $less = { param([long]$one, [long]$other) [double](($one - $other) -band 0xFFFFFFFFL) }
+            [int]$last = [Math]::Min($had, $arenas * $turns); $t = { param([int]$n, [int]$o) [long][BitConverter]::ToUInt32([BitConverter]::GetBytes($M::ReadInt32($baton, $turnsAt + 128 * $n + $o)), 0) }; $less = { param([long]$one, [long]$other) [double](($one - $other) -band 0xFFFFFFFFL) }
             $lists = @{}; foreach ($name in 'handover', 'word', 'take', 'in', 'change', 'out', 'give', 'round') { $lists[$name] = [Collections.Generic.List[double]]::new() }
             # the first round is a warm-up and counts nowhere. A handover: from the last byte out of fast memory to the next arena having all it needs to start reading
             for ([int]$n = $arenas; $n -lt $last; $n++) {

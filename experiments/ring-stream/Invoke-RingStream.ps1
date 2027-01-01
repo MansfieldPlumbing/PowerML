@@ -59,8 +59,8 @@ param(
     [switch]$NearDescriptors,
     [switch]$ScalarJoin,
     # How long handing 64 rows from arena to arena takes, three arenas in three processes (New-Handover.ps1, RingStream.Handover.Host.ps1): -Forms 0 a call a turn, 1 one call with a part of fast memory each, 2 one
-    # call that takes all of it a turn; -Turns of each arena. NOT run on a phone yet.
-    [switch]$Handover, [ValidatePattern('^[012]{1,3}$')][string]$Forms = '120', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
+    # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
+    [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -150,7 +150,7 @@ if ($Check) {
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
 if ($Handover) {
-    $job = 'RingStream.Handover.Host.ps1'; $run = @('handover'); $Handles = $true; if ($Turns * $Hands * 64 -gt 2097152) { throw 'The baton has room for 32,768 turns in all.' }
+    $job = 'RingStream.Handover.Host.ps1'; $run = @('handover'); $Handles = $true; if ($Turns * $Hands * 128 -gt 2097152) { throw 'The baton has room for 16,384 turns in all.' }
     & "$PSScriptRoot/New-Handover.ps1" -Out "$work/hand" -Base $base -PscPath $Psc
     foreach ($one in 'hand', 'handpart') { $stage["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; $stage['kokoro/generator-tail/hand-child'] = "$work/hand/hand-child"
 }
