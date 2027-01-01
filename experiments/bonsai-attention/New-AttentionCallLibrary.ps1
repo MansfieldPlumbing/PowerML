@@ -21,7 +21,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Direc
 $PowerML = $Base; $part_ = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part_]
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
-foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
+foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
 . "$PSScriptRoot/AttentionCall.Program.ps1"
 if ([AttentionCall]::Fast().End -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 $made = New-AttentionCallSteps -Which $part_ -PlainPlanes:$PlainPlanes; $given = 4096 + 4096 + (Get-AttentionCallStream $part_) + 4 * [AttentionCall]::ChunkBytes
