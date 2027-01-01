@@ -2,7 +2,7 @@
 # Runs on the phone, inside PowerML's runner (-HostScript): delayed handles, with no copy of any buffer.
 # Buffers are allocated and filled once, in place, and registered with fastrpc_mmap(domain, fd, base, 0, size, FASTRPC_MAP_FD_DELAYED). llama.cpp's Hexagon backend works this way; none of its code is here.
 # Arguments: Size (MiB of a buffer), Buffers, Reserve (MiB that must stay free),
-#   Alloc (rpcmem = rpcmem_alloc, alloc2 = rpcmem_alloc2, heap = /dev/dma_heap/system without rpcmem), Flags (of the rpcmem call),
+#   Alloc (rpcmem = rpcmem_alloc, alloc2 = rpcmem_alloc2), Flags (of the rpcmem call),
 #   Sessions (1 or 2; the second is asked for as bonsai/phone-test/Bonsai.Sessions.ps1 does), Probe (1: the library of New-RingStreamLibrary.ps1 -Probe is called, and the chip tries HAP_mmap on file numbers).
 # Every session registers buffers, one after another, until one is refused. Then, in the first session, it tries what makes room.
 # Session options of every open: remote_session_control 2 (unsigned code) for the domain, nothing else; the first session is the default one of domain 3.
@@ -28,29 +28,15 @@ $buffers = [Collections.Generic.List[object]]::new(); $registered = [Collections
 
 # not every build of the library exports rpcmem_alloc2; llama.cpp then uses rpcmem_alloc with the same heap and flags
 if ($how -eq 'alloc2') { $alloc2 = & $abi.BindExport $native 'rpcmem_alloc2' ([IntPtr]) ([Type[]]@([int], [uint32], [UIntPtr])) }
-if ($how -eq 'heap') {
-    $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so')
-    $openFile = & $abi.BindExport $libc 'open' ([int]) ([Type[]]@([IntPtr], [int])); $ioctl = & $abi.BindExport $libc 'ioctl' ([int]) ([Type[]]@([int], [UIntPtr], [IntPtr])); $closeFile = & $abi.BindExport $libc 'close' ([int]) ([Type[]]@([int]))
-    $mapPages = & $abi.BindExport $libc 'mmap' ([IntPtr]) ([Type[]]@([IntPtr], [UIntPtr], [int], [int], [int], [long])); $unmapPages = & $abi.BindExport $libc 'munmap' ([int]) ([Type[]]@([IntPtr], [UIntPtr]))
-    $heap = $openFile.Invoke($M::StringToCoTaskMemUTF8('/dev/dma_heap/system'), 0); Say "dma_heap_open fd=$heap"; if ($heap -lt 0) { throw '/dev/dma_heap/system did not open.' }
-}
 function New-Buffer {
-    if ($how -eq 'heap') {
-        # struct dma_heap_allocation_data: length, then fd out, fd flags (read and write, close on exec), heap flags; DMA_HEAP_IOCTL_ALLOC = 0xC0184800
-        $ask = $M::AllocHGlobal(24); $M::WriteInt64($ask, 0, [long]$size); $M::WriteInt32($ask, 8, 0); $M::WriteInt32($ask, 12, 0x80002); $M::WriteInt64($ask, 16, 0L)
-        if ($ioctl.Invoke($heap, [UIntPtr]::new([uint64]3222816768), $ask)) { return $null }
-        [int]$fd = $M::ReadInt32($ask, 8); $p = $mapPages.Invoke([IntPtr]::Zero, $length, 3, 1, $fd, 0L); if ($p.ToInt64() -eq -1) { $null = $closeFile.Invoke($fd); return $null }
-    }
-    else {
-        $p = if ($how -eq 'alloc2') { $alloc2.Invoke(25, $allocFlags, $length) } else { $allocate.Invoke(25, $allocFlags, $size) }
-        if ($p -eq [IntPtr]::Zero) { return $null }
-        [int]$fd = $toFile.Invoke($p); if ($fd -lt 0 -and !($allocFlags -band 0x40000000)) { $release.Invoke($p); return $null }
-    }
+    $p = if ($how -eq 'alloc2') { $alloc2.Invoke(25, $allocFlags, $length) } else { $allocate.Invoke(25, $allocFlags, $size) }
+    if ($p -eq [IntPtr]::Zero) { return $null }
+    [int]$fd = $toFile.Invoke($p); if ($fd -lt 0 -and !($allocFlags -band 0x40000000)) { $release.Invoke($p); return $null }
     [pscustomobject]@{ Pointer = $p; Fd = $fd; Freed = $false }
 }
 function Remove-Buffer($one) {
     if ($one.Freed) { return }
-    if ($how -eq 'heap') { $null = $unmapPages.Invoke($one.Pointer, $length); $null = $closeFile.Invoke($one.Fd) } else { $release.Invoke($one.Pointer) }
+    $release.Invoke($one.Pointer)
     $one.Freed = $true
 }
 function Register-Buffer($session, [int]$b, [int]$flags = $delayed) { $code = $register.Invoke($session.Domain, $buffers[$b].Fd, $buffers[$b].Pointer, 0, $length, $flags); if (!$code) { $registered.Add([pscustomobject]@{ Session = $session; B = $b }) }; [int]$code }
