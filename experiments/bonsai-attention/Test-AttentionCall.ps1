@@ -8,7 +8,7 @@ routine gives the same sums from the same weights and codes), the DMA (a thread 
 QuRT's threads and locks (Linux threads). QEMU says nothing about time.
 
 Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. whole: x to x2, likewise. phone: the two blocks as the phone gets them, block 1's cache from
-the reference. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here. stall: the copies stop early, and every thread has to leave.
+the reference, and the long one. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here. stall: the copies stop early, and every thread has to leave.
 Limits are Test-Attention.ps1's for a run: 3 % relative RMS, no number off by more than 10 % of its row's largest.
 -Keep is the folder that Test-Attention.ps1 -Keep wrote: then x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
 without it they have to be the ones that are there. Each of half, whole, phone and long takes one to two minutes or less.
@@ -46,10 +46,11 @@ foreach ($one in $cases.Where({ $_ -in 'half', 'whole' })) {
 }
 if ($cases -contains 'phone') {
     $csv = "$PSScriptRoot/AttentionCall.Expected.csv"; $made = [Collections.Generic.List[object]]::new(); $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv })
-    foreach ($half in $true, $false) { foreach ($block in 0, 1) {
-            $program = $half ? 'half' : 'whole'; $run = Invoke-AttentionCall (New-Fixture $block (64 * $block) $half) $qemu_ -Half:$half -Noise (362436069 + $block); Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')")
-            for ($n = 0; $n -lt 4 * [AttentionCall]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = $program; Block = $block; Past = 64 * $block; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d) }) } }
-        } }
+    foreach ($one in @('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320)) {
+            $program, $block, $past = $one; $half = $program -eq 'half'; $run = Invoke-AttentionCall (New-Fixture $block $past $half) $qemu_ -Half:$half -Noise (362436069 + $block)
+            if ($past -eq 64 * $block) { Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')") } elseif ($run.Done -ne 1) { throw 'The program gave up.' }
+            for ($n = 0; $n -lt 4 * [AttentionCall]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = $program; Block = $block; Past = $past; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
+        }
     if ($write_) { $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say "$($made.Count) digests written" }
     else { $was = ($there | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; $is = ($made | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; if ($was -cne $is) { $bad++; Say 'NOT THE SAME: the digests and AttentionCall.Expected.csv' } else { Say "the same: $($made.Count) digests and AttentionCall.Expected.csv" } }
 }
@@ -63,7 +64,7 @@ if ($cases -contains 'long') {
     function Get-Gains([string]$name, [int]$width) { , [double[]]$P::Wide($file.Find("$layer.$name.weight").Floats(0, $width)) }
     $signs = @{}; foreach ($width in 5120, 6144, 17408) { $signs[$width] = [double[]]($file.Find("signs.$width").Bytes(0, $width).ForEach({ $_ -gt 127 ? -1 : 1 })) }
     function Get-Layer([int]$block, [int]$past, [byte[]]$cache) {
-        $room = $cache.Length / 1024; $x = Read-Numbers "block$block/exact/x"; $z = $P::Spin($P::Norm($x, (Get-Gains 'input_layernorm' 5120), 1.0 / 5120), $signs[5120]); $keys = [double[]]::new(1024 * $room); $values_ = [double[]]::new(1024 * $room); $C::Kept($cache, 0, $room, $past, $keys, $values_)
+        $room = $cache.Length / 4096; $x = Read-Numbers "block$block/exact/x"; $z = $P::Spin($P::Norm($x, (Get-Gains 'input_layernorm' 5120), 1.0 / 5120), $signs[5120]); $keys = [double[]]::new(1024 * $room); $values_ = [double[]]::new(1024 * $room); $C::Kept($cache, 0, $room, $past, $keys, $values_)
         $new = Get-Exact 'self_attn.k_proj' $z; $newValues = Get-Exact 'self_attn.v_proj' $z; $asks = Get-Exact 'self_attn.q_proj' $z; $gains = Get-Gains 'self_attn.k_norm' 256; foreach ($h in 0..3) { $P::Keep($h, $new, $gains, $past, $room, $keys); $P::KeepValues($h, $newValues, $past, $room, $values_) }
         $turned = [double[]]::new(393216); $shares = [double[]]::new(1536 * $room); $read = [double[]]::new(393216); $e = [double[]]::new(393216); $gains = Get-Gains 'self_attn.q_norm' 256; foreach ($h in 0..23) { $P::Look($h, $asks, $gains, $keys, $values_, $past, $room, $turned, $shares, $read, $e) }
         $x1 = $P::Plus($x, (Get-Exact 'self_attn.o_proj' $P::Spin($e, $signs[6144]))); $z = $P::Spin($P::Norm($x1, (Get-Gains 'post_attention_layernorm' 5120), 1.0 / 5120), $signs[5120])

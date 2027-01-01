@@ -304,14 +304,15 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall)
         $script:k.Enter(); Mov 16 0; Mov 17 1; Mine 24 18 $f.X 20480; Mine 25 18 $f.E 20480; Put 26 19 $h_.Add; Imm 1 80; Keep 1 26 0; Imm 27 16
         Label 'add_row'; Get 1 16 0; $script:k.R3('sfmpy', 1, 1, 17); Keep 1 26 4; Mov 0 24; Mov 1 25; Mov 2 26; Call 'add_one'; Put 24 24 20480; Put 25 25 20480; Mov 16 16 4; Put 2 19 $h_.Limit; Get 0 2 0; Mov 27 27 -1; IfMoreThan 27 0 'add_row'; $script:k.Leave()
     }
-    # 32 lanes that every vector goes through: h = h ^ v, then xorshift and a constant. Nothing when the input does not ask for it.
+    # 32 lanes that every vector goes through: h = h ^ v, then xorshift and a constant; at the end eight lanes at a time go into one, so 16 bytes stand there eight times. Nothing when
+    # the input does not ask for it.
     Part 'digest_new' 'Group' { Get 1 23 $w_.Wants; IfMoreThan 1 0 'digest_do'; $script:k.Op('return'); Label 'digest_do'; Imm 1 0x6A09E667; $script:k.R2('vsplat', 0, 1); Put 1 19 $h_.Digest; $script:k.Store('vstore', 0, 1, 0); $script:k.Op('return') }
     Part 'digest' 'Group' {
         Get 4 23 $w_.Wants; IfMoreThan 4 0 'digesting'; $script:k.Op('return'); Label 'digesting'; Put 4 19 $h_.Digest; $script:k.Load('vload', 0, 4, 0); Imm 5 13; Imm 6 17; Imm 7 5; Imm 8 0x3C6EF372; $script:k.R2('vsplat', 3, 8); $script:k.Loop(1, 1, 'pieces'); Mov 9 0; $script:k.Loop(0, 2, 'vectors')
         $script:k.Load('vload', 1, 9, 0); Mov 9 9 128; $script:k.R3('vxor', 0, 0, 1); $script:k.R3('vasl-w', 2, 0, 5); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vlsr-uw', 2, 0, 6); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vasl-w', 2, 0, 7); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vadd-w', 0, 0, 3); $script:k.Op('endloop0')
         Sum 0 0 3; $script:k.Op('endloop1'); $script:k.Store('vstore', 0, 4, 0); $script:k.Op('return')
     }
-    Part 'digest_out' 'Group' { Get 4 23 $w_.Wants; IfMoreThan 4 0 'digested'; $script:k.Op('return'); Label 'digested'; Put 4 19 $h_.Digest; $script:k.Load('vload', 0, 4, 0); Left 1 0 9; Put 2 23 4096; Sum 1 1 2; Left 2 20 7; Sum 1 1 2; $script:k.Store('vstore', 0, 1, 0); $script:k.Op('return') }
+    Part 'digest_out' 'Group' { Get 4 23 $w_.Wants; IfMoreThan 4 0 'digested'; $script:k.Op('return'); Label 'digested'; Put 4 19 $h_.Digest; $script:k.Load('vload', 0, 4, 0); [RowKernels]::Fold($script:k, 'vxor', 0, 1, 16); Left 1 0 9; Put 2 23 4096; Sum 1 1 2; Left 2 20 7; Sum 1 1 2; $script:k.Store('vstore', 0, 1, 0); $script:k.Op('return') }
     if ($Emulate) {
         # what the matrix unit leaves of 128 inputs: for 64 rows and 32 outputs the sum of weight times code, low bytes and high bytes. r10 codes, r12 weights, r9 sums; keeps those and r7, r16 to r27
         Part 'stand' 'Group' {
