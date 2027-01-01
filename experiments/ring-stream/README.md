@@ -733,3 +733,7 @@ Checked on the PC with the emitted, packed steps. Join and row steps of all four
 b4c99c84 was wrong the same way on every call of all three fixtures (about 60 % of the bytes), so a fixed fault. By reading, the suspect is the join's vector floats: `vadd`, `vsub` and `vmpy` of `.sf` had not run on the chip in this repository or in PSC, and the PC check models them as ideal IEEE single precision, so it could not see them differ. This is not yet confirmed on the phone. They are now off unless `-VectorJoin` is given, and the default's join and row steps are step by step the ones that were exact at step 2. `-VectorJoin` builds b4c99c84's library byte for byte.
 
 `-TwoPlaces` puts the weights back in two places at fast memory 0, one tile ahead; `-PlainAdd` puts back the one-row add. By reading, the ring (7,897,088 to 8,060,928) lies above every other part and below the 8,388,608 asked for.
+
+### MLP half, weights fetched ahead through a ring (2027-01-01)
+
+Exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 10.25 ms for 64 rows (was 10.4). The four-place weight ring takes `wait_weights` from 1.59 to 1.28 ms and the loop from 7.81 to 7.58. A vector float join was built as well and is left off (`-VectorJoin`): with it nearly every result was wrong, the same on every call (call about 9.25 ms). The suspect, not confirmed here, is plain `.sf` vector arithmetic on this chip.
