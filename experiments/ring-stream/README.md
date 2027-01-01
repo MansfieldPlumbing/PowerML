@@ -865,3 +865,15 @@ Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -S
 ```
 
 The last one runs the library's convert steps on the model's N: `projections row stage: 1048576 of 1048576 words equal to the model's`. The fixture builder also makes N again from the fold tables and the 2-bit weights on rows 0 and 63 and stops if a column differs. Not run on the PC as code: the folds, the row step and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/projections -Projections`; right is `rc=0 done=1 wrong=0 of=4194304` on every call. The convert is the first use of a vector shift by a negative number of places on this chip; if the words are wrong there, look at that first.
+
+### The recurrence on four threads (`recallfour`). NOT RUN on a phone
+
+The second step of that order, the recurrence and gate, which the plan calls the long part. `New-RecallfourLibrary.ps1` is `New-RecallLibrary.ps1`'s arithmetic on four vector threads, and its scalar functions are that file's own. The split is by heads, not by rows (a row needs the table the row before left): 12 heads a thread, four groups of three, rows in order, the group's three tables in fast memory; a key and a query are made once a row and group instead of once a head. Loop bodies are in packets. It does not yet take the taps' result from the stage before: its input is `New-RecallFixture.ps1`'s.
+
+```
+New-RecallfourFixture.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recallfour
+New-RecallfourLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -ThreadSteps build/ring-stream/recallfour-thread.json
+Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.json -PscPath <PSC.ps1>
+```
+
+The last one runs all four threads' whole code from the library's steps, packets included, and prints `recallfour threads: 1179648 of 1179648 words equal to the model's, nothing else written`. PSC's `SiluTimes` is not interpreted there (the model's SiLU stands in its place), and the first thread's making and joining of the threads is not run. On the phone: `Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/recallfour`; right is all 11 calls with `rc=0 done=1 wrong=0 of=4718592`, `finished=check`, no `error=`, and the app's files as before. `call=` is the whole call, the tables' way in and out included. Each head and row still reads 384 scalar words of k and q from fast memory in its two long loops; if the time is poor, look at that first (not measured).
