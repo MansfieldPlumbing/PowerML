@@ -982,3 +982,33 @@ Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/outproj -Steps
 ```
 
 The last gives `outproj row stage: 327680 of 327680 words equal to the model's`. Not run on the PC as code: the folds and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/outproj -OutProj`; right is `rc=0 done=1 wrong=0 of=1310720` on every call. The phase line's row-step and join times mean nothing here.
+
+## Reading the matrix unit's sums out every 128 inputs (2027-01-01). On the OnePlus 11
+
+The MLP half reads the sums after every 128 inputs because each output's scale changes there. On the released weights (layers 0, 1, 3, 31, 63; `mlp.*.scales`) an output has about 38 different scales in 40 groups, neighbouring groups are equal in 0.3 % of cases, and in no case are all 32 outputs of a tile equal. So the readouts can't be summed together without changing numbers.
+
+Tried in Qualcomm's v73 simulator, not on a phone:
+
+- A store without `:retain` (`mxmem(..):after.ub`) empties the sums, so a group needs no `mxclracc` when its second plane is stored that way.
+- The 16-bit stores (`after.uh = acc:2x1`, `:2x2`) exist in Qualcomm's assembler, but they join two neighbouring rows into one number (the even row's sum plus 256 times the odd row's) and drop bits, so they don't serve 64 rows of 8-bit activations.
+
+`New-ReadoutLibrary.ps1` is the probe that times the ways: one thread, no DMA, 8 tiles of 40 groups in fast memory, 200 passes, `call=` in ticks of 19.2 MHz. One folder a form from `New-ReadoutFixture.ps1`. A call is 64,000 groups (200 × 8 × 40); `noreadout` reads out 1,600 times.
+
+Measured on the OnePlus 11 (PowerML 73da933, PSC 4b9d4d6; 11 calls a form, every one `done=1 wrong=0 of=1310720`):
+
+| form | what it does | ticks a call | ns a group | against `today` | use in a layer |
+|---|---|---|---|---|---|
+| `today` | clear, two stores that keep the sums, a column table for each | 33,160 | 27.0 | | |
+| `noclear` | the second store empties the sums, no clear | 32,283 | 26.3 | -2.7 % | yes, same numbers |
+| `onetable` | as `noclear`, the second table not loaded | 29,655 | 24.1 | -10.6 % | not as it is: both planes come out as the low byte. It is what one table load costs |
+| `oneplane` | the low byte only | 26,140 | 21.3 | -21 % | no: a sum of 128 needs more than 8 bits, so one byte drops some |
+| `noreadout` | one readout a tile | 19,766 | 16.1 | -40 % | no: the scales differ group to group. It is the floor |
+
+The table load that `onetable` times can be saved without changing numbers by reading the planes in turns (low, high, then high, low), which PowerML 84's program already does. `turns` is that order with `noclear`. It ran later on the OnePlus 11 (PowerML 0615b28), exact: 29,222 to 29,239 ticks a call, against 33,148 to 33,172 for `today` and 32,275 to 32,299 for `noclear` in the same run, so about 23.8 ns a group. The loaded table lasts over a store that empties the sums. The check for `turns` holds both true planes, low and high: its expected bytes are the same as `today`'s. Only `onetable` expects the low byte twice.
+
+```powershell
+./experiments/ring-stream/New-ReadoutFixture.ps1 -PscPath <PSC.ps1> -Out build/ring-stream/readout
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/readout/turns    # and today, noclear, onetable, oneplane, noreadout
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310720` and the run ends with `finished=check` and no `error=`.
