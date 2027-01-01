@@ -668,3 +668,7 @@ transform, the fixed code gain with cut codes counted). `inner` is the real case
 ```
 
 Passes if every call says `rc=0 done=1 wrong=0 of=1114240` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
+
+### The MLP half's inner stage on the phone (2027-01-01)
+
+Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored. The one-call MLP half is not built.
