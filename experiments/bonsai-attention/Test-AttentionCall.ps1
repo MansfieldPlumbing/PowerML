@@ -8,13 +8,12 @@ The program is AttentionCall.Program.ps1's, the same steps that New-AttentionCal
 routine gives the same sums from the same weights and codes), the DMA (a thread of its own walks the same descriptors and copies), fast memory (plain memory, full of noise before the run), and
 QuRT's threads and locks (Linux threads). QEMU says nothing about time.
 
-Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. whole: x to x2, likewise. phone: the two blocks as the phone gets them, block 1's cache from
-the reference, and the long one (layer 3 only). long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here.
+Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. whole: x to x2, likewise. phone: what the phone gets, with caches from the reference: both blocks, halves and the long one of layer 3, block 1 of any other. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here.
 chain: five blocks in a row, each on nothing but the cache that the program itself left, so 320 positions over three chunks; the blocks after the second take the two inputs by turns, and every
 answer is held against the exact layer on exact keys and values for the same five. among: the layer lies behind another one, both with caches, and has to give the bytes that it gives alone. late: the copying thread pauses between
 marking a copy done and looking for the next, which a descriptor used again too soon does not survive. stall: the copies stop early, and every thread has to leave.
 Limits are Test-Attention.ps1's for a run: 3 % relative RMS, no number off by more than 10 % of its row's largest.
--Keep is the folder that Test-Attention.ps1 -Keep wrote: then x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
+-Keep is the folder that Test-Attention.ps1 -Keep wrote: then layer 3 keeps its values as they do (12 bits behind the point), and x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
 without it they have to be the ones that are there. Each case takes one to two minutes or less for a layer, chain five.
 .EXAMPLE
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case half, whole
@@ -27,7 +26,7 @@ $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Fo
 $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work
 . "$PSScriptRoot/AttentionCall.Program.ps1"; . "$PSScriptRoot/AttentionCall.Layer.ps1"; . "$PSScriptRoot/AttentionCall.Emulator.ps1"
-function New-Fixture([int]$block, [int]$past, [bool]$half, [int[]]$beside) { $more = @{}; if ($beside) { $more.Beside = $beside }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ @more -Layer $now -Block $block -Past $past -Half:$half; Say $said; ($said -split ': \d+ tiles')[0] }
+function New-Fixture([int]$block, [int]$past, [bool]$half, [int[]]$beside, [int]$bits) { $more = @{ ValueBits = $bits }; if ($beside) { $more.Beside = $beside }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ @more -Layer $now -Block $block -Past $past -Half:$half; Say $said; ($said -split ': \d+ tiles')[0] }
 function Read-Numbers([string]$path) { $b = [IO.File]::ReadAllBytes("$($given_.Values)/layer$now/$path.f32"); $f = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $f, 0, $b.Length); , [double[]]$P::Wide($f) }
 $bad = 0; $table = [Collections.Generic.List[object]]::new(); $ones = [double[]]::new(64); [Array]::Fill([double[]]$ones, [double][Math]::Pow(2, -20))
 function Test-Run([string]$what, [int]$block, $run, [double[]]$want) {
@@ -44,21 +43,21 @@ $P = [Reflection.Assembly]::LoadFrom(@(Get-ChildItem "$root/build/bonsai-layer-r
 $A, $C = foreach ($name in 'Attention', 'AttentionCall') { [Reflection.Assembly]::LoadFrom("$work/${name}Plain-$((Get-FileHash "$PSScriptRoot/$name.Arithmetic.ps1").Hash.Substring(0, 16)).dll").GetType("${name}Plain", $true) }
 # the first thread's progress words must not share 64 bytes with a descriptor or with another thread's: New-AttentionCallSteps checks its own map
 foreach ($now in $layers) { foreach ($one in $cases.Where({ $_ -in 'half', 'whole' })) {
-    $half = $one -eq 'half'; $name = $half ? 'x1' : 'x2'; $first = New-Fixture 0 0 $half; $second = New-Fixture 1 64 $half
+    $half = $one -eq 'half'; $name = $half ? 'x1' : 'x2'; $bits = $keep_ -and $now -eq 3 ? 12 : 0; $first = New-Fixture 0 0 $half $null $bits; $second = New-Fixture 1 64 $half $null $bits
     $run = Invoke-AttentionCall $first $qemu_ -Half:$half; Test-Run $one 0 $run (Read-Numbers "block0/exact/$name"); $held = $run.Cache
     if ($keep_ -and $half -and $now -eq 3) { Test-Same 'x1 of block 0, and the separate kernels''' $run.X ([IO.File]::ReadAllBytes("$keep_/x1-0.bin")) }
     $run = Invoke-AttentionCall $second $qemu_ -Half:$half -Cache $held -Noise 88675123; Test-Run $one 1 $run (Read-Numbers "block1/exact/$name")
     if ($keep_ -and $now -eq 3) { if ($half) { Test-Same 'x1 of block 1, and the separate kernels''' $run.X ([IO.File]::ReadAllBytes("$keep_/x1-1.bin")) }; Test-Same 'the keys kept after both blocks, and the separate kernels''' (Get-Chunk $run.Cache 0) ([IO.File]::ReadAllBytes("$keep_/keys-1.bin")); Test-Same 'the values' (Get-Chunk $run.Cache 1) ([IO.File]::ReadAllBytes("$keep_/values-1.bin")) }
 } }
 if ($cases -contains 'phone') {
-    $now = 3
     $csv = "$PSScriptRoot/AttentionCall.Expected.csv"; $made = [Collections.Generic.List[object]]::new(); $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv })
-    foreach ($one in @('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320)) {
+    foreach ($now in $layers) { foreach ($one in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320)) : (, @('whole', 1, 64))) {
             $program, $block, $past = $one; $half = $program -eq 'half'; $run = Invoke-AttentionCall (New-Fixture $block $past $half) $qemu_ -Half:$half -Noise (362436069 + $block)
             if ($past -eq 64 * $block) { Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')") } elseif ($run.Done -ne 1) { throw 'The program gave up.' }
             for ($n = 0; $n -lt 4 * [AttentionCall]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = $program; Layer = $now; Block = $block; Past = $past; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
-        }
-    if ($write_) { $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say "$($made.Count) digests written" }
+        } }
+    $rest = $there.Where({ [int]$_.Layer -notin $layers }); $there = $there.Where({ [int]$_.Layer -in $layers })
+    if ($write_) { @($rest) + $made | Sort-Object -Stable { [int]$_.Layer } | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say "$($made.Count) digests written" }
     else { $was = ($there | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; $is = ($made | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; if ($was -cne $is) { $bad++; Say 'NOT THE SAME: the digests and AttentionCall.Expected.csv' } else { Say "the same: $($made.Count) digests and AttentionCall.Expected.csv" } }
 }
 if ($cases.Where({ $_ -in 'long', 'chain' })) {

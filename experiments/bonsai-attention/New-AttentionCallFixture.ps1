@@ -5,6 +5,7 @@ What the one-call attention layer is given for one of Bonsai 2.5 27B's 16 full a
 .DESCRIPTION
 Writes check-in.bin, check-tables.bin and check-run.txt, and check-expected.bin from the committed digests (AttentionCall.Expected.csv), as ../ring-stream/RingStream.Check.Host.ps1
 reads them. The weights are the ones of the checkpoint, in the order in which the program uses them, each once; the cache behind them has room for -Positions positions.
+-ValueBits keeps this layer's values with another number of bits behind the point than it has of its own: 12 is what Test-Attention.ps1's separate kernels use.
 -Beside lays other attention layers in front, each with its own weights and room for its own cache: the same call then has to find its layer among them by the number in its input.
 Block 1 finds block 0's keys and values there, made here from the reference's numbers and not by the chip's kernels, so that a phone run needs nothing else. -Past gives a
 longer text, the two blocks by turns. -Timed asks for no digests, so that the call's ticks are the layer's own: it is then held against zeros, which says nothing about the answer.
@@ -13,9 +14,9 @@ longer text, the two blocks by turns. -Timed asks for no digests, so that the ca
 .EXAMPLE
 ./experiments/bonsai-attention/New-AttentionCallFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer 63 -Beside 7 -Block 1
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Out, [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int]$Layer = 3, [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Beside, [ValidateRange(0, 1)][int]$Block = 0, [ValidateRange(0, 32704)][int]$Past = 64 * $Block, [switch]$Half, [switch]$Timed, [ValidateRange(128, 32768)][int]$Positions = 512, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Out, [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int]$Layer = 3, [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Beside, [ValidateRange(0, 1)][int]$Block = 0, [ValidateRange(0, 32704)][int]$Past = 64 * $Block, [switch]$Half, [switch]$Timed, [ValidateRange(0, 12)][int]$ValueBits, [ValidateRange(128, 32768)][int]$Positions = 512, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
 $ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $from = (Resolve-Path -LiteralPath $Values).Path; $with = (Resolve-Path -LiteralPath $Weights).Path
-$number = $Layer; $front = @($Beside | Where-Object { $_ -ne $null }); if (!$Out) { $Out = "$root/build/bonsai-attention/call-$($number -eq 3 ? '' : "layer$number-")$($front ? "beside$($front -join '-')-" : '')$($Half ? 'half' : 'whole')-$Block$($Past -eq 64 * $Block ? '' : "-$Past")$($Timed ? '-timed' : '')" }; if ($Past % 64 -or $Past + 64 -gt $Positions) { throw 'A block starts at a multiple of 64 and ends within -Positions.' }; $null = New-Item -ItemType Directory -Force $Out
+$number = $Layer; $front = @($Beside | Where-Object { $_ -ne $null }); if (!$Out) { $Out = "$root/build/bonsai-attention/call-$($number -eq 3 ? '' : "layer$number-")$($front ? "beside$($front -join '-')-" : '')$($Half ? 'half' : 'whole')-$Block$($Past -eq 64 * $Block ? '' : "-$Past")$($ValueBits ? "-bits$ValueBits" : '')$($Timed ? '-timed' : '')" }; if ($Past % 64 -or $Past + 64 -gt $Positions) { throw 'A block starts at a multiple of 64 and ends within -Positions.' }; $null = New-Item -ItemType Directory -Force $Out
 . "$root/qwen/Qwen.ps1"; Import-Qwen
 $plain = @(Get-ChildItem "$root/build/bonsai-layer-reference/*.dll" | Sort-Object LastWriteTime)[-1]; if (!$plain) { throw 'Run New-LayerReference.ps1 first.' }; $P = [Reflection.Assembly]::LoadFrom($plain.FullName).GetType('BonsaiPlain', $true)
 $types = foreach ($name in 'Attention', 'AttentionCall') {
@@ -29,16 +30,16 @@ $lines = [IO.File]::ReadAllLines("$(Split-Path $psc_)/transfer/hexagon-kernels/T
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$(Split-Path $psc_)/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime "$root/build/bonsai-attention"; . "$PSScriptRoot/AttentionCall.Program.ps1"
 . "$PSScriptRoot/AttentionCall.Layer.ps1"
 # an arena with the layers one behind the other, this call's last, and then their caches in the same order
-$order = [AttentionCall]::Order([bool]$Half); $numbers = [int[]]@($front + $number); $recordBytes = Get-AttentionCallStream -Half:$Half; $chunks = [int][Math]::Ceiling($Positions / 128); $cacheBytes = 4 * $chunks * [AttentionCall]::ChunkBytes
+$bits = @{}; foreach ($one in $front + $number) { $bits[$one] = $ValueBits -and $one -eq $number ? $ValueBits : (Get-AttentionValueBits $one) }; $order = [AttentionCall]::Order([bool]$Half); $numbers = [int[]]@($front + $number); $recordBytes = Get-AttentionCallStream -Half:$Half; $chunks = [int][Math]::Ceiling($Positions / 128); $cacheBytes = 4 * $chunks * [AttentionCall]::ChunkBytes
 $cacheAt = 4096 + $numbers.Length * $recordBytes + $front.Count * $cacheBytes; $all = [byte[]]::new($cacheAt + $cacheBytes); (New-AttentionArenaHead $numbers $recordBytes $order.Count).CopyTo($all, 0)
-$file = ([type]'Safetensors')::Open("$with/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); for ($i = 0; $i -lt $numbers.Length; $i++) { (New-AttentionRecord $file $numbers[$i] ([bool]$Half) $P $A $C $Threads).CopyTo($all, 4096 + $i * $recordBytes) }
+$file = ([type]'Safetensors')::Open("$with/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); for ($i = 0; $i -lt $numbers.Length; $i++) { (New-AttentionRecord $file $numbers[$i] ([bool]$Half) $P $A $C $Threads $bits[$numbers[$i]]).CopyTo($all, 4096 + $i * $recordBytes) }
 $keyGains = $file.Find("model.language_model.layers.$number.self_attn.k_norm.weight").Floats(0, 256); $file.Close(); $read_ = 0; $codeBytes = 0; foreach ($one in $order) { $read_ += 1088 * $one[3] + 128; $codeBytes += 1024 * $one[3] }
 # ---- the cache: what the blocks before left, from the reference's numbers; there are two blocks, so a longer past has them by turns, each at its own positions
 if ($Past) {
     $room = 128 * $chunks; $keptKeys = [double[]]::new(4 * $room * 256); $keptValues = [double[]]::new(4 * $room * 256); $gains = [double[]]$P::Wide($keyGains)
     $read = { param($path) $b = [IO.File]::ReadAllBytes("$from/layer$number/$path.f32"); $v = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $v, 0, $b.Length); , [double[]]$P::Wide($v) }
     for ($at = 0; $at -lt $Past; $at += 64) { $which = "block$(($at -shr 6) -band 1)/exact"; $keys = & $read "$which/keys"; $values_ = & $read "$which/values"; foreach ($head in 0..3) { $P::Keep($head, $keys, $gains, $at, $room, $keptKeys); $P::KeepValues($head, $values_, $at, $room, $keptValues) } }
-    $C::Cache($keptKeys, $keptValues, $room, $Past, [Math]::Pow(2, (Get-AttentionValueBits $number)), $all, $cacheAt)
+    $C::Cache($keptKeys, $keptValues, $room, $Past, [Math]::Pow(2, $bits[$number]), $all, $cacheAt)
 }
 # ---- the input: x in parts of 2^-20, how many positions there are, whether the digests are wanted, which layer, where its cache is and its room, 64 positions' angles
 $b = [IO.File]::ReadAllBytes("$from/layer$number/block$Block/exact/x.f32"); $v = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $v, 0, $b.Length); $in = [byte[]]::new([AttentionCall]::XBytes + 128 + 16384); $null = $A::PutNumbers([double[]]$P::Wide($v), 1048576, $in, 0)

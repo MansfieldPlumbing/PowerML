@@ -1,4 +1,6 @@
-# One full attention layer of Bonsai by the chip's kernels
+# Bonsai's full attention layers by the chip's kernels
+
+First layer 3 step by step, then the whole layer in one call, then the same program for all 16 ("All 16 layers", at the end of the results).
 
 Layer 3, from what comes in to what goes out, for two blocks of 64 rows in a row: both norms, 24 query heads over 4 kept heads of keys and values, the gate, and the feed forward.
 The kernels are PSC's (`transfer/hexagon-kernels/Heads.ps1` and `Folds.ps1`). The check runs them in QEMU and holds them against [the layer reference](../bonsai-layer-reference/README.md).
@@ -72,6 +74,57 @@ Vector packets for a block of 64 rows, one thread, all in memory that answers at
 
 One flipped bit in one weight changes the digests of the step that uses it and of those behind it, and none before. Fast memory is full of noise before each run.
 
+## All 16 layers, 2027-01-01
+
+**One program, one library, every full attention layer (3, 7, ... 63).** What belongs to a layer is in what the call is given, and the call looks its layer up by number. QEMU only; layer 3's earlier form (4848ac1c) has run on the phone, this one hasn't.
+
+```powershell
+./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights ../bonsai-gguf -Out build/bonsai-layer-reference/values -Layers (0..15).ForEach({ 4 * $_ + 3 })
+./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case chain -Layer (0..15).ForEach({ 4 * $_ + 3 })
+```
+
+The reference takes about a quarter of an hour, a layer's chain three to five minutes.
+
+`chain` is five blocks of 64 rows in a row. Each gets nothing of the earlier ones but the keys and values that the program itself kept, so 320 positions over three chunks of 128; the cache starts as noise. Each answer is held
+against the exact layer in double precision with exact keys and values. The first two blocks are the reference's text; the three behind them take its two inputs again, at their own positions.
+
+**Checked so far:** layers 11, 51, 55, 59 and 63 by this chain, and layer 3 on the reference's two blocks (its halves too). The other ten have not been run through the whole program; that waits for the faster form, which has to give the same bytes.
+
+| Layer | `x2`, relative RMS | worst number | kept keys | kept values |
+| --- | --- | --- | --- | --- |
+| 11 | 0.185 % | 0.093 % | 0.995 % | 1.209 % |
+| 51 | 0.454 % | 0.732 % | 0.467 % | 0.687 % |
+| 55 | 0.314 % | 0.767 % | 0.450 % | 0.691 % |
+| 59 | 0.377 % | 0.890 % | 0.473 % | 0.587 % |
+| 63 | 0.372 % | 0.918 % | 0.536 % | 0.338 % |
+
+Largest of the five blocks. Limits as before: 3 % relative RMS, no number off by more than 10 % of its row's largest. "8-bit inputs" is what the coded reference alone costs in blocks 0 and 1.
+
+### What the call is told
+
+Behind `x`, 4 bytes each: how many positions came before, whether digests are wanted, the layer's number, where its kept keys and values are (pages of 4,096 bytes from the arena's first byte), and how many chunks of 128
+positions each kept head has room for. The arena is [the weight pack's](https://github.com/MansfieldPlumbing/PowerML/pull/80): its first 4,096 bytes list the layers in it. `AttentionCall.Layer.ps1` makes a layer's record, and its
+small tables alone for the pack. A number that isn't there, or that is another kind of layer, isn't run: `done` says 3.
+
+Rows a call (64), the four hands and the 8 MiB of fast memory are not parameters yet. All 16 layers have the same shapes.
+
+### The later layers' values
+
+Layer 3 kept its values as whole numbers of 2^-12, which end at 8. Later layers keep larger ones, so how many of the 16 bits stand behind the point is a number of each layer now. A larger value than fits is kept as the largest that does.
+
+| Layers | Bits behind the point | Ends at | Largest value seen |
+| --- | --- | --- | --- |
+| 3 | 10 | 32 | 10 |
+| 7 to 23 | 9 | 64 | 15 |
+| 27 to 51 | 8 | 128 | 52 |
+| 55 | 7 | 256 | 46 |
+| 59, 63 | 6 | 512 | 85 |
+
+Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps1`), in all 16 layers. It is what these texts gave, not a bound.
+
+- **Keys, queries and scores need no such number.** A key is at most 16 times the largest gain, 51.8 in any layer, and 64 fits; a score at most 1,978, and 2,048 fits. `New-AttentionSmall` stops if a layer breaks that.
+- **Rows between the layers are whole numbers of 2^-20 and end at 2,048.** On the same texts the largest number in a row is 260 or less up to layer 50, 713 at most in layers 51 to 62, and 1,392 after layer 63, which only the model's last norm reads. There is no check for a larger one yet.
+
 ### How it goes
 
 - **Roles, from the Kokoro generator.** The first thread owns the matrix unit and the copies. Four others own 16 rows each from the first step to the last. Each says how far it is in a word of its own. A wait that lasts too long ends the call for all.
@@ -96,7 +149,6 @@ Fast memory: 8,054,784 of 8,388,608 bytes.
 - **The matrix unit.** A vector routine makes the same sums from the same weights, codes and places. The phone's pass is `../ring-stream/New-DownloopLibrary.ps1`'s, instruction for instruction, for 8, 40 and 48 sets.
 - **The DMA.** A thread of its own walks the same descriptors in the same order. The chip's start, link and poll steps and the cache steps around them have not run here. A copy from fast memory back to the mapped buffer is new to this work.
 - **Fast memory, QuRT's threads, the vector lock, and the wrapper** around the job.
-- The attention kernels themselves (`HeadKernels`) have only run in QEMU.
 - **When the chip's DMA reads a descriptor's link.** In QEMU the copying thread reads it after it has said that the copy is done. With as many descriptors as places, a descriptor could be filled in again in between, and the call then waited for ever (found by the track that builds the model's ends). There are twice as many now, 16 for the 8 tiles and 4 for the 2 older chunks, so one is only used again once the copy behind it is done too. Whether the chip needs that isn't known.
 - LLVM 18 was asked once about the library: it decodes every word but the matrix unit's 13, and accepts all 5,110 packets (registers, slots, pipes). The 13 are all in the down loop's library, which has run on the phone.
 
