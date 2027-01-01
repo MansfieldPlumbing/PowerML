@@ -671,4 +671,31 @@ Passes if every call says `rc=0 done=1 wrong=0 of=1114240` and the run ends with
 
 ### The MLP half's inner stage on the phone (2027-01-01)
 
-Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored. The one-call MLP half is not built.
+Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored.
+
+### The MLP half in one call (2027-01-01)
+
+`New-MlphalfLibrary.ps1` puts the pieces into one call for 64 rows: residual add, norm and row step on one thread; then 17 times gate and up (64 tiles), the inner stage on the four fold threads, down's slice (160 tiles); then x2 = x1 + down, by the same threads. **Built by PSC, NOT run on a phone, and no simulator was available, so the kernel code has never executed.** Rows per block is not yet a builder parameter; that waits until the 64-row call works.
+
+- Checked on the PC: block 0 and block 1 are within both limits (relative RMS 0.25% and 0.24%, no row over a tenth). The fixture's gate and up tables equal `JoinedPlain`'s on all 1,088 tiles; down's tables and weights equal the down-slice fixture's, which passed on the phone.
+- Bytes given a call: 71.8 MB (weights 66.8 MB, fold tables 4.7 MB, the rest 0.3 MB), each loaded once.
+- From the Kokoro generator's kernels: planes, codes and down's sums stay in fast memory and go straight to their consumer, the residual add is folded into the last step, each thread has progress words, and the fold threads' loops are packed. Not taken: the matrix unit still waits while a piece's inner stage runs (`wait_codes` measures that), and the activations pass through DDR once after the row step.
+
+```powershell
+./experiments/ring-stream/New-MlpHalfModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/mlphalf -Fixture build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/mlphalf    # then mlphalf-cut and mlphalf-block1
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310976`, every `phases_ms` line says `timed_out=0`, and the run ends with `finished=check` and no `error=`.
+
+#### First phone run: not exact
+
+The kernel of 9804cd37 ran on the V73 phone (three fixtures, every call `rc=0 done=1`, no timeouts) and was **not exact**: 51 to 174 wrong of 1,310,976 bytes, a different count between calls of the same fixture. Its phase times were unusable.
+
+- Cause found by reading, not yet proven on the phone: the words by which fold threads 2 and 3 say a piece's codes are ready stood in two DMA descriptors, so the matrix unit could start down's tiles before those threads had written their codes. The words are moved.
+- The phase words are moved from record offset 64 to 1,024.
+- A wrong call now also prints `wrong_words=` with the rows and output tiles. `-Serial` on `Invoke-RingStream.ps1` builds the kernel in which the matrix unit starts no tile before the one before it is folded.
+
+### The one-call MLP half on the phone: exact, and its first time (2027-01-01)
+
+Run on the V73 phone after the sections above: with the ready words moved, `mlphalf`, `mlphalf-cut` and `mlphalf-block1` give 0 wrong of 1,310,976 in all 22 calls each, no timeouts, app files restored. Call about 21.0 ms for 64 rows (about 402,000 ticks of the 19.2 MHz timer). Phases: input join 6.7 ms, row step 1.8, setup 0.17, the 17-slice loop 11.8 (matrix unit 3.43 ms, 29 % of the loop, 16 % of the call), residual 0.34. The join and row step are unscheduled, one thread. Weights and compact tables given per call: 71.8 MB against a minimum of about 71 MB (from the shapes, not measured).

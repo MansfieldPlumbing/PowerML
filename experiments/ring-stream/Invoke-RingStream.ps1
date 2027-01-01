@@ -47,6 +47,8 @@ param(
     [string]$Row,
     # Any one-call check (RingStream.Check.Host.ps1): a fixture folder with check-run.txt, such as New-SsmFixture.ps1's. NOT run on a phone yet.
     [string]$Check,
+    # with -Check of an mlphalf folder: the kernel with no overlap of the matrix unit and the folds (New-MlphalfLibrary.ps1 -Serial), to find a race
+    [switch]$Serial,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -128,7 +130,8 @@ if ($Row) {
 if ($Check) {
     $Check = (Resolve-Path -LiteralPath $Check).Path; $name = [IO.File]::ReadAllText("$Check/check-run.txt").Split(' ')[0]; if ($name -cnotmatch '^[a-z]+$') { throw 'check-run.txt does not name a library.' }
     $job = 'RingStream.Check.Host.ps1'; $run = @('check'); $Handles = $true
-    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc
+    $serially = @{}; if ($Serial) { if ($name -ne 'mlphalf') { throw '-Serial is for mlphalf only.' }; $serially.Serial = $true }
+    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially
     $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
