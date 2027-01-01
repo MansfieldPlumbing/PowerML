@@ -456,3 +456,20 @@ for the fade, 0.000214 for the rate); **the chip has to give the PC model's word
 ```
 
 Passes if all 11 calls give `rc=0 done=1 wrong=0 of=24832`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 2, the recurrence's four taps and their SiLU (conv1d). NOT run on a phone.
+
+`New-ConvLibrary.ps1` takes block 1's 64 rows of 10,240 mixed products and the three rows before them, adds each channel's four rows by its four weights, and takes
+the SiLU with PSC's `[GateKernels]::SiluTimes`, unchanged, its second factor at 2^30. All 67 rows are whole numbers under the block's largest exponent, so one block
+is not yet a stream: a stream needs that exponent fixed ahead or the three kept rows rescaled. The head norms are left to the recurrence stage, where the numbers
+the queries and keys are held in gets decided. One vector thread; its time means nothing. `Conv.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row (measured on the PC: 0.000017 for the
+tap sums, 0.000018 for the SiLU); **the chip has to give the PC model's words to the bit.** The input is the reference's mixed products as floats.
+
+```powershell
+./experiments/ring-stream/New-ConvFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/conv
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/conv
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=5243008`, the run ends with `finished=check` and no `error=`, and the app's files are as before.

@@ -36,7 +36,7 @@ try {
         $M::Copy($zero, 0, $out, $outBytes); [Threading.Thread]::MemoryBarrier()
         $code = $Phone.Invoke.DynamicInvoke([object[]]@($handle, [uint32]0x03020100, $args3))
         [Threading.Thread]::MemoryBarrier(); $M::Copy($out, $record, 0, 192); $M::Copy([IntPtr]::Add($out, 4096), $got, 0, $got.Length)
-        [int]$wrong = 0; for ([int]$i = 0; $i -lt $got.Length; $i++) { if ($got[$i] -ne $expected[$i]) { $wrong++ } }
+        [int]$wrong = 0; if (![Linq.Enumerable]::SequenceEqual[byte]($got, $expected)) { for ([int]$i = 0; $i -lt $got.Length; $i++) { if ($got[$i] -ne $expected[$i]) { $wrong++ } } }
         Say "$name $pass rc=$code done=$([BitConverter]::ToInt32($record, 44)) wrong=$wrong of=$($got.Length) call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0))"
         if ($code) { break }
     }
