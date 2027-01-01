@@ -16,6 +16,12 @@ Reference values for the phone to be held against. **Nothing here has run on a p
 
 So a stage on the phone can be checked alone: feed it the coded set's codes, compare N exactly, and hold floats against the exact set.
 
+```powershell
+./experiments/bonsai-layer-reference/Compare-Values.ps1 -Values build/bonsai-layer-reference/values -Step layer0/block0/gate.i32 -Got <the phone's file>
+```
+
+`Compare-Values.ps1` does that for one step: whole numbers have to be the same to the last one, floats within 3 % relative RMS with no number off by more than 10 % of its row's largest. It stops with the first wrong row and column, or with how far off the floats are.
+
 ## How far the exact set can be trusted
 
 What the layer adds, against `qwen/Layers.ps1`, PowerML's own layer in 32-bit floating point, which itself matches Apple's MLX over the whole model:
