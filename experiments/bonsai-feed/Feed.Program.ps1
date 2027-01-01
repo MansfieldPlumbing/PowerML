@@ -141,26 +141,11 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         if ($Emulate) {
             Call 'settle'; foreach ($g in 0..($Groups - 1)) { Get 1 17 16; $script:k.I('lsr-i', 1, 1, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); Mov 12 26; Label "small_tile$g"; Keep 1 23 $w_.Left; Mov 10 27; Get 7 17 16; Imm 3 255; $script:k.R3('and', 7, 7, 3); Label "set$g"; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 "set$g"; Get 1 23 $w_.Left; Mov 1 1 -1; IfMoreThan 1 0 "small_tile$g"; Sum 27 27 25 }
         } else {
-            # New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out. Two sets a turn, the second with its planes the other way round, so that each of the
-            # unit's two column tables is loaded once for both; and a set's second store doesn't keep the sums, which empties them (New-ReadoutLibrary.ps1, form 5)
-            $script:k.I('lsr-i', 0, 0, 1); Imm 13 128; Imm 2 2048; Imm 3 256; Put 8 18 ($f.Small + $s.Columns); Put 7 18 ($f.Small + $s.Columns + 256); $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 }); Imm 4 8192; Imm 28 0
-            function Sets([string]$name) {
-                $script:k.Loop(0, 0, $name)
-                foreach ($turn_ in 0, 1) {
-                    foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Sum 10 10 2; Sum 12 12 3 }
-                    Mov 5 9 (4096 * $turn_ + 2048 * $turn_); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = ($turn_ ? 8 : 7) }); Mov 5 9 (4096 * $turn_ + 2048 * (1 - $turn_)); $script:k.Steps.Add(@{ Op = 'mxmem-after-ub'; s = 5; t = 28 })
-                }
-                Sum 9 9 4; $script:k.Op('endloop0')
-            }
-            # the first tile's first eight sets, what the job before this one left, the rest of the tile, and the other tiles
-            Mov 15 0; Mov 6 1; Mov 12 26; Mov 10 27; Imm 0 4; Sets 'first_sets'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied
-            Mov 0 15 -4; IfMoreThan 0 0 'more_sets'; Goto 'tile_over'; Label 'more_sets'; Sets 'rest_sets'; Label 'tile_over'; Mov 0 15; Mov 1 6 -1; IfMoreThan 1 0 'more_tiles'; Goto 'tiles_over'
-            Label 'more_tiles'; $script:k.Loop(1, 1, 'small_tile0'); Mov 10 27; Sets 'set0'; $script:k.Op('endloop1'); Label 'tiles_over'
-            for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Mov 12 26; Mov 1 6; $script:k.Loop(1, 1, "small_tile$g"); Mov 10 27; Sets "set$g"; $script:k.Op('endloop1') }
+            Mov 12 26; Tiles 27 ($f.Small + $s.Columns) $Groups ([FeedCall]::PieceBytes); 
         }
         Keep 9 23 $w_.Ends; Mov 16 16 1; Spent ($w_.Ticks + 16); Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
-    Part 'settle' 'Group' { Get 1 23 $w_.Ends; if (!$Emulate) { Get 5 1 -2048; Get 5 1 -4096 }; Tell; Keep 16 23 $w_.Multiplied; $script:k.Op('return') }
+    Add-SettlePart
     # weights as far ahead as there are places: a batch's is free once the hands have folded both jobs of the one that was there
     Part 'pump' 'Group' {
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; Imm 5 ($jobs / 2); IfMore 5 24 'more_weights'; Goto 'weighed'

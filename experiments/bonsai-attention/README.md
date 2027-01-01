@@ -162,7 +162,7 @@ The five cases of layer 3 give the same 1,104 digests as before, and `x2` with t
 - **Jobs.** Five of `down_proj`'s tiles are one job: one place, one publication, one call of the fold (`FoldTiles` in PSC). Every other tile is a job of its own.
 - **Batches.** Weights come two jobs at a time, one descriptor a batch: first all 2-bit weights, then each tile's steps and seed. 1,100 descriptors or so for a layer, before 4,416. Each byte is still read once. The first thread looks at the newest batch on its way first, so one look can answer for all before it.
 - **Passes.** A pass is a matrix, or a piece of one: 32 bytes say how many jobs it has and how large they are, and running pointers do the rest. The table of 4,416 tiles is gone.
-- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. That saves about 3 % of the feed-forward half on the phone; `-PlainPlanes` builds it without.
+- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. That saves about 3 % of the feed-forward half on the phone; that form built it without.
 - **The feed-forward half by itself**, `x1` in, `x2` out, for the half that all 64 layers have: `-Feed` of the fixture and the library, `-Case feed` of the test. Only the full attention layers' matrices so far.
 
 Same answer: all 1,408 digests of layers 3 and 63 are the earlier form's. The feed-forward half alone, layer 3, from exact arithmetic: 0.087 % and 0.061 % relative RMS, worst number 0.028 % and 0.009 %.
@@ -193,6 +193,14 @@ The feed-forward half no longer needs the buffer, so a second group of 64 rows w
 - **Fast memory, QuRT's threads, the vector lock, and the wrapper** around the job.
 - **When the chip's DMA reads a descriptor's link.** In QEMU the copying thread reads it after it has said that the copy is done. With as many descriptors as places, a descriptor could be filled in again in between, and the call then waited for ever (found by the track that builds the model's ends). There are twice as many now, 16 for the 8 tiles and 4 for the 2 older chunks, so one is only used again once the copy behind it is done too. Whether the chip needs that isn't known.
 - LLVM 18 was asked once about the library: it decodes every word but the matrix unit's 13, and accepts all 5,110 packets (registers, slots, pipes). The 13 are all in the down loop's library, which has run on the phone.
+
+### Faster, step 5: the matrix unit doesn't wait for its own last store
+
+**QEMU only, no time yet.** Three changes that don't touch a number; all 1,528 digests of layer 3 stay as they were.
+
+- A job's end is told while the next job runs, after its first eight sets. Before, the thread read a job's last planes back first and the unit stood still, 1,632 times in the feed-forward half. Before the thread waits for anything, it tells at once.
+- A set's second store doesn't keep the sums, so there is no clear. The probe of that form is exact on the OnePlus (`../ring-stream/New-ReadoutLibrary.ps1`, form 5).
+- A row's norm, transform and codes are one kernel, PSC's `RowThrough`: 31 to 35 % fewer packets.
 
 ### On the phone
 
