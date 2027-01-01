@@ -34,9 +34,9 @@ $PowerML = $Base
 if ($Dma -and $Slots -ne 2) { throw 'The chain of four descriptors is worked out for two slots.' }
 [long]$held = if ($Dma) { $Slots } else { $Tiles }
 if ($held * 256 * $Depth -gt $ActAt -or $ActAt + $Groups * 2048 * $Depth -gt $TablesAt -or $TablesAt + 4096 -gt $PlanesAt -or $PlanesAt + $held * $Groups * 8192 -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
-[int]$tileWeights = 256 * $depth; [int]$groupBytes = 2048 * $depth
+[int]$tileWeights = 256 * $Depth; [int]$groupBytes = 2048 * $Depth
 $fast = @{ Weights = 0; Act = $ActAt; Tables = $TablesAt; Planes = $PlanesAt }
-$layout = [ordered]@{ Tiles = 1; InputBytes = $Groups * $groupBytes; WeightBytes = 4096 + $tiles * $tileWeights; ParameterBytes = 4096; OutputBytes = [long](4096 + $tiles * $Groups * 8192); VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = (4096 + $tiles * $Groups * 8192) / 2; ResidentPayloads = $true }
+$layout = [ordered]@{ Tiles = 1; InputBytes = $Groups * $groupBytes; WeightBytes = 4096 + $Tiles * $tileWeights; ParameterBytes = 4096; OutputBytes = [long](4096 + $Tiles * $Groups * 8192); VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = (4096 + $Tiles * $Groups * 8192) / 2; ResidentPayloads = $true }
 
 # r16 repeats left, r17 tile, r19 group, r24 and r26 the clocks; r18 fast memory, r20 activations, r21 weights, r22 tables, r23 the record
 # One output tile for one group of rows: clear, 160 multiplies, the sums out in four byte planes
@@ -48,7 +48,7 @@ $one = {
     if ($Dma) { & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 12; s = 17; t = 5 }; & $imm 5 $tileWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 } }
     else { & $imm 5 $tileWeights; & $op @{Op = 'mpyi'; d = 12; s = 17; t = 5 } }
     & $op @{Op = 'add'; d = 12; s = 12; t = 18 }
-    & $op @{Op = 'imm'; d = 11; i = 31 }; & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 $depth
+    & $op @{Op = 'imm'; d = 11; i = 31 }; & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 $Depth
     & $op @{Op = 'loop0-r'; s = 4; Label = "multiply_$n" }; & $label "multiply_$n"; & $op @{Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }; & $op @{Op = 'add'; d = 10; s = 10; t = 2 }; & $op @{Op = 'add'; d = 12; s = 12; t = 3 }; & $op @{Op = 'endloop0' }
     # where this tile's sums go: (tile x the call's groups + group) x 8,192
     & $read 1 21 4
@@ -103,7 +103,7 @@ $bytes = { param([int]$d, [long]$per) & $read $d 21 4; & $imm 5 $per; & $op @{Op
 & $label 'first'; & $to 124
 & $label 'ready'
 # the next tile's weights, on their way while this one is multiplied
-& $op @{Op = 'addi'; d = 8; s = 17; i = 1 }; & $imm 1 $tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 8 }; & $op @{Op = 'jump-p'; u = 0; Label = 'ask' }; & $jump 'asked'
+& $op @{Op = 'addi'; d = 8; s = 17; i = 1 }; & $imm 1 $Tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 8 }; & $op @{Op = 'jump-p'; u = 0; Label = 'ask' }; & $jump 'asked'
 & $label 'ask'; & $imm 5 $tileWeights; & $op @{Op = 'mpyi'; d = 2; s = 8; t = 5 }; & $place 1 21 4096; & $op @{Op = 'add'; d = 2; s = 2; t = 1 }
 & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 3; s = 8; t = 5 }; & $imm 5 $tileWeights; & $op @{Op = 'mpyi'; d = 3; s = 3; t = 5 }; & $op @{Op = 'add'; d = 3; s = 3; t = 18 }
 & $imm 6 $tileWeights; & $next; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 8; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $write 5 144 1; & $send
@@ -118,7 +118,7 @@ $bytes = { param([int]$d, [long]$per) & $read $d 21 4; & $imm 5 $per; & $op @{Op
 & $bytes 6 8192; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 2; s = 17; t = 5 }; & $op @{Op = 'mpyi'; d = 2; s = 2; t = 6 }; & $place 1 18 $fast.Planes; & $op @{Op = 'add'; d = 2; s = 2; t = 1 }
 & $op @{Op = 'mpyi'; d = 3; s = 17; t = 6 }; & $place 1 23 4096; & $op @{Op = 'add'; d = 3; s = 3; t = 1 }
 & $next; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 17; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $write 5 152 1; & $send
-& $from; & $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile' }
+& $from; & $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $Tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile' }
 # the last sums, then the chain is put to rest
 & $from; & $read 1 23 160; & $op @{Op = 'addi'; d = 1; s = 1; i = -1 }; & $wait; & $op @{Op = 'dmwait'; d = 0 }; & $to 128
 & $op @{Op = 'upcycle'; d = 2 }; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'sub-d'; d = 2; s = 2; t = 26 }; & $op @{Op = 'store-d'; s = 23; t = 2; Offset = 104 }
@@ -127,7 +127,7 @@ $bytes = { param([int]$d, [long]$per) & $read $d 21 4; & $imm 5 $per; & $op @{Op
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
 & $place 0 18 $fast.Tables; & $op @{Op = 'addi'; d = 1; s = 22; i = 0 }; & $imm 2 4096; & $copy
 & $place 0 18 $fast.Act; & $read 2 21 4; & $imm 5 $groupBytes; & $op @{Op = 'mpyi'; d = 2; s = 2; t = 5 }; & $op @{Op = 'addi'; d = 1; s = 20; i = 0 }; & $copy
-& $place 0 18 $fast.Weights; & $place 1 21 4096; & $imm 2 ($tiles * $tileWeights); & $copy
+& $place 0 18 $fast.Weights; & $place 1 21 4096; & $imm 2 ($Tiles * $tileWeights); & $copy
 & $op @{Op = 'syncht' }
 & $op @{Op = 'hwticks'; d = 24 }; & $op @{Op = 'upcycle'; d = 26 }
 & $read 16 21 0
@@ -138,13 +138,13 @@ $bytes = { param([int]$d, [long]$per) & $read $d 21 4; & $imm 5 $per; & $op @{Op
 & $label 'tile_a'; & $op @{Op = 'imm'; d = 19; i = 0 }
 & $label 'group_a'; & $one
 & $op @{Op = 'addi'; d = 19; s = 19; i = 1 }; & $read 1 21 4; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'group_a' }
-& $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile_a' }
+& $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $Tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile_a' }
 & $jump 'repeated'
 # each group: every tile, then the next group
 & $label 'by_group'; & $op @{Op = 'imm'; d = 19; i = 0 }
 & $label 'group_b'; & $op @{Op = 'imm'; d = 17; i = 0 }
 & $label 'tile_b'; & $one
-& $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile_b' }
+& $op @{Op = 'addi'; d = 17; s = 17; i = 1 }; & $imm 1 $Tiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'tile_b' }
 & $op @{Op = 'addi'; d = 19; s = 19; i = 1 }; & $read 1 21 4; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'group_b' }
 & $label 'repeated'
 & $op @{Op = 'addi'; d = 16; s = 16; i = -1 }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $op @{Op = 'gtu'; d = 0; s = 16; t = 0 }; & $op @{Op = 'jump-p'; u = 0; Label = 'repeat' }
@@ -152,7 +152,7 @@ $bytes = { param([int]$d, [long]$per) & $read $d 21 4; & $imm 5 $per; & $op @{Op
 & $read 5 9 0; & $op @{Op = 'syncht' }
 & $op @{Op = 'upcycle'; d = 2 }; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'sub-d'; d = 2; s = 2; t = 26 }; & $op @{Op = 'sub-d'; d = 0; s = 0; t = 24 }
 & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 96 }; & $op @{Op = 'store-d'; s = 23; t = 2; Offset = 104 }
-& $place 0 23 4096; & $read 2 21 4; & $imm 5 ($tiles * 8192); & $op @{Op = 'mpyi'; d = 2; s = 2; t = 5 }; & $place 1 18 $fast.Planes; & $copy
+& $place 0 23 4096; & $read 2 21 4; & $imm 5 ($Tiles * 8192); & $op @{Op = 'mpyi'; d = 2; s = 2; t = 5 }; & $place 1 18 $fast.Planes; & $copy
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
 }

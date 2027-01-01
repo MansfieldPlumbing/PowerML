@@ -62,23 +62,23 @@ function New-BonsaiGateRescaleSteps {
 '@
 }
 
-function Get-Builder([int]$repeat, [bool]$marked, [string]$tag, [int]$kind) {
-    [bool]$split = $kind -in 1, 3
+function Get-Builder([int]$Repeat, [bool]$Marked, [string]$Tag, [int]$kind) {
+    [bool]$Split = $kind -in 1, 3
     $rescale = if ($kind -ge 2) { $packed[$(if ($kind -eq 3) { 2 } else { $kind })].Replace("`r`n", "`n") } else { Get-Part 'New-BonsaiGateRescaleSteps' }
-    if ($split) { $rescale = if ($kind -eq 3) { Edit-Once $rescale '$k.Imm(4,64)' '$k.Imm(4,16)' } else { Edit-Once $rescale '$k.Imm(4,2048)' '$k.Imm(4,512)' } }
+    if ($Split) { $rescale = if ($kind -eq 3) { Edit-Once $rescale '$k.Imm(4,64)' '$k.Imm(4,16)' } else { Edit-Once $rescale '$k.Imm(4,2048)' '$k.Imm(4,512)' } }
     $class = Edit-Once (Get-Part 'BonsaiGateNativePlan') '[bool]$DiagnosticReadback' "[bool]`$DiagnosticReadback`n    [string[]]`$Marks"
     $plan = Get-Part 'New-BonsaiGateResidentPlan'
-    if ($split) {
+    if ($Split) {
         # one rescale call a batch becomes four, a quarter of the folds each, so the four vector threads share it
         $a = $plan.IndexOf('        $calls.Add((New-BonsaiGateCall 2 7 '); if ($a -lt 0 -or $plan.IndexOf('New-BonsaiGateCall 2 7 ', $a + 40) -ge 0) { throw 'The rescale call was not found once.' }
         $b = $plan.IndexOf("`n", $a)
         $four = '        for([int]$q=0;$q -lt 4;$q++){ [long]$f=81920+2048*$q; [long]$m=90112+2048*$q; [long]$y=98304+2048*$q; $calls.Add((New-BonsaiGateCall 2 7 ([int[]]@(3,3,3)) ([long[]]@($f,$m,$y)) ([long[]]@(3,$f,2048,3,$m,2048,3,$y,2048)) ([long[]]@(3,$y,2048)) 3)) }'
         $plan = $plan.Substring(0, $a) + $four + $plan.Substring($b)
     }
-    $plan = Edit-Once $plan 'Add-BonsaiGateCopy $calls 1 ($payload+999424) 3 108544 512' "for([int]`$rep=0;`$rep -lt $repeat;`$rep++){`n    Add-BonsaiGateCopy `$calls 1 (`$payload+999424) 3 108544 512"
+    $plan = Edit-Once $plan 'Add-BonsaiGateCopy $calls 1 ($payload+999424) 3 108544 512' "for([int]`$rep=0;`$rep -lt $Repeat;`$rep++){`n    Add-BonsaiGateCopy `$calls 1 (`$payload+999424) 3 108544 512"
     $plan = Edit-Once $plan '    Add-BonsaiGateCopy $calls 3 98304 2 $layout[''ReadbackOutput''] 8192' "    }`n    Add-BonsaiGateCopy `$calls 3 98304 2 `$layout['ReadbackOutput'] 8192"
-    $plan = Edit-Once $plan 'if($marks -ne 40 -or' "if(`$marks -ne $(40 * $repeat) -or"
-    if ($marked) {
+    $plan = Edit-Once $plan 'if($marks -ne 40 -or' "if(`$marks -ne $(40 * $Repeat) -or"
+    if ($Marked) {
         $plan = Edit-Once $plan '        $marked=[IO.MemoryStream]::new()' "        [int]`$own=0`n        `$marked=[IO.MemoryStream]::new()"
         $a = $plan.IndexOf('            if($routine -eq 4){'); $b = $plan.IndexOf('        $mark=(New-BonsaiGateMark 8)')
         if ($a -lt 0 -or $b -lt $a) { throw 'The mark block was not found.' }
@@ -98,11 +98,11 @@ function Get-Builder([int]$repeat, [bool]$marked, [string]$tag, [int]$kind) {
         $plan = Edit-Once $plan '[StepPhase[], HexagonExecution]@($phase),768,' '[StepPhase[], HexagonExecution]@($phase),4096,'
         $plan = Edit-Once $plan '$result.VtcmBytes=131072;' '$result.Marks=$noted.ToArray();$result.VtcmBytes=131072;'
     }
-    $make = Edit-Once (Get-Part 'New-BonsaiGateResidentLibrary') "'libbonsai_gate_skel.so','bonsai_gate_skel_handle_invoke'" "'libbg_${tag}_skel.so','bg_${tag}_skel_handle_invoke'"
+    $make = Edit-Once (Get-Part 'New-BonsaiGateResidentLibrary') "'libbonsai_gate_skel.so','bonsai_gate_skel_handle_invoke'" "'libbg_${Tag}_skel.so','bg_${Tag}_skel_handle_invoke'"
     $parts = @($class, (Get-Part 'BonsaiGateNativeLibrary'), $rescale, (Get-Part 'New-BonsaiGateUnpackSteps'), (Get-Part 'New-BonsaiGateCall'),
         (Get-Part 'Add-BonsaiGateCopy'), (Get-Part 'New-BonsaiGateMark'), $plan, $make)
     # the class that holds the functions takes its name from the file's
-    $null = New-Item -ItemType Directory -Force -Path "$Out/builder-$tag"; $source = "$Out/builder-$tag/BonsaiGateNative.ps1"; [IO.File]::WriteAllText($source, ($parts -join "`n")); $dll = "$Out/builder-$tag/BonsaiGateNative.dll"
+    $null = New-Item -ItemType Directory -Force -Path "$Out/builder-$Tag"; $source = "$Out/builder-$Tag/BonsaiGateNative.ps1"; [IO.File]::WriteAllText($source, ($parts -join "`n")); $dll = "$Out/builder-$Tag/BonsaiGateNative.dll"
     $null = & $env:POWERML_PSC -Mode Compile -SourcePath $source -ClassName BonsaiGateNativePlan -Deterministic -OutputPath $dll
     , [Reflection.Assembly]::LoadFrom($dll).GetType('BonsaiGateNative', $false)
     $dll
@@ -131,16 +131,16 @@ $list = [Collections.Generic.List[string]]::new()
 # t: turbo, the rescale as verified (one call a batch); m: the highest votes, the same; w: turbo, each batch's rescale in four calls, a quarter of the folds each;
 # p: the packed rescale, one call a batch; q: the same in four calls; cs and cv: the conversion alone, scalar and vector
 foreach ($kind in @('t', 'turbo', 0), @('m', 'max', 0), @('w', 'turbo', 1), @('p', 'turbo', 2), @('q', 'turbo', 3), @('cs', 'turbo', 4), @('cv', 'turbo', 5)) {
-    $letter, $power, $split = $kind
-    if ($split -ge 4) { $sizes = @(, @(1, $false)) } else { $sizes = @(1, $false), @($(if ($split -in 1, 3) { 4 } else { 8 }), $false), @(1, $true) }
+    $letter, $Power, $Split = $kind
+    if ($Split -ge 4) { $sizes = @(, @(1, $false)) } else { $sizes = @(1, $false), @($(if ($Split -in 1, 3) { 4 } else { 8 }), $false), @(1, $true) }
     foreach ($variant in $sizes) {
-        $repeat, $marked = $variant; $tag = "$letter$repeat$(if ($marked) { 'm' })"
+        $Repeat, $Marked = $variant; $Tag = "$letter$Repeat$(if ($Marked) { 'm' })"
         # a variant already built is kept
-        $said = if (Test-Path -LiteralPath "$Out/plan-$tag.txt") { $global:LASTEXITCODE = 0 } else { & ([Environment]::ProcessPath) -NoProfile -File $PSCommandPath -Out $Out -Gate $Gate -PscPath $env:POWERML_PSC -Repeat $repeat -Marked ([int]$marked) -Tag $tag -Power ($votes[$power] -join ',') -Split $split }
-        if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$Out/libbg_${tag}_skel.so")) { throw "Variant $tag did not build: $($said -join "`n")" }
-        $made = [IO.File]::ReadAllBytes("$Out/given-$tag.bin"); [Array]::Copy($given, 131072, $made, 131072, $given.Length - 131072); [IO.File]::WriteAllBytes("$Out/given-$tag.bin", $made)
-        $list.Add("$tag $((Get-Content -Raw "$Out/plan-$tag.txt").Trim())")
-        "gate $tag SHA256=$((Get-FileHash "$Out/libbg_${tag}_skel.so").Hash) $($list[$list.Count - 1].Split(' marks=')[0])"
+        $said = if (Test-Path -LiteralPath "$Out/plan-$Tag.txt") { $global:LASTEXITCODE = 0 } else { & ([Environment]::ProcessPath) -NoProfile -File $PSCommandPath -Out $Out -Gate $Gate -PscPath $env:POWERML_PSC -Repeat $Repeat -Marked ([int]$Marked) -Tag $Tag -Power ($votes[$Power] -join ',') -Split $Split }
+        if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$Out/libbg_${Tag}_skel.so")) { throw "Variant $Tag did not build: $($said -join "`n")" }
+        $made = [IO.File]::ReadAllBytes("$Out/given-$Tag.bin"); [Array]::Copy($given, 131072, $made, 131072, $given.Length - 131072); [IO.File]::WriteAllBytes("$Out/given-$Tag.bin", $made)
+        $list.Add("$Tag $((Get-Content -Raw "$Out/plan-$Tag.txt").Trim())")
+        "gate $Tag SHA256=$((Get-FileHash "$Out/libbg_${Tag}_skel.so").Hash) $($list[$list.Count - 1].Split(' marks=')[0])"
     }
 }
 [IO.File]::WriteAllLines("$Out/variants.txt", $list)

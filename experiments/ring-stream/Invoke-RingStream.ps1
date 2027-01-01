@@ -25,7 +25,7 @@ param(
     [switch]$Handles,
     [ValidateRange(8, 1984)][int]$BufferMB = 256,
     [ValidateRange(1, 112)][int]$Buffers = 24,
-    [ValidateSet('rpcmem', 'alloc2', 'heap')][string]$Alloc = 'rpcmem',
+    [ValidateSet('rpcmem', 'alloc2')][string]$Alloc = 'rpcmem',
     [uint32]$AllocFlags = 0,
     [ValidateRange(1, 2)][int]$Sessions = 1,
     [switch]$Probe,
@@ -35,10 +35,6 @@ param(
     [switch]$Read,
     # one library to a run: a second library opened in the same process did not run
     [ValidateSet('on', 'off', 'onbus', 'offbus', 'nodst', 'cached')][string]$ReadVariant = 'on',
-    # Arenas in processes of the app, the app's own being one (RingStream.Children.Host.ps1); -Buffers is what each arena keeps, -BufferMB the size of each
-    [ValidateRange(0, 8)][int]$Arenas,
-    # With -Arenas: whether fast memory passes between the processes, and what moving it through DMA costs, instead of the digests
-    [switch]$VtcmPass,
     # The long matrix run over 2-bit weights (RingStream.Hmx.Host.ps1)
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
@@ -66,7 +62,6 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
-if ($VtcmPass) { if (!$Arenas) { throw '-VtcmPass takes -Arenas.' }; $Buffers = 1; $BufferMB = 64; $build.VtcmPass = $true; $build.Out = $emission = "$work/library-vtcm" }
 & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
 $stage = @{}
 if ($Read) {
@@ -119,11 +114,6 @@ if ($Whole) {
     & "$PSScriptRoot/New-JoinedBlockLibrary.ps1" -Out "$work/blocklib" -Base $base -PscPath $Psc -Pairs ([int]$pairs[0]) -DownPairs ([int]$pairs[1])
     $stage['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
     foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $stage["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
-}
-if ($Arenas) {
-    $job = 'RingStream.Children.Host.ps1'; $run = @('arenas'); $Handles = $true
-    & "$PSScriptRoot/New-RingChild.ps1" -Out "$work/child" -PscPath $Psc -Buffers $Buffers -BufferMB $BufferMB -Rounds $(if ($VtcmPass) { 8 } else { 1 })
-    $stage['kokoro/generator-tail/ring-child'] = "$work/child/ring-child"
 }
 $stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
 # The PC's arithmetic, compiled by PSC
@@ -185,7 +175,7 @@ foreach ($path in $before.Keys) {
 }
 "inventory: $($before.Count) files, $($saved.Count) copied to the PC"
 
-$pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-child', 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
+$pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
 $mine += @($stage.Keys | ForEach-Object { "files/$_" })
 try {
     foreach ($mode in $run) {
@@ -195,7 +185,6 @@ try {
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp -or $Joined) { $arguments = "Warm:10" }
-        if ($Arenas) { $arguments = "Arenas:$Arenas;PerArena:$Buffers;Size:$BufferMB;Reserve:2500;Pass:$([int][bool]$VtcmPass)" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {
@@ -260,27 +249,6 @@ try {
                 }
                 $line = [string]::Format($culture, '{0} calls, {1:0.0} GB read in {2:0.0} s', $long.Count, (($long.Bytes | Measure-Object -Sum).Sum / 1e9), ($long[-1].At / 1000.0)); "  $line"; $results.Add($line)
             }
-            continue
-        }
-        if ($Arenas) {
-            # every quarter of every buffer of every arena, worked out here. Label $Arenas is the child that replaced the first
-            $got = @{}
-            foreach ($row in [regex]::Matches($answer, '(?m)^parent_digest=(\d+) (\d) ([0-9A-F]{512})')) { $got["0 $($row.Groups[1].Value) $($row.Groups[2].Value)"] = $row.Groups[3].Value }
-            $parts = @{}
-            foreach ($row in [regex]::Matches($answer, '(?m)^child=(\d) d=(\d+) (\d) (\d) ([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16}) ([0-9a-f]{16})')) {
-                # a printed number is 8 bytes of memory read as one 64-bit number: its bytes back in memory order
-                $hex = -join @(5..8 | ForEach-Object { [Convert]::ToHexString([BitConverter]::GetBytes([Convert]::ToUInt64($row.Groups[$_].Value, 16))) })
-                $key = "$($row.Groups[1].Value) $($row.Groups[2].Value) $($row.Groups[3].Value)"; if (!$parts.ContainsKey($key)) { $parts[$key] = @{} }; $parts[$key][[int]$row.Groups[4].Value] = $hex
-            }
-            foreach ($key in @($parts.Keys)) { if ($parts[$key].Count -eq 8) { $got[$key] = -join @(0..7 | ForEach-Object { $parts[$key][$_] }) } }
-            $right = 0; $distinct = [Collections.Generic.HashSet[string]]::new(); $truth = @{}
-            foreach ($key in $got.Keys) {
-                $c, $b, $q = [int[]]$key.Split(' '); if ($c -eq $Arenas) { $c = 1 }
-                $same = "$c $b $q"; if (!$truth.ContainsKey($same)) { $truth[$same] = [Convert]::ToHexString([RingPlain]::Filled($c, $b, $q, $BufferMB / 4)) }
-                if ($truth[$same] -ceq $got[$key]) { $right++ }; $null = $distinct.Add($got[$key])
-            }
-            $expected = ($Arenas + [int]($Arenas -gt 1)) * $Buffers * 4
-            $line = "arenas $Arenas x $Buffers x $BufferMB MiB: $right of $($got.Count) quarter digests right, $expected expected, $($Arenas * $Buffers * 4) of them the first round; $($distinct.Count) distinct"; "  $line"; $results.Add($line)
             continue
         }
         if ($Handles) { continue }

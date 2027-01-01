@@ -51,6 +51,7 @@ So registering takes address space at once, delayed or not, and releasing does n
 - A second session in the same process: the reservation (request 13) answered 20, and opening `_session=1` anyway answered -1.
 
 ### Three arenas in three processes, one loader
+\n**The two scripts of this section are no longer here.** `RingStream.Children.Host.ps1` and the program of `New-RingChild.ps1` handed file numbers over a socket through the C runtime, which this repository does not bind. The numbers below were measured with them at commit `5d3de8ce`, where they still are; the same holds for `-VtcmPass` further down and for the `heap` way of `-Alloc`.
 
 `-Arenas 3 -Buffers 8 -BufferMB 256` (`RingStream.Children.Host.ps1`, `New-RingChild.ps1`): the app process allocated all 24 buffers and filled them once, mapped its own 8 for the chip as delayed handles, and started two children (`/system/bin/linker64` on a PSC-built program in the app's files). Each child was handed the file numbers of its 8 buffers over a socket (SCM_RIGHTS), mapped them in a FastRPC session of its own, and kept them.
 

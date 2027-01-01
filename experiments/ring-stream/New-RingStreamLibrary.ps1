@@ -20,7 +20,7 @@ arrived. The record of engine k, at 32768 + 64 k: its first tick, its last tick,
 The digest of a slot: for each of 32 word lanes, over its vectors in order, a += word, b += a, both modulo 2^32; a then b, 256 bytes.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Probe, [switch]$Dma,
-    # A job for passing fast memory between processes (RingStream.Children.Host.ps1 with Pass): word 0 of the buffer a call is given says what it does: 1 DMA from the buffer
+    # A job for passing fast memory between processes (a host script since removed, see README.md): word 0 of the buffer a call is given says what it does: 1 DMA from the buffer
     # (byte 4,096) into fast memory, 2 DMA from fast memory to the buffer (byte 16 MiB), 4 both, one after the other in the same call, else nothing; -PassBytes of it. Written at byte 64 of the buffer: 64 where fast
     # memory stands, 72 the tick at the job's start, 80 the ticks of the DMA, 88 the tick at its end
     [switch]$VtcmPass, [long]$PassBytes = 8388608, [long]$VtcmBytes = 8388608,
@@ -31,6 +31,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Direc
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
+. "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
 . "$Base/yue2/phone-test/LowBit.Common.ps1"; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Kernels.ps1'); . "$Base/bonsai/phone-test/BonsaiKernels.ps1"; . "$PSScriptRoot/RingStream.Kernels.ps1"; . "$PSScriptRoot/../../src/hexagon/PowerML.DmaCopy.ps1"
 
 
