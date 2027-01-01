@@ -396,3 +396,26 @@ one vector at a time); table lookups were not tried, so it is what this kernel c
 So as written, decoding alone takes twice as long as the matrix unit needs for the tile, with all four vector threads and before any reordering, and these are the
 threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs about 0.5 s of
 decoding by this kernel. The 2-bit layout is the one to stream unless a much cheaper unpacking is found.
+
+## Layer 0 on the chip
+
+### Stage 1, matrix part: queries, keys, values and the gate. NOT run on a phone.
+
+`New-Layer0Stage1.ps1` takes the codes of the layer reference (PowerML 59, `coded/n1-turned.i8`, block 0) and writes eight `-Joined` folders of 2,048 outputs each:
+`qkv0` to `qkv4` (`in_proj_qkv`, 10,240 outputs) and `z0` to `z2` (`in_proj_z`, 6,144), 5,120 inputs, 64 rows. The kernel is `New-JoinedLibrary.ps1`'s, unchanged, with one
+multiply pair a coefficient (largest coefficient 3,876). On the PC the chip's intended exact integers, from the weight bytes, equal the reference's N in all
+1,048,576 words; `jn-expected.bin` holds the reference's N.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/stage1
+foreach ($part in 'qkv0','qkv1','qkv2','qkv3','qkv4','z0','z1','z2') {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/stage1/$part
+}
+```
+
+Passes if, in every one of the eight runs, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are
+as before. That is 64 x 16,384 words equal to double precision's N for these codes, to the bit.
+
+**Not built yet:** the norm, signs, transform and quantization that make the codes (the chip has no kernel for a row of 5,120 floats), `ssm_alpha` and `ssm_beta`, and
+stages 2 to 6. The runs above therefore do not connect to one another and say nothing about the layer's time.
