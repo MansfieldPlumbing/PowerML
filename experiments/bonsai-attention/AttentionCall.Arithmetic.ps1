@@ -23,6 +23,24 @@ class AttentionCallPlain {
             [AttentionCallPlain]::PutWord($made, $steps + 64 * $groups + 4 * $o, [int]($less -band 0x7FFFFFFF) -bor ([int](($less -shr 31) -band 1) -shl 31))
         }
     }
+    # Where number i of position p of head h stands in the cache, $room positions a head: chunks of 128 positions, 65,536 bytes of keys (KeepKey's order), then as many of values (KeepValue's)
+    static [int] Key([int]$h, [int]$p, [int]$i, [int]$room) { [int]$place = ($i -band -64) + 2 * ($i -band 31) + (($i -band 63) -shr 5); [int]$q = $p -band 127; return 1024 * $room * $h + 131072 * ($p -shr 7) + 16384 * ($q -shr 5) + 128 * ($place -shr 1) + 4 * ($q -band 31) + 2 * ($place -band 1) }
+    static [int] Value([int]$h, [int]$p, [int]$i, [int]$room) { [int]$q = $p -band 127; return 1024 * $room * $h + 131072 * ($p -shr 7) + 65536 + 32768 * ($q -shr 6) + 1024 * ($q -band 31) + 128 * ($i -shr 5) + 4 * ($i -band 31) + 2 * (($q -shr 5) -band 1) }
+    static [void] Cache([double[]]$keys, [double[]]$values, [int]$room, [int]$past, [byte[]]$m, [int]$at) {
+        for ([int]$h = 0; $h -lt 4; $h++) { for ([int]$p = 0; $p -lt $past; $p++) { for ([int]$i = 0; $i -lt 256; $i++) {
+                    [int]$n = 256 * ($room * $h + $p) + $i; [int]$k = [int][Math]::Round($keys[$n] * 512.0); [int]$v = [int][Math]::Round($values[$n] * 4096.0)
+                    if ([Math]::Max([Math]::Abs($k), [Math]::Abs($v)) -gt 32767) { throw 'A key or a value does not fit the cache.' }
+                    [int]$a = $at + [AttentionCallPlain]::Key($h, $p, $i, $room); [int]$b = $at + [AttentionCallPlain]::Value($h, $p, $i, $room)
+                    $m[$a] = [byte]($k -band 255); $m[$a + 1] = [byte](($k -shr 8) -band 255); $m[$b] = [byte]($v -band 255); $m[$b + 1] = [byte](($v -shr 8) -band 255)
+                } } }
+    }
+    # and back
+    static [int] Half([byte[]]$m, [int]$at) { [int]$v = [int]$m[$at] -bor ([int]$m[$at + 1] -shl 8); if ($v -gt 32767) { $v -= 65536 }; return $v }
+    static [void] Kept([byte[]]$m, [int]$at, [int]$room, [int]$past, [double[]]$keys, [double[]]$values) {
+        for ([int]$h = 0; $h -lt 4; $h++) { for ([int]$p = 0; $p -lt $past; $p++) { for ([int]$i = 0; $i -lt 256; $i++) {
+                    [int]$n = 256 * ($room * $h + $p) + $i; $keys[$n] = [AttentionCallPlain]::Half($m, $at + [AttentionCallPlain]::Key($h, $p, $i, $room)) / 512.0; $values[$n] = [AttentionCallPlain]::Half($m, $at + [AttentionCallPlain]::Value($h, $p, $i, $room)) / 4096.0
+                } } }
+    }
     # Numbers that say nothing, to fill fast memory with before a run
     static [void] Noise([byte[]]$m, [int]$at, [int]$count, [uint32]$seed) { [uint32]$h = $seed; for ([int]$i = 0; $i -lt $count; $i++) { $h = $h -bxor ($h -shl 13); $h = $h -bxor ($h -shr 17); $h = $h -bxor ($h -shl 5); $m[$at + $i] = [byte]($h -band 255) } }
 }

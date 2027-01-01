@@ -38,13 +38,17 @@ class AttentionCall {
 function Get-AttentionCallStream([switch]$Half) { $end = [AttentionCall]::Stream; foreach ($one in [AttentionCall]::Order([bool]$Half)) { $end += 1088 * $one[3] + 128 }; ($end + 4095) -band -4096 }
 function Get-AttentionCallStacks([int]$n) { 4096 + 512 * [AttentionCall]::Digests + [AttentionCall]::XBytes + 8192 * $n }
 
-function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
+# -Stall, with -Emulate: the copies stop after 100, to see that all threads leave
+function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall) {
     $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : [AttentionCall]::Whole; $digestBytes = 512 * [AttentionCall]::Digests; $stream = Get-AttentionCallStream -Half:$Half
     $number = @{}; $at = 0; foreach ($name in [AttentionCall]::Numbers) { $number[$name] = $f.Small + 4 * $at++ }
-    # the record (r23): 0 and 8 ticks, 44 done, 64 on ticks of the first thread, 176 who gave up; each word that others wait for has 128 bytes of its own
-    $w_ = @{ Ticks = 64; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Descriptors = 2048; Mine = 3904 }
+    # the record (r23): 0 and 8 ticks, 44 done, 176 who gave up, 1,024 on the first thread's ticks (the wrapper writes two times of its own at 64); each word that others wait for stands
+    # 64 bytes or more from any other thread's, and none in a descriptor
+    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Descriptors = 2048; Mine = 3904 }
     # a hand's work room in fast memory
     $h_ = @{ Turned = 0; Codes = 24576; Times = 49152; Record = 49536; General = 49792; NewKeys = 50432; Digest = 52480; Add = 52608; Gate = 52864; Silu = 53504; Limit = 54144; Stack = 54148 }
+    # no two threads' words in 64 bytes, and nothing twice: words over descriptors once let the matrix unit start too early (New-MlphalfLibrary.ps1's first run)
+    $taken = [Collections.Generic.HashSet[int]]::new(); foreach ($one in @($w_.Ticks, 64), @(128, 64), @(256, 64), @(384, 64), @($w_.Multiplied, 64), @($w_.Here, 64), @($w_.Given, 64), @($w_.Threads, 64), @($w_.About, 128), @($w_.Hands, 512), @($w_.Descriptors, (64 * 29)), @($w_.Mine, 128)) { for ($o = $one[0]; $o -lt $one[0] + $one[1]; $o += 4) { if (!$taken.Add($o) -or $o -ge 4096 -or ($o -ge 64 -and $o -lt 80)) { throw "The record's word $o has two uses." } } }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
     function Imm([int]$r, [long]$v) { $script:k.Imm($r, $v) }
     function Mov([int]$d, [int]$s_, [int]$by = 0) { $script:k.I('addi', $d, $s_, $by) }
@@ -72,7 +76,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
     function Wait([scriptblock]$test, [string]$out, [scriptblock]$meanwhile) {
         $n = $script:turn++; Imm 8 0; Label "look$n"; & $test "seen$n"; if ($meanwhile) { Keep 8 23 408; & $meanwhile; Get 8 23 408 }
         Get 7 23 $w_.Quit; Imm 14 0; $script:k.R3('eq', 0, 7, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_on$n" }); Goto $out; Label "on$n"
-        if (!$Emulate) { Mov 8 8 1; Imm 14 33554432; $script:k.R3('gt', 0, 14, 8); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_still$n" }); Imm 7 ($n + 1); Keep 7 23 $w_.Quit; Label "still$n" }
+        if (!$Emulate -or $Stall) { Mov 8 8 1; Imm 14 ($Stall ? 300000 : 33554432); $script:k.R3('gt', 0, 14, 8); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_still$n" }); Imm 7 ($n + 1); Keep 7 23 $w_.Quit; Label "still$n" }
         Breathe; Goto "look$n"; Label "seen$n"
     }
     # the least of the four hands' words at $o in r{d}; r14 is lost
@@ -92,7 +96,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
 
     # ======== the first thread. r16 tile, r17 its line of the table, r18 fast memory, r20 input, r21 given, r23 record, r24 next tile to send, r25 next chunk to send, r26 chunks that are here, r27 chunks there are
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0)
-    Imm 0 0; foreach ($o in @(44; 64..127 | Where-Object { $_ % 4 -eq 0 }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
+    Imm 0 0; foreach ($o in @(44; 0..7 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
     Put 21 21 4096; Put 1 20 ([AttentionCall]::XBytes); Get 2 1 0; Keep 2 23 $w_.Past; Get 3 1 4; Keep 3 23 $w_.Wants; $script:k.I('lsr-i', 3, 2, 7); Keep 3 23 $w_.Chunk; Left 27 3 2; Keep 3 23 $w_.OldLeft
     # the cache stands behind the weights
     Put 5 21 $stream; Keep 5 23 $w_.Kept; Keep 5 23 $w_.OldAt
@@ -117,13 +121,13 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
     Since; Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'three'
     Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * 20); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Goto 'all'
     Label 'three'; Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * 12); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }
-    Label 'all'; Spent 64; Tell; Imm 1 1; Keep 1 23 $w_.Given
+    Label 'all'; Spent ($w_.Ticks + 0); Tell; Imm 1 1; Keep 1 23 $w_.Given
     Imm 16 0; Put 17 21 ([AttentionCall]::Tiles)
     Label 'tile'; Call 'pump'
     # its weights, a place for what it makes, the codes it multiplies
-    Since; Wait { param($to) Imm 3 7; $script:k.R3('and', 2, 16, 3); Left 2 2 6; Put 1 23 $w_.Descriptors; Sum 1 1 2; Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Spent 68
-    Since; Wait { param($to) Least 2 0; Mov 2 2 ([AttentionCall]::Places); IfMore 2 16 $to } 'over' { Call 'pump' }; Spent 72
-    Since; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 24; IfMore 2 3 $to } 'over' { Call 'pump' }; Spent 76
+    Since; Wait { param($to) Imm 3 7; $script:k.R3('and', 2, 16, 3); Left 2 2 6; Put 1 23 $w_.Descriptors; Sum 1 1 2; Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 4)
+    Since; Wait { param($to) Least 2 0; Mov 2 2 ([AttentionCall]::Places); IfMore 2 16 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 8)
+    Since; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 24; IfMore 2 3 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 12)
     Since; Get 10 17 12; Sum 10 10 18; Imm 3 7; $script:k.R3('and', 12, 16, 3); Times 12 12 ([AttentionCall]::RingBytes); Sum 12 12 18; Imm 3 3; $script:k.R3('and', 9, 16, 3); Times 9 9 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1; Get 7 17 8
     if ($Emulate) { Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set' }
     else {
@@ -133,7 +137,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
         $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 0 }); foreach ($p in 0, 1) { Mov 6 8 (256 * $p); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 6 }); Mov 5 9 (2048 * $p); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 11 }) }
         Sum 9 9 4; $script:k.Op('endloop0'); Mov 5 9 -2048; Get 5 5 0
     }
-    Tell; Mov 16 16 1; Put 17 17 32; Keep 16 23 $w_.Multiplied; Spent 80
+    Tell; Mov 16 16 1; Put 17 17 32; Keep 16 23 $w_.Multiplied; Spent ($w_.Ticks + 16)
     # all four groups of queries have their tiles, so every hand is past the keys and values: they go back to the cache
     IfIs 16 448 'back'; Goto 'no_back'; Label 'back'
     foreach ($head in 0..3) { foreach ($part in 0, 1) { Send (21 + 2 * $head + $part) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Put 10 18 ($f.New + 131072 * $head + 65536 * $part); Sum 10 10 2; Keep 10 23 416 } { KeptAt 11 $head; Put 11 11 (65536 * $part); Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Sum 11 11 2; Get 10 23 416 } 32768 } }
@@ -142,7 +146,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
     Label 'over'
     if ($Emulate) { foreach ($w in 0..3) { Label "stay$w"; Breathe; Get 2 23 ($w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
     else { foreach ($w in 0..3) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' }; $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }
-    Spent 84; Lock $true
+    Spent ($w_.Ticks + 20); Lock $true
     $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
 
     # ======== a hand. r16, r17, r24 to r27 its loops, r18 fast memory, r19 its work room, r20 which one it is, r21 given, r22 its words: 0 tiles folded, 4 stage, 8 chunks gone through, 12 gone, 16 on ticks; r23 record
@@ -328,9 +332,10 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half) {
         }
         # the copies, by a thread of their own: one descriptor after the other, at its own pace
         Part 'engine' 'Plain' {
-            Label 'idle'; Breathe; Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Get 1 23 $w_.Started; IfMoreThan 1 0 'begin'; Goto 'idle'; Label 'begin'; Get 16 23 $w_.Head
-            Label 'one'; $script:k.Op('syncht'); Get 2 16 4; $script:k.I('lsr-i', 3, 2, 7); Get 4 16 8; Get 5 16 12; $script:k.Loop(0, 3, 'carry'); $script:k.Load('vload', 0, 4, 0); $script:k.Store('vstore', 0, 5, 0); Mov 4 4 128; Mov 5 5 128; $script:k.Op('endloop0'); Tell; Imm 3 0x80000000L; $script:k.R3('or', 2, 2, 3); Keep 2 16 4
+            Label 'idle'; Breathe; Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Get 1 23 $w_.Started; IfMoreThan 1 0 'begin'; Goto 'idle'; Label 'begin'; Get 16 23 $w_.Head; Imm 17 0
+            Label 'one'; if ($Stall) { Mov 17 17 1; IfMoreThan 17 100 'stalled' }; $script:k.Op('syncht'); Get 2 16 4; $script:k.I('lsr-i', 3, 2, 7); Get 4 16 8; Get 5 16 12; $script:k.Loop(0, 3, 'carry'); $script:k.Load('vload', 0, 4, 0); $script:k.Store('vstore', 0, 5, 0); Mov 4 4 128; Mov 5 5 128; $script:k.Op('endloop0'); Tell; Imm 3 0x80000000L; $script:k.R3('or', 2, 2, 3); Keep 2 16 4
             Label 'behind'; Get 1 16 0; Imm 14 0; $script:k.R3('gtu', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_more' }); Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Breathe; Goto 'behind'; Label 'more'; Mov 16 1; Goto 'one'
+            if ($Stall) { Label 'stalled'; Breathe; Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Goto 'stalled' }
             Label 'halt'; Imm 1 2; Keep 1 23 $w_.Finish; Imm 0 0; Imm 6 93; System 1
         }
     }
