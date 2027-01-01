@@ -38,6 +38,21 @@ try {
         [Threading.Thread]::MemoryBarrier(); $M::Copy($out, $record, 0, 192); $M::Copy([IntPtr]::Add($out, 4096), $got, 0, $got.Length)
         [int]$wrong = 0; if (![Linq.Enumerable]::SequenceEqual[byte]($got, $expected)) { for ([int]$i = 0; $i -lt $got.Length; $i++) { if ($got[$i] -ne $expected[$i]) { $wrong++ } } }
         Say "$name $pass rc=$code done=$([BitConverter]::ToInt32($record, 44)) wrong=$wrong of=$($got.Length) call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0))"
+        # where the wrong words are, for the one-call MLP half: x2 is 64 rows of 5,120 int32 (a tile of 32 columns is down_proj's output tile), then the counts
+        if ($wrong -and $name -eq 'mlphalf') {
+            $words = [Collections.Generic.List[int]]::new(); for ([int]$i = 0; $i -lt $got.Length; $i += 4) { if ([BitConverter]::ToInt32($got, $i) -ne [BitConverter]::ToInt32($expected, $i)) { $words.Add($i / 4) } }
+            $x = @($words.Where({ $_ -lt 327680 })); $rows = @($x.ForEach({ [Math]::Floor($_ / 5120) }) | Sort-Object -Unique); $tiles = @($x.ForEach({ [Math]::Floor(($_ % 5120) / 32) }) | Sort-Object -Unique)
+            $first = $x | Select-Object -First 6 | ForEach-Object { "r$([Math]::Floor($_ / 5120))c$($_ % 5120):$([BitConverter]::ToInt32($got, 4 * $_))/$([BitConverter]::ToInt32($expected, 4 * $_))" }
+            Say "wrong_words=$($words.Count) x2=$($x.Count) counts=$($words.Count - $x.Count) rows=$($rows -join ',') tiles=$($tiles -join ',') first_got/want=$($first -join ' ')"
+        }
+
+        # a kernel that reports its phases puts their ticks (19.2 MHz) into record words from 64 (New-MlphalfLibrary.ps1)
+        if ($name -eq 'mlphalf') {
+            [byte[]]$phases = [byte[]]::new(72); $M::Copy([IntPtr]::Add($out, 1024), $phases, 0, 72)
+            $t = (0..17).ForEach({ [BitConverter]::ToUInt32($phases, 4 * $_) / 19200.0 })
+            $busy = if ($t[3] -gt 0) { 100.0 * $t[4] / $t[3] } else { 0 }
+            Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'phases_ms join={0:0.00} row={1:0.00} setup={2:0.00} loop={3:0.00} multiply={4:0.00} busy_share={5:0.0}% wait_weights={6:0.00} wait_planes={7:0.00} wait_codes={8:0.00} drain={9:0.00} inner={10:0.00},{11:0.00},{12:0.00},{13:0.00} fold={14:0.00},{15:0.00},{16:0.00},{17:0.00}', $t[0], $t[1], $t[2], $t[3], $t[4], $busy, $t[5], $t[6], $t[7], $t[8], $t[9], $t[10], $t[11], $t[12], $t[13], $t[14], $t[15], $t[16]) + " residual_ms=$(([BitConverter]::ToUInt32($phases, 68) / 19200.0).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)) timed_out=$([BitConverter]::ToInt32($record, 176))")
+        }
         if ($code) { break }
     }
     $null = $Phone.Close.DynamicInvoke([object[]]@($handle))
