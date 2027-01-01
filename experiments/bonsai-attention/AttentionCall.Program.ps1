@@ -52,15 +52,15 @@ function Get-AttentionCallStacks([int]$n) { 4096 + 512 * [AttentionCall]::Digest
 function Get-AttentionCallOutput { (Get-AttentionCallStacks 7) + 4 * [AttentionCall]::RoomBytes + 4096 }
 
 # -Stall, with -Emulate: the copies stop after 100, to see that all threads leave. -Late: after every 16th copy the engine stands still between saying that it is done and looking which one comes next
-# -Which: whole, half or feed. -PlainPlanes: every set's sums go out low bytes first, which loads a table of the matrix unit's twice a set and not once
-function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [switch]$Stall, [switch]$Late, [switch]$PlainPlanes) {
+# -Which: whole, half or feed.
+function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [switch]$Stall, [switch]$Late) {
     $Half = $Which -eq 'half'; $Feed = $Which -eq 'feed'; $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : $Feed ? [AttentionCall]::Feed : [AttentionCall]::Whole; $jobs = [AttentionCall]::Jobs($Which); $before = $Feed ? 0 : 608; $digestBytes = 512 * [AttentionCall]::Digests
     $number = @{}; $at = 0; foreach ($name in [AttentionCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }   # in the layer's record
     # Fast memory answers a scalar load slowly, so what a scalar register reads or writes stands behind the stacks, in cached memory: a room for each hand, and what 1 is worth in each row
     $rooms = Get-AttentionCallStacks 7; $steps_ = $rooms + 4 * [AttentionCall]::RoomBytes
     # the record (r23): 0 and 8 ticks, 44 done, 176 who gave up, 1,024 on the first thread's ticks (the wrapper writes two times of its own at 64); each word that others wait for stands
     # 64 bytes or more from any other thread's, and none in a descriptor
-    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 472; Layer = 180; Multiplied = 512; Scored = 516; Read = 520; Score = 436; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 472; Layer = 180; Multiplied = 512; Scored = 516; Read = 520; Ends = 480; Score = 436; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
     # Descriptors. Twice as many for the weights' batches and the older chunks as they have places: the engine reads which one comes next after it has said that one is done, so a descriptor may be filled
     # in again only once the one behind it is done too. With as many as places that held only as long as the engine was quick (found by second/duet, in the ends' program).
     $d_ = @{ Tiles = 8; Old = 8; Olds = 4; X = 12; Angles = 13; Small = 14; Kept = 15; End = 23 }
@@ -232,14 +232,14 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
     # What a job waits for is looked at only when it isn't known already, and only such waits are timed.
     $also = $Feed ? 'pump' : 'attend'
     Part 'matrix' 'Group' {
-        $script:k.Enter(); Imm 16 0; Put 17 21 ([AttentionCall]::Tiles); Imm 19 0
+        $script:k.Enter(); Imm 16 0; Put 17 21 ([AttentionCall]::Tiles); Imm 19 0; Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends
         Label 'pass'; Get 20 17 0; Call 'pump'; Get 3 17 28; $script:k.I('lsr-i', 3, 3, 16); Imm 14 255; $script:k.R3('and', 3, 3, 14); Least 2 4; Mov 2 2 1; IfMore 2 3 'staged'
-        Since; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 28; $script:k.I('lsr-i', 3, 3, 16); Imm 14 255; $script:k.R3('and', 3, 3, 14); IfMore 2 3 $to } 'stopped' { Call $also }; Spent ($w_.Ticks + 12); Label 'staged'
+        Since; Call 'settle'; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 28; $script:k.I('lsr-i', 3, 3, 16); Imm 14 255; $script:k.R3('and', 3, 3, 14); IfMore 2 3 $to } 'stopped' { Call $also }; Spent ($w_.Ticks + 12); Label 'staged'
         Label 'job'; Call $also
-        Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 'room'; Since; Wait { param($to) Least 22 0; Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 $to } 'stopped' { Call $also }; Spent ($w_.Ticks + 8); Label 'room'
+        Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 'room'; Since; Call 'settle'; Wait { param($to) Least 22 0; Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 $to } 'stopped' { Call $also }; Spent ($w_.Ticks + 8); Label 'room'
         # the newest batch first: copies end in the order of asking, so one look can answer for all that are on their way
         $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 'weighty'
-        Since; Wait { param($to)
+        Since; Call 'settle'; Wait { param($to)
             Mov 9 24 -1; Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 3, 9, 3); Left 3 3 6; Put 1 23 $w_.Descriptors; Sum 1 1 3; Done 2 1; IfMoreThan 2 0 'newest'
             $script:k.I('lsr-i', 9, 16, 1); Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 3, 9, 3); Left 3 3 6; Put 1 23 $w_.Descriptors; Sum 1 1 3; Done 2 1; IfMoreThan 2 0 'newest'; Goto 'none_yet'
             Label 'newest'; Mov 19 9 1; $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 $to; Label 'none_yet' } 'stopped' { Call $also }; Spent ($w_.Ticks + 4); Label 'weighty'
@@ -247,25 +247,18 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
         Imm 3 ([AttentionCall]::Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1
         $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); $script:k.R3('and', 0, 0, 3)            # tiles of the job, sets of a tile
         if ($Emulate) {
-            Keep 1 23 $w_.Left; Label 'small_tile'; Get 10 17 16; Sum 10 10 18; Get 7 17 28; Imm 3 255; $script:k.R3('and', 7, 7, 3)
+            Call 'settle'; Get 0 17 28; $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); Keep 1 23 $w_.Left; Label 'small_tile'; Get 10 17 16; Sum 10 10 18; Get 7 17 28; Imm 3 255; $script:k.R3('and', 7, 7, 3)
             Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set'; Get 1 23 $w_.Left; Mov 1 1 -1; Keep 1 23 $w_.Left; IfMoreThan 1 0 'small_tile'
         } else {
-            # New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out. Two sets a turn, the second with its planes the other way round, so that each
-            # of the unit's two column tables is loaded once for both.
-            $script:k.I('lsr-i', 0, 0, 1); Get 7 17 16; Sum 7 7 18; Imm 13 128; Imm 2 2048; Imm 3 256; Put 8 18 ($f.Small + $s.Columns); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 }); $script:k.Loop(1, 1, 'small_tile'); Mov 10 7; $script:k.Loop(0, 0, 'set')
-            foreach ($turn_ in 0, 1) {
-                $script:k.Op('mxclracc'); foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Sum 10 10 2; Sum 12 12 3 }
-                $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 0 }); $first_ = $true
-                foreach ($p in ($turn_ -and !$PlainPlanes ? @(1, 0) : @(0, 1))) { if (!$first_ -or $PlainPlanes) { Mov 6 8 (256 * $p); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 6 }) }; $first_ = $false; Mov 5 9 (4096 * $turn_ + 2048 * $p); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 11 }) }
-            }
-            Put 9 9 8192; $script:k.Op('endloop0'); $script:k.Op('endloop1'); Mov 5 9 -2048; Get 5 5 0; Mov 5 9 -4096; Get 5 5 0
+            Get 4 17 16; Sum 4 4 18; Tiles 4 ($f.Small + $s.Columns)
         }
-        Tell; Mov 16 16 1; Keep 16 23 $w_.Multiplied; Spent ($w_.Ticks + 16)
+        Keep 9 23 $w_.Ends; Mov 16 16 1; Spent ($w_.Ticks + 16)
         Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32
         # all four groups of queries have their tiles, so every hand is past the keys and values: they go back to the cache
         if (!$Feed) { IfIs 16 448 'back'; Goto 'no_back'; Label 'back'; Call 'give_back'; Label 'no_back' }
-        IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Label 'stopped'; $script:k.Leave()
+        IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
+    Add-SettlePart
     if (!$Feed) { Part 'give_back' 'Plain' {
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 })
         foreach ($head in 0..3) { foreach ($part in 0, 1) { Send ($d_.Kept + 2 * $head + $part) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Put 10 18 ($f.New + 131072 * $head + 65536 * $part); Sum 10 10 2; Keep 10 23 416 } { KeptAt 11 $head; Put 11 11 (65536 * $part); Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Sum 11 11 2; Get 10 23 416 } 32768 } }
@@ -276,14 +269,14 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
         Part 'attend' 'Group' {
             $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Label 'attend_more'; Call 'pump'
             Get 2 23 $w_.Read; Get 3 23 $w_.Scored; IfMore 3 2 'read_due'; Goto 'no_read'; Label 'read_due'; Least 4 20; IfMore 4 2 'read_now'; Goto 'no_read'
-            Label 'read_now'; Since; Get 2 23 $w_.Read; Imm 3 1; $script:k.R3('and', 2, 2, 3); Left 3 2 2; Sum 3 3 23; Get 3 3 ($w_.Score + 16); Keep 3 29 4; Times 2 2 ([AttentionCall]::PairBytes); Put 2 2 $f.Pairs; Sum 2 2 18; Keep 2 29 0
+            Label 'read_now'; Since; Call 'settle'; Get 2 23 $w_.Read; Imm 3 1; $script:k.R3('and', 2, 2, 3); Left 3 2 2; Sum 3 3 23; Get 3 3 ($w_.Score + 16); Keep 3 29 4; Times 2 2 ([AttentionCall]::PairBytes); Put 2 2 $f.Pairs; Sum 2 2 18; Keep 2 29 0
             foreach ($set in 0..3) { Get 2 29 0; Put 0 2 196608; Get 1 29 4; Put 1 1 (65536 + 4096 * $set); Put 2 2 (65536 + 32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_read' }
             Get 2 29 0; Put 2 2 (65536 + 3 * 32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Read; Mov 2 2 1; Keep 2 23 $w_.Read; Spent ($w_.Ticks + 24); Goto 'attend_more'
             Label 'no_read'; Get 3 23 $w_.Scored; Get 4 23 ($w_.Score + 12); IfMore 4 3 'score_due'; Goto 'attend_done'; Label 'score_due'; Least 4 24; Mov 4 4 2; IfMore 4 3 'score_room'; Goto 'attend_done'
             Label 'score_room'; Get 5 23 $w_.Score; Least 4 28; IfMore 4 5 'score_asked'; Goto 'attend_done'
             Label 'score_asked'; Get 5 23 $w_.Score; Get 6 23 ($w_.Score + 4); Get 7 23 $w_.Chunk; IfMore 7 6 'score_old'; Left 5 5 17; Put 4 18 $f.New; Sum 5 5 4; Goto 'score_now'
             Label 'score_old'; $script:k.R3('mpyi', 7, 7, 5); Sum 7 7 6; Get 4 23 $w_.Here; IfMore 4 7 'score_here'; Goto 'attend_done'; Label 'score_here'; Imm 4 1; $script:k.R3('and', 7, 7, 4); Left 7 7 17; Put 5 18 $f.Old; Sum 5 5 7
-            Label 'score_now'; Keep 5 29 4; Since; Get 2 23 $w_.Scored; Imm 3 1; $script:k.R3('and', 2, 2, 3); Left 3 2 2; Sum 3 3 23; Get 5 29 4; Keep 5 3 ($w_.Score + 16); Times 2 2 ([AttentionCall]::PairBytes); Put 2 2 $f.Pairs; Sum 2 2 18; Keep 2 29 0
+            Label 'score_now'; Keep 5 29 4; Since; Call 'settle'; Get 2 23 $w_.Scored; Imm 3 1; $script:k.R3('and', 2, 2, 3); Left 3 2 2; Sum 3 3 23; Get 5 29 4; Keep 5 3 ($w_.Score + 16); Times 2 2 ([AttentionCall]::PairBytes); Put 2 2 $f.Pairs; Sum 2 2 18; Keep 2 29 0
             foreach ($set in 0, 1) { Get 0 23 ($w_.Score + 8); Left 0 0 15; Put 1 18 $f.Asked; Sum 0 0 1; Get 1 29 4; Put 1 1 (32768 * $set); Get 2 29 0; Put 2 2 (32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_score' }
             Get 2 29 0; Put 2 2 (32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Scored; Mov 2 2 1; Keep 2 23 $w_.Scored; Spent ($w_.Ticks + 24)
             Get 2 23 ($w_.Score + 8); Mov 2 2 1; IfMoreThan 2 5 'score_chunk'; Keep 2 23 ($w_.Score + 8); Goto 'attend_more'
