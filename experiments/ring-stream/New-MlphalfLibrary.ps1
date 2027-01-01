@@ -35,8 +35,8 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     [switch]$OldRoles,
     # the 8 DMA descriptors in fast memory (at 8,126,464, free in both layouts) in place of the record, with no cache operations: the done check then reads no DDR
     [switch]$NearDescriptors,
-    # the join's floats and squares by integer vector operations (Join.Integer.ps1): the same bits as the scalar operations, off unless asked for
-    [switch]$IntegerJoin)
+    # the join's floats and squares by scalar operations, as before the integer vector operations (Join.Integer.ps1, the same bits) became the way
+    [switch]$ScalarJoin)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -85,7 +85,8 @@ $last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d 
 [long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
 [long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
 # the squares of a thread's row stand where the row step alone would put the activations, which go to fast memory here
-if ($VectorJoin -and $IntegerJoin) { throw '-VectorJoin or -IntegerJoin, not both.' }
+if ($VectorJoin -and $ScalarJoin) { throw '-VectorJoin or -ScalarJoin, not both.' }
+$IntegerJoin = !$ScalarJoin -and !$VectorJoin -and !$OldRoles
 $vector_ = @{}; if ($IntegerJoin) { $vector_.Integer = $true }; if ($VectorJoin -or $IntegerJoin) { $vector_.Squares = { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) } }
 $joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_ @vector_
 $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
