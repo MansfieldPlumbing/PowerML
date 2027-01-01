@@ -92,6 +92,42 @@ class MlpHalfPlain {
     static [void] Lanes([int[]]$v, [int]$gain, [int]$places, [int[]]$made) {
         for ([int]$i = 0; $i -lt $v.Length; $i++) { [int]$q = [MlpHalfPlain]::Down(((([long]$v[$i] * $gain) + 16384) -shr 15), $places); if ($q -gt 127 -or $q -lt -127) { $made[$i % 32]++ } }
     }
+    # PSC's FoldPlanes tables for gate's or up's columns $from to $to - 1: a tile of 32 outputs is 2,688 bytes, 40 groups of 64 (the step of output o at
+    # 128 (g / 2) + 4 o + 2 (g % 2)) and the 32 seeds, -128 sum c z. Piece k has gate's tiles and then up's ($side 0 or 1), 64 in all.
+    static [void] Tables([byte[]]$two, [byte[]]$scales, [int]$side, [byte[]]$made, [int]$at, [int]$from, [int]$to) {
+        [long[]]$c = [long[]]::new(40)
+        for ([int]$n = $from; $n -lt $to; $n++) {
+            $null = [MlpHalfPlain]::Column($scales, 40, $n, $c)
+            [int]$tile = $at + 2688 * (64 * ($n -shr 10) + 32 * $side + (($n -shr 5) -band 31)); [int]$o = $n -band 31; [long]$seed = 0
+            for ([int]$g = 0; $g -lt 40; $g++) {
+                if ($c[$g] -ge 32768) { throw 'A coefficient does not fit int16.' }
+                [long]$z = 0; for ([int]$k = 128 * $g; $k -lt 128 * $g + 128; $k++) { $z += (([int]$two[1280 * $n + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1 }
+                $seed -= 128 * $c[$g] * $z
+                [int]$p = $tile + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$p] = [byte]($c[$g] -band 255); $made[$p + 1] = [byte](($c[$g] -shr 8) -band 255)
+            }
+            if ($seed -gt 2147483647L -or $seed -lt -2147483648L) { throw 'A seed does not fit in 32 bits.' }
+            for ([int]$b = 0; $b -lt 4; $b++) { $made[$tile + 2560 + 4 * $o + $b] = [byte](($seed -shr (8 * $b)) -band 255) }
+        }
+    }
+    # the same for down's columns: 17 slices of 160 tiles of 640 bytes (8 groups and the seeds); least[n]: the column's Eo
+    static [void] DownTables([byte[]]$two, [byte[]]$scales, [byte[]]$made, [int]$at, [int[]]$least, [int]$from, [int]$to) {
+        [long[]]$c = [long[]]::new(136)
+        for ([int]$n = $from; $n -lt $to; $n++) {
+            $least[$n] = [MlpHalfPlain]::Column($scales, 136, $n, $c); [int]$o = $n -band 31
+            for ([int]$s = 0; $s -lt 17; $s++) {
+                [int]$tile = $at + 640 * (160 * $s + ($n -shr 5)); [long]$seed = 0
+                for ([int]$g = 0; $g -lt 8; $g++) {
+                    [long]$v = $c[8 * $s + $g]; if ($v -ge 32768) { throw 'A coefficient does not fit int16.' }
+                    [long]$z = 0; [int]$first = 128 * (8 * $s + $g); for ([int]$k = $first; $k -lt $first + 128; $k++) { $z += (([int]$two[4352 * $n + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1 }
+                    $seed -= 128 * $v * $z
+                    [int]$p = $tile + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$p] = [byte]($v -band 255); $made[$p + 1] = [byte](($v -shr 8) -band 255)
+                }
+                if ($seed -gt 2147483647L -or $seed -lt -2147483648L) { throw 'A seed does not fit in 32 bits.' }
+                for ([int]$b = 0; $b -lt 4; $b++) { $made[$tile + 512 + 4 * $o + $b] = [byte](($seed -shr (8 * $b)) -band 255) }
+            }
+        }
+    }
+
     # down's columns $from to $to - 1 in 17 slices of 8 groups, and the residual add. counts[n]: saturated additions of column n; most[n]: its largest |sum| after the adds
     static [void] Down2([byte[]]$two, [byte[]]$scales, [byte[]]$codes, [int]$shift, [int]$gain, [int]$places, [int[]]$x1, [int[]]$x2, [int[]]$counts, [long[]]$most, [int]$from, [int]$to) {
         [long[]]$c = [long[]]::new(136); [int[]]$t = [int[]]::new(17408); [int[]]$q = [int[]]::new(17408 * 64)
