@@ -727,3 +727,9 @@ Exact over 22 calls on each of the three fixtures, app files restored: about 10.
 - **Folds.** Down's shifted, saturating add takes two rows a turn.
 
 Checked on the PC with the emitted, packed steps. Join and row steps of all four threads: x1, floats, scales, E and P, and activations all equal the PC model's. Down's add: fast memory equals step 2's steps' on random inputs. The first thread's transfers and tile loop, with transfers taken as immediate: 3,812 transfers, and at each of the 3,808 multiplies that tile's weights are whole in their place. That last check says nothing about the order of events in time.
+
+#### Step 3 was wrong on the phone (2027-01-01), and what changed
+
+b4c99c84 was wrong the same way on every call of all three fixtures (about 60 % of the bytes), so a fixed fault. By reading, the suspect is the join's vector floats: `vadd`, `vsub` and `vmpy` of `.sf` had not run on the chip in this repository or in PSC, and the PC check models them as ideal IEEE single precision, so it could not see them differ. This is not yet confirmed on the phone. They are now off unless `-VectorJoin` is given, and the default's join and row steps are step by step the ones that were exact at step 2. `-VectorJoin` builds b4c99c84's library byte for byte.
+
+`-TwoPlaces` puts the weights back in two places at fast memory 0, one tile ahead; `-PlainAdd` puts back the one-row add. By reading, the ring (7,897,088 to 8,060,928) lies above every other part and below the 8,388,608 asked for.

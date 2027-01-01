@@ -24,7 +24,13 @@ stage, 29 to 32 each thread's folds, 33 the first thread's residual add.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
     # a test of the handoffs: the matrix unit starts no tile until all four threads have folded the one before (no overlap of the matrix unit and the folds)
-    [switch]$Serial)
+    [switch]$Serial,
+    # to find the fault of b4c99c84 on the phone: two places at fast memory 0 and a tile asked for one turn ahead, as before step 3
+    [switch]$TwoPlaces,
+    # down's shifted add one row a turn, as before step 3
+    [switch]$PlainAdd,
+    # the join's floats and squares by the vector unit (vadd, vsub and vmpy of .sf: not used on the chip before b4c99c84, and the suspected fault), off unless asked for
+    [switch]$VectorJoin)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -55,6 +61,7 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 [long]$ParamsAt = $ThreadRowAt + 4 * $RowRoom; [long]$ParamsBytes = 296192
 # then the weights ring: four places of the larger tile
 [long]$RingAt = ($ParamsAt + $ParamsBytes + 4095) -band -4096; [int]$Places = 4
+if ($TwoPlaces) { $RingAt = 0; $Places = 2 }
 if ($RingAt + $Places * $UpWeights -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 # (after the places above: the parts' blocks name them, and read an undefined one as 0)
 # the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
@@ -64,7 +71,8 @@ $last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d 
 [long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
 [long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
 # the squares of a thread's row stand where the row step alone would put the activations, which go to fast memory here
-$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_ -Squares { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) }
+$vector_ = @{}; if ($VectorJoin) { $vector_.Squares = { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) } }
+$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_ @vector_
 $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
     -Work { if (!$ThreadRowAt -or !$RowRoom) { throw 'The row room is not placed yet.' }; & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
     -Acts { if (!$ActsAt) { throw 'The activations are not placed yet.' }; & $read 3 22 0; & $place 3 3 $ActsAt }
@@ -315,6 +323,19 @@ Add-Kernel ([FoldKernels]::FoldPlanes('down'))
 & $read 1 18 16; & $op @{Op = 'addi'; d = 2; s = 1; i = -1 }; & $imm 3 31
 & $splat 30 1; & $splat 29 2147483647L; & $r3 'vxor' 31 31 31
 & $place 6 19 $FoldAt; & $op @{Op = 'asl-i'; d = 7; s = 26; i = 13 }; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 7 7 5; & $place 5 20 $SumAt; & $r3 'add' 7 7 5
+if ($PlainAdd) {
+& $place 10 19 $SatAt; & $load 20 10; & $imm 9 16
+& $op @{Op = 'loop0-r'; s = 9; Label = 'add_rows' }; & $label 'add_rows'
+& $load 0 6; & $load 1 7
+& $r3 'vasr-w' 2 0 1; & $r3 'vasr-w' 3 0 2; & $r3 'vand' 3 3 30; & $r3 'vadd-w' 2 2 3
+& $r3 'vadd-w' 4 1 2; & $r3 'vxor' 5 1 4; & $r3 'vxor' 6 2 4; & $r3 'vand' 5 5 6
+& $r3 'vcmp-gt-w' 0 31 5
+& $r3 'vasr-w' 7 1 3; & $r3 'vxor' 7 7 29; & $r3 'vsub-w' 7 7 4
+& $op @{Op = 'vadd-w-q'; u = 0; x = 4; s = 7 }; & $op @{Op = 'vadd-w-q'; u = 0; x = 20; s = 30 }
+& $store 4 7
+& $more 6 128; & $more 7 128
+& $op @{Op = 'endloop0' }
+} else {
 & $place 10 19 $SatAt; & $load 20 10; & $imm 9 8
 & $op @{Op = 'loop0-r'; s = 9; Label = 'add_rows' }; & $label 'add_rows'
 foreach ($k in 0, 1) { & $load (8 * $k) 6 (128 * $k); & $load (8 * $k + 1) 7 (128 * $k) }
@@ -329,6 +350,7 @@ foreach ($k in 0, 1) {
 }
 & $more 6 256; & $more 7 256
 & $op @{Op = 'endloop0' }
+}
 & $store 20 10
 Add-Folded; & $spent 116
 & $more 26 1; & $imm 5 $DownTiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 26 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_down' }
@@ -383,4 +405,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($RingAt + $Places * $UpWeights) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($RingAt + $Places * $UpWeights) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) PscSHA256=$($script:Psc.SHA256)"
