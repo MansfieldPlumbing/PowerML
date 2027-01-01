@@ -960,7 +960,7 @@ Measured on the OnePlus 11 (PowerML 73da933, PSC 4b9d4d6; 11 calls a form, every
 | `oneplane` | the low byte only | 26,140 | 21.3 | -21 % | no: a sum of 128 needs more than 8 bits, so one byte drops some |
 | `noreadout` | one readout a tile | 19,766 | 16.1 | -40 % | no: the scales differ group to group. It is the floor |
 
-The table load that `onetable` times can be saved without changing numbers by reading the planes in turns (low, high, then high, low), which PowerML 84's program already does. `turns` is that order with `noclear`. It ran later on the OnePlus 11 (PowerML 0615b28), exact: 29,222 to 29,239 ticks a call, against 33,148 to 33,172 for `today` and 32,275 to 32,299 for `noclear` in the same run, so about 23.8 ns a group. The loaded table lasts over a store that empties the sums.
+The table load that `onetable` times can be saved without changing numbers by reading the planes in turns (low, high, then high, low), which PowerML 84's program already does. `turns` is that order with `noclear`. It ran later on the OnePlus 11 (PowerML 0615b28), exact: 29,222 to 29,239 ticks a call, against 33,148 to 33,172 for `today` and 32,275 to 32,299 for `noclear` in the same run, so about 23.8 ns a group. The loaded table lasts over a store that empties the sums. The check for `turns` holds both true planes, low and high: its expected bytes are the same as `today`'s. Only `onetable` expects the low byte twice.
 
 ```powershell
 ./experiments/ring-stream/New-ReadoutFixture.ps1 -PscPath <PSC.ps1> -Out build/ring-stream/readout
