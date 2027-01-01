@@ -34,8 +34,8 @@ function New-AttentionSmall($file, [int]$number, [hashtable]$matrices, [type]$P,
     foreach ($name in 'N1', 'N2', 'E', 'Inner') { $numbers[$name] = $tops[$name] * 32768 / 32767 / 32 }; foreach ($name in 'Ask', 'Key') { $numbers[$name] = 512 * $tops[$name] * 32768 / 32767 }
     $at = 0; foreach ($name in [AttentionCall]::Numbers) { [BitConverter]::GetBytes([BitConverter]::SingleToInt32Bits([float]$numbers[$name])).CopyTo($given, $at); $at += 4 }
     [GateKernels]::SiluTable().CopyTo($given, $s.Silu)
-    # the matrix unit's output columns: low and high bytes of the sums, New-DownloopFixture.ps1's
-    $n = 0; foreach ($e in 24, 16, 8, 1) { for ($column = 0; $column -lt 32; $column++) { [BitConverter]::GetBytes([uint32]($e -shl 10)).CopyTo($given, $s.Columns + 256 * $n + 4 * $column) }; $n++ }
+    # the matrix unit's output columns: bytes 0 and 1 of a tile's sums, and for numbers by numbers byte 2 too
+    [PairKernels]::Columns().CopyTo($given, $s.Columns)
     , $given
 }
 
