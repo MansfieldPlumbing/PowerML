@@ -820,6 +820,35 @@ The `phases_ms` line now also has `weight_looks_again`: looks that found a weigh
 
 Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
 
+### Descriptors in fast memory (`-NearDescriptors`, one phone run, lost; do not rerun as it stands)
+
+With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262... (built on the scalar join). In its one phone run the laptop lost the phone during the check; whether the switch caused that is not known.
+
+### Join in integer vector operations (the default since 2027-01-01; `-ScalarJoin` for the scalar join)
+
+`Join.Integer.ps1`: |x| shifted up by 16, 8, 4, 2, 1 in place of a leading-zero count, the 24 bits rounded to nearest even by hand, 2^-20 as a subtraction from the exponent, and the square from the 24 bits' two halves (vector word by half-word multiplies), rounded the same way. The squares' sum stays scalar and in order, by `sfsub`. On the PC: the emitted, packed loop gives the same float and square bits as single-precision arithmetic on 15,360 values (ties, powers of two, both ends of int32, random). On the phone, exact over 22 calls on each of the three fixtures: about 8.5 to 8.6 ms for 64 rows, from about 9.0. The default library is now 6C6B29EA...; with `-ScalarJoin` D1E6CC97..., the one before. `-VectorJoin` (`.sf` operations, wrong on the chip) is left only as a record.
+
+### How to reuse this layout for another layer (attention)
+
+**The two roles** (`MlpHalf.Roles.ps1`). The matrix thread runs passes in a fixed order; four row threads each own 16 of the 64 rows. A pass is: kind (here 40 or 8 groups a tile), tiles, the activations' address, and whether it must wait for a row stage. To add a pass list, change three things together:
+
+1. `Add-Ask`: the weights' order in buffer 2 (a pointer a kind, and what it skips at a pass's end). Weights are fetched three tiles ahead through 4 places of the largest tile.
+2. `Add-MatrixRole`: the passes, each one `Add-Pass`. `Add-Pass` does, per tile: wait for the weights, ask ahead, wait for a planes place, (first tile of a pass that reads codes) wait for the row stage, multiply, publish.
+3. `Add-RowRole`: the same order again, as kind and slice of tile k, what folding a tile of each kind does, what a row stage unit does, and the tile count at which a slice's row stage is ready.
+
+**Rules that keep it right.**
+
+- Progress words only count up and have one writer, 128 bytes apart: tiles multiplied; per row thread, tiles folded and row stages done. `syncht` comes before a word is written.
+- A planes place is reused when all four threads have folded its tile (8 places, 163,840 bytes each).
+- A buffer the row stage fills and the matrix unit reads (here codes, and N between folds and row stage) needs two copies, by slice parity, if the next slice's first pass goes before this slice's last.
+- A table ring needs no wait of its own if its transfer is queued before the weights of the first tile that needs it: transfers finish in order.
+- DMA descriptors: 8 slots; count what can be in the chain before the first wait (7 here).
+- A row thread takes a tile before a row, so a matrix place is freed first.
+
+**Fast memory** (8 MiB, bytes): weights ring 0 (163,840), column tables 163,840, parameters 167,936, activations 491,520, codes 819,200 (2 x 65,536), N 950,272 (2 x 524,288), row threads' work rooms 1,998,848 (4 x 24,576), column sums 2,097,152 (1,310,720), fold tables 3,407,872 (rings of 4 slices, up then down), row step rooms 4,505,600, planes 4,718,592 to 6,029,312. Free above that but for the descriptors of `-NearDescriptors` at 8,126,464.
+
+**Check before the phone.** Dump the built steps and run matrix and row threads together on the PC with tags in place of the matrix unit and folds; compare each real step block (folds aside) with an exact model or with the steps that ran. The phone is the only test of transfers' timing and of instructions not yet run there: `.sf` vector arithmetic did not work.
+
 ## The recurrent half of layer 0 (norm1 to the residual add): the PC model
 
 `New-RecurrentModel.ps1` (with `Recurrent.Arithmetic.ps1`) runs x to x1 on blocks 0 and 1 in the chip's arithmetic, block 1 on block 0's tables and kept rows. It is `New-ChainModel.ps1` up to x1 with the PC's double rounding between stages replaced: a matrix's N is exact from the 2-bit weights, and goes to fixed point by the row's factor as the MLP inner stage makes it (a 15-bit mantissa and a shift), but with the column's shift after the multiply: these matrices' columns are 3 to 5 places apart, and shifting N up first leaves int32. The taps' result goes to 2^-24 by one shift (2 places up on both blocks). It ends at out_proj's result in 2^-20, which is what the MLP half's join adds to x (that join and the second norm's row step are built and run).
