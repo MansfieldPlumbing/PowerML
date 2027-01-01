@@ -60,7 +60,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
     $rooms = Get-AttentionCallStacks 7; $steps_ = $rooms + 4 * [AttentionCall]::RoomBytes
     # the record (r23): 0 and 8 ticks, 44 done, 176 who gave up, 1,024 on the first thread's ticks (the wrapper writes two times of its own at 64); each word that others wait for stands
     # 64 bytes or more from any other thread's, and none in a descriptor
-    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 472; Layer = 180; Multiplied = 512; Scored = 516; Read = 520; Ends = 480; Score = 436; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 472; Layer = 180; Multiplied = 512; Scored = 516; Read = 520; Ends = 480; Stood = 484; Score = 436; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
     # Descriptors. Twice as many for the weights' batches and the older chunks as they have places: the engine reads which one comes next after it has said that one is done, so a descriptor may be filled
     # in again only once the one behind it is done too. With as many as places that held only as long as the engine was quick (found by second/duet, in the ends' program).
     $d_ = @{ Tiles = 8; Old = 8; Olds = 4; X = 12; Angles = 13; Small = 14; Kept = 15; End = 23 }
@@ -76,7 +76,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
 
     # ======== the first thread. r18 fast memory, r20 input, r21 the layer's record, r23 record, r24 next batch to send, r25 next chunk to send, r26 chunks that are here, r27 chunks there are
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0)
-    Imm 0 0; foreach ($o in @(44; 0..7 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24, 28) { $w_.Hands + 128 * $_ + $o } }; $w_.Scored, $w_.Read; 0..5 | ForEach-Object { $w_.Score + 4 * $_ })) { Keep 0 23 $o }
+    Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24, 28) { $w_.Hands + 128 * $_ + $o } }; $w_.Scored, $w_.Read; 0..5 | ForEach-Object { $w_.Score + 4 * $_ })) { Keep 0 23 $o }
     Put 1 20 ([AttentionCall]::XBytes); Get 2 1 0; Keep 2 23 $w_.Past; Get 3 1 4; Keep 3 23 $w_.Wants; Get 3 1 16; Keep 3 23 $w_.Chunks
     # the cache, and the layer's record, which r21 is from here on. What isn't there, or is no full attention layer with these tiles, isn't run: done says 3
     Put 21 21 4096; Get 5 1 12; Left 5 5 12; Sum 5 5 21; Keep 5 23 $w_.Kept; Keep 5 23 $w_.OldAt; Get 4 1 8; Keep 4 23 $w_.Layer; Get 5 21 0; IfIs 5 ([AttentionCall]::Arena) 'arena'; Goto 'other'
@@ -103,7 +103,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
         }
     }
     # all that was asked for before the weights is here once the last of it is
-    Since; if (!$Feed) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'three'
+    Opened; Since; if (!$Feed) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'three'
     Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * ($d_.Kept + 7)); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Goto 'all'
     Label 'three' }
     Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }
@@ -113,7 +113,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
     Label 'over'
     if ($Emulate) { foreach ($w in 0..3) { Label "stay$w"; Breathe; Get 2 23 ($w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
     else { foreach ($w in 0..3) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' }; $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }
-    if (!$Stall) { Spent ($w_.Ticks + 20) }; Lock $true
+    if (!$Stall) { Spent ($w_.Ticks + 20) }; Lock $true; Closing
     $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
 
     # ======== a hand. r16, r17, r24 to r27 its loops, r18 fast memory, r19 its work room, r20 which one it is, r21 given, r22 its words: 0 tiles folded, 4 stage, 8 chunks gone through, 12 gone, 16 on ticks; r23 record
@@ -246,12 +246,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
         Since; Get 0 17 28; Get 1 17 8; $script:k.I('lsr-i', 1, 1, 1); Imm 3 1; $script:k.R3('and', 3, 16, 3); $script:k.R3('mpyi', 1, 1, 3); $script:k.I('lsr-i', 2, 16, 1); Imm 3 ([AttentionCall]::Ring - 1); $script:k.R3('and', 2, 2, 3); Times 12 2 ([AttentionCall]::RingBytes); Sum 12 12 1; Sum 12 12 18
         Imm 3 ([AttentionCall]::Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1
         $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); $script:k.R3('and', 0, 0, 3)            # tiles of the job, sets of a tile
-        if ($Emulate) {
-            Call 'settle'; Get 0 17 28; $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); Keep 1 23 $w_.Left; Label 'small_tile'; Get 10 17 16; Sum 10 10 18; Get 7 17 28; Imm 3 255; $script:k.R3('and', 7, 7, 3)
-            Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set'; Get 1 23 $w_.Left; Mov 1 1 -1; Keep 1 23 $w_.Left; IfMoreThan 1 0 'small_tile'
-        } else {
-            Get 4 17 16; Sum 4 4 18; Tiles 4 ($f.Small + $s.Columns)
-        }
+        Get 4 17 16; Sum 4 4 18; Tiles 4 ($f.Small + $s.Columns)
         Keep 9 23 $w_.Ends; Mov 16 16 1; Spent ($w_.Ticks + 16)
         Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32
         # all four groups of queries have their tiles, so every hand is past the keys and values: they go back to the cache

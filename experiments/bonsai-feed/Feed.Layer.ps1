@@ -11,7 +11,7 @@ function New-FeedRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]
     [GateKernels]::SiluTable().CopyTo($given, $s.Silu); [PairKernels]::Columns().CopyTo($given, $s.Columns); $table = [FeedCall]::Table(); [Buffer]::BlockCopy($table, 0, $given, [FeedCall]::Passes, 4 * $table.Length)
     $order = [FeedCall]::Order(); $to = [FeedCall]::Stream; $n = 0; $work = [Collections.Generic.List[object]]::new()
     for ($pass = 0; $pass -lt $table.Length; $pass += 8) {
-        $sets = $table[$pass + 4] -band 255; $batch = 2 * (($table[$pass + 4] -shr 8) -band 255); $weights = $table[$pass + 2]; $rest = 64 * $sets + 128
+        $sets = $table[$pass + 4] -band 255; $batch = 2; if ($table[$pass + 4] -shr 24) { $batch = $sets / 4; $sets = 8 }; $weights = $table[$pass + 2]; $rest = 64 * $sets + 128
         for ($b = 0; $b -lt $table[$pass] / 2; $b++) { for ($i = 0; $i -lt $batch; $i++) { $one = $order[$n++]; $work.Add(@("mlp.$($one[0])_proj", $one[1], $one[2], $one[3], ($to + 1024 * $sets * $i), ($to + $weights + $rest * $i))) }; $to += $table[$pass + 1] }
     }
     if ($n -ne $order.Length) { throw 'The passes and the order differ.' }

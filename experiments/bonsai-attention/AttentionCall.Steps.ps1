@@ -34,8 +34,12 @@ function Wait([scriptblock]$test, [string]$out, [scriptblock]$meanwhile, [switch
 function Least([int]$d, [int]$o) { Get $d 23 ($w_.Hands + $o); foreach ($w in 1..3) { Get 14 23 ($w_.Hands + 128 * $w + $o); $script:k.R3('min', $d, $d, 14) } }
 function Clock { $script:k.Steps.Add(@{ Op = 'hwticks'; d = 12 }) }
 # around a part: r9 stands in record word 412 while it runs
-function Since { Clock; Keep 12 23 412 }
-function Spent([int]$o) { Clock; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Get 13 23 $o; Sum 12 12 13; Keep 12 23 $o }
+# what lies between two timed parts goes into the eighth word; 500 holds when the last one ended. r12 to r14 are lost
+function Since { Clock; Keep 12 23 412; Get 13 23 500; $script:k.R3('sub', 12, 12, 13); Get 13 23 ($w_.Ticks + 28); Sum 12 12 13; Keep 12 23 ($w_.Ticks + 28) }
+function Spent([int]$o) { Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Get 13 23 $o; Sum 12 12 13; Keep 12 23 $o }
+# the ninth word: from the call's first tick to here; the tenth: from the last timed part's end to the call's last tick
+function Opened { Clock; Keep 12 23 500; $script:k.Load('load-d', 2, 23, 0); $script:k.R3('sub', 2, 12, 2); Keep 2 23 ($w_.Ticks + 32) }
+function Closing { Clock; Get 13 23 500; $script:k.R3('sub', 12, 12, 13); Keep 12 23 ($w_.Ticks + 36) }
 # where a label stands, for QuRT; filled in when the library is laid out
 function Far([int]$d, [string]$to) { $script:wired.Add(@{ At = $script:k.Steps.Count; To = "call_$to" }); $script:k.Steps.Add(@{ Op = 'add-pc'; d = $d; i = 0 }); $script:k.Steps.Add(@{ Op = 'lo'; x = 15; i = 0 }); $script:k.Steps.Add(@{ Op = 'hi'; x = 15; i = 0 }); Sum $d $d 15 }
 function Lock([bool]$take) { if (!$Emulate) { Imm 0 ($take ? 1 : 3); Imm 5 0; System 0x55 } }
@@ -58,6 +62,13 @@ function Sets([string]$name) {
     $script:k.Op('endloop0')
 }
 function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [int]$stride = 25) {
+    if ($Emulate) {
+        Keep 0 23 $w_.Stood; Keep 1 23 ($w_.Stood + 4); Keep 12 23 ($w_.Stood + 8); Keep $codes 23 ($w_.Stood + 12); Call 'settle'
+        foreach ($g in 0..($groups - 1)) {
+            if ($g) { Get 1 23 ($w_.Stood + 12); Sum 1 1 $stride; Keep 1 23 ($w_.Stood + 12); Get 12 23 ($w_.Stood + 8) }; Get 1 23 ($w_.Stood + 4)
+            Label "small_tile$g"; Keep 1 23 $w_.Left; Get 10 23 ($w_.Stood + 12); Get 7 23 $w_.Stood; Label "set$g"; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 "set$g"; Get 1 23 $w_.Left; Mov 1 1 -1; IfMoreThan 1 0 "small_tile$g"
+        }; return
+    }
     $script:k.I('lsr-i', 15, 0, 1); Mov 6 1; if ($groups -gt 1) { Mov 4 12 }; Imm 11 31; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
     Mov 10 $codes; Imm 0 4; Sets 'first_sets'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied
     Mov 0 15 -4; IfMoreThan 0 0 'more_sets'; Goto 'tile_over'; Label 'more_sets'; Sets 'rest_sets'; Label 'tile_over'; Mov 0 15; Mov 1 6 -1; IfMoreThan 1 0 'more_tiles'; Goto 'tiles_over'
