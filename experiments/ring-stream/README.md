@@ -226,7 +226,9 @@ Now the reader drops its copy before every look, as Kokoro's live session does, 
 
 On a PC: `Test-Handover.ps1` runs the chip's steps in QEMU as three processes, each with a copy of the buffer that changes only by `dcinva`. Forms 0, 1 and 2 give every turn and every number. The control stops after turns 1,0,0, and so does form 2 of 1c186ea, as on the phone. This is a model of the caches, not a measurement. The phone script and the arm64 program ran all forms against a stand-in library.
 
-**NOT run on a phone in this version.** Open until then: the times, and whether two sessions may hold parts of fast memory at the same time (form 1). If not, its later arenas say `how=0` (the call's own 2 MiB) or `how=4` (the part to keep).
+The second phone run (1e4d9d6, 100 turns) gave no turns at all, by a slip in that version: reading the clock fills a pair of registers, and the second one held how many turns an arena has had. `Test-Handover.ps1` had filled only one; it now fills both and stops that version as the phone did. Two things came out of the run. Arena 0 read its word as set from the first look. And **three sessions held 2 MiB of fast memory each at the same time** (form 1), once the matrix unit's context was no longer part of what they keep.
+
+**NOT run on a phone in this version.** Open until then: the times.
 
 ```powershell
 ./experiments/ring-stream/Test-Handover.ps1 -Base build/ring-stream/base -PscPath <PSC.ps1> -Out build/ring-stream/hand-steps

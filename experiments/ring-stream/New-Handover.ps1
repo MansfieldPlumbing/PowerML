@@ -26,7 +26,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $env:POWERML_PSC = (Resolve-Path
 . "$Base/yue2/phone-test/LowBit.Common.ps1"; . "$repo/src/hexagon/PowerML.DmaCopy.ps1"; . "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
 $baton = @{ Words = 1572864; Counts = 512; Turns = 2097152; Part = 2097152 }; $keep = @{ Part = 512; Unit = 768; Held = 272; Next = 276; Saw = 180; Looks = 184 }
 
-# ---- The chip's side. r16 arena, r17 what fast memory is held by, r18 fast memory, r19 turns left, r20 input, r21 the baton, r22 the form, r23 the record, r24 ticks, r25 turns this arena has had, r26 the next arena's word, r27 this one's
+# ---- The chip's side. r16 arena, r17 what fast memory is held by, r18 fast memory, r19 turns left, r20 input, r21 the baton, r22 the form, r23 the record, r24 how it ends, r25 turns this arena has had (a clock fills two registers, so r24 takes none), r26 the next arena's word, r27 this one's
 $far = [Collections.Generic.List[hashtable]]::new()
 $call = { param([string]$to) $l = @{Op='lo';x=14;i=0}; $h = @{Op='hi';x=14;i=0}; $pc = @{Op='add-pc';d=15;i=0}; $j.Add($pc); $j.Add($l); $j.Add($h); $j.Add(@{Op='add';d=14;s=14;t=15}); $far.Add(@{Pc=$pc;Low=$l;High=$h;To=$to}); & $op @{Op='callr';s=14} }
 $move = { param([int]$d, [int]$s) & $op @{Op='addi';d=$d;s=$s;i=0} }; $plus = { param([int]$d, [int]$s, [int]$t) & $op @{Op='add';d=$d;s=$s;t=$t} }; $import = { param([string]$n) & $op @{Op='got-call';Import=$n;d=14} }
@@ -51,9 +51,9 @@ foreach ($at in $keep.Part, $keep.Unit) { & $op @{Op='addi';d=0;s=23;i=$at}; & $
 & $op @{Op='addi';d=0;s=23;i=$keep.Part}; & $op @{Op='addi';d=1;s=23;i=264}; & $op @{Op='addi';d=2;s=23;i=268}; & $import 'compute_resource_attr_get_vtcm_ptr_v2'; & $read 18 23 264; & $when 18 0 'no_part'
 & $label 'round'
 # waits until it has been given more turns than it has had. Nobody but the arena before writes this line, so dropping this arena's copy of it loses nothing
-& $op @{Op='hwticks';d=24}; & $read 5 20 28; & $op @{Op='imm';d=6;i=0}
+& $op @{Op='hwticks';d=8}; & $read 5 20 28; & $op @{Op='imm';d=6;i=0}
 & $label 'look'; & $when 5 1 'plain'; & $op @{Op='dcinva';s=27}; & $op @{Op='syncht'}; & $label 'plain'; & $read 1 27 0; & $op @{Op='addi';d=6;s=6;i=1}
-& $op @{Op='gtu';d=0;s=1;t=25}; & $op @{Op='jump-p';u=0;Label='seen'}; & $op @{Op='hwticks';d=2}; & $op @{Op='sub';d=2;s=2;t=24}; & $read 3 20 24; & $op @{Op='gtu';d=0;s=2;t=3}; & $op @{Op='jump-p';u=0;Label='no_turn'}; & $op @{Op='pause';i=8}; & $jump 'look'
+& $op @{Op='gtu';d=0;s=1;t=25}; & $op @{Op='jump-p';u=0;Label='seen'}; & $op @{Op='hwticks';d=2}; & $op @{Op='sub';d=2;s=2;t=8}; & $read 3 20 24; & $op @{Op='gtu';d=0;s=2;t=3}; & $op @{Op='jump-p';u=0;Label='no_turn'}; & $op @{Op='pause';i=8}; & $jump 'look'
 & $label 'seen'; & $now 0
 & $when 22 0 'taken'; & $call 'take'; & $move 1 0; & $when 1 0 'no_room'
 & $label 'taken'; & $now 4

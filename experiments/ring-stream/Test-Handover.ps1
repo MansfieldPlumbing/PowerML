@@ -40,7 +40,9 @@ foreach ($one in @('line_drop', 1), @('line_clean', 0)) {
     # the baton's lines alone are shared
     & $add @{ Op = 'vload'; d = 31; s = ($one[1] ? 2 : 1); Offset = 0 }; & $add @{ Op = 'vstore'; s = ($one[1] ? 1 : 2); t = 31; Offset = 0 }; foreach ($n in 0..2) { & $add @{ Op = 'load-d'; d = (2 * $n); s = 29; Offset = (8 * $n) } }; & $add @{ Op = 'dealloc-return' }
 }
-& $mark 'yes'; & $set 0 1; & $add @{ Op = 'return' }; & $mark 'where_fast'; & $set 3 $fast; & $add @{ Op = 'store'; s = 1; t = 3; Offset = 0 }; & $set 0 0; & $add @{ Op = 'return' }
+# what the chip's system functions may do to a caller's registers, they do here
+$spoil = { foreach ($r in 1..15) { & $set $r (0x5A5A0000L + $r) } }
+& $mark 'yes'; & $spoil; & $set 0 1; & $add @{ Op = 'return' }; & $mark 'where_fast'; & $set 3 $fast; & $add @{ Op = 'store'; s = 1; t = 3; Offset = 0 }; & $spoil; & $set 0 0; & $add @{ Op = 'return' }
 foreach ($one in $j) {
     if ($one.Op -eq 'dcinva' -or $one.Op -eq 'dccleana') { & $add @{ Op = 'addi'; d = 28; s = $one.s; i = 0 }; & $add @{ Op = 'call-direct'; Label = ($one.Op -eq 'dcinva' ? 'line_drop' : 'line_clean') } }
     elseif ($one.Op -eq 'got-call') { & $add @{ Op = 'call-direct'; Label = ($one.Import -eq 'compute_resource_attr_get_vtcm_ptr_v2' ? 'where_fast' : 'yes') } }
@@ -55,8 +57,8 @@ $put = { $typed = [Collections.Generic.List[HexagonStep]]::new(); $typed.AddRang
 foreach ($f in $far) { $f.Low.i = 0; $f.High.i = 0 }; [int]$n = 0; foreach ($f in $far) { $all.Insert($all.IndexOf($f.Pc), @{ Op = 'label'; Name = "asks_$n" }); $n++ }; $layout = [HexagonLayout]::Create($script:Hexagon, (& $put))
 [int]$n = 0; foreach ($f in $far) { [long]$d = ($layout.Labels[$f.To] - $layout.Labels["asks_$n"]) -band 0xFFFFFFFFL; $f.Low.i = $d -band 65535; $f.High.i = $d -shr 16; $n++ }
 $list = & $put; $layout = [HexagonLayout]::Create($script:Hexagon, $list); $code = [byte[]]::new($layout.Size); [HexagonEncoder]::Encode([HexagonEncoder]::Create($script:Hexagon), $list, $layout, 0L, [Collections.Generic.Dictionary[string, long]]::new(), $code, 0)
-# the chip's clock stands still in QEMU: its packet counter instead
-[int]$clocks = 0; for ([int]$i = 0; $i -lt $code.Length; $i += 4) { $word = [BitConverter]::ToUInt32($code, $i); if (($word -band 0xFFFFFFE0L) -eq 0x681EC000L) { [BitConverter]::GetBytes([uint32](0x6A14C000L -bor ($word -band 31))).CopyTo($code, $i); $clocks++ } }; if ($clocks -lt 5) { throw "$clocks clocks" }
+# the chip's clock stands still in QEMU: its packet counter instead, and its count of instructions in the second register of the pair, which a clock overwrites too
+[int]$clocks = 0; for ([int]$i = 0; $i -lt $code.Length; $i += 4) { $word = [BitConverter]::ToUInt32($code, $i); if (($word -band 0xFFFFFFE0L) -eq 0x681EC000L) { [BitConverter]::GetBytes([uint32](0x6814C000L -bor ($word -band 31))).CopyTo($code, $i); $clocks++ } }; if ($clocks -lt 5) { throw "$clocks clocks" }
 # ELF, 32 bits, for machine 164: code, fast memory, input, output and stack, the copy of the baton
 function Write-Program([string]$file, [byte[]]$in) {
     $head = [byte[]]::new(65536); ([byte[]](0x7F, 0x45, 0x4C, 0x46, 1, 1, 1)).CopyTo($head, 0); foreach ($pair in @(16, 2), @(18, 164), @(40, 52), @(42, 32), @(44, 5)) { [BitConverter]::GetBytes([uint16]$pair[1]).CopyTo($head, $pair[0]) }; foreach ($pair in @(20, 1), @(24, $codeAt), @(28, 52), @(36, 0x73)) { [BitConverter]::GetBytes([uint32]$pair[1]).CopyTo($head, $pair[0]) }
