@@ -15,7 +15,11 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # are the places moved and P, and the tables are 6,144 words 0 or -1
     [switch]$Turn,
     # give New-ChainLibrary.ps1 the job's steps and build nothing
-    [switch]$Part)
+    [switch]$Part,
+    # the rows done and where they work: $Begin leaves the first row's number in r19 (r20 gives that row), $End the one past the last in r1; $Work leaves the row's words,
+    # four rows' codes and the work vector in r24, r25, r26; $Acts leaves the activations' start in r3. New-MlphalfLibrary.ps1 gives each thread its own
+    [scriptblock]$Begin = { & $op @{Op = 'imm'; d = 19; i = 0 } }, [scriptblock]$End = { & $imm 1 64 },
+    [scriptblock]$Work = { & $place 24 23 $RowAt; & $place 25 23 $CodesAt; & $place 26 23 $ScratchAt }, [scriptblock]$Acts = { & $place 3 23 4096 })
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -44,8 +48,8 @@ function Get-Largest([int]$d) {
 
 # r16 E, r17 the row, r18 the tables, r19 the row's number, r23 the record, r24 the row's 5,120 words, r25 four rows' codes, r26 a vector of work room
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
-& $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 21 4096; & $op @{Op = 'imm'; d = 19; i = 0 }
-& $place 24 23 $RowAt; & $place 25 23 $CodesAt; & $place 26 23 $ScratchAt
+& $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 21 4096; & $Begin
+& $Work
 & $label 'row'
 if ($Turn) {
 # ---- the row's largest |v| (v24); places a = 19 - floor(log2) bring it under 2^20, to the left or the right
@@ -132,7 +136,7 @@ foreach ($k in 0..3) { & $load $k 1 (128 * $k); & $r3 'vasl-w' $k $k 10 }
 # after every fourth row, the four rows' codes into the matrix unit's order
 & $op @{Op = 'imm'; d = 1; i = 3 }; & $r3 'and' 1 19 1; & $op @{Op = 'imm'; d = 0; i = 3 }; & $r3 'eq' 0 1 0; & $op @{Op = 'jump-p'; u = 0; Label = 'put' }; & $jump 'next'
 & $label 'put'
-& $op @{Op = 'addi'; d = 1; s = 25; i = 0 }; & $op @{Op = 'addi'; d = 2; s = 19; i = -3 }; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $place 3 23 4096; & $r3 'add' 2 3 2
+& $op @{Op = 'addi'; d = 1; s = 25; i = 0 }; & $op @{Op = 'addi'; d = 2; s = 19; i = -3 }; & $op @{Op = 'asl-i'; d = 2; s = 2; i = 5 }; & $Acts; & $r3 'add' 2 3 2
 & $imm 4 ($width / 128); & $imm 5 2048; & $imm 6 32; & $imm 7 64
 & $op @{Op = 'loop0-r'; s = 4; Label = 'give' }; & $label 'give'
 foreach ($k in 0..3) { & $load $k 1 (128 * $k) }
@@ -142,7 +146,7 @@ foreach ($v in 8, 10, 9, 11) { & $store $v 2; & $r3 'add' 2 2 5 }
 & $more 1 512
 & $op @{Op = 'endloop0' }
 & $label 'next'
-& $place 17 17 (4 * $width); & $more 19 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
+& $place 17 17 (4 * $width); & $more 19 1; & $End; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
 # New-ChainLibrary.ps1 takes the steps between entry and timing
 if ($Part) { return , $j.GetRange($first, $j.Count - $first).ToArray() }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
