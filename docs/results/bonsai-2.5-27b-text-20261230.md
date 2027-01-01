@@ -27,6 +27,8 @@ PTQ1_0 puts 128 weights and their one step size into 28 bytes. Against Prism's o
 - The Hadamard signs are equal, one set for each width.
 - `A_log` differs by at most 2 units in the last place, because Prism's file stores its exponential instead.
 
+The next day the weights were also taken [straight from Prism's file](bonsai-2.5-27b-from-gguf-20261231/README.md). That check found that the rows of `in_proj_z`, `conv1d` and the small per-head tensors are grouped there too, not only those of the joined inputs.
+
 ```powershell
 ./qwen/Qwen.ps1 -Weights ../bonsai-27b -Model bonsai-2.5-27b -Fetch -Prompt 'Why is the sky blue?'
 ```

@@ -63,6 +63,14 @@ $script:QwenModels = [ordered]@{
         Width = 2560; Inner = 9216; Layers = 32; Heads = 16; Tables = 32; Head = 'embed_tokens'; Gain = 1
     }
 }
+# The same model out of Prism's GGUF, which Convert-BonsaiGguf.ps1 makes. Only its file differs, and A stands there, -exp(A_log), instead of A_log.
+$script:QwenModels['bonsai-2.5-27b-gguf'] = $script:QwenModels['bonsai-2.5-27b'].Clone()
+$script:QwenModels['bonsai-2.5-27b-gguf'].Files = [ordered]@{
+    'merges.txt' = $script:QwenModels['bonsai-2.5-27b'].Files['merges.txt']
+    'Ternary-Bonsai-2.5-27B-PTQ1_0.gguf' = 'https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf', '929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe'
+}
+$script:QwenModels['bonsai-2.5-27b-gguf'].Opens = @('bonsai-2.5-27b-ptq1_0-from-gguf.safetensors')
+$script:QwenModels['bonsai-2.5-27b-gguf'].Made = 'a333d642a1eba08abf2fb3a611455d5b3665d8e9c642aafac4d83a0798029568'
 $script:QwenSigns = '<|endoftext|>', '<|im_start|>', '<|im_end|>', '<|object_ref_start|>', '<|object_ref_end|>', '<|box_start|>', '<|box_end|>', '<|quad_start|>', '<|quad_end|>', '<|vision_start|>', '<|vision_end|>', '<|vision_pad|>', '<|image_pad|>', '<|video_pad|>', '<tool_call>', '</tool_call>', '<|fim_prefix|>', '<|fim_middle|>', '<|fim_suffix|>', '<|fim_pad|>', '<|repo_name|>', '<|file_sep|>', '<tool_response>', '</tool_response>', '<think>', '</think>'
 # Tokens that no join makes. The other 247,843 follow from merges.txt.
 $script:QwenUnmade = [int[]](104328, 105115, 106972, 107151, 107517, 108918, 109160, 111843, 113776, 115364, 116769, 123771, 124398, 124601, 128702, 129358, 130162, 130381, 134096, 136382, 136706, 137091, 137800, 138563, 140301, 141782, 142767, 143243, 145263, 146698, 146914, 147904, 147906, 152554, 153440, 155791, 156130, 157513, 158151, 159782, 162453, 162454, 162854, 163499, 164067, 164284, 164333, 164876, 165283, 166024, 166186, 166587, 167460, 167525, 168096, 168665, 170088, 170315, 172420, 172760, 173559, 174087, 175399, 176078, 176180, 176336, 177046, 177528, 177548, 178519, 179115, 179968, 180319, 180844, 181173, 181237, 181311, 181536, 181811, 181907, 182054, 182449, 182730, 182875, 183000, 183972, 184649, 184693, 184773, 184961, 185452, 186864, 187073, 187438, 188013, 188986, 191714, 192299, 192584, 192732, 192740, 193028, 193162, 195538, 195549, 196502, 196741, 198057, 198962, 199111, 200380, 200407, 200775, 202857, 204204, 204256, 204621, 204656, 204861, 204864, 206765, 207238, 207396, 208513, 208859, 208897, 209344, 209891, 210018, 210362, 210731, 211819, 212945, 214542, 214728, 214963, 215484, 216066, 216289, 216341, 216820, 216972, 217251, 217903, 218141, 220518, 220735, 221461, 221674, 221935, 223387, 223681, 223718, 223934, 223988, 223989, 224224, 224225, 224226, 224227, 225088, 225899, 226330, 226801, 226977, 228239, 228776, 228842, 228977, 229074, 229310, 229362, 229503, 229601, 229883, 230068, 230366, 231549, 232048, 232181, 232629, 234921, 236042, 236386, 237549, 238468, 239121, 240140, 240293, 241331, 241885, 242310, 242919, 242992, 243982, 245036, 245465, 245955, 246281, 246394, 246487)
@@ -122,11 +130,7 @@ function Convert-Bonsai([string] $Folder, [int] $Threads = [Math]::Min(16, [Envi
                 source = $size.Files['model.safetensors'][0]; source_sha256 = $size.Files['model.safetensors'][1]
                 weight = 'U8 tensors of three directions are packed ternary weights, not bytes: outputs, then 128 inputs, then a block of 28 bytes. Five weights a byte, as digits 0, 1, 2 for -1, 0, 1 of ceil(256 v / 243), the first the most significant: byte j below 16 has weights j + 16 t, byte 16 + j has 80 + j + 8 t, bytes 24 + j have four, 120 + j + 2 t, and a last digit of 0. Bytes 26 and 27 are the step as F16, and a weight is its digit less 1, times the step'
                 signs = 'a matrix takes its inputs times signs, then each 1024 of them through a Walsh-Hadamard transform over 32; a row of embed_tokens is turned back: the transform, then the signs' } }
-        $at = 0L; foreach ($one in $plan) { $one.At = $at; $at += $one.Bytes; $head[$one.Name] = [ordered]@{ dtype = $one.Type; shape = @($one.Shape); data_offsets = @($one.At, $at) } }
-        $quote = { param($s) '"' + ([string]$s).Replace('\', '\\').Replace('"', '\"') + '"' }
-        $json = '{' + (@(foreach ($name in $head.Keys) { $one = $head[$name]; "$(& $quote $name):{" + $(if ($name -eq '__metadata__') { @(foreach ($key in $one.Keys) { "$(& $quote $key):$(& $quote $one[$key])" }) -join ',' } else { "$(& $quote 'dtype'):$(& $quote $one.dtype),$(& $quote 'shape'):[$($one.shape -join ',')],$(& $quote 'data_offsets'):[$($one.data_offsets -join ',')]" }) + '}' }) -join ',') + '}'
-        $json = $json.PadRight(([int][Math]::Ceiling(($json.Length + 8) / 4096) * 4096) - 8); $data = $json.Length + 8
-        $f = [IO.File]::Create("$to.part"); try { $f.SetLength($data + $at); $f.Write([BitConverter]::GetBytes([long]$json.Length)); $f.Write([Text.Encoding]::ASCII.GetBytes($json)); foreach ($one in $plan.Where({ $_.Signs })) { $f.Position = $data + $one.At; $f.Write([byte[]]$one.Signs.ForEach({ [int]$_ -band 255 })) } } finally { $f.Dispose() }
+        $data = Write-QwenHead "$to.part" $plan $head; $at = $plan[-1].At + $plan[-1].Bytes
         $wrong = 0L; $numbers = 0L
         foreach ($check in $false, $true) {
             for ($i = 0; $i -lt $plan.Count; $i++) {
@@ -144,6 +148,17 @@ function Convert-Bonsai([string] $Folder, [int] $Threads = [Math]::Min(16, [Envi
         Move-Item -LiteralPath "$to.part" -Destination $to -Force
         $hash = (Get-FileHash -LiteralPath $to).Hash; [pscustomobject]@{ Path = $to; Bytes = $data + $at; SHA256 = $hash; AsRecorded = $hash -eq $size.Made; Tensors = $plan.Count; Compared = $numbers; Different = $wrong; LeftBehind = $left.Count; Seconds = [Math]::Round($clock.Elapsed.TotalSeconds) }
     } finally { $source.Close() }
+}
+
+# A new SafeTensors file with room for the plan's tensors, one behind the other, and with the signs, which the plan holds itself.
+# Gives each tensor its place, At, and returns the byte where the tensors begin.
+function Write-QwenHead([string] $Path, [Collections.Generic.List[object]] $Plan, [Collections.IDictionary] $Head) {
+    $at = 0L; foreach ($one in $Plan) { $one.At = $at; $at += $one.Bytes; $Head[$one.Name] = [ordered]@{ dtype = $one.Type; shape = @($one.Shape); data_offsets = @($one.At, $at) } }
+    $quote = { param($s) '"' + ([string]$s).Replace('\', '\\').Replace('"', '\"') + '"' }
+    $json = '{' + (@(foreach ($name in $Head.Keys) { $one = $Head[$name]; "$(& $quote $name):{" + $(if ($name -eq '__metadata__') { @(foreach ($key in $one.Keys) { "$(& $quote $key):$(& $quote $one[$key])" }) -join ',' } else { "$(& $quote 'dtype'):$(& $quote $one.dtype),$(& $quote 'shape'):[$($one.shape -join ',')],$(& $quote 'data_offsets'):[$($one.data_offsets -join ',')]" }) + '}' }) -join ',') + '}'
+    $json = $json.PadRight(([int][Math]::Ceiling(($json.Length + 8) / 4096) * 4096) - 8); $data = $json.Length + 8
+    $f = [IO.File]::Create($Path); try { $f.SetLength($data + $at); $f.Write([BitConverter]::GetBytes([long]$json.Length)); $f.Write([Text.Encoding]::ASCII.GetBytes($json)); foreach ($one in $Plan.Where({ $_.Signs })) { $f.Position = $data + $one.At; $f.Write([byte[]]$one.Signs.ForEach({ [int]$_ -band 255 })) } } finally { $f.Dispose() }
+    $data
 }
 
 # The compiled layers and PSC's safetensors reader.
@@ -213,7 +228,7 @@ function Open-Qwen([string] $Folder, [hashtable] $Bits = @{}, [int] $Threads = [
             if ($l.Linear) {
                 $at += '.linear_attn'; $l.Mixed = & $matrix "$at.in_proj_qkv"; $l.Side = & $matrix "$at.in_proj_z"; $l.Fade = & $matrix "$at.in_proj_a"; $l.Rate = & $matrix "$at.in_proj_b"; $l.Join = & $matrix "$at.out_proj"
                 $l.Taps = ([type]'QwenMath')::TapRows((& $numbers "$at.conv1d"))
-                $l.FadeSpeed = [float[]](& $numbers "$at.A_log").ForEach({ [Math]::Exp($_) }); $l.FadeShift = & $numbers "$at.dt_bias"; $l.NormOut = & $numbers "$at.norm"
+                $l.FadeSpeed = if ($kind -eq 'bonsai-2.5-27b-gguf') { [float[]](& $numbers "$at.A").ForEach({ -$_ }) } else { [float[]](& $numbers "$at.A_log").ForEach({ [Math]::Exp($_) }) }; $l.FadeShift = & $numbers "$at.dt_bias"; $l.NormOut = & $numbers "$at.norm"
             } else {
                 $at += '.self_attn'; $l.Query = & $matrix "$at.q_proj"; $l.Keys = & $matrix "$at.k_proj"; $l.Values = & $matrix "$at.v_proj"; $l.Join = & $matrix "$at.o_proj"; $l.NormQuery = & $gains "$at.q_norm"; $l.NormKey = & $gains "$at.k_norm"
             }

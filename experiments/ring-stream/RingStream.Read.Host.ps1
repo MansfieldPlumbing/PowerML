@@ -13,7 +13,7 @@ function Get-FreeMB { foreach ($l in [IO.File]::ReadLines('/proc/meminfo')) { if
 function Get-Word([IntPtr]$at, [int]$offset) { [BitConverter]::ToUInt32([BitConverter]::GetBytes($M::ReadInt32($at, $offset)), 0) }
 $allocate = & $abi.BindExport $native 'rpcmem_alloc' ([IntPtr]) ([Type[]]@([int], [uint32], [int])); $release = & $abi.BindExport $native 'rpcmem_free' ([void]) ([Type[]]@([IntPtr])); $toFile = & $abi.BindExport $native 'rpcmem_to_fd' ([int]) ([Type[]]@([IntPtr]))
 $map = & $abi.BindExport $native 'remote_mem_map' ([int]) ([Type[]]@([int], [int], [int], [uint64], [UIntPtr], ([uint64]).MakeByRefType())); $unmap = & $abi.BindExport $native 'remote_mem_unmap' ([int]) ([Type[]]@([int], [uint64], [UIntPtr]))
-$libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so'); $fill = & $abi.BindExport $libc 'memset' ([IntPtr]) ([Type[]]@([IntPtr], [int], [UIntPtr]))
+$chunk = [byte[]]::new(1MB)   # filled in .NET and copied out, so nothing of the C runtime is bound
 function New-Mapped([int]$bytes, [uint32]$flags = 0) {
     $p = $allocate.Invoke(25, $flags, $bytes); if ($p -eq [IntPtr]::Zero) { throw 'rpcmem_alloc gave nothing' }
     $a = [object[]]@(3, [int]$toFile.Invoke($p), 0, [uint64]$p.ToInt64(), [UIntPtr]::new([uint64]$bytes), [uint64]0); [int]$code = $map.DynamicInvoke($a); if ($code) { $release.Invoke($p); throw "remote_mem_map failed, code $code" }
@@ -37,7 +37,7 @@ try {
         for ([int]$b = 0; $b -lt $count; $b++) {
             if ((Get-FreeMB) - 256 -lt [int]$want.Reserve) { throw "guard at buffer $b" }
             $one = New-Mapped 268435456 ([uint32]$flags); $set.Add($one)
-            for ([int]$meg = 0; $meg -lt 256; $meg++) { $null = $fill.Invoke([IntPtr]::Add($one.Pointer, $meg * 1MB), (29 * $b + $meg) -band 255, [UIntPtr]::new([uint64]1MB)) }
+            for ([int]$meg = 0; $meg -lt 256; $meg++) { [Array]::Fill($chunk, [byte]((29 * $b + $meg) -band 255)); $M::Copy($chunk, 0, [IntPtr]::Add($one.Pointer, $meg * 1MB), 1MB) }
         }
         Say "variant=$tag engines=$engines mapped=$count free_mb=$(Get-FreeMB)"
         [uint32[]]$words = [uint32[]]::new(48); $words[0] = $engines; $words[6] = [uint32]$mail.At
