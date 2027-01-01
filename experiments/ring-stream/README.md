@@ -419,3 +419,21 @@ as before. That is 64 x 16,384 words equal to double precision's N for these cod
 
 **Not built yet:** the norm, signs, transform and quantization that make the codes (the chip has no kernel for a row of 5,120 floats), `ssm_alpha` and `ssm_beta`, and
 stages 2 to 6. The runs above therefore do not connect to one another and say nothing about the layer's time.
+
+### Stage 1, row step: gains, signs, transform, row peak, codes. NOT run on a phone.
+
+`New-RowLibrary.ps1` makes the first norm's row step of layer 0 for 64 rows of 5,120 floats: each channel's gain and sign as whole numbers under the row's largest
+exponent, a Walsh-Hadamard transform of each 1,024, the row's largest, and codes in the matrix unit's order. The norm's 1 / RMS is one number a row and cancels in the
+codes; a row's step needs it and is not made. One vector thread, one instruction a packet, no fast memory: it is there to be right, and its time means nothing.
+`Row.Arithmetic.ps1` is the PC model, the same whole-number steps. The transform and the code steps are the joined block's, but the gain carries 7 places more: with
+the joined block's gain, 14 % of the codes were one off here.
+
+Tolerance, set before the first run: the PC model differs from double precision's codes by at most 1 and in at most 1 % of them (measured on the PC: 708 of 327,680,
+0.216 %, by 1); **the chip has to give the PC model's codes and each row's two words to the bit.**
+
+```powershell
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/row
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Row build/ring-stream/row
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 words_wrong=0`, the run ends with `finished=row` and no `error=`, and the app's files are as before.
