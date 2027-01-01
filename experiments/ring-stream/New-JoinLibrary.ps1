@@ -8,7 +8,9 @@ Chain.Arithmetic.ps1's [ChainPlain]::Join. 64 rows of 5,120, whole numbers in 2^
 
 Buffers: 1: x, then what is added to it. 2 and 3: unused. 4: record (0, 8 first and last tick, 44 done), from 4,096 x1 (int32), its floats, then 64 scales (float).
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
+    # give New-ChainLibrary.ps1 the job's steps and build nothing
+    [switch]$Part)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -20,7 +22,7 @@ $more = { param([int]$r, [int]$by) & $op @{Op = 'addi'; d = $r; s = $r; i = $by 
 $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt32Bits([float]$value)) }
 
 # r16 the row, r17 x, r18 what is added, r19 x1, r24 the floats, r25 the scales, r23 the record
-& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
+& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
 & $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 20 1310720; & $place 19 23 4096; & $place 24 23 1314816; & $place 25 23 2625536
 & $op @{Op = 'imm'; d = 16; i = 0 }
 & $label 'row'
@@ -40,6 +42,8 @@ $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt3
 foreach ($n in 1..3) { & $r3 'sfmpy' 3 2 1; & $r3 'sfmpy' 3 3 1; & $r3 'sfsub' 3 4 3; & $r3 'sfmpy' 1 1 3 }
 & $write 25 0 1; & $more 25 4
 & $more 16 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
+# New-ChainLibrary.ps1 takes the steps between entry and timing
+if ($Part) { return , $j.GetRange($first, $j.Count - $first).ToArray() }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
 # the Check host gives a weight buffer of the header and the 128 bytes of unused table rounded up to 4,096

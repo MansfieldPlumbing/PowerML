@@ -594,3 +594,25 @@ Passes if all calls give `rc=0 done=1 wrong=0 of=2621696` and the run ends with 
 **The chain on the chip is not built.** Every stage's kernel is a whole program with its own registers, buffer places and labels. One call needs them as parts that
 take their places as arguments, and each conversion between two parts (N to the next format, the MLP's SiLU input) as exact chip steps; the PC model still rounds
 those its own way.
+
+### Two joined calls. NOT run on a phone.
+
+`New-ChainLibrary.ps1` runs two stages in one call, the second reading what the first wrote: the parts are the other libraries' own steps (`-Part`), one after the other
+on one thread, with only the three buffer pointers moved between them. The parts alone are the bytes they were.
+
+| `-Which` | First | Second | Between them |
+|---|---|---|---|
+| `recallturn` | the recurrence, out_norm and gate | stage 4's input codes | nothing: `e` is int32 2^-18 in both |
+| `joinrow` | residual add, floats, 1 / RMS | the second norm's row step | nothing: the floats are the row step's input |
+
+`New-ChainFixture.ps1` makes the `-Check` folder from the two parts' fixtures and their PC models.
+
+```powershell
+./experiments/ring-stream/New-ChainFixture.ps1 -Which joinrow -First build/ring-stream/join -Second build/ring-stream/row-norm2 -PscPath <PSC.ps1> -Out build/ring-stream/joinrow
+./experiments/ring-stream/New-ChainFixture.ps1 -Which recallturn -First build/ring-stream/recall -Second build/ring-stream/turn -PscPath <PSC.ps1> -Out build/ring-stream/recallturn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/joinrow    # and recallturn
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (`of=2953984` for joinrow, `of=5116416` for recallturn) and the run ends with `finished=check` and no `error=`.
+Not yet joined: everything with the matrix unit (its kernel has its own threads and a results order the next stage cannot read as it is), the dense matrices and
+taps before the recurrence, gate and up's SiLU, and `down_proj`.

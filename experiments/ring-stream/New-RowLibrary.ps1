@@ -13,7 +13,9 @@ from 4,096 the activations (160 blocks of 32 inputs, each 64 rows of 32 bytes), 
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
     # Turn: the rows are whole numbers (int32) of the recurrence's gated heads, 6,144 wide, with a sign a channel and no gain (Turn.Arithmetic.ps1); the two words a row
     # are the places moved and P, and the tables are 6,144 words 0 or -1
-    [switch]$Turn)
+    [switch]$Turn,
+    # give New-ChainLibrary.ps1 the job's steps and build nothing
+    [switch]$Part)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -41,7 +43,7 @@ function Get-Largest([int]$d) {
 }
 
 # r16 E, r17 the row, r18 the tables, r19 the row's number, r23 the record, r24 the row's 5,120 words, r25 four rows' codes, r26 a vector of work room
-& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
+& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
 & $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 21 4096; & $op @{Op = 'imm'; d = 19; i = 0 }
 & $place 24 23 $RowAt; & $place 25 23 $CodesAt; & $place 26 23 $ScratchAt
 & $label 'row'
@@ -141,6 +143,8 @@ foreach ($v in 8, 10, 9, 11) { & $store $v 2; & $r3 'add' 2 2 5 }
 & $op @{Op = 'endloop0' }
 & $label 'next'
 & $place 17 17 (4 * $width); & $more 19 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
+# New-ChainLibrary.ps1 takes the steps between entry and timing
+if ($Part) { return , $j.GetRange($first, $j.Count - $first).ToArray() }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
 $layout = [ordered]@{ Tiles = 1; InputBytes = 256 * $width; WeightBytes = $WeightBytes; ParameterBytes = 4096; OutputBytes = $OutBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutBytes / 2; ResidentPayloads = $true }
