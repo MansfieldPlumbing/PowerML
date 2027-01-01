@@ -1,12 +1,16 @@
 # What Test-Ends.ps1 and New-EndCallFixture.ps1 share: the reference's numbers, the output table as the chip takes it, and the program in QEMU. Dot-source it after qwen/Qwen.ps1's Import-Qwen.
 
+# A class of typed arithmetic, compiled once by PSC
+function Import-EndsClass([string]$source, [string]$class, [string]$Psc, [string]$Work) {
+    $dll = "$Work/$class-$((Get-FileHash $source).Hash.Substring(0, 16)).dll"
+    if (!(Test-Path -LiteralPath $dll)) { $said = & ([Environment]::ProcessPath) -NoProfile -Command { param($tool, $source, $dll, $class) & $tool -Mode Compile -SourcePath $source -OutputPath $dll -Deterministic -ClassName $class } -args $Psc, $source, $dll, $class 2>&1; if (!(Test-Path -LiteralPath $dll)) { throw "PSC could not compile ${class}: $($said | Out-String)" } }
+    [Reflection.Assembly]::LoadFrom($dll).GetType($class, $true)
+}
 # The arithmetic of the layer reference, the attention layer and the ends, each compiled once by PSC
 function Import-EndsArithmetic([string]$Psc, [string]$Work) {
     $folder = Split-Path $PSScriptRoot
     foreach ($one in @("$folder/bonsai-layer-reference/Layer.Arithmetic.ps1", 'BonsaiPlain'), @("$folder/bonsai-attention/Attention.Arithmetic.ps1", 'AttentionPlain'), @("$folder/bonsai-attention/AttentionCall.Arithmetic.ps1", 'AttentionCallPlain'), @("$PSScriptRoot/Ends.Arithmetic.ps1", 'EndsPlain')) {
-        $source, $class = $one; $dll = "$Work/$class-$((Get-FileHash $source).Hash.Substring(0, 16)).dll"
-        if (!(Test-Path -LiteralPath $dll)) { $said = & ([Environment]::ProcessPath) -NoProfile -Command { param($tool, $source, $dll, $class) & $tool -Mode Compile -SourcePath $source -OutputPath $dll -Deterministic -ClassName $class } -args $Psc, $source, $dll, $class 2>&1; if (!(Test-Path -LiteralPath $dll)) { throw "PSC could not compile ${class}: $($said | Out-String)" } }
-        [Reflection.Assembly]::LoadFrom($dll).GetType($class, $true)
+        Import-EndsClass $one[0] $one[1] $Psc $Work
     }
 }
 # 64 tokens of the layer reference's passage, and the rows that layer 63 gives for them, by PowerML's own model; kept in the build folder
@@ -22,10 +26,11 @@ function Get-EndsText([string]$Weights, [string]$Root, [string]$Work, [int]$Thre
     [pscustomobject]@{ Tokens = $tokens; X = $x; Words = $words }
 }
 # A ternary matrix with one power of two for all its steps: a step is a whole number times 2^(Unit - 25), a sum of the chip's is worth 2^(Unit - 25) times what a code is
-function Get-EndsTable($File, [string]$Name, $P, [int]$Threads) {
-    $t = $File.Find("$Name.weight"); $m = @{ Outputs = [int]$t.Dimensions[0]; Across = [int]$t.Dimensions[1] }; $m.Raw = [byte[]]::new($t.Length); $part = 1120L * 65536
+# -Each leaves every output its own
+function Get-EndsTable($File, [string]$Name, $P, [int]$Threads, [switch]$Each) {
+    $t = $File.Find("$Name.weight"); $m = @{ Outputs = [int]$t.Dimensions[0]; Across = [int]$t.Dimensions[1] }; $m.Raw = [byte[]]::new($t.Length); $part = 67108864L
     for ([long]$from = 0; $from -lt $t.Length; $from += $part) { [Array]::Copy($t.Bytes($from, [int][Math]::Min($part, $t.Length - $from)), 0, $m.Raw, $from, [Math]::Min($part, $t.Length - $from)) }
-    $m.S = $P::Scales($m.Raw, $m.Outputs * $m.Across); $least = [int[]]::new($m.Outputs); $null = $P::Least($m.S, $m.Across, $least); $m.Unit = [int]($least | Measure-Object -Minimum).Minimum; $m.Most = [Math]::ScaleB(($m.S | Measure-Object -Maximum).Maximum, 25 - $m.Unit); if ($m.Most -gt 32767) { throw 'The steps do not fit 16 bits with one power of two.' }
+    $m.S = $P::Scales($m.Raw, $m.Outputs * $m.Across); $least = [int[]]::new($m.Outputs); $most = $P::Least($m.S, $m.Across, $least); $m.Unit = [int]($least | Measure-Object -Minimum).Minimum; $m.Most = $Each ? $most : [Math]::ScaleB(($m.S | Measure-Object -Maximum).Maximum, 25 - $m.Unit); $m.Least = $least; if (!$Each) { [Array]::Fill([int[]]$m.Least, [int]$m.Unit) }; if ($m.Most -gt 32767) { throw "The steps of $Name do not fit 16 bits." }
     $m.T = [sbyte[]]::new([long]$m.Outputs * 128 * $m.Across)
     0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $m = $using:m; ($using:P)::Codes($m.Raw, $m.Across, $m.T, [int][Math]::Floor($m.Outputs * $_ / $using:Threads), [int][Math]::Floor($m.Outputs * ($_ + 1) / $using:Threads)) }; $m.Raw = $null; $m
 }
@@ -42,8 +47,8 @@ function New-EndsSmall($Head, [double[]]$Gains, [double[]]$Signs, $A) {
 }
 # What stays mapped: the small tables and the tiles in the order in which the program takes them
 function New-EndsGiven($Head, [byte[]]$Small, $C, [int]$Threads) {
-    $made = [byte[]]::new([EndCall]::Stream + [long][EndCall]::Tiles * [EndCall]::RingBytes); $Small.CopyTo($made, 0); $m = $Head.Clone(); $m.Least = [int[]]::new($m.Outputs); [Array]::Fill([int[]]$m.Least, [int]$m.Unit)
-    $w = @{ M = $m; Made = $made; Tiles = [EndCall]::Tiles; Bytes = [EndCall]::RingBytes; Stream = [EndCall]::Stream; Quarter = [EndCall]::Quarter }
+    $made = [byte[]]::new([EndCall]::Stream + [long][EndCall]::Tiles * [EndCall]::RingBytes); $Small.CopyTo($made, 0); 
+    $w = @{ M = $Head; Made = $made; Tiles = [EndCall]::Tiles; Bytes = [EndCall]::RingBytes; Stream = [EndCall]::Stream; Quarter = [EndCall]::Quarter }
     0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $w = $using:w; $m = $w.M; for ($k = $_; $k -lt $w.Tiles; $k += $using:Threads) { ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, ($w.Quarter * ($k -band 3) + 32 * ($k -shr 2)), 0, 40, $w.Made, ($w.Stream + $w.Bytes * $k)) } }; , $made
 }
 # What changes from call to call. $X64: rows of x in parts of 2^-20
