@@ -493,3 +493,7 @@ the sums wrap rather than saturate. **The chip has to give the PC model's words 
 ```
 
 Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Layer 0 stages 1 to 3 on the phone (2026-12-31)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. Every check passed over 11 calls with the app's files restored: the eight projection parts 0 wrong words of 1,441,792 each, depth first and layer first; the row step 0 wrong; fade and rate 0 of 24,832; taps and SiLU 0 of 5,243,008; the recurrence 0 of 4,718,592. This shows the chip equals the PC model of each stage on that stage's reference inputs. The stages are not chained, and their times mean nothing yet (one thread, no fast memory).
