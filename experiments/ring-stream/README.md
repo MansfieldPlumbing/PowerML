@@ -648,3 +648,7 @@ from the ends of int32 so that additions saturate (692,534 and 686,771 of them);
 ```
 
 Passes if every call says `rc=0 done=1 wrong=0 of=1310848` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
+
+### Down loop, join pairs and residual on the phone (2027-01-01)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. All passed over 11 calls with the app's files restored: the 17-slice down loop (`downloop`, and the two saturation tests) 0 wrong of 1,310,848; the residual join, `joinrow` and `recallturn` 0 wrong; the full-width `down_proj` matrix part 0 wrong words. The first `downloop` run failed on the PC's USB link ("semaphore timeout") and passed when run again. Times are not reported: these kernels are not scheduled.
