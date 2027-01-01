@@ -497,3 +497,70 @@ Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with 
 ### Layer 0 stages 1 to 3 on the phone (2026-12-31)
 
 Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. Every check passed over 11 calls with the app's files restored: the eight projection parts 0 wrong words of 1,441,792 each, depth first and layer first; the row step 0 wrong; fade and rate 0 of 24,832; taps and SiLU 0 of 5,243,008; the recurrence 0 of 4,718,592. This shows the chip equals the PC model of each stage on that stage's reference inputs. The stages are not chained, and their times mean nothing yet (one thread, no fast memory).
+
+### Stages 4 and 5, matrix parts. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 4` takes the reference's codes of the turned, gated heads (`coded/e-turned.i8`) and makes three `-Joined` folders of `out_proj` (6,144
+inputs, 5,120 outputs; `out0`, `out1`, and `out2` with 32 tiles). `-Stage 5` takes the codes of the turned second norm and makes nine folders each of `gate_proj` and
+`up_proj` at their full 17,408 outputs (`gate0` to `gate8`, `up0` to `up8`; the last of each has 32 tiles). The kernel is `New-JoinedLibrary.ps1`'s, unchanged; a
+`jn-run.txt` with a third word gives its depth (192 for `out_proj`). `JoinedPlain.Tables` now makes a longer record above 40 groups and the same bytes up to 40.
+
+On the PC the chip's intended integers equal the reference's N in every word of all 21 folders. Stage 1's 40 files and its library
+(`A53D46C7...`) are the bytes that passed on the phone.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 4 -Out build/ring-stream/stage4
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Out build/ring-stream/stage5
+foreach ($part in @(0..2 | ForEach-Object { "stage4/out$_" }) + @(0..8 | ForEach-Object { "stage5/gate$_"; "stage5/up$_" })) {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/$part
+}
+```
+
+Passes if, in every run, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are as before.
+Like stage 1's, these runs do not connect to one another and say nothing about the layer's time.
+
+**`down_proj` at its full width.** With the reference's codes the largest |N| of layer 0 is 0.072 of int32 (two blocks), but the bound from the scales alone (17,408
+inputs, every weight and code at its extreme) is 2.16 times int32: it fits on this data and is not proven to fit for any input.
+
+**Not built:** the codes of stages 4 and 5's inputs on the chip, `down_proj` at full width, both residual adds, the second norm, and stage 6, the chain. There is no
+one-call layer and no whole-layer time. For a later joined layer, one pass reads at least 95.7 MB of 2-bit codes and 6.0 MB of scales (the same weights are 83.7 MB
+as PTQ1_0); the tables as `New-JoinedLibrary.ps1` takes them would add 23.9 MB for those scales in place of the 6.0. Calculated from the shapes, not measured.
+
+### Stages 4 and 5, input codes on the chip. NOT run on a phone.
+
+Stage 5's is the row step with the second norm (`New-RowFixture.ps1 -Norm 2`, the same library). Stage 4's is `New-RowLibrary.ps1 -Turn`: 6,144 whole numbers a row
+as stage 3 leaves them (2^-18), signs, no gain; `New-TurnFixture.ps1` makes the fixture, `Turn.Arithmetic.ps1` is the PC model. Tolerance as the row step's, set before
+the first run. PC model against the reference, blocks 0 and 1: stage 4 codes differ in 0.203 and 0.201 %, by 1, steps within 0.0024 %; stage 5 in 0.603 and 0.718 %, by 1.
+
+```powershell
+./experiments/ring-stream/New-TurnFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/turn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/turn
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Norm 2 -Out build/ring-stream/row-norm2
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Row build/ring-stream/row-norm2
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (the row step also `words_wrong=0`) and the run ends with `finished=check` or `finished=row` and no `error=`.
+
+### The chain on the PC: the output passes, the tables fail
+
+`New-ChainModel.ps1` runs layer 0 on blocks 0 and 1 with every stage reading what the stage before it made, fixed units between them, `down_proj` at its full width
+with one code step for all rows and all 1,024-column pieces (from block 0), and both residual adds. No chip kernel computes this chain, and the conversions between
+units and the MLP's SiLU input are the PC's rounding. Within 3 % relative RMS and no element off by more than 10 % of its row's largest, against double precision:
+
+| | Block 0 | Block 1 |
+|---|---|---|
+| layer output x2: relative RMS, worst, rows over | 0.39 %, 0.30 %, 0 | 0.37 %, 0.22 %, 0 |
+| 48 tables, a row of 128: the same | 0.15 %, 117 %, **65** | 0.13 %, 89 %, **71** |
+| the reference's own 8-bit set, tables | 0.15 %, 125 %, **65** | 0.13 %, 71 %, **67** |
+
+**The check fails on the tables.** The last line has no chip arithmetic in it: it is the layer reference in double precision with only the matrices' 8-bit input codes,
+so a check by rows of 128 is not met by 8-bit codes. The chain against that 8-bit set also has 11 and 8 rows over. The tolerance is unchanged.
+
+MLP: no code was cut on either block (the step is from block 0); the largest |N| of `down_proj` was 0.049 and 0.015 of int32 (not proven for all inputs).
+
+### Layer 0 stages 4 and 5 on the phone, and the open question on the state tables (2026-12-31)
+
+On the V73 phone: all 21 matrix parts of stages 4 and 5 equal the PC model in every word; the stage 4 and 5 input kernel (`-Check turn`) 0 wrong of 393,728 and the second norm's row step (`-Row row-norm2`) 0 wrong. The joined layer is not built and has no time.
+
+The chain's PC model (`New-ChainModel.ps1`) passes at the layer's output (relative RMS 0.39 and 0.37 % on two blocks). Its state tables are within 0.15 % relative RMS, but 65 and 71 rows of 128 are off by more than 10 % of the row's largest, and the reference's own 8-bit codes fail that row rule too (65 and 67 rows). The tolerance written above applies the 10 % rule to output elements; the earlier plan applied it to the tables as well. Which one binds is the owner's decision; nothing was changed.

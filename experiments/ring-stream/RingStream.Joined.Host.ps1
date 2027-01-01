@@ -11,14 +11,16 @@ function Say([string]$text) { $lines.Add($text); [IO.File]::AppendAllText($progr
 function Get-File([string]$name) { , [IO.File]::ReadAllBytes([IO.Path]::Combine($Phone.Directory, $name)) }
 $allocate = & $abi.BindExport $native 'rpcmem_alloc' ([IntPtr]) ([Type[]]@([int], [uint32], [int])); $release = & $abi.BindExport $native 'rpcmem_free' ([void]) ([Type[]]@([IntPtr])); $toFile = & $abi.BindExport $native 'rpcmem_to_fd' ([int]) ([Type[]]@([IntPtr]))
 try {
-    [int]$tiles = [IO.File]::ReadAllText([IO.Path]::Combine($Phone.Directory, 'jn-run.txt')).Split(' ')[0]
+    $shape = [IO.File]::ReadAllText([IO.Path]::Combine($Phone.Directory, 'jn-run.txt')).Split(' '); [int]$tiles = $shape[0]
+    # inputs over 32: a third word, 160 where there is none
+    [int]$depth = if ($shape.Length -gt 2) { $shape[2] } else { 160 }; [int]$tableBytes = [Math]::Max(10496, (64 * $depth + 128 + 255) -band -256); [int]$planeBytes = 1024 * $depth
     $block = $M::AllocHGlobal(16); $M::WriteInt32($block, 0, 3); $M::WriteInt32($block, 4, 1)
     [int]$code = $Phone.Control.DynamicInvoke([object[]]@([uint32]2, $block, [uint32]8)); if ($code) { throw "Unsigned code was refused, code $code." }
     $path = $M::StringToCoTaskMemUTF8('file:///libbg_joined_skel.so?bg_joined_skel_handle_invoke&_modver=1.0&_dom=cdsp')
     $a = [object[]]@($path, [uint64]0); [int]$code = $Phone.Open.DynamicInvoke($a); if ($code) { throw "The library did not open, code $code." }; $handle = [uint64]$a[1]
     [byte[]]$weights = Get-File 'jn-weights.bin'; [byte[]]$tables = Get-File 'jn-tables.bin'; [byte[]]$acts = Get-File 'jn-acts.bin'; [byte[]]$expected = Get-File 'jn-expected.bin'
-    if ($weights.Length -ne 40960 * $tiles -or $tables.Length -ne 10496 * $tiles -or $expected.Length -ne 8192 * $tiles -or $acts.Length -ne 327680) { throw 'The files are not these sizes.' }
-    [int]$weightBytes = 4096 + $weights.Length + $tables.Length; [int]$actBytes = $acts.Length; [int]$results = 4096 + $tiles * 8192 + 32768; [int]$largest = $results + $tiles * 163840
+    if ($weights.Length -ne 256 * $depth * $tiles -or $tables.Length -ne $tableBytes * $tiles -or $expected.Length -ne 8192 * $tiles -or $acts.Length -ne 2048 * $depth) { throw 'The files are not these sizes.' }
+    [int]$weightBytes = 4096 + $weights.Length + $tables.Length; [int]$actBytes = $acts.Length; [int]$results = 4096 + $tiles * 8192 + 32768; [int]$largest = $results + $tiles * $planeBytes
     $map = & $abi.BindExport $native 'remote_mem_map' ([int]) ([Type[]]@([int], [int], [int], [uint64], [UIntPtr], ([uint64]).MakeByRefType())); $unmap = & $abi.BindExport $native 'remote_mem_unmap' ([int]) ([Type[]]@([int], [uint64], [UIntPtr]))
     $mapped = [Collections.Generic.List[object]]::new()
     foreach ($bytes in $weightBytes, 65536) {
