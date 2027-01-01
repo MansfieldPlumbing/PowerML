@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Emits what times a handover between arenas: two Hexagon V73 libraries and the arm64 program a child process of the app runs. NOT run on a phone yet.
+Emits what times a handover between arenas: two Hexagon V73 libraries and the arm64 program a child process of the app runs. Exact on the OnePlus 11 (README).
 
 .DESCRIPTION
 Experiment only. One buffer, the baton, is mapped by every arena's process. An arena in its turn reads the first bytes of it (64 rows of 5,120 numbers) into fast memory by DMA, makes every word

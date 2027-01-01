@@ -228,11 +228,25 @@ On a PC: `Test-Handover.ps1` runs the chip's steps in QEMU as three processes, e
 
 The second phone run (1e4d9d6, 100 turns) gave no turns at all, by a slip in that version: reading the clock fills a pair of registers, and the second one held how many turns an arena has had. `Test-Handover.ps1` had filled only one; it now fills both and stops that version as the phone did. Two things came out of the run. Arena 0 read its word as set from the first look. And **three sessions held 2 MiB of fast memory each at the same time** (form 1), once the matrix unit's context was no longer part of what they keep.
 
-**NOT run on a phone in this version.** Open until then: the times.
+**On the OnePlus 11 (59787565, 2027-01-01, run by main/code, 36 C): all exact.** 1,000 turns an arena in each of forms 0, 1 and 2, 0 of 327,680 words wrong. The control stopped after turns 1,0,0: arena 1's chip read its word as 0 for a second while memory held 1. So the cached copy was the cause. Microseconds, median / 99 in 100 / worst of 2,997 handovers:
+
+| | Form 2, all 8 MiB each turn | Form 0, a call a turn | Form 1, 2 MiB kept |
+|---|---|---|---|
+| **Handover** | **112.4 / 120.1 / 355.5** | 231.9 / 256.5 / 326.8 | 8.2 / 9.2 / 91.0 |
+| of it until the word is seen | 103.0 | 231.9 | 3.1 |
+| of it taking fast memory and units | 9.4 | (in the call) | 5.1 |
+| DMA in, 1.25 MiB | 26.8 | 26.6 | 26.5 |
+| DMA out | 26.1 | 26.3 | 26.1 |
+
+- In form 2 giving back 8 MiB takes 102.6 of the 112.4, and the next arena is told after that.
+- A pass through three arenas has three handovers, if the last one goes back to the first. With both copies that is 3 x 165.3 = 0.50 ms in form 2, 0.85 ms in form 0 and 0.18 ms in form 1, by arithmetic from the medians.
+- **Form 2 is the one to keep** while a layer uses nearly all of fast memory, as the attention layer does (8,054,784 bytes). Form 1 is the one if arenas can live with a part: a waiting arena could then read its first tiles ahead.
+- Not shown: the handover between real layers; what two waiting arenas cost the working one, since each keeps a hardware thread looking; how long 2 MiB parts hold in a long run.
 
 ```powershell
 ./experiments/ring-stream/Test-Handover.ps1 -Base build/ring-stream/base -PscPath <PSC.ps1> -Out build/ring-stream/hand-steps
-./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover -Turns 100    # all forms; 1,000 turns an arena without -Turns
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover -Turns 100    # all forms
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover -Forms 201    # the times, 1,000 turns an arena
 ```
 
 Passes if forms 2, 0 and 1 say `turns=100,100,100 of=100 wrong=0 of=327680`, form 3 stops, and the run ends with `finished=handover` and no `error=`. Times are in microseconds: median, 99 in 100, worst.
