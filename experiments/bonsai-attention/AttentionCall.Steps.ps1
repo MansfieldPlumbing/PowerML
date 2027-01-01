@@ -46,7 +46,7 @@ function Done([int]$d, [int]$a) { if (!$Emulate) { $script:k.Steps.Add(@{ Op = '
 # A job on the matrix unit, after New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out. Two sets a turn, the second with its planes the
 # other way round, so that each of the unit's two column tables is loaded once for both; and a set's second store doesn't keep the sums, which empties them (../ring-stream/New-ReadoutLibrary.ps1, form 5).
 # That a job's planes are there is told while the next job runs, after its first eight sets, because the unit would stand still until then. Before the thread waits for anything, and before the unit does something else, it calls settle.
-# r0 sets of a tile, r1 tiles, r12 weights, r9 planes, r{$codes} codes, each group's $stride behind the one before; r16 jobs that are done. Keeps r16 to r27, but r{$codes} goes on with the groups.
+# r0 sets of a tile, r1 tiles, r12 weights, r9 planes, r{$codes} codes, each group's r{$stride} bytes behind the one before; r16 jobs that are done. Keeps r16 to r27, but r{$codes} goes on with the groups.
 function Sets([string]$name) {
     # Every step of an address stands in the packet of the instruction that used it, so a multiply is one packet and two sets are 15. The thread gets fewer packets a second while the four hands work than alone.
     function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
@@ -57,12 +57,12 @@ function Sets([string]$name) {
     }
     $script:k.Op('endloop0')
 }
-function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [long]$stride = 0) {
+function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [int]$stride = 25) {
     $script:k.I('lsr-i', 15, 0, 1); Mov 6 1; if ($groups -gt 1) { Mov 4 12 }; Imm 11 31; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
     Mov 10 $codes; Imm 0 4; Sets 'first_sets'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied
     Mov 0 15 -4; IfMoreThan 0 0 'more_sets'; Goto 'tile_over'; Label 'more_sets'; Sets 'rest_sets'; Label 'tile_over'; Mov 0 15; Mov 1 6 -1; IfMoreThan 1 0 'more_tiles'; Goto 'tiles_over'
     Label 'more_tiles'; $script:k.Loop(1, 1, 'small_tile0'); Mov 10 $codes; Sets 'set0'; $script:k.Op('endloop1'); Label 'tiles_over'
-    for ($g = 1; $g -lt $groups; $g++) { $script:k.Imm(1, $stride); Sum $codes $codes 1; Mov 12 4; Mov 1 6; $script:k.Loop(1, 1, "small_tile$g"); Mov 10 $codes; Sets "set$g"; $script:k.Op('endloop1') }
+    for ($g = 1; $g -lt $groups; $g++) { Sum $codes $codes $stride; Mov 12 4; Mov 1 6; $script:k.Loop(1, 1, "small_tile$g"); Mov 10 $codes; Sets "set$g"; $script:k.Op('endloop1') }
 }
 function Add-SettlePart { Part 'settle' 'Group' { Get 1 23 $w_.Ends; if (!$Emulate) { Get 5 1 -2048; Get 5 1 -4096 }; Tell; Keep 16 23 $w_.Multiplied; $script:k.Op('return') } }
 
