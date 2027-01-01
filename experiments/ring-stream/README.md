@@ -671,4 +671,19 @@ Passes if every call says `rc=0 done=1 wrong=0 of=1114240` and the run ends with
 
 ### The MLP half's inner stage on the phone (2027-01-01)
 
-Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored. The one-call MLP half is not built.
+Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored.
+
+### The MLP half in one call (2027-01-01)
+
+`New-MlphalfLibrary.ps1` puts the pieces into one call for 64 rows: residual add, norm and row step on one thread; then 17 times gate and up (64 tiles), the inner stage on the four fold threads, down's slice (160 tiles); then x2 = x1 + down, by the same threads. **Built by PSC, NOT run on a phone, and no simulator was available, so the kernel code has never executed.** Rows per block is not yet a builder parameter; that waits until the 64-row call works.
+
+- Checked on the PC: block 0 and block 1 are within both limits (relative RMS 0.25% and 0.24%, no row over a tenth). The fixture's gate and up tables equal `JoinedPlain`'s on all 1,088 tiles; down's tables and weights equal the down-slice fixture's, which passed on the phone.
+- Bytes given a call: 71.8 MB (weights 66.8 MB, fold tables 4.7 MB, the rest 0.3 MB), each loaded once.
+- From the Kokoro generator's kernels: planes, codes and down's sums stay in fast memory and go straight to their consumer, the residual add is folded into the last step, each thread has progress words, and the fold threads' loops are packed. Not taken: the matrix unit still waits while a piece's inner stage runs (`wait_codes` measures that), and the activations pass through DDR once after the row step.
+
+```powershell
+./experiments/ring-stream/New-MlpHalfModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/mlphalf -Fixture build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/mlphalf    # then mlphalf-cut and mlphalf-block1
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310976`, every `phases_ms` line says `timed_out=0`, and the run ends with `finished=check` and no `error=`.
