@@ -127,8 +127,8 @@ $k = 0; foreach ($one in @('cfg', 20), @('in', 4096), @('out_', 8192)) { & $put_
 & $sum 'word' 'ARENA' 'ARENA'; foreach ($n in 1..6) { & $sum 'word' 'word' 'word' }; & $sum 'word' 'word' 'baton'; & $sum 'word' 'word' $baton.Words
 Add-Set $p 'less' 0; Add-Set $p 'calls' 1; Add-Jump $p 'cbnz' 'FORM' 'one call'; Add-Set $p 'calls' 'TURNS'; & $put_ 'in' 8 1; Add-Label $p 'one call'
 & $say 'mapped'; Add-Set $p 'byte' 0; Add-Call $p 'read' 0, '&byte', 1 'got'
-Add-Label $p 'again'; Add-Jump $p 'cbnz' 'FORM' 'turn'; Add-Set $p 'looks' 30000000
-# its word says how many turns it was given: one more than it has had, or as many. Some seconds of looking, in memory that no cache of the processor holds
+Add-Label $p 'again'; Add-Jump $p 'cbnz' 'FORM' 'turn'; Add-Set $p 'looks' 500000000
+# its word says how many turns it was given: one more than it has had, or as many. Looks are counted, not timed: 2,000,000,000 took less than a minute on the OnePlus
 Add-Label $p 'look'; Add-Fetch $p 'flag' 'word'; & $sum 'other' 'flag' 'less'; Add-Jump $p 'cbnz' 'other' 'turn'; & $sum 'looks' 'looks' ([long]-1); Add-Jump $p 'cbnz' 'looks' 'look' -Whole; & $say 'stop=the processor saw no turn'; Add-Jump $p 'b' '' 'end'
 Add-Label $p 'turn'; Add-Call $p '*remote_handle64_invoke' 'handle', 0x03020100, 'list' 'rc'; Add-Jump $p 'cbnz' 'rc' 'end'
 & $sum 'where' 'out_' 176; Add-Fetch $p 'how' 'where'; & $sum 'other' 'how' ([long]-1); Add-Jump $p 'cbnz' 'other' 'end'; & $sum 'less' 'less' ([long]-1); & $sum 'calls' 'calls' ([long]-1); Add-Jump $p 'cbnz' 'calls' 'again' -Whole
