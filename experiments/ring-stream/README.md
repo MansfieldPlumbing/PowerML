@@ -526,3 +526,18 @@ inputs, every weight and code at its extreme) is 2.16 times int32: it fits on th
 **Not built:** the codes of stages 4 and 5's inputs on the chip, `down_proj` at full width, both residual adds, the second norm, and stage 6, the chain. There is no
 one-call layer and no whole-layer time. For a later joined layer, one pass reads at least 95.7 MB of 2-bit codes and 6.0 MB of scales (the same weights are 83.7 MB
 as PTQ1_0); the tables as `New-JoinedLibrary.ps1` takes them would add 23.9 MB for those scales in place of the 6.0. Calculated from the shapes, not measured.
+
+### Stages 4 and 5, input codes on the chip. NOT run on a phone.
+
+Stage 5's is the row step with the second norm (`New-RowFixture.ps1 -Norm 2`, the same library). Stage 4's is `New-RowLibrary.ps1 -Turn`: 6,144 whole numbers a row
+as stage 3 leaves them (2^-18), signs, no gain; `New-TurnFixture.ps1` makes the fixture, `Turn.Arithmetic.ps1` is the PC model. Tolerance as the row step's, set before
+the first run. PC model against the reference, blocks 0 and 1: stage 4 codes differ in 0.203 and 0.201 %, by 1, steps within 0.0024 %; stage 5 in 0.603 and 0.718 %, by 1.
+
+```powershell
+./experiments/ring-stream/New-TurnFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/turn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/turn
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Norm 2 -Out build/ring-stream/row-norm2
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Row build/ring-stream/row-norm2
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (the row step also `words_wrong=0`) and the run ends with `finished=check` or `finished=row` and no `error=`.
