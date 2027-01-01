@@ -12,7 +12,9 @@ Buffers: 1: the bent rows (64 x 10,240), the side rows (64 x 6,144), the fades a
 then speed, shift, the series, the gains and SiLU's tables. 3: unused. 4: record (0, 8 first and last tick, 44 done), from 4,096 the gated rows, then the 48 tables,
 then work room.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
+    # give New-ChainLibrary.ps1 the job's steps and build nothing; where it wants the work room, out of the way of the parts after
+    [switch]$Part, [long]$WorkAt = 0)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -30,7 +32,7 @@ $splat = { param([int]$v, [long]$value) & $imm 8 $value; & $op @{Op = 'vsplat'; 
 $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt32Bits([float]$value)) }
 $loop = { param([int]$times, [string]$name) & $imm 4 $times; & $op @{Op = 'loop0-r'; s = 4; Label = $name }; & $label $name }
 [long]$YAt = 0; [long]$SideAt = 2621440; [long]$FadeAt = 4194304; [long]$RateAt = 4206592; [long]$StateIn = 4218880
-[long]$EOut = 4096; [long]$StateOut = 1576960; [long]$Work = 4722688
+[long]$EOut = 4096; [long]$StateOut = 1576960; [long]$Work = $WorkAt ? $WorkAt : 4722688
 [long]$KAt = 0; [long]$QAt = 512; [long]$NumbersAt = 1024; [long]$NormedAt = 1280; [long]$SiluAt = 25856; [long]$RecordAt = 50432; [long]$OnesAt = 51456
 [long]$WAt = 76032; [long]$ScratchAt = 76544; [long]$RecAt = 76672; [long]$ReadAt = 77184; [long]$OutputBytes = $Work + 77696
 
@@ -101,7 +103,7 @@ function Add-Scale([int]$p, [int]$top) { & $imm 2 $top; & $r3 'sub' 1 2 $p; & $r
 
 # r16 the row, r17 the table, r18 the numbers, r19 the work room, r22 this row's bent, r23 the record, r24 this table's state, r25 this row's fades, r26 a vector of work
 # room, r27 s or p kept over a function
-& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
+& $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
 & $place 18 21 4096; & $place 19 23 $Work; & $place 26 19 $ScratchAt
 # the tables come in, are changed where they go out
 & $place 9 20 $StateIn; & $place 10 23 $StateOut
@@ -210,6 +212,8 @@ Add-Apply 4 8
 & $load 0 9; & $load 1 10; & $r3 'vmpyo-w-h-rnd' 2 0 1; & $r3 'vmpye-w-uh' 3 0 1; & $r3 'vasr-w' 3 3 7; & $r3 'vadd-w' 2 2 3; & $store 2 11; & $more 9 128; & $more 10 128; & $more 11 128
 & $op @{Op = 'endloop0' }
 & $more 16 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
+# New-ChainLibrary.ps1 takes the steps between entry and timing
+if ($Part) { return , $j.GetRange($first, $j.Count - $first).ToArray() }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
 $layout = [ordered]@{ Tiles = 1; InputBytes = 7364608; WeightBytes = 8192; ParameterBytes = 4096; OutputBytes = $OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutputBytes / 2; ResidentPayloads = $true }

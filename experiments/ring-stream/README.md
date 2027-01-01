@@ -564,3 +564,91 @@ MLP: no code was cut on either block (the step is from block 0); the largest |N|
 On the V73 phone: all 21 matrix parts of stages 4 and 5 equal the PC model in every word; the stage 4 and 5 input kernel (`-Check turn`) 0 wrong of 393,728 and the second norm's row step (`-Row row-norm2`) 0 wrong. The joined layer is not built and has no time.
 
 The chain's PC model (`New-ChainModel.ps1`) passes at the layer's output (relative RMS 0.39 and 0.37 % on two blocks). Its state tables are within 0.15 % relative RMS, but 65 and 71 rows of 128 are off by more than 10 % of the row's largest, and the reference's own 8-bit codes fail that row rule too (65 and 67 rows). The tolerance written above applies the 10 % rule to output elements; the earlier plan applied it to the tables as well. Which one binds is the owner's decision; nothing was changed.
+
+### `down_proj` at its full width, matrix part. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 5 -Down` makes three `-Joined` folders of `down_proj` (17,408 inputs, depth 544, 5,120 outputs: `down0`, `down1`, and `down2` with 32
+tiles) on the reference's codes of `h`, with the same kernel. The PC integers equal the reference's N in all 327,680 words, and the fold fits int32 on these codes (not
+proven for all inputs).
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Down -Out build/ring-stream/stage5down
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Joined build/ring-stream/stage5down/down0    # and down1, down2
+```
+
+Passes if all calls of both modes give `rc=0` and `wrong=0` and each run ends with `finished=joined` and no `error=`.
+
+### The joins: residual add and the norm's scale. NOT run on a phone.
+
+`New-JoinLibrary.ps1` adds what a stage gives back to the residual stream (whole numbers in 2^-20), makes the sum's floats for the next norm's row step, and works out
+each row's 1 / RMS. `New-JoinFixture.ps1` makes its `-Check` folder; the PC model is `[ChainPlain]::Join`, which the chain model now uses for the same scale. PC
+against the reference, both blocks: x1 within 0.000004 relative RMS, scales within 0.000002. One thread, no packets: its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-JoinFixture.ps1 -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/join
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/join
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0 of=2621696` and the run ends with `finished=check` and no `error=`.
+
+**The chain on the chip is not built.** Every stage's kernel is a whole program with its own registers, buffer places and labels. One call needs them as parts that
+take their places as arguments, and each conversion between two parts (N to the next format, the MLP's SiLU input) as exact chip steps; the PC model still rounds
+those its own way.
+
+### Two joined calls. NOT run on a phone.
+
+`New-ChainLibrary.ps1` runs two stages in one call, the second reading what the first wrote: the parts are the other libraries' own steps (`-Part`), one after the other
+on one thread, with only the three buffer pointers moved between them. The parts alone are the bytes they were.
+
+| `-Which` | First | Second | Between them |
+|---|---|---|---|
+| `recallturn` | the recurrence, out_norm and gate | stage 4's input codes | nothing: `e` is int32 2^-18 in both |
+| `joinrow` | residual add, floats, 1 / RMS | the second norm's row step | nothing: the floats are the row step's input |
+
+`New-ChainFixture.ps1` makes the `-Check` folder from the two parts' fixtures and their PC models.
+
+```powershell
+./experiments/ring-stream/New-ChainFixture.ps1 -Which joinrow -First build/ring-stream/join -Second build/ring-stream/row-norm2 -PscPath <PSC.ps1> -Out build/ring-stream/joinrow
+./experiments/ring-stream/New-ChainFixture.ps1 -Which recallturn -First build/ring-stream/recall -Second build/ring-stream/turn -PscPath <PSC.ps1> -Out build/ring-stream/recallturn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/joinrow    # and recallturn
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (`of=2953984` for joinrow, `of=5116416` for recallturn) and the run ends with `finished=check` and no `error=`.
+Not yet joined: everything with the matrix unit (its kernel has its own threads and a results order the next stage cannot read as it is), the dense matrices and
+taps before the recurrence, gate and up's SiLU, and `down_proj`.
+
+### `down_proj` in 17 slices: a rounding shift before each addition. PC model only.
+
+**This is a deliberate difference from the exact sum.** The whole-width fold of `down_proj` can pass int32 in the worst case, so each 1,024-input slice's exact sum is
+shifted right with rounding (1 for layer 0) and then added with saturation; saturated additions are counted. The shift is a per-layer builder parameter
+(`New-ChainModel.ps1 -DownShift`), and the chip has to match this model bit for bit. No chip kernel does it yet.
+
+Layer 0 with shift 1 passes on blocks 0 and 1: x2 relative RMS 0.39 % and 0.37 %, no row over; state tables 0.15 % and 0.13 % relative RMS, with 65 and 71 rows
+(1.06 % and 1.16 %) outside the 10 % mark, not passed. No saturation and no cut code; the largest sum was 0.025 of int32.
+
+Worst case from the real weights and 8-bit codes (`Measure-DownBound.ps1`, all 64 layers), as parts of int32: one slice at most 0.196 (layer 34), so a slice fits
+before its shift. The whole sum without a shift is 1.45 to 2.20. With shift 1 it fits in every layer but **21, 22 and 30** (1.101, 1.007, 1.002), which need shift 2.
+
+```powershell
+./experiments/ring-stream/Measure-DownBound.ps1 -Weights <weights .safetensors> -PscPath <PSC.ps1> -Out build/ring-stream/bound
+```
+
+### `down_proj` in 17 slices in one call, with the shifted saturating sum. NOT run on a phone.
+
+`New-DownloopLibrary.ps1` does all of `down_proj` (17,408 inputs in 17 slices of 1,024, 5,120 outputs, 64 rows) in one call: the matrix pass of the joined block over
+2,720 tiles, PSC's `FoldPlanes` with 64 bytes a group, and on the same thread the shift by 1 with rounding, the saturating add and the count. Buffer 2 holds, in call
+order, the fold tables (1.74 MB) and then the weights (22.3 MB). The fold threads' steps have run nowhere (no QEMU here); the PC model is exact integer arithmetic.
+
+On the reference's codes of `h`, the 17 exact slice sums add up to the reference's N in all 327,680 words. `downloop-high` and `downloop-low` start the sums 1,000,000
+from the ends of int32 so that additions saturate (692,534 and 686,771 of them); they are tests of the saturation and count only.
+
+```powershell
+./experiments/ring-stream/New-DownloopFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/downloop    # and downloop-high, downloop-low
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310848` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
+
+### Down loop, join pairs and residual on the phone (2027-01-01)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. All passed over 11 calls with the app's files restored: the 17-slice down loop (`downloop`, and the two saturation tests) 0 wrong of 1,310,848; the residual join, `joinrow` and `recallturn` 0 wrong; the full-width `down_proj` matrix part 0 wrong words. The first `downloop` run failed on the PC's USB link ("semaphore timeout") and passed when run again. Times are not reported: these kernels are not scheduled.
