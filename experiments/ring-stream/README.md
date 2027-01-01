@@ -397,3 +397,103 @@ one vector at a time); table lookups were not tried, so it is what this kernel c
 So as written, decoding alone takes twice as long as the matrix unit needs for the tile, with all four vector threads and before any reordering, and these are the
 threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs about 0.5 s of
 decoding by this kernel. The 2-bit layout is the one to stream unless a much cheaper unpacking is found.
+
+## Layer 0 on the chip
+
+### Stage 1, matrix part: queries, keys, values and the gate. NOT run on a phone.
+
+`New-Layer0Stage1.ps1` takes the codes of the layer reference (PowerML 59, `coded/n1-turned.i8`, block 0) and writes eight `-Joined` folders of 2,048 outputs each:
+`qkv0` to `qkv4` (`in_proj_qkv`, 10,240 outputs) and `z0` to `z2` (`in_proj_z`, 6,144), 5,120 inputs, 64 rows. The kernel is `New-JoinedLibrary.ps1`'s, unchanged, with one
+multiply pair a coefficient (largest coefficient 3,876). On the PC the chip's intended exact integers, from the weight bytes, equal the reference's N in all
+1,048,576 words; `jn-expected.bin` holds the reference's N.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/stage1
+foreach ($part in 'qkv0','qkv1','qkv2','qkv3','qkv4','z0','z1','z2') {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/stage1/$part
+}
+```
+
+Passes if, in every one of the eight runs, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are
+as before. That is 64 x 16,384 words equal to double precision's N for these codes, to the bit.
+
+**Not built yet:** the norm, signs, transform and quantization that make the codes (the chip has no kernel for a row of 5,120 floats), `ssm_alpha` and `ssm_beta`, and
+stages 2 to 6. The runs above therefore do not connect to one another and say nothing about the layer's time.
+
+### Stage 1, row step: gains, signs, transform, row peak, codes. NOT run on a phone.
+
+`New-RowLibrary.ps1` makes the first norm's row step of layer 0 for 64 rows of 5,120 floats: each channel's gain and sign as whole numbers under the row's largest
+exponent, a Walsh-Hadamard transform of each 1,024, the row's largest, and codes in the matrix unit's order. The norm's 1 / RMS is one number a row and cancels in the
+codes; a row's step needs it and is not made. One vector thread, one instruction a packet, no fast memory: it is there to be right, and its time means nothing.
+`Row.Arithmetic.ps1` is the PC model, the same whole-number steps. The transform and the code steps are the joined block's, but the gain carries 7 places more: with
+the joined block's gain, 14 % of the codes were one off here.
+
+Tolerance, set before the first run: the PC model differs from double precision's codes by at most 1 and in at most 1 % of them (measured on the PC: 708 of 327,680,
+0.216 %, by 1); **the chip has to give the PC model's codes and each row's two words to the bit.**
+
+```powershell
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/row
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Row build/ring-stream/row
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 words_wrong=0`, the run ends with `finished=row` and no `error=`, and the app's files are as before.
+
+### Stage 1, fade and rate matrices (in_proj_a, in_proj_b). NOT run on a phone.
+
+`New-SsmLibrary.ps1` takes 64 normed rows of 5,120 floats times two dense matrices of 48 x 5,120 each. A row is whole numbers under its largest exponent E, a weight
+row int16 under its own G, products rounded to their upper bits, sums in 32 bits: value = sum x 2^(E + G - 144). The input is the reference's normed rows
+(`coded/n1.f32`): the norm's scale is not made on the chip yet, and neither is the sums' conversion to float. One vector thread; its time means nothing.
+`Ssm.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row of 48 (measured on the PC: 0.000292
+for the fade, 0.000214 for the rate); **the chip has to give the PC model's words to the bit.**
+
+`RingStream.Check.Host.ps1` (`-Check <folder>`) is a host for any such one-call check: `check-run.txt` names the library and the sizes.
+
+```powershell
+./experiments/ring-stream/New-SsmFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/ssm
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/ssm
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=24832`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 2, the recurrence's four taps and their SiLU (conv1d). NOT run on a phone.
+
+`New-ConvLibrary.ps1` takes block 1's 64 rows of 10,240 mixed products and the three rows before them, adds each channel's four rows by its four weights, and takes
+the SiLU with PSC's `[GateKernels]::SiluTimes`, unchanged, its second factor at 2^30. All 67 rows are whole numbers under the block's largest exponent, so one block
+is not yet a stream: a stream needs that exponent fixed ahead or the three kept rows rescaled. The head norms are left to the recurrence stage, where the numbers
+the queries and keys are held in gets decided. One vector thread; its time means nothing. `Conv.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row (measured on the PC: 0.000017 for the
+tap sums, 0.000018 for the SiLU); **the chip has to give the PC model's words to the bit.** The input is the reference's mixed products as floats.
+
+```powershell
+./experiments/ring-stream/New-ConvFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/conv
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/conv
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=5243008`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 3, the recurrence. NOT run on a phone.
+
+`New-RecallLibrary.ps1` takes block 1 from the state after block 0: the keys' and queries' norms, the 48 tables' fade, look-up and write, the read, its norm, and
+`SiLU(side) x read`. The format is fixed point, because HVX float add and multiply give zero on this phone and PSC has no qf32: state and bent rows 2^-24, keys
+2^-30, queries 2^-17, side rows 2^-23, result 2^-18. The few numbers a row and a table have (softplus, exponentials, square roots) are scalar single precision.
+`Recall.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: against double precision, relative RMS at most 3 % and nothing further off than 10 % of its row's largest, for the result and
+the 48 tables. Measured on the PC: result 0.0019 and 0.0014, tables 0.00018 and 0.054. Two earlier formats failed it (16-bit keys: 121 table rows over; state at
+2^-23: 1 row over by one unit); the format was changed, not the tolerance. The largest table number is 494,086,641 of 2,147,483,647, about four times of room, and
+the sums wrap rather than saturate. **The chip has to give the PC model's words to the bit.** One vector thread, no fast memory; its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-RecallFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/recall
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/recall
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Layer 0 stages 1 to 3 on the phone (2026-12-31)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. Every check passed over 11 calls with the app's files restored: the eight projection parts 0 wrong words of 1,441,792 each, depth first and layer first; the row step 0 wrong; fade and rate 0 of 24,832; taps and SiLU 0 of 5,243,008; the recurrence 0 of 4,718,592. This shows the chip equals the PC model of each stage on that stage's reference inputs. The stages are not chained, and their times mean nothing yet (one thread, no fast memory).

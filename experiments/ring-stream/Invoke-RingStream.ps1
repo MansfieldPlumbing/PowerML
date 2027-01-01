@@ -43,6 +43,10 @@ param(
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
     [string]$Joined,
+    # The layer's first row step (RingStream.Row.Host.ps1): the folder New-RowFixture.ps1 wrote. NOT run on a phone yet.
+    [string]$Row,
+    # Any one-call check (RingStream.Check.Host.ps1): a fixture folder with check-run.txt, such as New-SsmFixture.ps1's. NOT run on a phone yet.
+    [string]$Check,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -111,6 +115,19 @@ if ($Joined) {
     & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc -Pairs ([int][IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' ')[1])
     $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
     foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
+}
+if ($Row) {
+    $job = 'RingStream.Row.Host.ps1'; $run = @('row'); $Handles = $true; $Row = (Resolve-Path -LiteralPath $Row).Path
+    & "$PSScriptRoot/New-RowLibrary.ps1" -Out "$work/rowlib" -Base $base -PscPath $Psc
+    $stage['kokoro/dsp/libbg_row_skel.so'] = "$work/rowlib/libbg_row_skel.so"
+    foreach ($part in 'in', 'tables', 'expected', 'found') { $stage["kokoro/generator-tail/row-$part.bin"] = "$Row/row-$part.bin" }
+}
+if ($Check) {
+    $Check = (Resolve-Path -LiteralPath $Check).Path; $name = [IO.File]::ReadAllText("$Check/check-run.txt").Split(' ')[0]; if ($name -cnotmatch '^[a-z]+$') { throw 'check-run.txt does not name a library.' }
+    $job = 'RingStream.Check.Host.ps1'; $run = @('check'); $Handles = $true
+    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc
+    $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
+    foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
 if ($Whole) {
     $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
@@ -188,7 +205,7 @@ try {
         $arguments = if ($Handles) { "Size:$BufferMB;Buffers:$Buffers;Reserve:2500;Alloc:$Alloc;Flags:$AllocFlags;Sessions:$Sessions;Probe:$([int][bool]$Probe)" } else { "Mode:$mode;Passes:$Passes;Reserve:3000;$GiveUp" }
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
-        if ($Hmx -or $Mlp -or $Joined) { $arguments = "Warm:10" }
+        if ($Hmx -or $Mlp -or $Joined -or $Row -or $Check) { $arguments = "Warm:10" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
@@ -216,6 +233,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Row -or $Check) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
@@ -228,13 +246,13 @@ try {
                 $engines = [int]$call.Groups[1].Value; $pass = [int]$call.Groups[2].Value
                 $these = @($rows | Where-Object { $_.Groups['tag'].Value -ceq $call.Groups['tag'].Value -and [int]$_.Groups[1].Value -eq $engines -and [int]$_.Groups[2].Value -eq $pass })
                 $right = 0
-                foreach ($row in $these) {
-                    $e = [int]$row.Groups[3].Value; [long]$sum = 0
+                foreach ($hit in $these) {
+                    $e = [int]$hit.Groups[3].Value; [long]$sum = 0
                     for ([int]$c = 128 * $Buffers * $e / $engines; $c -lt 128 * $Buffers * ($e + 1) / $engines; $c++) {
                         $b = $c -shr 7; $m = 2 * ($c -band 127)
                         $sum = ($sum + 0x01010101L * ((29 * $b + $m) -band 255) + 2 * 0x01010101L * ((29 * $b + $m + 1) -band 255)) -band 0xFFFFFFFFL
                     }
-                    if ($sum -eq [long]$row.Groups[6].Value) { $right++ }
+                    if ($sum -eq [long]$hit.Groups[6].Value) { $right++ }
                 }
                 $first = ($these | ForEach-Object { [long]$_.Groups[4].Value } | Measure-Object -Minimum).Minimum; $last = ($these | ForEach-Object { [long]$_.Groups[5].Value } | Measure-Object -Maximum).Maximum
                 $bytes = 268435456L * $Buffers; $seconds = ($last - $first) / 19200000.0
@@ -263,10 +281,10 @@ try {
         $seen = [Collections.Generic.HashSet[string]]::new()
         foreach ($pass in 1..$Passes) {
             $right = 0; $all = @($rows | Where-Object { [int]$_.Groups[1].Value -eq $pass })
-            foreach ($row in $all) {
-                $k = [int]$row.Groups[2].Value
-                if ([Convert]::ToHexString([RingPlain]::Digest($pool, $k * (1MB + 4096), 64MB, $pass, $k)) -ceq $row.Groups[3].Value) { $right++ }
-                $null = $seen.Add($row.Groups[3].Value)
+            foreach ($hit in $all) {
+                $k = [int]$hit.Groups[2].Value
+                if ([Convert]::ToHexString([RingPlain]::Digest($pool, $k * (1MB + 4096), 64MB, $pass, $k)) -ceq $hit.Groups[3].Value) { $right++ }
+                $null = $seen.Add($hit.Groups[3].Value)
             }
             $line = "$mode pass ${pass}: $right of 48 digests right ($($all.Count) returned)"; "  $line"; $results.Add($line)
             # ---- Times of this pass
