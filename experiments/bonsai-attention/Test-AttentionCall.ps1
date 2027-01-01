@@ -8,7 +8,7 @@ The program is AttentionCall.Program.ps1's, the same steps that New-AttentionCal
 routine gives the same sums from the same weights and codes), the DMA (a thread of its own walks the same descriptors and copies), fast memory (plain memory, full of noise before the run), and
 QuRT's threads and locks (Linux threads). QEMU says nothing about time.
 
-Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. whole: x to x2, likewise. phone: what the phone gets, with caches from the reference: both blocks, halves and the long one of layer 3, block 1 of any other. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here.
+Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. feed: the feed forward half alone, from the reference's x1 to x2, both blocks. whole: x to x2, likewise. phone: what the phone gets, with caches from the reference: both blocks, halves and the long one of layer 3, block 1 of any other. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here.
 chain: five blocks in a row, each on nothing but the cache that the program itself left, so 320 positions over three chunks; the blocks after the second take the two inputs by turns, and every
 answer is held against the exact layer on exact keys and values for the same five. among: the layer lies behind another one, both with caches, and has to give the bytes that it gives alone. late: the copying thread pauses between
 marking a copy done and looking for the next, which a descriptor used again too soon does not survive. stall: the copies stop early, and every thread has to leave.
@@ -20,18 +20,18 @@ without it they have to be the ones that are there. Each case takes one to two m
 .EXAMPLE
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer (0..15).ForEach({ 4 * $_ + 3 }) -Case chain
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'phone', 'long', 'chain', 'among', 'late', 'stall')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'late', 'stall'), [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Layer = 3, [string]$Keep, [switch]$Write, [string]$Results, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'feed', 'phone', 'long', 'chain', 'among', 'late', 'stall')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'late', 'stall'), [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Layer = 3, [string]$Keep, [switch]$Write, [string]$Results, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
 $ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $keep_ = $Keep ? (Resolve-Path -LiteralPath $Keep).Path : ''; $write_ = [bool]$Write; $layers = $Layer; $now = $layers[0]; $results_ = $Results; $threads_ = $Threads
 $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work; $clock = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock.Elapsed.TotalSeconds, $text) }
 $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work
 . "$PSScriptRoot/AttentionCall.Program.ps1"; . "$PSScriptRoot/AttentionCall.Layer.ps1"; . "$PSScriptRoot/AttentionCall.Emulator.ps1"
-function New-Fixture([int]$block, [int]$past, [bool]$half, [int[]]$beside, [int]$bits) { $more = @{ ValueBits = $bits }; if ($beside) { $more.Beside = $beside }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ @more -Layer $now -Block $block -Past $past -Half:$half; Say $said; ($said -split ': \d+ tiles')[0] }
+function New-Fixture([int]$block, [int]$past, [bool]$half, [int[]]$beside, [int]$bits, [switch]$feed) { $more = @{ ValueBits = $bits }; if ($beside) { $more.Beside = $beside }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ @more -Layer $now -Block $block -Past $past -Half:$half -Feed:$feed; Say $said; ($said -split ': \d+ tiles')[0] }
 function Read-Numbers([string]$path) { $b = [IO.File]::ReadAllBytes("$($given_.Values)/layer$now/$path.f32"); $f = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $f, 0, $b.Length); , [double[]]$P::Wide($f) }
 $bad = 0; $table = [Collections.Generic.List[object]]::new(); $ones = [double[]]::new(64); [Array]::Fill([double[]]$ones, [double][Math]::Pow(2, -20))
-function Test-Run([string]$what, [int]$block, $run, [double[]]$want) {
+function Test-Run([string]$what, [int]$block, $run, [double[]]$want, [string]$from = 'x') {
     if ($run.Done -ne 1) { throw "$what, block ${block}: the program gave up, wait $($run.Quit)." }
-    $got = $A::Numbers($run.X, 0, 64, 5120, 20480, $ones); $off = $P::Off($want, $got, 5120); $minus = Read-Numbers "block$block/exact/x"; for ($i = 0; $i -lt $minus.Length; $i++) { $minus[$i] = -$minus[$i] }; $adds = $P::Off($P::Plus($want, $minus), $P::Plus($got, $minus), 5120)
+    $got = $A::Numbers($run.X, 0, 64, 5120, 20480, $ones); $off = $P::Off($want, $got, 5120); $minus = Read-Numbers "block$block/exact/$from"; for ($i = 0; $i -lt $minus.Length; $i++) { $minus[$i] = -$minus[$i] }; $adds = $P::Off($P::Plus($want, $minus), $P::Plus($got, $minus), 5120)
     $ok = $off[0] -le 0.03 -and $off[1] -le 0.10; if (!$ok) { $script:bad++ }; if ($run.Layer -ne $now) { throw "The program ran layer $($run.Layer), not $now." }
     $table.Add([pscustomobject]@{ Layer = $now; Case = $what; Block = $block; RelativeRms = '{0:0.000} %' -f (100 * $off[0]); Worst = '{0:0.000} %' -f (100 * $off[1]); WhatTheLayerAdds = '{0:0.00} %' -f (100 * $adds[0]); OK = $ok }); Say "layer $now, $what, block ${block}: one call, $($run.Seconds.ToString('0')) s in QEMU"
 }
@@ -44,16 +44,17 @@ $A, $C = foreach ($name in 'Attention', 'AttentionCall') { [Reflection.Assembly]
 # the first thread's progress words must not share 64 bytes with a descriptor or with another thread's: New-AttentionCallSteps checks its own map
 foreach ($now in $layers) { foreach ($one in $cases.Where({ $_ -in 'half', 'whole' })) {
     $half = $one -eq 'half'; $name = $half ? 'x1' : 'x2'; $bits = $keep_ -and $now -eq 3 ? 12 : 0; $first = New-Fixture 0 0 $half $null $bits; $second = New-Fixture 1 64 $half $null $bits
-    $run = Invoke-AttentionCall $first $qemu_ -Half:$half; Test-Run $one 0 $run (Read-Numbers "block0/exact/$name"); $held = $run.Cache
+    $run = Invoke-AttentionCall $first $qemu_ -Which ($half ? 'half' : 'whole'); Test-Run $one 0 $run (Read-Numbers "block0/exact/$name"); $held = $run.Cache
     if ($keep_ -and $half -and $now -eq 3) { Test-Same 'x1 of block 0, and the separate kernels''' $run.X ([IO.File]::ReadAllBytes("$keep_/x1-0.bin")) }
-    $run = Invoke-AttentionCall $second $qemu_ -Half:$half -Cache $held -Noise 88675123; Test-Run $one 1 $run (Read-Numbers "block1/exact/$name")
+    $run = Invoke-AttentionCall $second $qemu_ -Which ($half ? 'half' : 'whole') -Cache $held -Noise 88675123; Test-Run $one 1 $run (Read-Numbers "block1/exact/$name")
     if ($keep_ -and $now -eq 3) { if ($half) { Test-Same 'x1 of block 1, and the separate kernels''' $run.X ([IO.File]::ReadAllBytes("$keep_/x1-1.bin")) }; Test-Same 'the keys kept after both blocks, and the separate kernels''' (Get-Chunk $run.Cache 0) ([IO.File]::ReadAllBytes("$keep_/keys-1.bin")); Test-Same 'the values' (Get-Chunk $run.Cache 1) ([IO.File]::ReadAllBytes("$keep_/values-1.bin")) }
 } }
+if ($cases -contains 'feed') { foreach ($now in $layers) { foreach ($block in 0, 1) { Test-Run 'feed' $block (Invoke-AttentionCall (New-Fixture $block 0 $false -feed) $qemu_ -Which feed) (Read-Numbers "block$block/exact/x2") 'x1' } } }
 if ($cases -contains 'phone') {
     $csv = "$PSScriptRoot/AttentionCall.Expected.csv"; $made = [Collections.Generic.List[object]]::new(); $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv })
-    foreach ($now in $layers) { foreach ($one in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320)) : (, @('whole', 1, 64))) {
-            $program, $block, $past = $one; $half = $program -eq 'half'; $run = Invoke-AttentionCall (New-Fixture $block $past $half) $qemu_ -Half:$half -Noise (362436069 + $block)
-            if ($past -eq 64 * $block) { Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')") } elseif ($run.Done -ne 1) { throw 'The program gave up.' }
+    foreach ($now in $layers) { foreach ($one in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320), @('feed', 0, 0), @('feed', 1, 64)) : (, @('whole', 1, 64))) {
+            $program, $block, $past = $one; $half = $program -eq 'half'; $run = Invoke-AttentionCall (New-Fixture $block $past $half -feed:($program -eq 'feed')) $qemu_ -Which $program -Noise (362436069 + $block)
+            if ($past -eq 64 * $block) { Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')") ($program -eq 'feed' ? 'x1' : 'x') } elseif ($run.Done -ne 1) { throw 'The program gave up.' }
             for ($n = 0; $n -lt 4 * [AttentionCall]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = $program; Layer = $now; Block = $block; Past = $past; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
         } }
     $rest = $there.Where({ [int]$_.Layer -notin $layers }); $there = $there.Where({ [int]$_.Layer -in $layers })
@@ -103,9 +104,9 @@ if ($cases -contains 'among') { foreach ($now in $layers) {
     $mine = $tables.Length - $size; Test-Same 'all else that was given, before and after' ([byte[]][ArraySegment[byte]]::new($tables, 0, $mine)) ([byte[]][ArraySegment[byte]]::new($run.Cache, 0, $mine))
 } }
 if ($cases -contains 'late') {
-    $at = New-Fixture 1 64 $true; $prompt = Invoke-AttentionCall $at $qemu_ -Half; $late = Invoke-AttentionCall $at $qemu_ -Half -Late -Seconds 120
+    $at = New-Fixture 1 64 $true; $prompt = Invoke-AttentionCall $at $qemu_ -Which half; $late = Invoke-AttentionCall $at $qemu_ -Which half -Late -Seconds 120
     Test-Same 'x1 with a copying thread that pauses, and with one that doesn''t' $prompt.X $late.X; Test-Same 'the digests' $prompt.Digests $late.Digests; Test-Same 'the cache' $prompt.Cache $late.Cache
 }
-if ($cases -contains 'stall') { $run = Invoke-AttentionCall (New-Fixture 0 0 $true) $qemu_ -Half -Stall; if ($run.Done -ne 2 -or !$run.Quit) { $bad++; Say 'The copies stopped and the program did not say so.' } else { Say "stall: the copies stopped, wait $($run.Quit) gave up, all threads left, done says 2" } }
+if ($cases -contains 'stall') { $run = Invoke-AttentionCall (New-Fixture 0 0 $true) $qemu_ -Which half -Stall; if ($run.Done -ne 2 -or !$run.Quit) { $bad++; Say 'The copies stopped and the program did not say so.' } else { Say "stall: the copies stopped, wait $($run.Quit) gave up, all threads left, done says 2" } }
 if ($results_) { $table | Export-Csv -LiteralPath $results_ -UseQuotes AsNeeded }; $table | Format-Table -AutoSize | Out-String -Width 160 | Write-Host
 if ($bad) { throw "$bad checks failed." }; Write-Host 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'

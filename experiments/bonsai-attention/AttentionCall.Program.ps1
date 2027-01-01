@@ -14,49 +14,56 @@ class AttentionCall {
     static [hashtable] Small() { return @{ Numbers = 0; Silu = 1024; AskGains = 1408; KeyGains = 1920; Columns = 4096; N1 = 8192; N2 = 18432; E = 28672; Inner = 40960; Keys = 75776; Values = 79872; Asks = 83968; Joined = 133120; End = 153600 } }
     # the numbers, 4 bytes each: gains' tops as RowTimes wants them, what 1 is worth after each matrix over what it was worth in its row's codes, and ReadUnit, what 1 is worth in what the heads read
     static [string[]] $Numbers = @('N1', 'N2', 'E', 'Inner', 'Ask', 'Key', 'AskUnit', 'ValueUnit', 'ReadUnit', 'JoinedUnit', 'GateUnit', 'InnerUnit', 'DownUnit')
-    static [int] $Ring = 8; static [int] $RingBytes = 53248; static [int] $Places = 4; static [int] $PlaneBytes = 196608; static [int] $Digests = 80; static [int] $Attention = 608; static [int] $Whole = 4416
+    static [int] $Ring = 4; static [int] $RingBytes = 106496; static [int] $Places = 4; static [int] $PlaneBytes = 196608; static [int] $Digests = 80; static [int] $Attention = 608; static [int] $Whole = 4416; static [int] $Feed = 3808
     static [int] $XBytes = 1310720; static [int] $ChunkBytes = 131072
     # Nothing in the program belongs to one layer. Behind x stand, 4 bytes each: how many positions came before this block, whether digests are wanted, the layer's number, where the kept keys and
     # values are (pages of 4,096 bytes from the arena's first), and how many chunks of 128 positions a kept head has room for. The layer is looked up in the head of its arena, ../bonsai-weight-pack's
     # (4,096 bytes: 'BNSA', which arena, of how many, how many layers, bytes; from 128 on 32 bytes a layer: number, kind, where it starts, bytes, where its lines and its tiles are, how many tiles, its
-    # small tables' bytes). A layer's record: the small tables, a line for each tile, the tiles.
-    static [int] $Arena = 0x41534E42; static [int] $Kind = 1; static [int] $Tiles = 153600; static [int] $Stream = 294912
-    # The tiles in the order of use: matrix, first output, first set of 128 inputs, sets, where the codes and N are, N's bytes from row to row, the stage that every hand must have reached
-    static [Collections.Generic.List[object]] Order([bool] $half) {
+    # small tables' bytes). A layer's record: the small tables, the passes' table, the tiles in batches.
+    static [int] $Arena = 0x41534E42; static [int] $Kind = 1; static [int] $Tiles = 153600; static [int] $Stream = 157696
+    # The matrix unit's work in order, as passes: matrix, first output, tiles of 32 outputs, first set of 128 inputs, sets, where the codes and N are, N's bytes from row to row, the stage that every hand must have reached.
+    # $part is whole, half (to x1) or feed (from x1, the feed forward half alone).
+    static [object[]] Passes([string] $part) {
         [hashtable] $f = [AttentionCall]::Fast(); [Collections.Generic.List[object]] $made = [Collections.Generic.List[object]]::new(); [int] $slot = 786432
-        for ([int] $i = 0; $i -lt 32; $i++) { $made.Add(@('self_attn.k_proj', (32 * $i), 0, 40, $f.Codes, ($f.N + $slot + 128 * $i), 4096, 1)) }
-        for ([int] $i = 0; $i -lt 32; $i++) { $made.Add(@('self_attn.v_proj', (32 * $i), 0, 40, $f.Codes, ($f.N + $slot + 262144 + 128 * $i), 4096, 1)) }
-        for ([int] $i = 0; $i -lt 384; $i++) { [int] $g = [Math]::Floor($i / 96); $made.Add(@('self_attn.q_proj', (32 * $i), 0, 40, $f.Codes, ($f.N + $slot * ($g -band 1) + 128 * ($i - 96 * $g)), 12288, 1)) }
-        for ([int] $i = 0; $i -lt 160; $i++) { $made.Add(@('self_attn.o_proj', (32 * $i), 0, 48, $f.Codes, ($f.E + 128 * $i), 20480, 4)) }
-        if ($half) { return $made }
-        for ([int] $s = 0; $s -le 17; $s++) {
-            if ($s -lt 17) { foreach ($name in 'mlp.gate_proj', 'mlp.up_proj') { [int] $to = $f.N; if ($name -eq 'mlp.up_proj') { $to += 262144 }; for ([int] $i = 0; $i -lt 32; $i++) { $made.Add(@($name, (1024 * $s + 32 * $i), 0, 40, $f.Codes, ($to + 128 * $i), 4096, 5)) } } }
-            if ($s) { for ([int] $i = 0; $i -lt 160; $i++) { $made.Add(@('mlp.down_proj', (32 * $i), (8 * ($s - 1)), 8, ($f.InnerCodes + 65536 * (($s - 1) -band 1)), ($f.E + 128 * $i), 20480, (5 + $s))) } }
+        if ($part -ne 'feed') {
+            $made.Add(@('self_attn.k_proj', 0, 32, 0, 40, $f.Codes, ($f.N + $slot), 4096, 1)); $made.Add(@('self_attn.v_proj', 0, 32, 0, 40, $f.Codes, ($f.N + $slot + 262144), 4096, 1))
+            for ([int] $g = 0; $g -lt 4; $g++) { $made.Add(@('self_attn.q_proj', (3072 * $g), 96, 0, 40, $f.Codes, ($f.N + $slot * ($g -band 1)), 12288, 1)) }
+            $made.Add(@('self_attn.o_proj', 0, 160, 0, 48, $f.Codes, $f.E, 20480, 4))
         }
-        return $made
+        if ($part -ne 'half') {
+            for ([int] $s = 0; $s -le 17; $s++) {
+                if ($s -lt 17) { $made.Add(@('mlp.gate_proj', (1024 * $s), 32, 0, 40, $f.Codes, $f.N, 4096, 5)); $made.Add(@('mlp.up_proj', (1024 * $s), 32, 0, 40, $f.Codes, ($f.N + 262144), 4096, 5)) }
+                if ($s) { $made.Add(@('mlp.down_proj', 0, 160, (8 * ($s - 1)), 8, ($f.InnerCodes + 65536 * (($s - 1) -band 1)), $f.E, 20480, (5 + $s))) }
+            }
+        }
+        return $made.ToArray()
     }
+    # What is paid once: a job is one tile, or five of down's small ones, and has one place for its planes; a batch of weights is two jobs, one copy. In a batch stand all its 2-bit weights, then each tile's steps and seed.
+    static [int] Together([object[]] $pass) { if ($pass[4] -eq 8) { return 5 }; return 1 }
+    static [int] Jobs([string] $part) { [int] $all = 0; foreach ($one in [AttentionCall]::Passes($part)) { $all += $one[2] / [AttentionCall]::Together($one) }; return $all }
 }
 
 # Bytes: a layer's record, and how far into the output thread $n's stack reaches, 1 to 4 the hands', 5 and 6 for -Emulate
-function Get-AttentionCallStream([switch]$Half) { $end = [AttentionCall]::Stream; foreach ($one in [AttentionCall]::Order([bool]$Half)) { $end += 1088 * $one[3] + 128 }; ($end + 4095) -band -4096 }
+function Get-AttentionCallStream([string]$Part = 'whole') { $end = [AttentionCall]::Stream; foreach ($one in [AttentionCall]::Passes($Part)) { $end += $one[2] * (1088 * $one[4] + 128) }; ($end + 4095) -band -4096 }
 function Get-AttentionCallStacks([int]$n) { 4096 + 512 * [AttentionCall]::Digests + [AttentionCall]::XBytes + 8192 * $n }
 # and all of the output: behind the stacks a room of 4,096 bytes for each hand, and what 1 is worth in each row
 function Get-AttentionCallOutput { (Get-AttentionCallStacks 7) + 20480 }
 
 # -Stall, with -Emulate: the copies stop after 100, to see that all threads leave. -Late: after every 16th copy the engine stands still between saying that it is done and looking which one comes next
-function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall, [switch]$Late) {
-    $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : [AttentionCall]::Whole; $digestBytes = 512 * [AttentionCall]::Digests
+# -Which: whole, half or feed. -PlainPlanes: every set's sums go out low bytes first, which loads a table of the matrix unit's twice a set and not once
+function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [switch]$Stall, [switch]$Late, [switch]$PlainPlanes) {
+    $Half = $Which -eq 'half'; $Feed = $Which -eq 'feed'; $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : $Feed ? [AttentionCall]::Feed : [AttentionCall]::Whole; $jobs = [AttentionCall]::Jobs($Which); $before = $Feed ? 0 : 608; $digestBytes = 512 * [AttentionCall]::Digests
     $number = @{}; $at = 0; foreach ($name in [AttentionCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }   # in the layer's record
     # Fast memory answers a scalar load slowly, so what a scalar register reads or writes stands behind the stacks, in cached memory: a room of 4,096 bytes for each hand, and what 1 is worth in each row
     $rooms = Get-AttentionCallStacks 7; $steps_ = $rooms + 16384
     # the record (r23): 0 and 8 ticks, 44 done, 176 who gave up, 1,024 on the first thread's ticks (the wrapper writes two times of its own at 64); each word that others wait for stands
     # 64 bytes or more from any other thread's, and none in a descriptor
-    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; Layer = 180; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
-    # Descriptors. Twice as many for the weights and the older chunks as they have places: the engine reads which one comes next after it has said that one is done, so a descriptor may be filled
+    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 436; Layer = 180; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
+    # Descriptors. Twice as many for the weights' batches and the older chunks as they have places: the engine reads which one comes next after it has said that one is done, so a descriptor may be filled
     # in again only once the one behind it is done too. With as many as places that held only as long as the engine was quick (found by second/duet, in the ends' program).
-    $d_ = @{ Tiles = 16; Old = 16; Olds = 4; X = 20; Angles = 21; Small = 22; Kept = 23; End = 31 }
+    $d_ = @{ Tiles = 8; Old = 8; Olds = 4; X = 12; Angles = 13; Small = 14; Kept = 15; End = 23 }
     # a hand's room, and its rows on their way to codes in fast memory
-    $h_ = @{ Times = 0; Record = 384; General = 640; Add = 1920; Gate = 2176; Silu = 2816; Digest = 3456; Limit = 3584; Stack = 3588; Row = 3596 }; $fast_ = @{ Turned = 0; Codes = 24576 }
+    $h_ = @{ Times = 0; Record = 384; General = 640; Add = 1920; Gate = 2176; Silu = 2816; Digest = 3456; Limit = 3584; Stack = 3588; Row = 3596; Pass = 3600; Left = 3604; Made = 3608 }; $fast_ = @{ Turned = 0; Codes = 24576 }
     # no two threads' words in 64 bytes, and nothing twice: words over descriptors once let the matrix unit start too early (New-MlphalfLibrary.ps1's first run)
     $taken = [Collections.Generic.HashSet[int]]::new(); foreach ($one in @($w_.Ticks, 64), @(128, 64), @(256, 64), @(384, 64), @($w_.Multiplied, 64), @($w_.Here, 64), @($w_.Given, 64), @($w_.Threads, 64), @($w_.About, 128), @($w_.Hands, 512), @($w_.Descriptors, (64 * $d_.End)), @($w_.Mine, 128)) { for ($o = $one[0]; $o -lt $one[0] + $one[1]; $o += 4) { if (!$taken.Add($o) -or $o -ge 4096 -or ($o -ge 64 -and $o -lt 80)) { throw "The record's word $o has two uses." } } }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
@@ -104,7 +111,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     # a descriptor's done bit in r{d}; the line is thrown out of the cache first, because the engine writes past it
     function Done([int]$d, [int]$a) { if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmpoll'; d = 0 }); $script:k.Steps.Add(@{ Op = 'dcinva'; s = $a }); $script:k.Op('syncht') }; Get $d $a 4; $script:k.I('lsr-i', $d, $d, 31) }
 
-    # ======== the first thread. r16 tile, r17 its line of the table, r18 fast memory, r20 input, r21 given, r23 record, r24 next tile to send, r25 next chunk to send, r26 chunks that are here, r27 chunks there are
+    # ======== the first thread. r18 fast memory, r20 input, r21 the layer's record, r23 record, r24 next batch to send, r25 next chunk to send, r26 chunks that are here, r27 chunks there are
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0)
     Imm 0 0; foreach ($o in @(44; 0..7 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
     Put 1 20 ([AttentionCall]::XBytes); Get 2 1 0; Keep 2 23 $w_.Past; Get 3 1 4; Keep 3 23 $w_.Wants; Get 3 1 16; Keep 3 23 $w_.Chunks
@@ -112,16 +119,17 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     Put 21 21 4096; Get 5 1 12; Left 5 5 12; Sum 5 5 21; Keep 5 23 $w_.Kept; Keep 5 23 $w_.OldAt; Get 4 1 8; Keep 4 23 $w_.Layer; Get 5 21 0; IfIs 5 ([AttentionCall]::Arena) 'arena'; Goto 'other'
     Label 'arena'; Get 6 21 12; Mov 7 21 128; Label 'seek'; IfMoreThan 6 0 'entry'; Goto 'other'; Label 'entry'; Get 5 7 0; $script:k.R3('eq', 0, 5, 4); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_found' }); Mov 7 7 32; Mov 6 6 -1; Goto 'seek'
     Label 'other'; Imm 0 3; Keep 0 23 44; $script:k.Leave()
-    Label 'found'; Get 5 7 4; IfIs 5 ([AttentionCall]::Kind) 'kind'; Goto 'other'; Label 'kind'; Get 5 7 16; IfIs 5 ([AttentionCall]::Tiles) 'lined'; Goto 'other'; Label 'lined'; Get 5 7 24; IfMoreThan 5 ($tiles - 1) 'known'; Goto 'other'; Label 'known'; Get 5 7 8; Sum 21 21 5
+    Label 'found'; if (!$Feed) { Get 5 7 4; IfIs 5 ([AttentionCall]::Kind) 'kind'; Goto 'other'; Label 'kind' }; Get 5 7 16; IfIs 5 ([AttentionCall]::Tiles) 'lined'; Goto 'other'; Label 'lined'; Get 5 7 24; IfMoreThan 5 ($tiles - 1) 'known'; Goto 'other'; Label 'known'; Get 5 7 8; Sum 21 21 5
     $script:k.I('lsr-i', 3, 2, 7); Keep 3 23 $w_.Chunk; Left 27 3 2; Keep 3 23 $w_.OldLeft
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-AttentionCallStacks 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
     # x, the angles and the small tables; the other half of the chunk that this block completes
     Send $d_.X { Mov 10 20 } { Put 11 18 $f.X } ([AttentionCall]::XBytes)
-    Send $d_.Angles { Put 10 20 ([AttentionCall]::XBytes + 128) } { Put 11 18 $f.Angles } 16384
+    if (!$Feed) { Send $d_.Angles { Put 10 20 ([AttentionCall]::XBytes + 128) } { Put 11 18 $f.Angles } 16384 }
     Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } $s.End
-    Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'fresh'
+    if (!$Feed) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'fresh'
     foreach ($head in 0..3) { foreach ($part in 0, 1) { Send ($d_.Kept + 2 * $head + $part) { KeptAt 10 $head; Put 10 10 (65536 * $part) } { Put 11 18 ($f.New + 131072 * $head + 65536 * $part) } 32768 } }
-    Label 'fresh'; Imm 24 0; Imm 25 0; Imm 26 0; Call 'pump'
+    Label 'fresh' } else { Imm 27 0 }
+    Imm 24 0; Imm 25 0; Imm 26 0; Imm 22 0; Put 1 21 ([AttentionCall]::Stream); Keep 1 23 $w_.AskAt; Put 1 21 ([AttentionCall]::Tiles); Keep 1 23 $w_.AskPass; Get 2 1 0; $script:k.I('lsr-i', 2, 2, 1); Keep 2 23 $w_.AskLeft; Call 'pump'
     Lock $false
     foreach ($w in 0..3) {
         Put 7 23 ($w_.Mine + 32 * $w); Keep 18 7 0; Keep 21 7 4; Keep 23 7 8; Imm 1 $w; Keep 1 7 12
@@ -132,35 +140,17 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
         }
     }
     # all that was asked for before the weights is here once the last of it is
-    Since; Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'three'
+    Since; if (!$Feed) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); IfIs 2 0 'three'
     Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * ($d_.Kept + 7)); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Goto 'all'
-    Label 'three'; Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }
+    Label 'three' }
+    Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }
     Label 'all'; Spent ($w_.Ticks + 0); Tell; Imm 1 1; Keep 1 23 $w_.Given
-    Imm 16 0; Put 17 21 ([AttentionCall]::Tiles)
-    Label 'tile'; Call 'pump'
-    # its weights, a place for what it makes, the codes it multiplies
-    Since; Wait { param($to) Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 2, 16, 3); Left 2 2 6; Put 1 23 $w_.Descriptors; Sum 1 1 2; Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 4)
-    Since; Wait { param($to) Least 2 0; Mov 2 2 ([AttentionCall]::Places); IfMore 2 16 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 8)
-    Since; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 24; IfMore 2 3 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 12)
-    Since; Get 10 17 12; Sum 10 10 18; Imm 3 7; $script:k.R3('and', 12, 16, 3); Times 12 12 ([AttentionCall]::RingBytes); Sum 12 12 18; Imm 3 3; $script:k.R3('and', 9, 16, 3); Times 9 9 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1; Get 7 17 8
-    if ($Emulate) { Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set' }
-    else {
-        # New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out
-        Imm 13 128; Imm 2 2048; Imm 3 256; Imm 4 4096; Put 8 18 ($f.Small + $s.Columns); $script:k.Loop(0, 7, 'set'); $script:k.Op('mxclracc')
-        foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Sum 10 10 2; Sum 12 12 3 }
-        $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 0 }); foreach ($p in 0, 1) { Mov 6 8 (256 * $p); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 6 }); Mov 5 9 (2048 * $p); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 11 }) }
-        Sum 9 9 4; $script:k.Op('endloop0'); Mov 5 9 -2048; Get 5 5 0
-    }
-    Tell; Mov 16 16 1; Put 17 17 32; Keep 16 23 $w_.Multiplied; Spent ($w_.Ticks + 16)
-    # all four groups of queries have their tiles, so every hand is past the keys and values: they go back to the cache
-    IfIs 16 448 'back'; Goto 'no_back'; Label 'back'
-    foreach ($head in 0..3) { foreach ($part in 0, 1) { Send ($d_.Kept + 2 * $head + $part) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Put 10 18 ($f.New + 131072 * $head + 65536 * $part); Sum 10 10 2; Keep 10 23 416 } { KeptAt 11 $head; Put 11 11 (65536 * $part); Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Sum 11 11 2; Get 10 23 416 } 32768 } }
-    Label 'no_back'; IfMoreThan 16 ($tiles - 1) 'last'; Goto 'tile'; Label 'last'
+    Call 'matrix'
     Since
     Label 'over'
     if ($Emulate) { foreach ($w in 0..3) { Label "stay$w"; Breathe; Get 2 23 ($w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
     else { foreach ($w in 0..3) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' }; $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }
-    Spent ($w_.Ticks + 20); Lock $true
+    if (!$Stall) { Spent ($w_.Ticks + 20) }; Lock $true
     $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
 
     # ======== a hand. r16, r17, r24 to r27 its loops, r18 fast memory, r19 its work room, r20 which one it is, r21 given, r22 its words: 0 tiles folded, 4 stage, 8 chunks gone through, 12 gone, 16 on ticks; r23 record
@@ -181,6 +171,8 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     # the digest of what this hand made: pieces of $vectors vectors, $apart bytes from one to the next
     function Digest([int]$slot, [object[]]$pieces, [scriptblock]$adjust) { Call 'digest_new'; foreach ($one in $pieces) { & $one[0]; Imm 1 $one[1]; Imm 2 $one[2]; Imm 3 $one[3]; Call 'digest' }; Imm 0 $slot; if ($adjust) { & $adjust }; Call 'digest_out' }
     function FoldTo([int]$n) { Imm 0 $n; Call 'fold_to' }
+    Put 1 21 ([AttentionCall]::Tiles); Put 2 19 $h_.Pass; Keep 1 2 0; Get 1 1 0; Keep 1 2 4; Imm 1 0; Keep 1 2 8
+    if (!$Feed) {
     # the first norm's codes
     Codes 'codes_5120' { Mine 0 18 $f.X 20480 } { Put 1 18 ($f.Small + $s.N1) } 'N1' { Mine 2 18 $f.Codes 32 } { Mine 3 23 $steps_ 4 } 1280; Stage 1
     Digest 0 @(, @({ Mine 0 18 $f.Codes 32 }, 160, 4, 2048))
@@ -246,12 +238,13 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     Codes 'codes_6144' { Mine 0 18 $f.E 24576 } { Put 1 18 ($f.Small + $s.E) } 'E' { Mine 2 18 $f.Codes 32 } { Mine 3 23 ($steps_ + 256) 4 } 1536; Stage 4; Digest 20 @(, @({ Mine 0 18 $f.Codes 32 }, 192, 4, 2048))
     FoldTo 608; Mine 0 18 $f.E 20480; Put 1 18 ($f.Small + $s.Joined); Imm 2 160; Imm 3 16; Call 'align'; Digest 21 @(, @({ Mine 0 18 $f.E 20480 }, 1, 2560, 0))
     Mine 0 23 ($steps_ + 256) 4; Number 1 'JoinedUnit'; Call 'add_rows'; Digest 22 @(, @({ Mine 0 18 $f.X 20480 }, 1, 2560, 0))
+    }
     Codes 'codes_5120' { Mine 0 18 $f.X 20480 } { Put 1 18 ($f.Small + $s.N2) } 'N2' { Mine 2 18 $f.Codes 32 } { Mine 3 23 ($steps_ + 512) 4 } 1280; Stage 5; Digest 23 @(, @({ Mine 0 18 $f.Codes 32 }, 160, 4, 2048))
     if (!$Half) {
-        # the feed forward, 17 times 1,024 of its 17,408 columns. r16 which, r26 the end of the tiles it needs next. down's tiles of a piece come after the next piece's gate and up
-        Imm 16 0; Imm 26 672
+        # the feed forward, 17 times 1,024 of its 17,408 columns. r16 which, r26 the end of the jobs it needs next. down's tiles of a piece come after the next piece's gate and up
+        Imm 16 0; Imm 26 ($before + 64)
         Label 'piece'; Mov 0 26; Call 'fold_to'
-        Put 2 19 $h_.Limit; Mov 1 26; IfIs 16 0 'no_down'; Mov 1 26 160; Label 'no_down'; Keep 1 2 0
+        Put 2 19 $h_.Limit; Mov 1 26; IfIs 16 0 'no_down'; Mov 1 26 32; Label 'no_down'; Keep 1 2 0
         Mine 24 18 $f.N 4096; Mine 25 18 ($f.N + 786432) 4096; Mine 17 23 ($steps_ + 512) 4; Imm 27 0; Put 2 19 $h_.Silu; Imm 1 8; Keep 1 2 0
         Label 'silu'; Put 2 19 $h_.Silu; Get 4 17 0; Number 5 'GateUnit'; $script:k.R3('sfmpy', 5, 5, 4); Keep 5 2 4; $script:k.R3('sfmpy', 4, 4, 4); Number 5 'InnerUnit'; $script:k.R3('sfmpy', 4, 4, 5); Mine 5 23 ($steps_ + 1792) 4; Left 1 27 2; Sum 5 5 1; Keep 4 5 0
         Mov 0 24; Put 1 24 262144; Mov 3 25; Call 'silu_times'; Put 24 24 4096; Put 25 25 4096; Mov 17 17 4; Put 2 19 $h_.Limit; Get 0 2 0; Call 'fold_some'; Mov 27 27 1; IfMoreThan 27 15 'silued'; Goto 'silu'; Label 'silued'
@@ -260,7 +253,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
         $slot = { Times 1 16 3; Sum 0 0 1 }
         Digest 24 @(@({ Mine 0 18 $f.N 4096 }, 1, 512, 0), @({ Mine 0 18 ($f.N + 262144) 4096 }, 1, 512, 0)) $slot; Digest 25 @(, @({ Imm 2 1; $script:k.R3('and', 2, 16, 2); Left 17 2 16; Mine 0 18 $f.InnerCodes 32; Sum 0 0 17 }, 32, 4, 2048)) $slot
         IfIs 16 0 'next_piece'
-        Label 'rest'; Put 26 26 160; Mov 0 26; Call 'fold_to'; Digest 23 @(, @({ Mine 0 18 $f.E 20480 }, 1, 2560, 0)) $slot
+        Label 'rest'; Mov 26 26 32; Mov 0 26; Call 'fold_to'; Digest 23 @(, @({ Mine 0 18 $f.E 20480 }, 1, 2560, 0)) $slot
         Mov 2 16 -1; Imm 1 1; $script:k.R3('and', 2, 2, 1); Left 17 2 8; Mine 0 23 ($steps_ + 768) 4; Sum 0 0 17; Number 1 'DownUnit'; Call 'add_rows'
         Label 'next_piece'; Mov 16 16 1; IfMoreThan 16 17 'fed'; IfMoreThan 16 16 'rest'; Mov 26 26 64; Goto 'piece'; Label 'fed'
         Digest 75 @(, @({ Mine 0 18 $f.X 20480 }, 1, 2560, 0))
@@ -278,11 +271,56 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
         Label 'link'; Get 5 23 $w_.Tail; if ($Emulate) { Keep 1 5 0 } else { $script:k.Steps.Add(@{ Op = 'dmlink'; s = 5; t = 1 }); $script:k.Steps.Add(@{ Op = 'dmpoll'; d = 0 }) }
         Label 'sent'; Keep 1 23 $w_.Tail; $script:k.Op('return')
     }
-    # the first thread's queues: weights as far ahead as there are places, and the older positions as far ahead as the hands let it. Takes r24 to r27 as they stand, changes r24 to r26
-    Part 'pump' 'Plain' {
+    # The matrix unit's thread: the passes one after another, a job at a time. r16 jobs done, r17 its pass, r19 batches that are here, r20 jobs left in the pass, r22 jobs that all hands have folded, as last seen.
+    # What a job waits for is looked at only when it isn't known already, and only such waits are timed.
+    Part 'matrix' 'Group' {
+        $script:k.Enter(); Imm 16 0; Put 17 21 ([AttentionCall]::Tiles); Imm 19 0
+        Label 'pass'; Get 20 17 0; Call 'pump'; Get 3 17 28; $script:k.I('lsr-i', 3, 3, 16); Least 2 4; Mov 2 2 1; IfMore 2 3 'staged'
+        Since; Wait { param($to) Least 2 4; Mov 2 2 1; Get 3 17 28; $script:k.I('lsr-i', 3, 3, 16); IfMore 2 3 $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 12); Label 'staged'
+        Label 'job'; Call 'pump'
+        Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 'room'; Since; Wait { param($to) Least 22 0; Mov 2 22 ([AttentionCall]::Places); IfMore 2 16 $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 8); Label 'room'
+        # the newest batch first: copies end in the order of asking, so one look can answer for all that are on their way
+        $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 'weighty'
+        Since; Wait { param($to)
+            Mov 9 24 -1; Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 3, 9, 3); Left 3 3 6; Put 1 23 $w_.Descriptors; Sum 1 1 3; Done 2 1; IfMoreThan 2 0 'newest'
+            $script:k.I('lsr-i', 9, 16, 1); Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 3, 9, 3); Left 3 3 6; Put 1 23 $w_.Descriptors; Sum 1 1 3; Done 2 1; IfMoreThan 2 0 'newest'; Goto 'none_yet'
+            Label 'newest'; Mov 19 9 1; $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 $to; Label 'none_yet' } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 4); Label 'weighty'
+        Since; Get 0 17 28; Get 1 17 8; $script:k.I('lsr-i', 1, 1, 1); Imm 3 1; $script:k.R3('and', 3, 16, 3); $script:k.R3('mpyi', 1, 1, 3); $script:k.I('lsr-i', 2, 16, 1); Imm 3 ([AttentionCall]::Ring - 1); $script:k.R3('and', 2, 2, 3); Times 12 2 ([AttentionCall]::RingBytes); Sum 12 12 1; Sum 12 12 18
+        Imm 3 ([AttentionCall]::Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1
+        $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); $script:k.R3('and', 0, 0, 3)            # tiles of the job, sets of a tile
+        if ($Emulate) {
+            Keep 1 23 $w_.Left; Label 'small_tile'; Get 10 17 16; Sum 10 10 18; Get 7 17 28; Imm 3 255; $script:k.R3('and', 7, 7, 3)
+            Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set'; Get 1 23 $w_.Left; Mov 1 1 -1; Keep 1 23 $w_.Left; IfMoreThan 1 0 'small_tile'
+        } else {
+            # New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out. Two sets a turn, the second with its planes the other way round, so that each
+            # of the unit's two column tables is loaded once for both.
+            $script:k.I('lsr-i', 0, 0, 1); Get 7 17 16; Sum 7 7 18; Imm 13 128; Imm 2 2048; Imm 3 256; Put 8 18 ($f.Small + $s.Columns); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 }); $script:k.Loop(1, 1, 'small_tile'); Mov 10 7; $script:k.Loop(0, 0, 'set')
+            foreach ($turn_ in 0, 1) {
+                $script:k.Op('mxclracc'); foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Sum 10 10 2; Sum 12 12 3 }
+                $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 0 }); $first_ = $true
+                foreach ($p in ($turn_ -and !$PlainPlanes ? @(1, 0) : @(0, 1))) { if (!$first_ -or $PlainPlanes) { Mov 6 8 (256 * $p); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 6 }) }; $first_ = $false; Mov 5 9 (4096 * $turn_ + 2048 * $p); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 11 }) }
+            }
+            Put 9 9 8192; $script:k.Op('endloop0'); $script:k.Op('endloop1'); Mov 5 9 -2048; Get 5 5 0; Mov 5 9 -4096; Get 5 5 0
+        }
+        Tell; Mov 16 16 1; Keep 16 23 $w_.Multiplied; Spent ($w_.Ticks + 16)
+        Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32
+        # all four groups of queries have their tiles, so every hand is past the keys and values: they go back to the cache
+        if (!$Feed) { IfIs 16 448 'back'; Goto 'no_back'; Label 'back'; Call 'give_back'; Label 'no_back' }
+        IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Label 'stopped'; $script:k.Leave()
+    }
+    if (!$Feed) { Part 'give_back' 'Plain' {
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 })
-        Label 'weigh'; IfMoreThan 24 ($tiles - 1) 'weighed'; Least 4 0; Mov 4 4 ([AttentionCall]::Ring); IfMore 4 24 'ask_tile'; Goto 'weighed'
-        Label 'ask_tile'; Left 4 24 5; Put 5 21 ([AttentionCall]::Tiles); Sum 4 4 5; Get 10 4 0; Sum 10 10 21; Get 3 4 4; Imm 5 7; $script:k.R3('and', 5, 24, 5); Times 11 5 ([AttentionCall]::RingBytes); Sum 11 11 18; Imm 5 ($d_.Tiles - 1); $script:k.R3('and', 5, 24, 5); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
+        foreach ($head in 0..3) { foreach ($part in 0, 1) { Send ($d_.Kept + 2 * $head + $part) { Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Put 10 18 ($f.New + 131072 * $head + 65536 * $part); Sum 10 10 2; Keep 10 23 416 } { KeptAt 11 $head; Put 11 11 (65536 * $part); Get 2 23 $w_.Past; Imm 3 64; $script:k.R3('and', 2, 2, 3); Left 2 2 9; Sum 11 11 2; Get 10 23 416 } 32768 } }
+        $script:k.Op('dealloc-return')
+    } }
+    # the first thread's queues: weights as far ahead as there are places, and the older positions as far ahead as the hands let it. Takes r22 and r24 to r27 as they stand, changes r22 and r24 to r26
+    Part 'pump' 'Group' {
+        $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 })
+        Label 'weigh'; Imm 5 ($jobs / 2); IfMore 5 24 'more_weights'; Goto 'weighed'
+        # a batch's place is free once the hands have folded the two jobs of the batch that was there; r22 is how far they all are, as last seen
+        Label 'more_weights'; Left 5 24 1; Mov 4 22 (2 * [AttentionCall]::Ring - 1); IfMore 4 5 'ask_batch'; Least 22 0; Mov 4 22 (2 * [AttentionCall]::Ring - 1); IfMore 4 5 'ask_batch'; Goto 'weighed'
+        Label 'ask_batch'; Get 10 23 $w_.AskAt; Get 4 23 $w_.AskPass; Get 3 4 4; Sum 5 10 3; Keep 5 23 $w_.AskAt; Get 5 23 $w_.AskLeft; Mov 5 5 -1; IfMoreThan 5 0 'same_pass'; Mov 4 4 32; Keep 4 23 $w_.AskPass; Get 5 4 0; $script:k.I('lsr-i', 5, 5, 1); Label 'same_pass'; Keep 5 23 $w_.AskLeft
+        Imm 5 ([AttentionCall]::Ring - 1); $script:k.R3('and', 5, 24, 5); Times 11 5 ([AttentionCall]::RingBytes); Sum 11 11 18; Imm 5 ($d_.Tiles - 1); $script:k.R3('and', 5, 24, 5); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; IfMore 25 26 'arriving'; Goto 'asking'
         Label 'arriving'; Imm 5 ($d_.Olds - 1); $script:k.R3('and', 5, 26, 5); Left 5 5 6; Put 1 23 ($w_.Descriptors + 64 * $d_.Old); Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; Goto 'asking'; Label 'arrived'; Mov 26 26 1; Tell; Keep 26 23 $w_.Here
         Label 'asking'; IfMore 27 25 'chunks'; Goto 'pumped'; Label 'chunks'; Least 4 8; Mov 4 4 2; IfMore 4 25 'ask_chunk'; Goto 'pumped'
@@ -291,17 +329,19 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
         Get 10 23 $w_.OldAt; Put 10 10 131072; Get 2 23 $w_.OldLeft; Mov 2 2 -1; IfMoreThan 2 0 'same_head'; Get 2 23 $w_.Chunk; Get 3 23 $w_.Chunks; $script:k.R3('sub', 3, 3, 2); Left 3 3 17; Sum 10 10 3; Label 'same_head'; Keep 10 23 $w_.OldAt; Keep 2 23 $w_.OldLeft
         Label 'pumped'; $script:k.Op('dealloc-return')
     }
-    # a hand's tiles: r0 how far
-    Part 'fold_to' 'Plain' { $script:k.Enter(); Mov 17 0; Label 'folding'; Get 16 22 0; IfMore 17 16 'fold_next'; $script:k.Leave(); Label 'fold_next'; Wait { param($to) Get 2 23 $w_.Multiplied; IfMore 2 16 $to } 'leave'; Call 'fold_one'; Goto 'folding' }
-    Part 'fold_some' 'Plain' {
+    # a hand's jobs: r0 how far
+    Part 'fold_to' 'Group' { $script:k.Enter(); Mov 17 0; Label 'folding'; Get 16 22 0; IfMore 17 16 'fold_next'; $script:k.Leave(); Label 'fold_next'; Wait { param($to) Get 2 23 $w_.Multiplied; IfMore 2 16 $to } 'leave'; Call 'fold_one'; Goto 'folding' }
+    Part 'fold_some' 'Group' {
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Keep 0 29 0
         Label 'some'; Get 0 29 0; Get 1 22 0; IfMore 0 1 'maybe'; $script:k.Op('dealloc-return'); Label 'maybe'; Get 2 23 $w_.Multiplied; IfMore 2 1 'ready'; $script:k.Op('dealloc-return'); Label 'ready'; Call 'fold_one'; Goto 'some'
     }
-    Part 'fold_one' 'Plain' {
-        $script:k.Enter(); Get 16 22 0; Left 17 16 5; Put 1 21 ([AttentionCall]::Tiles); Sum 17 17 1; Get 4 17 8
-        Imm 1 3; $script:k.R3('and', 0, 16, 1); Times 0 0 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 0 0 1; Left 1 20 9; Sum 0 0 1
-        Imm 2 7; $script:k.R3('and', 1, 16, 2); Times 1 1 ([AttentionCall]::RingBytes); Sum 1 1 18; Left 2 4 10; Sum 1 1 2; Left 2 4 6; Sum 2 2 1
-        Get 6 17 20; Get 3 17 16; Sum 3 3 18; Left 5 20 4; $script:k.R3('mpyi', 5, 5, 6); Sum 3 3 5; Imm 5 1; Call 'fold'; Tell; Mov 16 16 1; Keep 16 22 0; $script:k.Leave()
+    # its next one: this hand's rows of the job's tiles, which pass it is of and how many outputs of it are done stand in the hand's room
+    Part 'fold_one' 'Group' {
+        $script:k.Enter(); Get 16 22 0; Put 24 19 $h_.Pass; Get 17 24 0; Get 25 24 8; Get 26 17 28; Imm 2 255; $script:k.R3('and', 4, 26, 2); $script:k.I('lsr-i', 5, 26, 8); $script:k.R3('and', 5, 5, 2); Mov 27 5
+        Imm 1 ([AttentionCall]::Places - 1); $script:k.R3('and', 0, 16, 1); Times 0 0 ([AttentionCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 0 0 1; Left 1 20 9; Sum 0 0 1
+        $script:k.I('lsr-i', 1, 16, 1); Imm 2 ([AttentionCall]::Ring - 1); $script:k.R3('and', 1, 1, 2); Times 1 1 ([AttentionCall]::RingBytes); Sum 1 1 18; Get 2 17 8; Sum 1 1 2; Imm 2 1; $script:k.R3('and', 2, 16, 2); Get 3 17 12; $script:k.R3('mpyi', 2, 2, 3); Sum 1 1 2
+        Get 6 17 24; Get 3 17 20; Sum 3 3 18; Sum 3 3 25; Left 2 20 4; $script:k.R3('mpyi', 2, 2, 6); Sum 3 3 2; Call 'fold'; Tell; Mov 16 16 1; Keep 16 22 0
+        Left 27 27 7; Sum 25 25 27; Get 2 24 4; Mov 2 2 -1; IfMoreThan 2 0 'same'; Mov 17 17 32; Keep 17 24 0; Get 2 17 0; Imm 25 0; Label 'same'; Keep 2 24 4; Keep 25 24 8; $script:k.Leave()
     }
     # 16 rows to the matrix unit's codes. r0 the first of them, int32   r1 gains   r2 where its rows stand in the first tile   r3 steps   r4 what 1 is worth in each row   r5 the gains' top
     foreach ($one in @(5120, 1), @(6144, 0), @(1024, 0)) {
@@ -359,6 +399,6 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     }
     foreach ($one in @('queries', 'Queries'), @('keep_keys', 'KeepKeys'), @('keep_value', 'KeepValue'), @('align', 'Align'), @('look', 'Look'), @('gate_read', 'GateRead'), @('row_times', 'RowTimes'), @('row_turn', 'RowTurn'), @('row_codes', 'RowCodes'), @('tile_codes', 'TileCodes'), @('add_one', 'AddRow')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HeadKernels]::($one[1])($one[0]) }) }
     if (!$Half) { $script:parts.Add(@{ Name = 'silu_times'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu_times' }) + [GateKernels]::SiluTimes('silu_times') }) }
-    $script:parts.Add(@{ Name = 'fold'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [FoldKernels]::FoldPlanes('fold', $true) })
+    $script:parts.Add(@{ Name = 'fold'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [FoldKernels]::FoldTiles('fold') })
     [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-AttentionCallOutput) }
 }

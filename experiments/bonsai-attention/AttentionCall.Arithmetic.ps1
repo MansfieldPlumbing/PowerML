@@ -1,11 +1,10 @@
 # The bytes that one attention layer's program is given, compiled by PSC. Codes (-1, 0, 1) and steps are BonsaiPlain's (../bonsai-layer-reference).
 class AttentionCallPlain {
     static [void] PutWord([byte[]]$m, [int]$at, [int]$w) { $m[$at] = [byte]($w -band 255); $m[$at + 1] = [byte](($w -shr 8) -band 255); $m[$at + 2] = [byte](($w -shr 16) -band 255); $m[$at + 3] = [byte](($w -shr 24) -band 255) }
-    # One tile of 32 outputs over $groups sets of 128 inputs from set $from on: 1,024 bytes of 2-bit weights a set in the matrix unit's order, then what FoldPlanes takes:
+    # One tile of 32 outputs over $groups sets of 128 inputs from set $from on: at $at 1,024 bytes of 2-bit weights a set in the matrix unit's order, and at $steps what FoldTiles takes:
     # 64 bytes of steps a set, each a whole number over its output's power of two, and the seed, which takes away what the 128 added to each input gives.
     # Weight i of output o in a block of 32 inputs is number 512 (i / 16) + 16 o + 4 (i % 4) + (i % 16) / 4, lowest bits first.
-    static [void] Tile([sbyte[]]$t, [double[]]$s, [int[]]$least, [int]$across, [int]$first, [int]$from, [int]$groups, [byte[]]$made, [int]$at) {
-        [int]$steps = $at + 1024 * $groups
+    static [void] Tile([sbyte[]]$t, [double[]]$s, [int[]]$least, [int]$across, [int]$first, [int]$from, [int]$groups, [byte[]]$made, [int]$at, [int]$steps) {
         for ([int]$o = 0; $o -lt 32; $o++) {
             [int]$n = $first + $o; [long]$less = 0
             for ([int]$g = 0; $g -lt $groups; $g++) {
