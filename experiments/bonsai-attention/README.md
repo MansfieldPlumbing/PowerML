@@ -179,7 +179,7 @@ The feed-forward half no longer needs the buffer, so a second group of 64 rows w
 
 ### Faster, step 4: the matrix unit makes the scores and the reads
 
-**QEMU only, no time yet.** Queries times keys and shares times values are matrix products too, only with both sides made during the call. They cost a hand 1,446 packets for a query and 128 positions; now it is about 360, and the unit's part is some 1.5 microseconds for a head, 64 rows and 128 positions (an estimate from the Kokoro generator's phone times).
+**On the phone, with step 3: 6.7 ms for 64 rows, from 8.2; 7.3 with 320 earlier positions, from 10.8; the feed-forward half by itself 4.4, from 5.2.** 320 earlier positions cost 0.6 ms, before 2.6. Queries times keys and shares times values are matrix products too, only with both sides made during the call. They cost a hand 1,446 packets for a query and 128 positions; now it is about 360, and the unit's part is some 1.5 microseconds for a head, 64 rows and 128 positions (an estimate from the Kokoro generator's phone times).
 
 - PSC's `PairKernels` split each int16 into two bytes, multiply on the unit, and join the sums' bytes to the same int32. So nothing is rounded anew: the digests of what the heads read and gate, of `x1`, of every step of the feed forward and of `x2` are step 3's, in layers 3 and 63.
 - **The cache has another form.** Keys and values stand as the unit's weights: signed low bytes, and 16,384 bytes behind them the high ones. A chunk is still 131,072 bytes a head, and 64 new positions two pieces of 32,768. A number above 32,639 is kept as that.
@@ -214,7 +214,15 @@ The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free 
 | whole, 0 earlier | 158,000 (8.2 ms) | 857 | 19,008 | 36,013 | 23,015 | 64,325 | 2,170 |
 | whole, 320 earlier | 207,500 (10.8 ms) | 566 | 19,270 | 60,068 | 46,429 | 64,577 | 2,273 |
 
-**Steps 3 and 4 have not run on a phone.** The hashes in the table below are the first form's.
+**Steps 3 and 4 (f1291e0c, with PSC at efc059b9) are exact there**, six cases, every call: the attention half for two blocks, the whole layer with 320 earlier positions, and the three timed ones. The last column is the matrix unit's scores and reads.
+
+| Case | Call | first copies | weights | a free place | codes | multiplying | the end | scores, reads |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| feed-forward half | 84,400 (4.4 ms) | 604 | 13,639 | 8,697 | 3,823 | 46,771 | 1,165 | |
+| whole, 0 earlier | 128,800 (6.7 ms) | 613 | 15,820 | 12,985 | 13,095 | 64,385 | 1,290 | 1,184 |
+| whole, 320 earlier | 139,800 (7.3 ms) | 471 | 15,812 | 11,929 | 12,994 | 64,794 | 1,154 | 3,256 |
+
+Libraries: `attncall` DADE3B4E…F97, `attnfeed` 69F76FC7…4A2. The hashes in the table below are the first form's.
 
 Needs PSC with `KeepKeys` in `transfer/hexagon-kernels/Heads.ps1`. Smallest first:
 

@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Emits the Hexagon V73 library of a full attention layer of Bonsai 2.5 27B in one call, the same library for all 16 of them, 64 rows: x in, x2 out, or x1 with -Half. NOT RUN on a phone.
+Emits the Hexagon V73 library of a full attention layer of Bonsai 2.5 27B in one call, the same library for all 16 of them, 64 rows: x in, x2 out, or x1 with -Half. Exact on the OnePlus 11 for layer 3.
 .DESCRIPTION
 Experiment only; not part of PowerML.ps1. PSC emits everything. The steps are AttentionCall.Program.ps1's; Test-AttentionCall.ps1 runs the same steps in QEMU with stand-ins for the matrix
 unit, the DMA and QuRT, so those three, the locks and the library's wrapper are what a phone run tests first. The matrix pass is ../ring-stream/New-DownloopLibrary.ps1's, tile by tile from a
