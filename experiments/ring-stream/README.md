@@ -819,3 +819,7 @@ The `phases_ms` line now also has `weight_looks_again`: looks that found a weigh
 ### New thread roles on the phone (2027-01-01)
 
 Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
+
+### Descriptors in fast memory (`-NearDescriptors`, not yet run on the phone)
+
+With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262....
