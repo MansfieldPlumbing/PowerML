@@ -131,7 +131,7 @@ Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps
 - **Weights once, in the order of use.** Two jobs of one or five tiles are one copy, their 2-bit weights and their tables for `FoldPlanes`. Four places in fast memory, so up to three copies are on their way while one is multiplied.
 - **Nothing large goes back to memory.** The matrix unit's planes have four places; queries are made and used six heads at a time; the feed forward goes in 17 pieces of 1,024 columns, and each piece's product is added straight into `x`.
 - **Whoever can go on does.** A thread that attends folds any tile that is ready between two queries, and `down_proj`'s tiles of a piece come after the next piece's `gate` and `up`, so the matrix unit has work while the codes are made. Where it still has to wait for all threads: the first norm's codes, the heads' codes, the second norm's.
-- **The cache** is 128 KB for each kept head and 128 positions. Older chunks come in through two places; the newest is built in fast memory, and only the 64 new positions go back.
+- **The cache** is 128 KB for each kept head and 128 positions, in the matrix unit's own order (step 4). Older chunks come in through two places; the newest is built in fast memory, and only the 64 new positions go back.
 - The feed forward differs from `Test-Attention.ps1`'s: a code step for each row and piece, not each row, and one power of two for a whole matrix. It is a little closer to the exact answer.
 
 | Read or written in a call | Bytes |
@@ -142,7 +142,7 @@ Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps
 | small tables, the tiles' table, angles | 311,296 |
 | cache | 262,144 written; 524,288 read for every 128 earlier positions, 262,144 for a half chunk |
 
-Fast memory: 8,054,784 of 8,388,608 bytes.
+Fast memory: 8,349,696 of 8,388,608 bytes.
 
 ### Faster, step 1: no scalar reads or writes of fast memory
 
@@ -157,17 +157,34 @@ The five cases of layer 3 give the same 1,104 digests as before, and `x2` with t
 
 ### Faster, step 2: what is paid once a tile is paid less often
 
-**QEMU only, no time yet.** The matrix unit needs about 16 ns for a set of 128 inputs and about 20 for its two readouts (the phone's figures). The rest of a tile's 0.3 to 0.5 microseconds doesn't grow with the tile: a look at a descriptor in mapped memory, a `syncht`, a wait for the last plane, a line of the tiles' table. `down_proj` has 2,720 tiles of 8 sets, so it paid most.
+**On the phone: 8.2 ms for 64 rows, from 12.4; 10.8 with 320 earlier positions; the feed-forward half by itself 5.2.** The matrix unit needs about 16 ns for a set of 128 inputs and about 20 for its two readouts (the phone's figures). The rest of a tile's 0.3 to 0.5 microseconds doesn't grow with the tile: a look at a descriptor in mapped memory, a `syncht`, a wait for the last plane, a line of the tiles' table. `down_proj` has 2,720 tiles of 8 sets, so it paid most.
 
 - **Jobs.** Five of `down_proj`'s tiles are one job: one place, one publication, one call of the fold (`FoldTiles` in PSC). Every other tile is a job of its own.
 - **Batches.** Weights come two jobs at a time, one descriptor a batch: first all 2-bit weights, then each tile's steps and seed. 1,100 descriptors or so for a layer, before 4,416. Each byte is still read once. The first thread looks at the newest batch on its way first, so one look can answer for all before it.
 - **Passes.** A pass is a matrix, or a piece of one: 32 bytes say how many jobs it has and how large they are, and running pointers do the rest. The table of 4,416 tiles is gone.
-- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. `-PlainPlanes` builds the library without that, to time the difference.
+- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. That saves about 3 % of the feed-forward half on the phone; `-PlainPlanes` builds it without.
 - **The feed-forward half by itself**, `x1` in, `x2` out, for the half that all 64 layers have: `-Feed` of the fixture and the library, `-Case feed` of the test. Only the full attention layers' matrices so far.
 
 Same answer: all 1,408 digests of layers 3 and 63 are the earlier form's. The feed-forward half alone, layer 3, from exact arithmetic: 0.087 % and 0.061 % relative RMS, worst number 0.028 % and 0.009 %.
 
 In the arena a layer's weights now stand in these batches (`New-AttentionRecord`), which whoever packs weights has to follow.
+
+### Faster, step 3: down's sums go straight into `x`
+
+**QEMU only, no time yet.** `down_proj`'s sums went to a buffer of 1.3 MB, and a whole piece was added to `x` later by a step that first looked for each row's largest number. Now `FoldInto` adds them while they are still in registers: 160 packets for a hand's share of a tile, before 122 for the fold and about 175 for what came behind it. A hand's feed forward is some 1.3 million packets, before 1.8 (counted from the routines' loops).
+
+What a row's numbers are worth has to be below 2 in parts of 2^-20 for a 1 in the sums; the largest seen is 0.43, in layer 63. `x2` is as close to exact arithmetic as before, to the last digit printed above, but not the same bytes, so the digests are new. Those of the buffer are gone, and each piece's now are of `x` with the piece added.
+
+The feed-forward half no longer needs the buffer, so a second group of 64 rows would fit: 3.35 MB a group and 0.6 for all.
+
+### Faster, step 4: the matrix unit makes the scores and the reads
+
+**QEMU only, no time yet.** Queries times keys and shares times values are matrix products too, only with both sides made during the call. They cost a hand 1,446 packets for a query and 128 positions; now it is about 360, and the unit's part is some 1.5 microseconds for a head, 64 rows and 128 positions (an estimate from the Kokoro generator's phone times).
+
+- PSC's `PairKernels` split each int16 into two bytes, multiply on the unit, and join the sums' bytes to the same int32. So nothing is rounded anew: the digests of what the heads read and gate, of `x1`, of every step of the feed forward and of `x2` are step 3's, in layers 3 and 63.
+- **The cache has another form.** Keys and values stand as the unit's weights: signed low bytes, and 16,384 bytes behind them the high ones. A chunk is still 131,072 bytes a head, and 64 new positions two pieces of 32,768. A number above 32,639 is kept as that.
+- The first thread does a head's scores or reads between two tiles, and whenever it would wait. There are two places, so the unit can be one head ahead. A hand's four steps for a head: shares from scores, to bytes, reads from sums, added up.
+- Queries go to the unit's bytes at once; their int16 and the feed forward's place for codes share memory with the heads' places.
 
 ### What stands in, and so is unproven
 
@@ -189,7 +206,15 @@ The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free 
 | 0 | 238,000 (12.4 ms) | 859 | 35,978 | 25,259 | 21,663 | 101,789 | 2,277 |
 | 320 | 289,500 (15.1 ms) | 389 | 36,022 | 50,356 | 47,886 | 101,590 | 2,354 |
 
-**Step 2's form and the feed-forward half alone have not run on a phone.** The hashes in the table below are the first form's.
+**Step 2's form (8d641a63) is exact there too**, whole and the feed-forward half alone. Its words time only real waits, so they don't compare with the row above one by one:
+
+| Case | Call | first copies | weights | a free place | codes | multiplying | the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| feed-forward half | 100,000 (5.2 ms) | 575 | 13,724 | 23,230 | 3,516 | 46,799 | 2,186 |
+| whole, 0 earlier | 158,000 (8.2 ms) | 857 | 19,008 | 36,013 | 23,015 | 64,325 | 2,170 |
+| whole, 320 earlier | 207,500 (10.8 ms) | 566 | 19,270 | 60,068 | 46,429 | 64,577 | 2,273 |
+
+**Steps 3 and 4 have not run on a phone.** The hashes in the table below are the first form's.
 
 Needs PSC with `KeepKeys` in `transfer/hexagon-kernels/Heads.ps1`. Smallest first:
 
@@ -216,16 +241,16 @@ Every call passes with `rc=0 done=1 wrong=0 of=40960`, and the run ends with `fi
 | `half-1` right | the earlier half of a chunk comes back from the cache |
 | `whole-0` right | the whole layer |
 | `whole-0-320` right | older chunks are streamed |
-| `done=2` | a thread waited too long; record word 176 says for what: 1 or 2 the first copies, 3 weights, 4 a place for planes, 5 codes, 6 the start, 7 all keys and values folded, 8 all kept, 9 older chunks, 10 the matrix unit |
+| `done=2` | a thread waited too long; record word 176 says for what: the number of the `Wait` in the order in which New-AttentionCallSteps writes them |
 | `rc` not 0 | the job faulted; nothing else can be read from it |
 | `wrong` above 0 | byte / 512 of the first wrong one is the step, byte % 512 / 128 the thread |
 
-Steps: 0 first norm's codes, 1 keys, 2 values, 3 what goes back to the cache, 4 to 19 four a group of heads (queries and gates, turned queries, reads, gated), 20 the heads' codes, 21 back to the model's width, 22 `x1`, 23 second norm's codes, 24 to 74 three a piece (gate and up, codes, and for the piece before down), 75 `x2`. All rows of `x1` or `x2` stand from byte 45,056.
+Steps: 0 first norm's codes, 1 keys, 2 values, 3 what goes back to the cache, 4 to 19 four a group of heads (queries and gates, turned queries, reads, gated), 20 the heads' codes, 21 back to the model's width, 22 `x1`, 23 second norm's codes, 24 to 74 three a piece (gate and up, codes, and `x` with the piece before added), 75 `x2`. All rows of `x1` or `x2` stand from byte 45,056.
 Wrong everywhere from step 1 on, with step 0 right, points at the matrix pass or the copies; wrong from 5 on with 4 right, at the heads. The cache that is written back is not read again in a call, so these runs don't prove that copy.
 
 The first thread's ticks are in the record from byte 1,024: until the first tile can start, waiting for weights, for a free place, for codes, multiplying, and after the last tile. Multiplying over the call is the matrix unit's share.
 
 ## Left for the phone
 
-- Step 2's form, whole and the feed-forward half alone; then another layer than 3.
-- Ideas, not tried: keys and queries in 8 bits would halve the scores' packets; two queries could share one load of a key; `Align` could be folded into the kernels behind it.
+- Another layer than 3.
+- Steps 3 and 4.

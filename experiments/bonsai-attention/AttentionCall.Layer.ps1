@@ -34,8 +34,8 @@ function New-AttentionSmall($file, [int]$number, [hashtable]$matrices, [type]$P,
     foreach ($name in 'N1', 'N2', 'E', 'Inner') { $numbers[$name] = $tops[$name] * 32768 / 32767 / 32 }; foreach ($name in 'Ask', 'Key') { $numbers[$name] = 512 * $tops[$name] * 32768 / 32767 }
     $at = 0; foreach ($name in [AttentionCall]::Numbers) { [BitConverter]::GetBytes([BitConverter]::SingleToInt32Bits([float]$numbers[$name])).CopyTo($given, $at); $at += 4 }
     [GateKernels]::SiluTable().CopyTo($given, $s.Silu)
-    # the matrix unit's output columns: low and high bytes of the sums, New-DownloopFixture.ps1's
-    $n = 0; foreach ($e in 24, 16, 8, 1) { for ($column = 0; $column -lt 32; $column++) { [BitConverter]::GetBytes([uint32]($e -shl 10)).CopyTo($given, $s.Columns + 256 * $n + 4 * $column) }; $n++ }
+    # the matrix unit's output columns: bytes 0 and 1 of a tile's sums, and for numbers by numbers byte 2 too
+    [PairKernels]::Columns().CopyTo($given, $s.Columns)
     , $given
 }
 
@@ -43,10 +43,10 @@ function New-AttentionSmall($file, [int]$number, [hashtable]$matrices, [type]$P,
 function New-AttentionRecord($file, [int]$number, [string]$part, [type]$P, [type]$A, [type]$C, [int]$threads, [int]$bits = (Get-AttentionValueBits $number)) {
     $order = [AttentionCall]::Passes($part); $given = [byte[]]::new((Get-AttentionCallStream $part)); $matrices = Get-AttentionMatrices $file $number @($order | ForEach-Object { $_[0] } | Select-Object -Unique) $P $threads -Weights
     (New-AttentionSmall $file $number $matrices $P $A $bits).CopyTo($given, 0); $to = [AttentionCall]::Stream; $n = 0; $work = [Collections.Generic.List[object]]::new()
-    # a pass's line, 4 bytes each: jobs, a batch's bytes, its weights' bytes, a job's bytes of steps and seeds, where the codes and N are, N's bytes from row to row, and sets a tile, tiles a job and the stage in 8, 8 and 16 bits
+    # a pass's line, 4 bytes each: jobs, a batch's bytes, its weights' bytes, a job's bytes of steps and seeds, where the codes and N are, N's bytes from row to row, and sets a tile, tiles a job, the stage and which table of row numbers in 8 bits each
     foreach ($one in $order) {
-        $name, $first, $count, $from, $sets, $codes, $n_, $apart, $stage = $one; $each = [AttentionCall]::Together($one); $batch = 2 * $each; $weights = 1024 * $sets * $batch; $rest = 64 * $sets + 128
-        [Buffer]::BlockCopy([int[]]@(($count / $each), ($weights + $batch * $rest), $weights, ($each * $rest), $codes, $n_, $apart, ($sets + ($each -shl 8) + ($stage -shl 16))), 0, $given, [AttentionCall]::Tiles + 32 * $n++, 32)
+        $name, $first, $count, $from, $sets, $codes, $n_, $apart, $stage, $into = $one; $each = [AttentionCall]::Together($one); $batch = 2 * $each; $weights = 1024 * $sets * $batch; $rest = 64 * $sets + 128
+        [Buffer]::BlockCopy([int[]]@(($count / $each), ($weights + $batch * $rest), $weights, ($each * $rest), $codes, $n_, $apart, ($sets + ($each -shl 8) + ($stage -shl 16) + (([int]$into) -shl 24))), 0, $given, [AttentionCall]::Tiles + 32 * $n++, 32)
         for ($i = 0; $i -lt $count; $i++) { $in = $i % $batch; $work.Add(@($name, ($first + 32 * $i), $from, $sets, ($to + 1024 * $sets * $in), ($to + $weights + $rest * $in))); if ($in -eq $batch - 1) { $to += $weights + $batch * $rest } }
     }
     0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:matrices; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, $one[1], $one[2], $one[3], $given, $one[4], $one[5]) } }
