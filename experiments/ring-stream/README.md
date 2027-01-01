@@ -939,7 +939,7 @@ Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/outproj -Steps
 
 The last gives `outproj row stage: 327680 of 327680 words equal to the model's`. Not run on the PC as code: the folds and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/outproj -OutProj`; right is `rc=0 done=1 wrong=0 of=1310720` on every call. The phase line's row-step and join times mean nothing here.
 
-## Reading the matrix unit's sums out every 128 inputs (2027-01-01). On the OnePlus 11 except `turns`
+## Reading the matrix unit's sums out every 128 inputs (2027-01-01). On the OnePlus 11
 
 The MLP half reads the sums after every 128 inputs because each output's scale changes there. On the released weights (layers 0, 1, 3, 31, 63; `mlp.*.scales`) an output has about 38 different scales in 40 groups, neighbouring groups are equal in 0.3 % of cases, and in no case are all 32 outputs of a tile equal. So the readouts can't be summed together without changing numbers.
 
@@ -960,7 +960,7 @@ Measured on the OnePlus 11 (PowerML 73da933, PSC 4b9d4d6; 11 calls a form, every
 | `oneplane` | the low byte only | 26,140 | 21.3 | -21 % | no: a sum of 128 needs more than 8 bits, so one byte drops some |
 | `noreadout` | one readout a tile | 19,766 | 16.1 | -40 % | no: the scales differ group to group. It is the floor |
 
-The table load that `onetable` times can be saved without changing numbers by reading the planes in turns (low, high, then high, low), which PowerML 84's program already does. `turns` is that order with `noclear`: exact in the simulator, not run on a phone. It rests on the loaded table lasting over a store that empties the sums.
+The table load that `onetable` times can be saved without changing numbers by reading the planes in turns (low, high, then high, low), which PowerML 84's program already does. `turns` is that order with `noclear`. It ran later on the OnePlus 11 (PowerML 0615b28), exact: 29,222 to 29,239 ticks a call, against 33,148 to 33,172 for `today` and 32,275 to 32,299 for `noclear` in the same run, so about 23.8 ns a group. The loaded table lasts over a store that empties the sums.
 
 ```powershell
 ./experiments/ring-stream/New-ReadoutFixture.ps1 -PscPath <PSC.ps1> -Out build/ring-stream/readout
