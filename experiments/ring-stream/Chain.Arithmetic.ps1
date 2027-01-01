@@ -47,6 +47,30 @@ class ChainPlain {
         }
         return $made
     }
+    # one slice of 1,024 inputs out of all: down_proj's weights and steps, and the codes of 64 rows
+    static [void] Slice([sbyte[]]$t, [double[]]$s, [double[]]$codes, [int]$slice, [sbyte[]]$ts, [double[]]$ss, [double[]]$part) {
+        for ([int]$n = 0; $n -lt 5120; $n++) { [Array]::Copy($t, 17408L * $n + 1024 * $slice, $ts, 1024L * $n, 1024); [Array]::Copy($s, 136 * $n + 8 * $slice, $ss, 8 * $n, 8) }
+        for ([int]$r = 0; $r -lt 64; $r++) { [Array]::Copy($codes, 17408 * $r + 1024 * $slice, $part, 1024 * $r, 1024) }
+    }
+    # down's fold as the chip has to make it: a slice's N (exact, int32) shifted right by $shift with rounding, (N + 2^(shift - 1)) >> shift, then added into int32,
+    # saturating. y: the slice's sums in real units per code step, 64 rows of 5,120 outputs; least: each output's E, the same for all slices.
+    # counts: saturated additions, the largest |N| of a slice, the largest |sum|
+    static [void] Accumulate([double[]]$y, [int[]]$least, [int]$shift, [int[]]$sum, [long[]]$counts) {
+        for ([int]$i = 0; $i -lt $y.Length; $i++) {
+            [double]$exact = $y[$i] * [Math]::Pow(2.0, 25 - $least[$i % 5120]); [long]$v = [long][Math]::Round($exact)
+            if ($exact -ne $v) { throw 'A slice sum is not a whole number.' }
+            if ([Math]::Abs($v) -gt $counts[1]) { $counts[1] = [Math]::Abs($v) }
+            if ($v -gt 2147483647L -or $v -lt -2147483648L) { throw 'A slice sum leaves int32.' }
+            if ($shift -gt 0) { $v = ($v + (1L -shl ($shift - 1))) -shr $shift }
+            $v += $sum[$i]; if ($v -gt 2147483647L) { $v = 2147483647L; $counts[0]++ } elseif ($v -lt -2147483648L) { $v = -2147483648L; $counts[0]++ }
+            $sum[$i] = [int]$v; if ([Math]::Abs($v) -gt $counts[2]) { $counts[2] = [Math]::Abs($v) }
+        }
+    }
+    static [double[]] Unshifted([int[]]$sum, [int[]]$least, [int]$shift, [double]$step) {
+        [double[]]$made = [double[]]::new($sum.Length)
+        for ([int]$i = 0; $i -lt $sum.Length; $i++) { $made[$i] = $sum[$i] * [Math]::Pow(2.0, $least[$i % 5120] - 25 + $shift) * $step }
+        return $made
+    }
     static [int] Largest([int[]]$x) { [int]$most = 0; foreach ($v in $x) { $most = [Math]::Max($most, [Math]::Abs($v)) }; return $most }
     # codes of the transformed h with the fixed gain: (v gain + 2^31) >> 32, kept within -127 and 127. made[0]: how many were cut.
     static [double[]] Fixed([int[]]$v, [long]$gain, [long[]]$cut) {

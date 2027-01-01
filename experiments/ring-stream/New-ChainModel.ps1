@@ -11,7 +11,9 @@ The MLP's one code step is the largest transformed h of block 0 over 127. No chi
 .EXAMPLE
 ./experiments/ring-stream/New-ChainModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/chain
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [Parameter(Mandatory)][string]$Out, [string]$Faculties)
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [Parameter(Mandatory)][string]$Out, [string]$Faculties,
+    # down_proj's slice sums are shifted right by this, with rounding, before they are added: this layer's setting (0 would be the exact sum)
+    [ValidateRange(0, 8)][int]$DownShift = 1)
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 if (!$Faculties) { $Faculties = "$Out/faculty" }; $null = New-Item -ItemType Directory -Force -Path $Faculties; $Faculties = (Resolve-Path -LiteralPath $Faculties).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors', 'NativeEncoding', 'ElfEncoding', 'Hexagon', 'HexagonExecution') {
@@ -84,11 +86,16 @@ foreach ($block in 0, 1) {
     $cut = [long[]]::new(1); $codes = $C::Fixed($h, $mlpGain, $cut)
     # a code of 1 is 2^32 / gain units of the transform, a unit 2^-18 / 32
     $step = [double[]]::new(64); [Array]::Fill($step, [Math]::Pow(2, 32) / $mlpGain * [Math]::Pow(2, -23))
-    $sum = Invoke-Matrix 'mlp.down_proj' $codes; $m = $matrices['mlp.down_proj']; $most = 0.0
-    for ($i = 0; $i -lt $sum.Length; $i++) { $n = [Math]::Abs($sum[$i]) * [Math]::Pow(2, 25 - $m.Least[$i % 5120]); if ($n -gt $most) { $most = $n } }
-    if ($most -gt 2147483647.0) { throw "down's fold leaves int32 in block $block." }
-    $x2 = $C::Whole($P::Plus($C::Doubles($x1, [Math]::Pow(2, -20)), $P::Stepped($sum, $step)), 1048576.0)
-    [string]::Format($culture, 'block {0}: {1} of {2} MLP codes cut; largest |down N| {3:0.0000} of int32', $block, $cut[0], $h.Length, ($most / 2147483647.0))
+    # down in 17 slices of 1,024 inner channels: each slice's exact int32 sum, shifted, added saturating
+    if (!$matrices.ContainsKey('mlp.down_proj')) { $null = Invoke-Matrix 'mlp.down_proj' $codes }
+    $m = $matrices['mlp.down_proj']; $ts = [sbyte[]]::new(5242880); $ss = [double[]]::new(40960); $part = [double[]]::new(65536); $sum = [int[]]::new(327680); $counts = [long[]]::new(3)
+    for ($slice = 0; $slice -lt 17; $slice++) {
+        $C::Slice($m.T, $m.S, $codes, $slice, $ts, $ss, $part); $z = $P::About($part); $y = [double[]]::new(327680)
+        0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $P = $using:P; $ts = $using:ts; $ss = $using:ss; $z = $using:z; $y = $using:y; $n = $using:threads; $P::Ternary($ts, $ss, 5120, 1024, $z, $y, [int][Math]::Floor(5120 * $_ / $n), [int][Math]::Floor(5120 * ($_ + 1) / $n)) }
+        $C::Accumulate($y, $m.Least, $DownShift, $sum, $counts)
+    }
+    $x2 = $C::Whole($P::Plus($C::Doubles($x1, [Math]::Pow(2, -20)), $C::Unshifted($sum, $m.Least, $DownShift, $step[0])), 1048576.0)
+    [string]::Format($culture, 'block {0}: {1} of {2} MLP codes cut; down, shifted by {3}: {4} saturated additions, largest slice |N| {5:0.0000} and largest sum {6:0.0000} of int32', $block, $cut[0], $h.Length, $DownShift, $counts[0], ($counts[1] / 2147483647.0), ($counts[2] / 2147483647.0))
     foreach ($one in @(@('x2', $C::Doubles($x2, [Math]::Pow(2, -20)), 5120), @('state', $C::Doubles($state, [Math]::Pow(2, -24)), 128))) {
         $name, $got, $width = $one; $off = $C::Off($got, (Get-Floats "$exact/$name.f32"), $width)
         $share = 100.0 * $off[2] / ($got.Length / $width)
