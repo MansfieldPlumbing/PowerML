@@ -48,15 +48,17 @@ function Done([int]$d, [int]$a) { if (!$Emulate) { $script:k.Steps.Add(@{ Op = '
 # That a job's planes are there is told while the next job runs, after its first eight sets, because the unit would stand still until then. Before the thread waits for anything, and before the unit does something else, it calls settle.
 # r0 sets of a tile, r1 tiles, r12 weights, r9 planes, r{$codes} codes, each group's $stride behind the one before; r16 jobs that are done. Keeps r16 to r27, but r{$codes} goes on with the groups.
 function Sets([string]$name) {
+    # Every step of an address stands in the packet of the instruction that used it, so a multiply is one packet and two sets are 15. The thread gets fewer packets a second while the four hands work than alone.
+    function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
     $script:k.Loop(0, 0, $name)
     foreach ($turn_ in 0, 1) {
-        foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Mov 10 10 2048; Mov 12 12 256 }
-        Mov 5 9 (6144 * $turn_); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = ($turn_ ? 8 : 7) }); Mov 5 9 (2048 + 2048 * $turn_); $script:k.Steps.Add(@{ Op = 'mxmem-after-ub'; s = 5; t = 28 })
+        foreach ($b in 0..3) { With 10 2048; With 12 256; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }
+        With 9 ($turn_ ? -2048 : 2048); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = ($turn_ ? 8 : 7) }); With 9 4096; $script:k.Steps.Add(@{ Op = 'mxmem-after-ub'; s = 9; t = 28 })
     }
-    Mov 9 9 8192; $script:k.Op('endloop0')
+    $script:k.Op('endloop0')
 }
 function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [long]$stride = 0) {
-    $script:k.I('lsr-i', 15, 0, 1); Mov 6 1; if ($groups -gt 1) { Mov 4 12 }; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
+    $script:k.I('lsr-i', 15, 0, 1); Mov 6 1; if ($groups -gt 1) { Mov 4 12 }; Imm 11 31; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
     Mov 10 $codes; Imm 0 4; Sets 'first_sets'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied
     Mov 0 15 -4; IfMoreThan 0 0 'more_sets'; Goto 'tile_over'; Label 'more_sets'; Sets 'rest_sets'; Label 'tile_over'; Mov 0 15; Mov 1 6 -1; IfMoreThan 1 0 'more_tiles'; Goto 'tiles_over'
     Label 'more_tiles'; $script:k.Loop(1, 1, 'small_tile0'); Mov 10 $codes; Sets 'set0'; $script:k.Op('endloop1'); Label 'tiles_over'

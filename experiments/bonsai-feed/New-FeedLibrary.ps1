@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Emits the Hexagon V73 library of the feed-forward half of a layer of Bonsai 2.5 27B in one call, the same library for all 64 layers, for 64, 128 or 192 rows: x1 in, x2 out. NOT RUN on a phone.
+Emits the Hexagon V73 library of the feed-forward half of a layer of Bonsai 2.5 27B in one call, the same library for all 64 layers, for 64, 128 or 192 rows: x1 in, x2 out. Exact on the OnePlus 11 for layer 3.
 .DESCRIPTION
 Experiment only; not part of PowerML.ps1. PSC emits everything. The steps are Feed.Program.ps1's; Test-Feed.ps1 runs the same steps in QEMU with stand-ins for the matrix unit, the DMA and QuRT.
 ../ring-stream/Invoke-RingStream.ps1 -Check builds and runs it on New-FeedFixture.ps1's folder by way of New-FeedoneLibrary.ps1, New-FeedtwoLibrary.ps1 and New-FeedthreeLibrary.ps1.
