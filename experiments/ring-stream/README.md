@@ -207,6 +207,50 @@ Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms.
 - So handing state from arena to arena goes through shared DDR: 8 MiB in took 0.164 ms and out 0.170 ms of DMA (about 50 GB/s). An empty call by the app, taking and giving back fast memory, took 0.44 ms on the host (median of 20); the children's calls were not timed, and the gaps between processes include the test's own signalling through pipes.
 - Not tried: one long call that keeps fast memory, and two arenas holding parts of it at once. Whether it is cleared when given back or when taken is not known.
 
+### How long a handover takes
+
+`New-Handover.ps1`, `RingStream.Handover.Host.ps1`, `Test-Handover.ps1`. Three arenas, each a process with a session of its own, pass one shared buffer round: 64 rows of 5,120 numbers, 1,310,720 bytes. In its turn an arena reads them into fast memory by DMA, makes each word 3 x + 65,537 (arena + 1), writes them back by DMA and gives the next arena its turn. At the end every word has to be what that many turns make of it, so a turn that was lost, doubled or read too early shows.
+
+| `-Forms` | How an arena takes its turn | Fast memory in a turn |
+|---|---|---|
+| 0 | the processor looks for the word, then calls; the wrapper takes everything and gives it back | 8 MiB |
+| 1 | one call for all turns; the chip's thread looks for the word; fast memory is held without the matrix unit's context, which is asked for and given back each turn | 2 MiB of its own, kept |
+| 2 | one call for all turns, and fast memory too is taken and given back each turn, on the chip | 8 MiB |
+| 3 | the control: form 2, but an arena looks for its word without dropping its cached copy first | 8 MiB |
+
+**A handover** is the time from the last byte written back to the next arena having all it needs to start reading. The two DMA copies stand beside it, as `in` and `out`.
+
+**The first version stopped on the OnePlus 11 (1c186ea, 2027-01-01, 100 turns an arena), and why.** Turns 2,2,1 in form 0, 1,0,0 in form 2, and two of three arenas got no fast memory in form 1; no word was wrong. In form 0 arena 2's processor read its word as set and called, and the chip then waited 5 s on the same word as not set. So the new word was in memory and the chip read an old copy. Arenas are not threads of one cache: Linux puts a session's stream number above the addresses that it gives the chip (`drivers/misc/fastrpc.c`, `fastrpc_sid_offset`), so the same byte has a cached copy for each session. That version cleaned its lines and never dropped one.
+
+Now the reader drops its copy before every look, as Kokoro's live session does, and every 128 bytes of the buffer have one writer, so that a dropped line never holds anything new. A word counts turns up, and nobody sets it back.
+
+On a PC: `Test-Handover.ps1` runs the chip's steps in QEMU as three processes, each with a copy of the buffer that changes only by `dcinva`. Forms 0, 1 and 2 give every turn and every number. The control stops after turns 1,0,0, and so does form 2 of 1c186ea, as on the phone. This is a model of the caches, not a measurement. The phone script and the arm64 program ran all forms against a stand-in library.
+
+The second phone run (1e4d9d6, 100 turns) gave no turns at all, by a slip in that version: reading the clock fills a pair of registers, and the second one held how many turns an arena has had. `Test-Handover.ps1` had filled only one; it now fills both and stops that version as the phone did. Two things came out of the run. Arena 0 read its word as set from the first look. And **three sessions held 2 MiB of fast memory each at the same time** (form 1), once the matrix unit's context was no longer part of what they keep.
+
+**On the OnePlus 11 (59787565, 2027-01-01, run by main/code, 36 C): all exact.** 1,000 turns an arena in each of forms 0, 1 and 2, 0 of 327,680 words wrong. The control stopped after turns 1,0,0: arena 1's chip read its word as 0 for a second while memory held 1. So the cached copy was the cause. Microseconds, median / 99 in 100 / worst of 2,997 handovers:
+
+| | Form 2, all 8 MiB each turn | Form 0, a call a turn | Form 1, 2 MiB kept |
+|---|---|---|---|
+| **Handover** | **112.4 / 120.1 / 355.5** | 231.9 / 256.5 / 326.8 | 8.2 / 9.2 / 91.0 |
+| of it until the word is seen | 103.0 | 231.9 | 3.1 |
+| of it taking fast memory and units | 9.4 | (in the call) | 5.1 |
+| DMA in, 1.25 MiB | 26.8 | 26.6 | 26.5 |
+| DMA out | 26.1 | 26.3 | 26.1 |
+
+- In form 2 giving back 8 MiB takes 102.6 of the 112.4, and the next arena is told after that.
+- A pass through three arenas has three handovers, if the last one goes back to the first. With both copies that is 3 x 165.3 = 0.50 ms in form 2, 0.85 ms in form 0 and 0.18 ms in form 1, by arithmetic from the medians.
+- **Form 2 is the one to keep** while a layer uses nearly all of fast memory, as the attention layer does (8,054,784 bytes). Form 1 is the one if arenas can live with a part: a waiting arena could then read its first tiles ahead.
+- Not shown: the handover between real layers; what two waiting arenas cost the working one, since each keeps a hardware thread looking; how long 2 MiB parts hold in a long run.
+
+```powershell
+./experiments/ring-stream/Test-Handover.ps1 -Base build/ring-stream/base -PscPath <PSC.ps1> -Out build/ring-stream/hand-steps
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover -Turns 100    # all forms
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Handover -Forms 201    # the times, 1,000 turns an arena
+```
+
+Passes if forms 2, 0 and 1 say `turns=100,100,100 of=100 wrong=0 of=327680`, form 3 stops, and the run ends with `finished=handover` and no `error=`. Times are in microseconds: median, 99 in 100, worst.
+
 ### `ffn_down` at its full width
 
 `New-MlpSlice.ps1 -Full`, `-Slice downfull -Dma`: all 5,120 rows over all 17,408 inputs (22.3 MB of real weights, 544 multiplies a tile against 32 before). Seven groups of 64 rows fit. 0 wrong sums at 1 and at 7 groups.

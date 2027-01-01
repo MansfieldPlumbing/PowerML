@@ -60,6 +60,9 @@ param(
     [switch]$OutProj,
     [switch]$NearDescriptors,
     [switch]$ScalarJoin,
+    # How long handing 64 rows from arena to arena takes, three arenas in three processes (New-Handover.ps1, RingStream.Handover.Host.ps1): -Forms 0 a call a turn, 1 one call with a part of fast memory each, 2 one
+    # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
+    [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -148,6 +151,11 @@ if ($Check) {
     $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
+if ($Handover) {
+    $job = 'RingStream.Handover.Host.ps1'; $run = @('handover'); $Handles = $true; if ($Turns * $Hands * 128 -gt 2097152) { throw 'The baton has room for 16,384 turns in all.' }
+    & "$PSScriptRoot/New-Handover.ps1" -Out "$work/hand" -Base $base -PscPath $Psc
+    foreach ($one in 'hand', 'handpart') { $stage["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; foreach ($one in 'hand-child', 'libhand-calls.so') { $stage["kokoro/generator-tail/$one"] = "$work/hand/$one" }
+}
 if ($Whole) {
     $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
     $pairs = [IO.File]::ReadAllText("$Joined/jb-run.txt").Split(' ')
@@ -225,6 +233,7 @@ try {
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp -or $Joined -or $Row -or $Check) { $arguments = "Warm:10" }
+        if ($Handover) { $arguments = "Arenas:$Hands;Turns:$Turns;Bytes:1310720;Forms:$Forms" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
@@ -252,7 +261,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Row -or $Check) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Row -or $Check -or $Handover) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" -Tiles $size.Tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
