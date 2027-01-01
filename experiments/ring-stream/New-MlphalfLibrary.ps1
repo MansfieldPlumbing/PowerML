@@ -32,14 +32,6 @@ $PowerML = $Base
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
 . "$Base/yue2/phone-test/LowBit.Common.ps1"
 $with = @{ Out = $Out; Base = $Base; PscPath = $PscPath; Part = $true }
-# the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
-# largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
-$first_ = { & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 2 16 1; foreach ($r in 17, 18, 19, 24) { & $r3 'add' $r $r 2 }; & $op @{Op = 'asl-i'; d = 2; s = 16; i = 2 }; & $r3 'add' 25 25 2 }
-$last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 16 } }
-$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_
-$rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
-    -Work { & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
-    -Acts { & $read 3 22 0; & $place 3 3 $ActsAt }
 . "$PSScriptRoot/RingStream.Faculty.ps1"; Import-HexagonExecution $Out; . (Join-Path (Split-Path $env:POWERML_PSC) 'transfer/hexagon-kernels/Folds.ps1')
 
 $r3 = { param([string]$o, [int]$d, [int]$s, [int]$t) & $op @{Op = $o; d = $d; s = $s; t = $t } }
@@ -60,6 +52,15 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 # after the tables, each thread's room for the row step
 [long]$ThreadRowAt = $DownTablesAt + $DownTotal; [long]$RowRoom = 45056
 if ($ThreadRowAt + $Threads * $RowRoom -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+# (after the places above: the parts' blocks name them, and read an undefined one as 0)
+# the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
+# largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
+$first_ = { & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 2 16 1; foreach ($r in 17, 18, 19, 24) { & $r3 'add' $r $r 2 }; & $op @{Op = 'asl-i'; d = 2; s = 16; i = 2 }; & $r3 'add' 25 25 2 }
+$last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 16 } }
+$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_
+$rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
+    -Work { if (!$ThreadRowAt -or !$RowRoom) { throw 'The row room is not placed yet.' }; & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
+    -Acts { if (!$ActsAt) { throw 'The activations are not placed yet.' }; & $read 3 22 0; & $place 3 3 $ActsAt }
 # in a thread's work room (Inner.Steps.ps1 names the first seven)
 [long]$GAt = 0; [long]$UAt = 4096; [long]$SAt = 8192; [long]$HAt = 12288; [long]$OnesAt = 16384; [long]$RecordAt = 20480; [long]$PackAt = 21248; [long]$CountAt = 21376; [long]$SatAt = 21504; [long]$FoldAt = 22528
 # The record's shared words. DMA descriptors take 2,048 to 2,303 and the threads' numbers 3,072 to 3,327: the code-ready words were at 1,792 + 128 w, and w = 2 and 3
