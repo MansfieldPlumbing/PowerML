@@ -906,3 +906,17 @@ Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stre
 ```
 
 The last one runs all four threads' whole code from the library's steps, packets included, and prints `recallfour threads: 1179648 of 1179648 words equal to the model's, nothing else written`. PSC's `SiluTimes` is not interpreted there (the model's SiLU stands in its place), and the first thread's making and joining of the threads is not run. On the phone: `Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/recallfour`; right is all 11 calls with `rc=0 done=1 wrong=0 of=4718592`, `finished=check`, no `error=`, and the app's files as before. `call=` is the whole call, the tables' way in and out included. Each head and row still reads 384 scalar words of k and q from fast memory in its two long loops; if the time is poor, look at that first (not measured).
+
+### The out_proj pass (`-OutProj`). NOT RUN on a phone
+
+`New-MlphalfLibrary.ps1 -OutProj` builds out_proj of the recurrent half on the roles of `-Projections`: 160 tiles of 32 outputs on 6,144 inputs (48 groups of 128), then the convert to 2^-20. A tile of 48 groups does not fit a place of the weight ring (40,960 bytes) or of the planes (163,840), so it goes as two half tiles of 24 groups and the places stay as they are. The first half folds into the thread's N, the second into its work room and is then added. `FoldPlanes`'s sums are int32 that wrap, and each column's coefficients are over one power of two for all 48 groups, so the two halves add to the whole tile's N to the bit; the fixture builder checks that on rows 0 and 63 from the tables and the 2-bit weights.
+
+No norm row step runs: the call starts from out_proj's input codes (what the turn step gives, 393,216 bytes laid out as activations, taken from the tables file by DMA) and each row's places and largest sum (f is 1 and E is 152 - a). The result is `back`, 64 rows of 5,120 int32 before the add to x, from byte 3,035,520 of the output.
+
+```
+New-RecurrentModel.ps1 ... -Fixture build/ring-stream/recurrent-fixture
+New-MlphalfLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -OutProj -RowSteps build/ring-stream/outproj-row.xml
+Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/outproj -Steps build/ring-stream/outproj-row.xml -OutProj
+```
+
+The last gives `outproj row stage: 327680 of 327680 words equal to the model's`. Not run on the PC as code: the folds and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/outproj -OutProj`; right is `rc=0 done=1 wrong=0 of=1310720` on every call. The phase line's row-step and join times mean nothing here.
