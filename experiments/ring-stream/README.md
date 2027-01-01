@@ -616,3 +616,19 @@ on one thread, with only the three buffer pointers moved between them. The parts
 Passes if all calls give `rc=0 done=1 wrong=0` (`of=2953984` for joinrow, `of=5116416` for recallturn) and the run ends with `finished=check` and no `error=`.
 Not yet joined: everything with the matrix unit (its kernel has its own threads and a results order the next stage cannot read as it is), the dense matrices and
 taps before the recurrence, gate and up's SiLU, and `down_proj`.
+
+### `down_proj` in 17 slices: a rounding shift before each addition. PC model only.
+
+**This is a deliberate difference from the exact sum.** The whole-width fold of `down_proj` can pass int32 in the worst case, so each 1,024-input slice's exact sum is
+shifted right with rounding (1 for layer 0) and then added with saturation; saturated additions are counted. The shift is a per-layer builder parameter
+(`New-ChainModel.ps1 -DownShift`), and the chip has to match this model bit for bit. No chip kernel does it yet.
+
+Layer 0 with shift 1 passes on blocks 0 and 1: x2 relative RMS 0.39 % and 0.37 %, no row over; state tables 0.15 % and 0.13 % relative RMS, with 65 and 71 rows
+(1.06 % and 1.16 %) outside the 10 % mark, not passed. No saturation and no cut code; the largest sum was 0.025 of int32.
+
+Worst case from the real weights and 8-bit codes (`Measure-DownBound.ps1`, all 64 layers), as parts of int32: one slice at most 0.196 (layer 34), so a slice fits
+before its shift. The whole sum without a shift is 1.45 to 2.20. With shift 1 it fits in every layer but **21, 22 and 30** (1.101, 1.007, 1.002), which need shift 2.
+
+```powershell
+./experiments/ring-stream/Measure-DownBound.ps1 -Weights <weights .safetensors> -PscPath <PSC.ps1> -Out build/ring-stream/bound
+```
