@@ -1,0 +1,140 @@
+# One full attention layer of Bonsai by the chip's kernels
+
+Layer 3, from what comes in to what goes out, for two blocks of 64 rows in a row: both norms, 24 query heads over 4 kept heads of keys and values, the gate, and the feed forward.
+The kernels are PSC's (`transfer/hexagon-kernels/Heads.ps1` and `Folds.ps1`). The check runs them in QEMU and holds them against [the layer reference](../bonsai-layer-reference/README.md).
+
+**No phone has run this, and there is no time in it.** QEMU counts packets; it has no matrix unit, no fast memory and no DMA.
+
+## Run it
+
+```powershell
+./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights ../bonsai-gguf -Out build/bonsai-layer-reference/values
+./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1
+```
+
+PSC needs its draft 127. The second command takes about half a minute, and a few minutes more the first time, while PSC builds its parts. `-Pass Given -AttentionOnly` takes seconds.
+
+## What is the chip's code and what isn't
+
+The chip's: every step between two ternary matrices, over all rows and heads, one program for each stretch. Also `FoldPlanes`, the step behind the matrix unit, for three tiles of every matrix.
+Not the chip's: the ternary products themselves, worked out on the PC in whole numbers, and the few floats that say what 1 is worth in a row, which a phone program has to multiply out once a row and matrix.
+
+## Results, 2027-01-01
+
+Relative RMS, and after it the worst number over its row's largest; the larger of the two blocks. "Given": each stretch gets the coded reference's N and is held against the coded reference, so this is the kernels' own error.
+"Run": nothing but `x` goes in, held against exact arithmetic. "8-bit inputs": the coded reference itself against exact arithmetic, for comparison.
+
+| Step | Given | Run | 8-bit inputs |
+| --- | --- | --- | --- |
+| queries, normed and turned | 0.07 %, 0.07 % | 1.5 %, 2.8 % | 1.5 %, 2.8 % |
+| softmax | 0.08 %, 0.3 % | 1.7 %, 8.4 % | 1.7 %, 8.6 % |
+| what the queries read | 0.04 %, 0.1 % | 1.3 %, 3.7 % | 1.3 %, 3.7 % |
+| and gated | 0.05 %, 0.2 % | 1.3 %, 4.8 % | 1.3 %, 4.5 % |
+| back to the model's width | exact N | 0.35 %, 0.4 % | 0.34 %, 0.4 % |
+| after attention, `x1` | 0.00 % | 0.12 %, 0.15 % | 0.12 %, 0.1 % |
+| SiLU of gate times up | 0.01 %, 0.01 % | 1.2 %, 2.1 % | 1.1 %, 1.6 % |
+| what goes out, `x2` | 0.00 % | 0.17 %, 0.13 % | 0.16 %, 0.1 % |
+
+- Every code made from given numbers is within 1 of the reference's; 1 in 90 or fewer is off at all.
+- **The kernels add next to nothing to what 8-bit inputs cost.** What the layer adds to a row is 0.44 % and 0.40 % from exact arithmetic.
+- 45 tiles of 64 rows by 32 outputs from `FoldPlanes`, all seven matrices, are exact.
+- The check does notice a fault: one row of 64 turned by the next position's angles puts every step from there to the gate's codes outside its tolerance.
+
+Limits set before the first run and not changed: given, 0.3 % and 1 %, codes within 1; run, 3 % and 10 %.
+
+Vector packets for a block of 64 rows, one thread, all in memory that answers at once:
+
+| Stretch | Packets |
+| --- | --- |
+| `x` to the first norm's codes | 304,388 |
+| queries, keys, values, softmax and read over one chunk of 128 positions, gate, codes | 3,622,324 |
+| of it, scores and reads alone; each further chunk of 128 positions costs this again | 2.58 million |
+| added to `x`, second norm, codes | 477,652 |
+| SiLU, times, codes | 1,766,052 |
+
+## The layer in one call, 2027-01-01
+
+`AttentionCall.Program.ps1` ties all of it together: `x` goes in, `x2` comes out, 64 rows, one call, with the cache of earlier keys and values read and written on the way. `-Half` stops at `x1`.
+**It works in QEMU. It has not run on a phone**, and nothing here says how fast it is.
+
+```powershell
+./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Pass Run -AttentionOnly -Keep build/bonsai-attention/keep
+./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Keep build/bonsai-attention/keep
+```
+
+| Whole run | `x1` or `x2` from exact arithmetic (limits 3 %, 10 %) | And |
+| --- | --- | --- |
+| to `x1`, block 0, then block 1 on its cache | 0.12 %, 0.15 %; 0.12 %, 0.12 % | `x1` and the cache are the separate kernels' bytes |
+| to `x2`, the same | 0.15 %, 0.13 %; 0.13 %, 0.12 % | the cache too |
+| to `x2` after 320 earlier positions | 0.13 %, 0.12 % | two older chunks of 128 streamed for every kept head |
+| the copies stop after 100 | every thread leaves, `done` says 2 | |
+
+One flipped bit in one weight changes the digests of the step that uses it and of those behind it, and none before. Fast memory is full of noise before each run.
+
+### How it goes
+
+- **Roles, from the Kokoro generator.** The first thread owns the matrix unit and the copies. Four others own 16 rows each from the first step to the last. Each says how far it is in a word of its own. A wait that lasts too long ends the call for all.
+- **Weights once, in the order of use.** 4,416 tiles; a tile's 2-bit weights and its table for `FoldPlanes` are one copy. Eight places in fast memory, so up to seven tiles are on their way while one is multiplied.
+- **Nothing large goes back to memory.** The matrix unit's planes have four places; queries are made and used six heads at a time; the feed forward goes in 17 pieces of 1,024 columns, and each piece's product is added straight into `x`.
+- **Whoever can go on does.** A thread that attends folds any tile that is ready between two queries, and `down_proj`'s tiles of a piece come after the next piece's `gate` and `up`, so the matrix unit has work while the codes are made. Where it still has to wait for all threads: the first norm's codes, the heads' codes, the second norm's.
+- **The cache** is 128 KB for each kept head and 128 positions. Older chunks come in through two places; the newest is built in fast memory, and only the 64 new positions go back.
+- The feed forward differs from `Test-Attention.ps1`'s: a code step for each row and piece, not each row, and one power of two for a whole matrix. It is a little closer to the exact answer.
+
+| Read or written in a call | Bytes |
+| --- | --- |
+| 2-bit weights | 93,061,120 |
+| steps of 128 inputs each, as `FoldPlanes` takes them, and seeds | 6,381,568 (5,816,320 as the checkpoint has them) |
+| `x` in, `x2` out | 1,310,720 each |
+| small tables, the tiles' table, angles | 311,296 |
+| cache | 262,144 written; 524,288 read for every 128 earlier positions, 262,144 for a half chunk |
+
+Fast memory: 8,054,784 of 8,388,608 bytes.
+
+### What stands in, and so is unproven
+
+- **The matrix unit.** A vector routine makes the same sums from the same weights, codes and places. The phone's pass is `../ring-stream/New-DownloopLibrary.ps1`'s, instruction for instruction, for 8, 40 and 48 sets.
+- **The DMA.** A thread of its own walks the same descriptors in the same order. The chip's start, link and poll steps and the cache steps around them have not run here. A copy from fast memory back to the mapped buffer is new to this work.
+- **Fast memory, QuRT's threads, the vector lock, and the wrapper** around the job.
+- The attention kernels themselves (`HeadKernels`) have only run in QEMU.
+- LLVM 18 was asked once about the library: it decodes every word but the matrix unit's 13, and accepts all 5,110 packets (registers, slots, pipes). The 13 are all in the down loop's library, which has run on the phone.
+
+### On the phone
+
+Needs the PSC of draft 127 (`transfer/hexagon-kernels/Heads.ps1`). Smallest first:
+
+```powershell
+./experiments/bonsai-attention/New-AttentionCallFixture.ps1 -Weights <weights folder> -Values <values folder> -Psc <PSC.ps1> -Block 0 -Half
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Psc <PSC.ps1> -Check build/bonsai-attention/call-half-0
+```
+
+Then `-Block 1 -Half` (`call-half-1`), `-Block 0` (`call-whole-0`), `-Block 1` (`call-whole-1`), and `-Block 0 -Past 320` (`call-whole-0-320`). `-Timed` with any of them writes `...-timed`: no digests, so `call=` is the layer's own ticks. That one is held against zeros and says nothing about the answer.
+
+| Folder | SHA-256 of `check-in.bin` | of `check-tables.bin` | of `check-expected.bin` |
+| --- | --- | --- | --- |
+| `call-half-0` | E4ABF308…CBDE455 | 5F071C6B…D944B | 830F0DCC…3390 |
+| `call-half-1` | BF3161AD…62101 | 1DB40E05…0570 | 95A89B13…B093 |
+| `call-whole-0` | E4ABF308…CBDE455 | E795758E…CC4C9 | B050F2BD…A2D2 |
+| `call-whole-1` | BF3161AD…62101 | 36A3C2D5…2ACBA | BE210B3E…3BAF |
+| `call-whole-0-320` | 6613C141…C59B4 | BB150A36…A91107 | 68922B20…1307 |
+
+Every call passes with `rc=0 done=1 wrong=0 of=40960`, and the run ends with `finished=check`. That means each step of each thread gave QEMU's bytes: 128 bytes a step and thread, from byte 4,096 of the output (`AttentionCall.Expected.csv`).
+
+| What it says | What it means |
+| --- | --- |
+| `half-0` right | matrix unit, weights by DMA, folds, heads and gate work together in one call |
+| `half-1` right | the earlier half of a chunk comes back from the cache |
+| `whole-0` right | the whole layer |
+| `whole-0-320` right | older chunks are streamed |
+| `done=2` | a thread waited too long; record word 176 says for what: 1 or 2 the first copies, 3 weights, 4 a place for planes, 5 codes, 6 the start, 7 all keys and values folded, 8 all kept, 9 older chunks, 10 the matrix unit |
+| `rc` not 0 | the job faulted; nothing else can be read from it |
+| `wrong` above 0 | byte / 512 of the first wrong one is the step, byte % 512 / 128 the thread |
+
+Steps: 0 first norm's codes, 1 keys, 2 values, 3 what goes back to the cache, 4 to 19 four a group of heads (queries and gates, turned queries, reads, gated), 20 the heads' codes, 21 back to the model's width, 22 `x1`, 23 second norm's codes, 24 to 74 three a piece (gate and up, codes, and for the piece before down), 75 `x2`. All rows of `x1` or `x2` stand from byte 45,056.
+Wrong everywhere from step 1 on, with step 0 right, points at the matrix pass or the copies; wrong from 5 on with 4 right, at the heads. The cache that is written back is not read again in a call, so these runs don't prove that copy.
+
+The first thread's ticks are in the record from byte 1,024: until the first tile can start, waiting for weights, for a free place, for codes, multiplying, and after the last tile. Multiplying over the call is the matrix unit's share.
+
+## Left for the phone
+
+- A run of the one-call program.
+- Ideas, not tried: keys and queries in 8 bits would halve the scores' packets; two queries could share one load of a key; `Align` could be folded into the kernels behind it.
