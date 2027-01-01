@@ -169,6 +169,14 @@ Same answer: all 1,408 digests of layers 3 and 63 are the earlier form's. The fe
 
 In the arena a layer's weights now stand in these batches (`New-AttentionRecord`), which whoever packs weights has to follow.
 
+### Faster, step 3: down's sums go straight into `x`
+
+**QEMU only, no time yet.** `down_proj`'s sums went to a buffer of 1.3 MB, and a whole piece was added to `x` later by a step that first looked for each row's largest number. Now `FoldInto` adds them while they are still in registers: 160 packets for a hand's share of a tile, before 122 for the fold and about 175 for what came behind it. A hand's feed forward is some 1.3 million packets, before 1.8 (counted from the routines' loops).
+
+What a row's numbers are worth has to be below 2 in parts of 2^-20 for a 1 in the sums; the largest seen is 0.43, in layer 63. `x2` is as close to exact arithmetic as before, to the last digit printed above, but not the same bytes, so the digests are new. Those of the buffer are gone, and each piece's now are of `x` with the piece added.
+
+The feed-forward half no longer needs the buffer, so a second group of 64 rows would fit: 3.35 MB a group and 0.6 for all.
+
 ### What stands in, and so is unproven
 
 - **The matrix unit.** A vector routine makes the same sums from the same weights, codes and places. The phone's pass is `../ring-stream/New-DownloopLibrary.ps1`'s, instruction for instruction, for 8, 40 and 48 sets.
@@ -220,7 +228,7 @@ Every call passes with `rc=0 done=1 wrong=0 of=40960`, and the run ends with `fi
 | `rc` not 0 | the job faulted; nothing else can be read from it |
 | `wrong` above 0 | byte / 512 of the first wrong one is the step, byte % 512 / 128 the thread |
 
-Steps: 0 first norm's codes, 1 keys, 2 values, 3 what goes back to the cache, 4 to 19 four a group of heads (queries and gates, turned queries, reads, gated), 20 the heads' codes, 21 back to the model's width, 22 `x1`, 23 second norm's codes, 24 to 74 three a piece (gate and up, codes, and for the piece before down), 75 `x2`. All rows of `x1` or `x2` stand from byte 45,056.
+Steps: 0 first norm's codes, 1 keys, 2 values, 3 what goes back to the cache, 4 to 19 four a group of heads (queries and gates, turned queries, reads, gated), 20 the heads' codes, 21 back to the model's width, 22 `x1`, 23 second norm's codes, 24 to 74 three a piece (gate and up, codes, and `x` with the piece before added), 75 `x2`. All rows of `x1` or `x2` stand from byte 45,056.
 Wrong everywhere from step 1 on, with step 0 right, points at the matrix pass or the copies; wrong from 5 on with 4 right, at the heads. The cache that is written back is not read again in a call, so these runs don't prove that copy.
 
 The first thread's ticks are in the record from byte 1,024: until the first tile can start, waiting for weights, for a free place, for codes, multiplying, and after the last tile. Multiplying over the call is the matrix unit's share.
