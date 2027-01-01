@@ -5,7 +5,7 @@ First layer 3 step by step, then the whole layer in one call, then the same prog
 Layer 3, from what comes in to what goes out, for two blocks of 64 rows in a row: both norms, 24 query heads over 4 kept heads of keys and values, the gate, and the feed forward.
 The kernels are PSC's (`transfer/hexagon-kernels/Heads.ps1` and `Folds.ps1`). The check runs them in QEMU and holds them against [the layer reference](../bonsai-layer-reference/README.md).
 
-**No phone has run this, and there is no time in it.** QEMU counts packets; it has no matrix unit, no fast memory and no DMA.
+**These single steps ran in QEMU only**, which counts packets and has no matrix unit, no fast memory and no DMA. The one-call program behind them has run on a phone in its earlier form: "On the phone".
 
 ## Run it
 
@@ -57,7 +57,7 @@ Vector packets for a block of 64 rows, one thread, all in memory that answers at
 ## The layer in one call, 2027-01-01
 
 `AttentionCall.Program.ps1` ties all of it together: `x` goes in, `x2` comes out, 64 rows, one call, with the cache of earlier keys and values read and written on the way. `-Half` stops at `x1`.
-**It works in QEMU. It has not run on a phone**, and nothing here says how fast it is.
+It works in QEMU, and its form at 4848ac1c, layer 3 alone, on a phone: "On the phone", below.
 
 ```powershell
 ./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Pass Run -AttentionOnly -Keep build/bonsai-attention/keep
@@ -154,6 +154,10 @@ Fast memory: 8,054,784 of 8,388,608 bytes.
 
 ### On the phone
 
+**The form at 4848ac1c, layer 3 alone, is exact on the OnePlus 11** (2027-01-01, run by the session that holds the phone): all five cases and the timed one, 22 of 22 calls each. Without digests a whole layer takes about 16.9 ms for 64 rows; with 320 earlier positions about 27.6 ms.
+The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free place 4.1, codes 3.3, multiplying 5.0, and about 2.5 outside all of these. With 320 earlier positions the free place and the codes take 9.4 and 8.6 and the rest stays.
+**The program for all 16 layers has not run on a phone.** The hashes in the table below are the earlier form's.
+
 Needs the PSC of draft 127 (`transfer/hexagon-kernels/Heads.ps1`). Smallest first:
 
 ```powershell
@@ -190,5 +194,5 @@ The first thread's ticks are in the record from byte 1,024: until the first tile
 
 ## Left for the phone
 
-- A run of the one-call program.
+- A run of the program for all 16 layers.
 - Ideas, not tried: keys and queries in 8 bits would halve the scores' packets; two queries could share one load of a key; `Align` could be folded into the kernels behind it.
