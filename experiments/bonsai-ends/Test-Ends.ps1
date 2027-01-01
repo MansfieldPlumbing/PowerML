@@ -12,8 +12,8 @@ QEMU has no matrix unit, no DMA and no fast memory: what stands in for them is t
 .EXAMPLE
 ./experiments/bonsai-ends/Test-Ends.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('tokens', 'words', 'call', 'phone')][string[]]$Case = @('tokens', 'words', 'call', 'phone'), [string]$Values, [switch]$Write, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
-$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $with = (Resolve-Path -LiteralPath $Weights).Path; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $write_ = [bool]$Write; $values_ = $Values ? (Resolve-Path -LiteralPath $Values).Path : "$root/build/bonsai-layer-reference/values"; $threads_ = $Threads
+param([string]$Weights, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('tokens', 'words', 'call', 'phone', 'made')][string[]]$Case = @('tokens', 'words', 'call', 'phone'), [string]$Values, [switch]$Write, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $with = $Weights ? (Resolve-Path -LiteralPath $Weights).Path : ''; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $write_ = [bool]$Write; $values_ = $Values ? (Resolve-Path -LiteralPath $Values).Path : "$root/build/bonsai-layer-reference/values"; $threads_ = $Threads
 $work = "$root/build/bonsai-ends"; $null = New-Item -ItemType Directory -Force $work; $clock = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock.Elapsed.TotalSeconds, $text) }
 $env:POWERML_PSC = $psc_; . "$root/qwen/Qwen.ps1"; Import-Qwen; . "$PSScriptRoot/Ends.Common.ps1"
 $P, $A, $C, $E = Import-EndsArithmetic $psc_ $work
@@ -25,6 +25,19 @@ $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps
 function Get-Addresses([byte[][]]$data) { [long]$to = 0x1000000 + 128; foreach ($one in $data) { $to; $to += ($one.Length + 127) -band -128 } }
 function New-Bytes([int]$length, [object[]]$words_) { $made = [byte[]]::new($length); foreach ($one in $words_) { [BitConverter]::GetBytes($one[1]).CopyTo($made, $one[0]) }; , $made }
 $bad = 0; function Test-That([bool]$ok, [string]$text) { if (!$ok) { $script:bad++ }; Say "$($ok ? 'PASS' : 'FAIL') $text" }
+# What one run wrote, as EndCall.Expected.csv has it, and that it wrote nothing else
+function Get-Written($run, [string]$name, [int]$many) {
+    $made = @(foreach ($part in @(0, 128), @(512, 128), @(640, 128), @(768, 128), @(896, 128)) { [pscustomobject][ordered]@{ Rows = $name; What = 'digest'; At = $part[0]; Bytes = [Convert]::ToHexString($run.Out, $part[0], $part[1]) } }) +
+        @(for ($r = 0; $r -lt $many; $r++) { $at = [EndCall]::Lists - 4096; [pscustomobject][ordered]@{ Rows = $name; What = "list $r"; At = $at + 256 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 256 * $r, 160) }; [pscustomobject][ordered]@{ Rows = $name; What = "unit $r"; At = $at + 1024 + 8 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 1024 + 8 * $r, 8) } })
+    $seen = [byte[]]$run.Out.Clone(); foreach ($one in $made) { [Array]::Clear($seen, $one.At, $one.Bytes.Length / 2) }; Test-That (![Linq.Enumerable]::Any($seen, [Func[byte, bool]] { param($b) $b -ne 0 })) 'and it writes nothing else'; $made
+}
+# -Write puts these rows in the place of their like; else they have to be the file's
+function Compare-Written([object[]]$made, [string[]]$names) {
+    $csv = "$PSScriptRoot/EndCall.Expected.csv"; $all = @(Import-Csv $csv); if ($write_) { @($all.Where({ $_.Rows -notin $names })) + $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say 'written to EndCall.Expected.csv'; return }
+    $lines_ = foreach ($rows_ in $made, $all.Where({ $_.Rows -in $names })) { ($rows_ | ForEach-Object { "$($_.Rows) $($_.What) $($_.At) $($_.Bytes)" }) -join "`n" }; Test-That ($lines_[0] -ceq $lines_[1]) 'the bytes of EndCall.Expected.csv'
+}
+if ($cases -contains 'made') { $made_ = New-EndsMade $A $E $threads_; $run = Invoke-EndCall $made_.In $made_.Given $work $qemu_; Test-That ($run.Done -eq 1) "made-up weights, one row: $($run.Seconds.ToString('0')) s in QEMU"; Compare-Written (Get-Written $run 'made' 1) 'made' }
+if (!$cases.Where({ $_ -ne 'made' })) { if ($bad) { throw "$bad checks failed." }; return }; if (!$with) { throw 'These cases need -Weights.' }
 $text = Get-EndsText $with $root $work $threads_; $file = ([type]'Safetensors')::Open("$with/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); $signs = [double[]]($file.Find('signs.5120').Bytes(0, 5120).ForEach({ $_ -gt 127 ? -1 : 1 }))
 Say "64 tokens, and what layer 63 makes of them"
 try {
@@ -85,14 +98,8 @@ try {
     }
     if ($cases -contains 'phone') {
         # the phone's two fixtures: one row, as a prompt's last block has it, and four
-        $csv = "$PSScriptRoot/EndCall.Expected.csv"; $made = [Collections.Generic.List[object]]::new()
-        foreach ($many in 1, 4) {
-            $run = Invoke-EndCall (Get-EndsPhoneInput $values_ $many $A $P $E) $given $work $qemu_; Test-That ($run.Done -eq 1) "the phone's fixture, $many wanted: $($run.Seconds.ToString('0')) s in QEMU"
-            foreach ($part in @(0, 128), @(512, 128), @(640, 128), @(768, 128), @(896, 128)) { $made.Add([pscustomobject][ordered]@{ Rows = $many; What = 'digest'; At = $part[0]; Bytes = [Convert]::ToHexString($run.Out, $part[0], $part[1]) }) }
-            for ($r = 0; $r -lt $many; $r++) { $at = [EndCall]::Lists - 4096; $made.Add([pscustomobject][ordered]@{ Rows = $many; What = "list $r"; At = $at + 256 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 256 * $r, 160) }); $made.Add([pscustomobject][ordered]@{ Rows = $many; What = "unit $r"; At = $at + 1024 + 8 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 1024 + 8 * $r, 8) }) }
-            $seen = [byte[]]$run.Out.Clone(); foreach ($one in $made.Where({ $_.Rows -eq $many })) { [Array]::Clear($seen, $one.At, $one.Bytes.Length / 2) }; Test-That (![Linq.Enumerable]::Any($seen, [Func[byte, bool]] { param($b) $b -ne 0 })) 'and it writes nothing else'
-        }
-        if ($write_) { $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say 'written to EndCall.Expected.csv' } else { $lines_ = foreach ($all in $made, (Import-Csv $csv)) { ($all | ForEach-Object { "$($_.Rows) $($_.What) $($_.At) $($_.Bytes)" }) -join "`n" }; Test-That ($lines_[0] -ceq $lines_[1]) 'the bytes of EndCall.Expected.csv' }
+        $made = foreach ($many in 1, 4) { $run = Invoke-EndCall (Get-EndsPhoneInput $values_ $many $A $P $E) $given $work $qemu_; Test-That ($run.Done -eq 1) "the phone's fixture, $many wanted: $($run.Seconds.ToString('0')) s in QEMU"; Get-Written $run "$many" $many }
+        Compare-Written $made ('1', '4')
     }
 } finally { $file.Close() }
 if ($bad) { throw "$bad checks failed." }; Write-Host 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'

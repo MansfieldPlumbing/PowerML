@@ -5,18 +5,23 @@ Builds and runs the ring stream measurement: one Hexagon session streams 48 slot
 
 .DESCRIPTION
 Experiment only. Everything it makes goes to build/ring-stream, which git ignores. The runner is tools/Invoke-GeneratorTailProbe.ps1 of the pinned commit of
-branch bonsai-phone-test, taken out with git archive and used unchanged. It borrows the installed Kokoro app and puts its files back. That runner's harness
+branch bonsai-phone-test, taken out with git archive and used unchanged but for the chips it accepts (-Soc). It borrows the installed Kokoro app and puts its files back. That runner's harness
 binds setenv natively, which PowerML's policy forbids in the canonical path; none of it is copied here.
 The ADB client is platform-tools' adb.ps1 with its own settings passed in; set PLATFORM_TOOLS_ADB_KEY before running.
+-CloudPort is for a phone in Qualcomm's Device Cloud: the local end of its SSH tunnel, in place of the three ADB arguments (device-cloud/adb.ps1).
 Before the first launch every file under the app's files directory is hashed and the small ones are copied to the PC; afterwards they are put back and compared.
 #>
 param(
-    [Parameter(Mandatory)][string]$NativeArtifact,
-    [Parameter(Mandatory)][string]$NativeSha256,
-    [Parameter(Mandatory)][string]$RegistryRoot,
+    # the three are needed for a phone here, over USB or its own socket; a cloud phone takes -CloudPort instead
+    [string]$NativeArtifact,
+    [string]$NativeSha256,
+    [string]$RegistryRoot,
+    [ValidateRange(0, 65535)][int]$CloudPort = 0,
     [string]$Adb = "$PSScriptRoot/../../../platform-tools/android/adb.ps1",
     [string]$Psc = "$PSScriptRoot/../../../PSC/PSC.ps1",
-    [string]$DeviceModel = 'CPH2451',
+    # The phone by its chip and its model. The libraries are V73 ones: on V75 (SM8650), V79 (SM8750) and V81 (SM8850) that they run at all is what a run finds out
+    [ValidateSet('SM8550', 'SM8635', 'SM8650', 'SM8750', 'SM8850')][string]$Soc = 'SM8550',
+    [string]$DeviceModel = $(if ($Soc -eq 'SM8550' -and !$CloudPort) { 'CPH2451' } else { '' }),
     [ValidateSet('memory', 'file')][string[]]$Modes = @('memory', 'file'),
     [ValidateRange(1, 2000)][int]$Passes = 3,
     # Appended to the job's arguments, to try the ways of giving up: StallAt:5 or AbortAt:5
@@ -39,7 +44,7 @@ param(
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
     [string]$Mlp, [ValidateSet('gateup', 'down', 'downfull')][string]$Slice = 'gateup',
-    # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory
+    # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory, for -Mlp and -Check
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
     [string]$Joined,
@@ -71,6 +76,8 @@ param(
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path; $work = Join-Path $repo 'build/ring-stream'; $base = "$work/base"; $emission = "$work/library"
 $pin = '04379280ec97704a335cfa2a73b81854b6bb3c21'
+if (!$BuildOnly -and !$CloudPort -and !($NativeArtifact -and $NativeSha256 -and $RegistryRoot)) { throw 'Say -NativeArtifact, -NativeSha256 and -RegistryRoot, or -CloudPort for a cloud phone.' }
+if ($Soc -eq 'SM8635' -and !$BuildOnly -and (!$Check -or $Vtcm -gt 4194304)) { throw 'The SM8635 has 4 MiB of fast memory: only -Check with -Vtcm 4194304.' }
 $null = New-Item -ItemType Directory -Force -Path $work
 if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
     $null = New-Item -ItemType Directory -Force -Path $base
@@ -78,6 +85,9 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
     if ($LASTEXITCODE) { throw 'git archive failed.' }
     tar -xf "$work/base.tar" -C $base; if ($LASTEXITCODE) { throw 'tar failed.' }
 }
+# the runner asks for one of two chips by name; the others are added to that one line
+$path = "$base/tools/Invoke-GeneratorTailProbe.ps1"; $text = [IO.File]::ReadAllText($path); $two = "[ValidateSet('SM8550', 'SM8635')]"; $five = "[ValidateSet('SM8550', 'SM8635', 'SM8650', 'SM8750', 'SM8850')]"
+if ($text.Contains($two)) { [IO.File]::WriteAllText($path, $text.Replace($two, $five)) } elseif (!$text.Contains($five)) { throw 'The runner does not list its chips as expected.' }
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
@@ -139,10 +149,11 @@ if ($Row) {
 if ($Check) {
     $Check = (Resolve-Path -LiteralPath $Check).Path; $name = [IO.File]::ReadAllText("$Check/check-run.txt").Split(' ')[0]; if ($name -cnotmatch '^[a-z]+$') { throw 'check-run.txt does not name a library.' }
     $job = 'RingStream.Check.Host.ps1'; $run = @('check'); $Handles = $true
+    $fast = @{}; if ($PSBoundParameters.ContainsKey('Vtcm')) { $fast.VtcmBytes = $Vtcm }
     $serially = @{}; if ($Serial) { if ($name -ne 'mlphalf') { throw '-Serial is for mlphalf only.' }; $serially.Serial = $true }
     if ($NearDescriptors) { throw '-NearDescriptors is not to be run: the phone restarted during its one run (README).' }
     foreach ($one_ in 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections') { if ($PSBoundParameters[$one_]) { if ($name -ne 'mlphalf') { throw "-$one_ is for mlphalf only." }; $serially[$one_] = $true } }
-    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially
+    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially @fast
     $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
@@ -160,17 +171,15 @@ if (!(Test-Path -LiteralPath $plain)) { $null = & (Resolve-Path -LiteralPath $Ps
 $null = [Reflection.Assembly]::LoadFrom($plain)
 if ($BuildOnly) { return }
 
-$Adb = (Resolve-Path -LiteralPath $Adb).Path
-$global:PSDefaultParameterValues['adb.ps1:RegistryRoot'] = $RegistryRoot
-$global:PSDefaultParameterValues['adb.ps1:NativeArtifact'] = $NativeArtifact
-$global:PSDefaultParameterValues['adb.ps1:NativeSha256'] = $NativeSha256
+if ($CloudPort) { $Adb = "$PSScriptRoot/device-cloud/adb.ps1"; $settings = @{ Port = $CloudPort } } else { $settings = @{ RegistryRoot = $RegistryRoot; NativeArtifact = $NativeArtifact; NativeSha256 = $NativeSha256 } }
+$Adb = (Resolve-Path -LiteralPath $Adb).Path; foreach ($key in $settings.Keys) { $global:PSDefaultParameterValues["adb.ps1:$key"] = $settings[$key] }
 $app = 'dev.mansfieldplumbing.kokoro'
 $found = @(& $Adb devices -Api | Where-Object { $_.IsAccessible -or $_.Connected } | ForEach-Object { [string]$_.Index } | Where-Object {
-        ([string](& $Adb shell -Api -Device $_ 'getprop ro.product.model').Stdout).Trim() -ceq $DeviceModel })
-if ($found.Count -ne 1) { throw "Expected one $DeviceModel, found $($found.Count)." }
+        ([string](& $Adb shell -Api -Device $_ 'getprop ro.soc.model').Stdout).Trim() -ceq $Soc -and (!$DeviceModel -or ([string](& $Adb shell -Api -Device $_ 'getprop ro.product.model').Stdout).Trim() -ceq $DeviceModel) })
+if ($found.Count -ne 1) { throw "Expected one $Soc $DeviceModel, found $($found.Count)." }
 $device = $found[0]
 $ask = { param([string]$c) $r = & $Adb shell -Api -Device $device $c; if ([int]$r.ExitCode) { throw "Device command failed: $c" }; ([string]$r.Stdout).Trim() }
-if ((& $ask 'getprop ro.soc.model') -cne 'SM8550') { throw 'Not SM8550.' }
+$named = if ($DeviceModel) { @{ DeviceModel = $DeviceModel } } else { @{} }
 
 function Get-PhoneState {
     $t = & $ask 'grep -E "^(MemAvailable|Cached):" /proc/meminfo; dumpsys thermalservice | grep -E "Thermal Status:|mName=(nsp0|battery|skin)," | sort -u; dumpsys battery | grep -E "temperature|level"; cat /sys/class/power_supply/battery/temp 2>/dev/null || true; dumpsys power | grep -E "mWakefulness=|mLastUserActivityTime|mLastWakeTime"'
@@ -186,10 +195,12 @@ function Get-PhoneState {
 }
 function Show-State([string]$when) { $s = Get-PhoneState; [string]::Format($culture, 'state {0}: available {1} MiB, cached {2} MiB, thermal status {3}, battery {4} C, nsp0 {5} C, user idle {6} s, awake {7}', $when, $s.AvailableMB, $s.CachedMB, $s.ThermalStatus, $s.BatteryC, $s.Nsp0, $s.IdleSeconds, $s.Awake) }
 function Assert-Phone {
+    # nobody holds a cloud phone, so it is woken instead of left alone
+    if ($CloudPort) { $null = & $ask 'input keyevent KEYCODE_WAKEUP' }
     $s = Get-PhoneState
     if ($s.ThermalStatus -ne 0 -or $s.BatteryC -gt 41) { throw "The phone is warm: thermal status $($s.ThermalStatus), battery $($s.BatteryC) C." }
     if ($s.AvailableMB -lt 4096) { throw "Memory is low: $($s.AvailableMB) MiB." }
-    if (!$s.Awake -or $s.IdleSeconds -lt 120) { throw "The phone may be in use or asleep: awake $($s.Awake), idle $($s.IdleSeconds) s." }
+    if (!$s.Awake -or (!$CloudPort -and $s.IdleSeconds -lt 120)) { throw "The phone may be in use or asleep: awake $($s.Awake), idle $($s.IdleSeconds) s." }
     if (& $ask "pidof $app || true") { throw 'The app is running.' }
 }
 function Get-Inventory {
@@ -227,7 +238,7 @@ try {
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {
-            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc SM8550 -DeviceModel $DeviceModel -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
+            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc $Soc @named -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
                 -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
@@ -334,6 +345,6 @@ finally {
     "restore: $($before.Count) files before, $($final.Count) after; changed or missing: $($differs.Count); new: $($extra.Count)"
     $differs | ForEach-Object { "  differs: $_" }; $extra | ForEach-Object { "  new: $_" }
     Show-State 'at the end'
-    foreach ($key in 'adb.ps1:RegistryRoot', 'adb.ps1:NativeArtifact', 'adb.ps1:NativeSha256') { $global:PSDefaultParameterValues.Remove($key) }
+    foreach ($key in $settings.Keys) { $global:PSDefaultParameterValues.Remove("adb.ps1:$key") }
 }
 $results
