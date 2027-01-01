@@ -24,7 +24,7 @@ more to do for each copy.
 | --- | --- |
 | 64 | 3,723,264 bytes |
 | 128 | 6,508,544 bytes |
-| 192 | 8,286,208 bytes |
+| 192 | 8,310,784 bytes |
 | 256 | doesn't fit in 8,388,608 |
 
 Three things keep it small, all three the same idea: use a number while it is in a register.
@@ -41,7 +41,12 @@ of a row. Each 64 rows must also come out as the same bytes whatever stands besi
 
 | Layer | Rows | x2, relative RMS, the two blocks | Worst number of a row |
 | --- | --- | --- | --- |
+| 0 | 64 | 0.078 % | 0.064 % |
+| 1 | 64 | 0.085 % | 0.012 % |
 | 3 | 64, 128 and 192 | 0.087 %, 0.061 % | 0.028 % |
+| 30 | 64 | 0.216 % | 0.067 % |
+| 62 | 64 | 0.242 % | 0.414 % |
+| 63 | 64 | 0.241 % | 0.810 % |
 
 Digests of every step are in [Feed.Expected.csv](Feed.Expected.csv); a phone run is held against them.
 
