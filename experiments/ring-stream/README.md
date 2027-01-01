@@ -687,3 +687,11 @@ Run on the V73 phone after the section above was written: `inner` and `inner-cut
 ```
 
 Passes if every call says `rc=0 done=1 wrong=0 of=1310976`, every `phases_ms` line says `timed_out=0`, and the run ends with `finished=check` and no `error=`.
+
+#### First phone run: not exact
+
+The kernel of 9804cd37 ran on the V73 phone (three fixtures, every call `rc=0 done=1`, no timeouts) and was **not exact**: 51 to 174 wrong of 1,310,976 bytes, a different count between calls of the same fixture. Its phase times were unusable.
+
+- Cause found by reading, not yet proven on the phone: the words by which fold threads 2 and 3 say a piece's codes are ready stood in two DMA descriptors, so the matrix unit could start down's tiles before those threads had written their codes. The words are moved.
+- The phase words are moved from record offset 64 to 1,024.
+- A wrong call now also prints `wrong_words=` with the rows and output tiles. `-Serial` on `Invoke-RingStream.ps1` builds the kernel in which the matrix unit starts no tile before the one before it is folded.

@@ -14,14 +14,16 @@ The number of rows (64) is not yet a parameter of the builder: that waits until 
 Buffers: 1: x in 2^-20 (64 rows of 5,120 int32), then what is added to it before the norm (the fixtures give zeros). 2, from 4,096: the inner stage's parameters
 (210,176 bytes, and in words 4 and 5 down's shift and R 2^16), column tables at 210,176, the row step's tables at 214,272, down's places a column at 275,712, gate's and
 up's fold tables at 296,192, down's at 3,220,736, and from 4,961,536 the weights in call order: 64 tiles of 40,960 bytes and 160 of 8,192, 17 times. 3: unused.
-4: record (0 and 8 ticks, 44 done, 64 to 135 the phases' ticks, 176 something timed out), from 4,096 x2 (int32), then 32 counts of codes cut and 32 of saturated
+4: record (0 and 8 ticks, 44 done, 1,024 to 1,095 the phases' ticks, 176 something timed out), from 4,096 x2 (int32), then 32 counts of codes cut and 32 of saturated
 additions, by column modulo 32; further on the parts' work.
 
-The phases, in record words (ticks of 19.2 MHz): 16 residual add and norm, 17 row step, 18 threads and transfers to fast memory, 19 the tiles' loop, and of that 20
+The phases, in record words (ticks of 19.2 MHz; each word is 960 further on than named here): 16 residual add and norm, 17 row step, 18 threads and transfers to fast memory, 19 the tiles' loop, and of that 20
 multiplying, 21 waiting for weights, 22 waiting for a free place for planes, 23 waiting for codes; 24 after the loop until the threads end; 25 to 28 each thread's inner
 stage, 29 to 32 each thread's folds, 33 the first thread's residual add.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
+    # a test of the handoffs: the matrix unit starts no tile until all four threads have folded the one before (no overlap of the matrix unit and the folds)
+    [switch]$Serial)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -41,7 +43,7 @@ $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt3
 $loop = { param([int]$times, [string]$name) & $imm 4 $times; & $op @{Op = 'loop0-r'; s = 4; Label = $name }; & $label $name }
 function Add-Kernel([hashtable[]]$Steps) { foreach ($step_ in $Steps[7..($Steps.Length - 8)]) { & $op $step_ } }
 
-[int]$Pieces = 17; [int]$Threads = 4; [int]$UpTiles = 64; [int]$DownTiles = 160; [int]$Total = $Pieces * ($UpTiles + $DownTiles)
+[int]$Behind = $Serial ? 1 : 2; [int]$Pieces = 17; [int]$Threads = 4; [int]$UpTiles = 64; [int]$DownTiles = 160; [int]$Total = $Pieces * ($UpTiles + $DownTiles)
 [int]$UpWeights = 40960; [int]$DownWeights = 8192; [int]$UpPlanes = 163840; [int]$UpTable = 2688; [int]$DownTable = 640; [int]$SumBytes = $DownTiles * 8192
 [long]$UpTotal = $Pieces * $UpTiles * $UpTable; [long]$DownTotal = $Pieces * $DownTiles * $DownTable
 # fast memory: the weights ring at 0 (two places of the larger tile), then
@@ -50,6 +52,11 @@ function Add-Kernel([hashtable[]]$Steps) { foreach ($step_ in $Steps[7..($Steps.
 if ($DownTablesAt + $DownTotal -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 # in a thread's work room (Inner.Steps.ps1 names the first seven)
 [long]$GAt = 0; [long]$UAt = 4096; [long]$SAt = 8192; [long]$HAt = 12288; [long]$OnesAt = 16384; [long]$RecordAt = 20480; [long]$PackAt = 21248; [long]$CountAt = 21376; [long]$SatAt = 21504; [long]$FoldAt = 22528
+# The record's shared words. DMA descriptors take 2,048 to 2,303 and the threads' numbers 3,072 to 3,327: the code-ready words were at 1,792 + 128 w, and w = 2 and 3
+# stood in descriptors 0 and 2, so a descriptor's next pointer read as "codes ready" and the threads wrote into the DMA chain.
+[int]$CodedWords = 3584
+# the phases' words are named 64 to 132 below and stand $Phases further on: at 64 to 79 two 64-bit times that this job does not write came back from the phone
+[int]$Phases = 960
 # buffer 2, from its byte 4,096
 [long]$ColsFrom = 210176; [long]$RowFrom = 214272; [long]$PlacesFrom = 275712; [long]$UpTablesFrom = 296192; [long]$DownTablesFrom = 3220736; [long]$WeightsFrom = 4961536
 [long]$WeightsEnd = $WeightsFrom + $Pieces * ($UpTiles * $UpWeights + $DownTiles * $DownWeights)
@@ -92,13 +99,13 @@ $above = { param([int]$at, [int]$d, [int]$by, [int]$lostAt, [int]$record = 23)
 }
 # the first thread's clock: r25 since; $to adds to record word at $at. r14 and r15 are lost
 $from = { & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'addi'; d = 25; s = 14; i = 0 } }
-$to = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 23 $at; & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 23 $at 15 }
+$to = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 25 }; & $read 15 23 ($at + $Phases); & $op @{Op = 'add'; d = 15; s = 15; t = 14 }; & $write 23 ($at + $Phases) 15 }
 # around a part, which takes r25: the clock in record word 140
 $mark = { & $op @{Op = 'hwticks'; d = 14 }; & $write 23 140 14 }
-$since = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 140; & $r3 'sub' 14 14 15; & $write 23 $at 14 }
+$since = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 140; & $r3 'sub' 14 14 15; & $write 23 ($at + $Phases) 14 }
 # a fold thread's clock: r28 since (no calls in the threads' work, and no kernel takes r28)
 $mine = { & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'addi'; d = 28; s = 14; i = 0 } }
-$spent = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 28 }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 2 }; & $r3 'add' 1 21 1; & $read 15 1 $at; & $r3 'add' 15 15 14; & $write 1 $at 15 }
+$spent = { param([int]$at) & $op @{Op = 'hwticks'; d = 14 }; & $op @{Op = 'sub'; d = 14; s = 14; t = 28 }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 2 }; & $r3 'add' 1 21 1; & $read 15 1 ($at + $Phases); & $r3 'add' 15 15 14; & $write 1 ($at + $Phases) 15 }
 function Add-Part([string]$prefix, [hashtable[]]$steps) {
     foreach ($step_ in $steps) { $copy_ = $step_.Clone(); if ($copy_.Op -eq 'label') { $copy_.Name = "$prefix$($copy_.Name)" } elseif ($copy_.ContainsKey('Label')) { $copy_.Label = "$prefix$($copy_.Label)" }; $j.Add($copy_) }
 }
@@ -120,11 +127,11 @@ function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [lon
     & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $r3 'add' 26 26 6; & $next
     & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 8; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $write 5 144 1; & $send
     & $label "asked_$n"
-    & $from; foreach ($w in 0..($Threads - 1)) { & $above (1280 + 128 * $w) 17 2 176 }; & $to 88
+    & $from; foreach ($w in 0..($Threads - 1)) { & $above (1280 + 128 * $w) 17 $Behind 176 }; & $to 88
     if ($down) {
         # the piece's codes: every thread has done its inner stage of this piece
         & $when 24 0 "first_$n"; & $jump "coded_$n"
-        & $label "first_$n"; & $from; foreach ($w in 0..($Threads - 1)) { & $above (1792 + 128 * $w) 19 0 176 }; & $to 92
+        & $label "first_$n"; & $from; foreach ($w in 0..($Threads - 1)) { & $above ($CodedWords + 128 * $w) 19 0 176 }; & $to 92
         & $label "coded_$n"
     }
     & $from
@@ -144,7 +151,7 @@ function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [lon
 }
 
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }
-& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in @(44, 160, 176, 256, 260, 512) + @(0..17 | ForEach-Object { 64 + 4 * $_ }) + @(0..3 | ForEach-Object { 1280 + 128 * $_; 1792 + 128 * $_ })) { & $write 23 $o 0 }
+& $op @{Op = 'imm'; d = 0; i = 0 }; foreach ($o in @(44, 160, 176, 256, 260, 512) + @(0..17 | ForEach-Object { 64 + $Phases + 4 * $_ }) + @(0..3 | ForEach-Object { 1280 + 128 * $_; $CodedWords + 128 * $_ })) { & $write 23 $o 0 }
 # ---- the residual add, floats and 1 / RMS; then the row step on those floats. The parts take r16 to r19 and r24 to r26.
 # fast memory's address comes in r18, which both parts take: kept in record word 168
 & $write 23 168 18
@@ -184,7 +191,7 @@ Add-MatrixPass 'up' $UpTiles $UpWeights 40 $ActsAt $DownWeights $false
 Add-MatrixPass 'down' $DownTiles $DownWeights 8 $CodesAt $UpWeights $true
 & $more 19 1; & $imm 1 $Pieces; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'piece' }
 & $op @{Op = 'dmwait'; d = 0 }
-& $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 136; & $r3 'sub' 14 14 15; & $write 23 76 14
+& $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 136; & $r3 'sub' 14 14 15; & $write 23 (76 + $Phases) 14
 & $from; & $imm 17 ($Total - 1); foreach ($w in 0..($Threads - 1)) { & $above (1280 + 128 * $w) 17 0 176 }
 foreach ($w in 0..($Threads - 1)) { & $op @{Op = 'load'; d = 0; s = 23; Offset = (768 + 4 * $w) }; & $place 1 23 788; & $op @{Op = 'got-call'; Import = 'qurt_thread_join'; d = 14 } }
 & $to 96
@@ -244,7 +251,7 @@ Add-Folded; & $spent 116
 & $label 'inner_row'
 Add-InnerRow
 & $more 16 1; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $more 1 16; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = 'inner_row' }
-& $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $op @{Op = 'addi'; d = 5; s = 17; i = 1 }; & $write 1 1792 5
+& $op @{Op = 'syncht' }; & $op @{Op = 'asl-i'; d = 1; s = 27; i = 7 }; & $r3 'add' 1 21 1; & $op @{Op = 'addi'; d = 5; s = 17; i = 1 }; & $write 1 $CodedWords 5
 & $spent 100
 # ---- down's 160 tiles: N of its rows, shifted and added
 & $op @{Op = 'imm'; d = 26; i = 0 }
@@ -323,4 +330,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($DownTablesAt + $DownTotal) PackedLoops=$packedLoops PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($DownTablesAt + $DownTotal) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
