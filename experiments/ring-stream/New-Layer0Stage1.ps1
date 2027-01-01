@@ -16,7 +16,9 @@ param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Val
     # where PSC's compiled faculties are, or are to be built; New-BlockFixture.ps1's faculty folder serves
     [string]$Faculties, [ValidateRange(0, 1)][int]$Block = 0,
     # 1: in_proj_qkv and in_proj_z. 4: out_proj (6,144 inputs). 5: gate_proj and up_proj at their full 17,408 outputs. Each on the reference's codes of its own input.
-    [ValidateSet(1, 4, 5)][int]$Stage = 1)
+    [ValidateSet(1, 4, 5)][int]$Stage = 1,
+    # with -Stage 5: down_proj alone, at its full 17,408 inputs (depth 544), on the reference's codes of h
+    [switch]$Down)
 $ErrorActionPreference = 'Stop'; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 if (!$Faculties) { $Faculties = "$Out/faculty" }; $null = New-Item -ItemType Directory -Force -Path $Faculties; $Faculties = (Resolve-Path -LiteralPath $Faculties).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors') {
@@ -37,6 +39,7 @@ $matrices = switch ($Stage) {
     4 { @{ Tag = 'out'; Name = "$gates.out_proj"; Codes = 'e-turned'; Reference = 'joined.i32'; Outputs = 5120; Groups = 48 } }
     5 { @{ Tag = 'gate'; Name = 'mlp.gate_proj'; Codes = 'n2-turned'; Reference = 'gate.i32'; Outputs = 17408; Groups = 40 }, @{ Tag = 'up'; Name = 'mlp.up_proj'; Codes = 'n2-turned'; Reference = 'up.i32'; Outputs = 17408; Groups = 40 } }
 }
+if ($Down) { if ($Stage -ne 5) { throw '-Down goes with -Stage 5.' }; $matrices = @{ Tag = 'down'; Name = 'mlp.down_proj'; Codes = 'inner-turned'; Reference = 'down.i32'; Outputs = 5120; Groups = 136 } }
 foreach ($m in $matrices) {
     [int]$groups = $m.Groups; [int]$width = 128 * $groups; [int]$depth = 4 * $groups
     # the codes, 64 rows, into the matrix unit's order of activations: a block of 32 inputs holds 64 rows, each byte the code plus 128

@@ -564,3 +564,16 @@ MLP: no code was cut on either block (the step is from block 0); the largest |N|
 On the V73 phone: all 21 matrix parts of stages 4 and 5 equal the PC model in every word; the stage 4 and 5 input kernel (`-Check turn`) 0 wrong of 393,728 and the second norm's row step (`-Row row-norm2`) 0 wrong. The joined layer is not built and has no time.
 
 The chain's PC model (`New-ChainModel.ps1`) passes at the layer's output (relative RMS 0.39 and 0.37 % on two blocks). Its state tables are within 0.15 % relative RMS, but 65 and 71 rows of 128 are off by more than 10 % of the row's largest, and the reference's own 8-bit codes fail that row rule too (65 and 67 rows). The tolerance written above applies the 10 % rule to output elements; the earlier plan applied it to the tables as well. Which one binds is the owner's decision; nothing was changed.
+
+### `down_proj` at its full width, matrix part. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 5 -Down` makes three `-Joined` folders of `down_proj` (17,408 inputs, depth 544, 5,120 outputs: `down0`, `down1`, and `down2` with 32
+tiles) on the reference's codes of `h`, with the same kernel. The PC integers equal the reference's N in all 327,680 words, and the fold fits int32 on these codes (not
+proven for all inputs).
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Down -Out build/ring-stream/stage5down
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Joined build/ring-stream/stage5down/down0    # and down1, down2
+```
+
+Passes if all calls of both modes give `rc=0` and `wrong=0` and each run ends with `finished=joined` and no `error=`.

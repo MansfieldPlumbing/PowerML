@@ -114,7 +114,7 @@ if ($Joined) {
     $job = 'RingStream.Joined.Host.ps1'; $run = @('joined'); $Handles = $true; $Joined = (Resolve-Path -LiteralPath $Joined).Path
     # jn-run.txt: tiles, multiply pairs, and inputs over 32 where that is not 160
     $shape = [IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' '); $size = @{ Tiles = [int]$shape[0]; Pairs = [int]$shape[1] }
-    if ($shape.Length -gt 2) { $size.Depth = [int]$shape[2]; $size.TablesAt = 131072 + 2048 * $size.Depth; $size.PlanesAt = $size.TablesAt + 65536 }
+    if ($shape.Length -gt 2) { $size.Depth = [int]$shape[2]; $size.ActAt = [Math]::Max(131072, 512 * $size.Depth); $size.TablesAt = $size.ActAt + 2048 * $size.Depth; $size.PlanesAt = $size.TablesAt + 65536 }
     & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc @size
     $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
     foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
