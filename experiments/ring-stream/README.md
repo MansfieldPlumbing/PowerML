@@ -719,3 +719,21 @@ Running the inner stage a slice ahead was not built. The matrix unit's only cons
 ### MLP half, cheaper inner stage on the phone (2027-01-01)
 
 Exact over 22 calls on each of the three fixtures, app files restored: about 10.4 ms for 64 rows (was 14.4). Inner stage about 1.0 ms a thread (was 5.0), folds 2.7 ms, matrix unit 3.43 ms (44 % of the 7.8 ms loop). The loop still waits about 1.6 ms for weights and 1.1 ms for codes, and 2.1 ms for the rows before it starts.
+
+#### Faster, step 3: weights asked for ahead (not yet run on the phone)
+
+- **Weights.** The ring has four places of 40,960 bytes (was two), after the parameters in fast memory. The first thread queues the tables and the first three tiles' weights as one linked chain while the rows are still being joined, and at each tile asks for the tile three turns on. Before, a tile was asked for one turn ahead and the first only after the tables had arrived.
+- **Join.** The floats and their squares are made by the vector unit (each int32 as two exact halves, so one rounding, as the scalar conversion). The sum of the squares stays scalar and in the same order, eight loads and eight adds a turn.
+- **Folds.** Down's shifted, saturating add takes two rows a turn.
+
+Checked on the PC with the emitted, packed steps. Join and row steps of all four threads: x1, floats, scales, E and P, and activations all equal the PC model's. Down's add: fast memory equals step 2's steps' on random inputs. The first thread's transfers and tile loop, with transfers taken as immediate: 3,812 transfers, and at each of the 3,808 multiplies that tile's weights are whole in their place. That last check says nothing about the order of events in time.
+
+#### Step 3 was wrong on the phone (2027-01-01), and what changed
+
+b4c99c84 was wrong the same way on every call of all three fixtures (about 60 % of the bytes), so a fixed fault. By reading, the suspect is the join's vector floats: `vadd`, `vsub` and `vmpy` of `.sf` had not run on the chip in this repository or in PSC, and the PC check models them as ideal IEEE single precision, so it could not see them differ. This is not yet confirmed on the phone. They are now off unless `-VectorJoin` is given, and the default's join and row steps are step by step the ones that were exact at step 2. `-VectorJoin` builds b4c99c84's library byte for byte.
+
+`-TwoPlaces` puts the weights back in two places at fast memory 0, one tile ahead; `-PlainAdd` puts back the one-row add. By reading, the ring (7,897,088 to 8,060,928) lies above every other part and below the 8,388,608 asked for.
+
+### MLP half, weights fetched ahead through a ring (2027-01-01)
+
+Exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 10.25 ms for 64 rows (was 10.4). The four-place weight ring takes `wait_weights` from 1.59 to 1.28 ms and the loop from 7.81 to 7.58. A vector float join was built as well and is left off (`-VectorJoin`): with it nearly every result was wrong, the same on every call (call about 9.25 ms). The suspect, not confirmed here, is plain `.sf` vector arithmetic on this chip.

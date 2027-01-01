@@ -24,7 +24,13 @@ stage, 29 to 32 each thread's folds, 33 the first thread's residual add.
 #>
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [long]$VtcmBytes = 8388608,
     # a test of the handoffs: the matrix unit starts no tile until all four threads have folded the one before (no overlap of the matrix unit and the folds)
-    [switch]$Serial)
+    [switch]$Serial,
+    # to find the fault of b4c99c84 on the phone: two places at fast memory 0 and a tile asked for one turn ahead, as before step 3
+    [switch]$TwoPlaces,
+    # down's shifted add one row a turn, as before step 3
+    [switch]$PlainAdd,
+    # the join's floats and squares by the vector unit (vadd, vsub and vmpy of .sf: not used on the chip before b4c99c84, and the suspected fault), off unless asked for
+    [switch]$VectorJoin)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
@@ -53,13 +59,20 @@ function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kern
 [long]$ThreadRowAt = $DownTablesAt + $DownTotal; [long]$RowRoom = 45056
 # then the inner stage's parameters, multipliers, signs and down's places a column (buffer 2's first bytes), which were read from DDR row by row
 [long]$ParamsAt = $ThreadRowAt + 4 * $RowRoom; [long]$ParamsBytes = 296192
-if ($ParamsAt + $ParamsBytes -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+# then the weights ring: four places of the larger tile
+[long]$RingAt = ($ParamsAt + $ParamsBytes + 4095) -band -4096; [int]$Places = 4
+if ($TwoPlaces) { $RingAt = 0; $Places = 2 }
+if ($RingAt + $Places * $UpWeights -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 # (after the places above: the parts' blocks name them, and read an undefined one as 0)
 # the residual add, floats and 1 / RMS, then the row step, each fold thread for its own 16 rows (r27 its number, r22 its numbers; r28 is neither part's). A row's sum,
 # largest and transform take the whole row, so all of it stands before the row's first activation: no less can be done up front.
 $first_ = { & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $imm 1 20480; & $r3 'mpyi' 2 16 1; foreach ($r in 17, 18, 19, 24) { & $r3 'add' $r $r 2 }; & $op @{Op = 'asl-i'; d = 2; s = 16; i = 2 }; & $r3 'add' 25 25 2 }
 $last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d = 1; s = 1; i = 16 } }
-$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_
+[long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
+[long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
+# the squares of a thread's row stand where the row step alone would put the activations, which go to fast memory here
+$vector_ = @{}; if ($VectorJoin) { $vector_.Squares = { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) } }
+$joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_ @vector_
 $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
     -Work { if (!$ThreadRowAt -or !$RowRoom) { throw 'The row room is not placed yet.' }; & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
     -Acts { if (!$ActsAt) { throw 'The activations are not placed yet.' }; & $read 3 22 0; & $place 3 3 $ActsAt }
@@ -76,8 +89,6 @@ $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op
 [long]$ColsFrom = 210176; [long]$RowFrom = 214272; [long]$PlacesFrom = 275712; [long]$UpTablesFrom = 296192; [long]$DownTablesFrom = 3220736; [long]$WeightsFrom = 4961536
 [long]$WeightsEnd = $WeightsFrom + $Pieces * ($UpTiles * $UpWeights + $DownTiles * $DownWeights)
 # the output: the join's x1, floats and 1 / RMS, then the row step's, then the stacks
-[long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
-[long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
 
 $RowWords = {
     & $op @{Op = 'asl-i'; d = 1; s = 16; i = 2 }; & $r3 'add' 1 21 1; & $place 1 1 $ScalesOut; & $read 2 1 0
@@ -111,14 +122,14 @@ $CodesEnd = {
 $script:labels = 0
 $send = {
     $n = $script:labels++
-    & $op @{Op = 'imm'; d = 4; i = 3 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }
+    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }
     & $op @{Op = 'imm'; d = 5; i = 0 }; & $write 4 0 5; & $imm 5 0x30000000L; & $op @{Op = 'or'; d = 5; s = 5; t = 6 }; & $write 4 4 5; & $write 4 8 2; & $write 4 12 3; & $op @{Op = 'dccleana'; s = 4 }; & $op @{Op = 'syncht' }; & $op @{Op = 'release-at'; s = 4 }
     & $read 5 23 256; & $when 5 1 "link_$n"; & $op @{Op = 'dmstart'; s = 4 }; & $op @{Op = 'imm'; d = 5; i = 1 }; & $write 23 256 5; & $jump "sent_$n"
     & $label "link_$n"; & $read 5 23 260; & $op @{Op = 'dmlink'; s = 5; t = 4 }; & $op @{Op = 'dmpoll'; d = 0 }; & $label "sent_$n"; & $write 23 260 4
 }
 $wait = {
     $n = $script:labels++
-    & $op @{Op = 'imm'; d = 4; i = 3 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }; & $imm 7 16777216
+    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }; & $imm 7 16777216
     & $label "look_$n"; & $op @{Op = 'dmpoll'; d = 0 }; & $op @{Op = 'dcinva'; s = 4 }; & $op @{Op = 'syncht' }; & $read 2 4 4; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 31 }; & $when 2 1 "here_$n"
     & $op @{Op = 'addi'; d = 7; s = 7; i = -1 }; & $when 7 0 "lost_$n"; & $op @{Op = 'pause'; i = 8 }; & $jump "look_$n"
     & $label "lost_$n"; & $op @{Op = 'imm'; d = 1; i = 1 }; & $write 23 176 1; & $label "here_$n"
@@ -145,23 +156,31 @@ function Add-Part([string]$prefix, [hashtable[]]$steps) {
     foreach ($step_ in $steps) { $copy_ = $step_.Clone(); if ($copy_.Op -eq 'label') { $copy_.Name = "$prefix$($copy_.Name)" } elseif ($copy_.ContainsKey('Label')) { $copy_.Label = "$prefix$($copy_.Label)" }; $j.Add($copy_) }
 }
 
+# ---- ask for the next tile of the call, if there is one: r20 its number, r16 its place in its piece (0 to 223), r26 its bytes in buffer 2. It goes to place r20 mod 4 of
+# the ring, whose tile three turns ago has been multiplied. r1 to r6, r15 and predicate 0 are lost
+function Add-Ask {
+    $n = $script:labels++
+    & $imm 1 $Total; & $op @{Op = 'gtu'; d = 0; s = 1; t = 20 }; & $op @{Op = 'jump-p'; u = 0; Label = "more_$n" }; & $jump "none_$n"
+    & $label "more_$n"
+    & $imm 6 $UpWeights; & $imm 1 $UpTiles; & $op @{Op = 'gtu'; d = 0; s = 1; t = 16 }; & $op @{Op = 'jump-p'; u = 0; Label = "sized_$n" }; & $imm 6 $DownWeights
+    & $label "sized_$n"
+    & $imm 5 ($Places - 1); & $r3 'and' 3 20 5; & $imm 5 $UpWeights; & $r3 'mpyi' 3 3 5; & $r3 'add' 3 3 18; & $place 3 3 $RingAt
+    & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $r3 'add' 26 26 6; & $next
+    & $imm 5 ($Places - 1); & $r3 'and' 5 20 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $r3 'add' 5 5 23; & $write 5 144 1; & $send
+    & $more 16 1; & $when 16 ($UpTiles + $DownTiles) "round_$n"; & $jump "counted_$n"
+    & $label "round_$n"; & $op @{Op = 'imm'; d = 16; i = 0 }
+    & $label "counted_$n"; & $more 20 1
+    & $label "none_$n"
+}
+
 # ---- one matrix pass of a piece. r17 the tile of all, r18 fast memory, r19 the piece, r21 buffer 2, r23 record, r24 the tile in the pass, r26 the next tile's weights
 $script:emitted = 0
-function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [long]$passActsAt, [int]$otherBytes, [bool]$down) {
+function Add-MatrixPass([string]$n, [int]$count, [int]$groups, [long]$passActsAt, [bool]$down) {
     & $op @{Op = 'imm'; d = 24; i = 0 }
     & $label "tile_$n"
-    & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 17; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $read 1 5 144
+    & $imm 5 ($Places - 1); & $r3 'and' 5 17 5; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $r3 'add' 5 5 23; & $read 1 5 144
     & $from; & $wait; & $to 84
-    # the next tile's weights: of this pass, or of the other after this pass's last, or none after the call's last
-    & $op @{Op = 'addi'; d = 8; s = 24; i = 1 }; & $imm 1 $count; & $op @{Op = 'gtu'; d = 0; s = 1; t = 8 }; & $op @{Op = 'jump-p'; u = 0; Label = "same_$n" }
-    if ($down) { & $imm 1 ($Pieces - 1); & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = "other_$n" }; & $jump "asked_$n"; & $label "other_$n" }
-    & $imm 6 $otherBytes; & $jump "ask_$n"
-    & $label "same_$n"; & $imm 6 $bytes
-    & $label "ask_$n"
-    & $op @{Op = 'addi'; d = 8; s = 17; i = 1 }; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 3; s = 8; t = 5 }; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 3; s = 3; t = 5 }; & $r3 'add' 3 3 18
-    & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $r3 'add' 26 26 6; & $next
-    & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 8; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $write 5 144 1; & $send
-    & $label "asked_$n"
+    Add-Ask
     & $from; foreach ($w in 0..($Threads - 1)) { & $above (1280 + 128 * $w) 17 $Behind 176 }; & $to 88
     if ($down) {
         # the piece's codes: every thread has done its inner stage of this piece
@@ -170,7 +189,7 @@ function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [lon
         & $label "coded_$n"
     }
     & $from
-    & $place 10 18 $passActsAt; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 12; s = 17; t = 5 }; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 }; & $r3 'add' 12 12 18
+    & $place 10 18 $passActsAt; & $imm 5 ($Places - 1); & $r3 'and' 12 17 5; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 }; & $r3 'add' 12 12 18; & $place 12 12 $RingAt
     & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 9; s = 17; t = 5 }; & $imm 5 $UpPlanes; & $op @{Op = 'mpyi'; d = 9; s = 9; t = 5 }; & $place 1 18 $PlanesAt; & $r3 'add' 9 9 1
     & $op @{Op = 'imm'; d = 11; i = 31 }; & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 4096; & $place 8 18 $ColsAt; & $imm 7 $groups
     & $op @{Op = 'loop0-r'; s = 7; Label = "groups_$n" }; & $label "groups_$n"
@@ -202,18 +221,19 @@ foreach ($w in 0..($Threads - 1)) {
 }
 # column tables and fold tables and gate's and up's activations into fast memory, then the first tile's weights
 & $place 2 21 (4096 + $ColsFrom); & $place 3 18 $ColsAt; & $imm 6 4096; & $next; & $send
-& $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 $UpTotal; & $next; & $send; & $wait
-& $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 $DownTotal; & $next; & $send; & $wait
-& $place 2 21 4096; & $place 3 18 $ParamsAt; & $imm 6 $ParamsBytes; & $next; & $send; & $wait
-& $place 26 21 (4096 + $WeightsFrom); & $op @{Op = 'addi'; d = 2; s = 26; i = 0 }; & $place 3 18 0; & $imm 6 $UpWeights; & $place 26 26 $UpWeights; & $next; & $write 23 144 1; & $send
+& $place 2 21 (4096 + $UpTablesFrom); & $place 3 18 $UpTablesAt; & $imm 6 $UpTotal; & $next; & $send
+& $place 2 21 (4096 + $DownTablesFrom); & $place 3 18 $DownTablesAt; & $imm 6 $DownTotal; & $next; & $send
+& $place 2 21 4096; & $place 3 18 $ParamsAt; & $imm 6 $ParamsBytes; & $next; & $send
+& $place 26 21 (4096 + $WeightsFrom); & $op @{Op = 'imm'; d = 20; i = 0 }; & $op @{Op = 'imm'; d = 16; i = 0 }
+foreach ($one in 1..($Places - 1)) { Add-Ask }
 & $to 72
 # every row's activations, from all four threads, before the first multiply
 & $from; & $op @{Op = 'imm'; d = 17; i = 0 }; foreach ($w in 0..($Threads - 1)) { & $above ($ActsWords + 128 * $w) 17 0 176 }; & $to 64
 & $op @{Op = 'hwticks'; d = 14 }; & $write 23 136 14
 & $op @{Op = 'imm'; d = 17; i = 0 }; & $op @{Op = 'imm'; d = 19; i = 0 }
 & $label 'piece'
-Add-MatrixPass 'up' $UpTiles $UpWeights 40 $ActsAt $DownWeights $false
-Add-MatrixPass 'down' $DownTiles $DownWeights 8 $CodesAt $UpWeights $true
+Add-MatrixPass 'up' $UpTiles 40 $ActsAt $false
+Add-MatrixPass 'down' $DownTiles 8 $CodesAt $true
 & $more 19 1; & $imm 1 $Pieces; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'piece' }
 & $op @{Op = 'dmwait'; d = 0 }
 & $op @{Op = 'hwticks'; d = 14 }; & $read 15 23 136; & $r3 'sub' 14 14 15; & $write 23 (76 + $Phases) 14
@@ -303,6 +323,7 @@ Add-Kernel ([FoldKernels]::FoldPlanes('down'))
 & $read 1 18 16; & $op @{Op = 'addi'; d = 2; s = 1; i = -1 }; & $imm 3 31
 & $splat 30 1; & $splat 29 2147483647L; & $r3 'vxor' 31 31 31
 & $place 6 19 $FoldAt; & $op @{Op = 'asl-i'; d = 7; s = 26; i = 13 }; & $op @{Op = 'asl-i'; d = 5; s = 27; i = 11 }; & $r3 'add' 7 7 5; & $place 5 20 $SumAt; & $r3 'add' 7 7 5
+if ($PlainAdd) {
 & $place 10 19 $SatAt; & $load 20 10; & $imm 9 16
 & $op @{Op = 'loop0-r'; s = 9; Label = 'add_rows' }; & $label 'add_rows'
 & $load 0 6; & $load 1 7
@@ -314,6 +335,22 @@ Add-Kernel ([FoldKernels]::FoldPlanes('down'))
 & $store 4 7
 & $more 6 128; & $more 7 128
 & $op @{Op = 'endloop0' }
+} else {
+& $place 10 19 $SatAt; & $load 20 10; & $imm 9 8
+& $op @{Op = 'loop0-r'; s = 9; Label = 'add_rows' }; & $label 'add_rows'
+foreach ($k in 0, 1) { & $load (8 * $k) 6 (128 * $k); & $load (8 * $k + 1) 7 (128 * $k) }
+foreach ($k in 0, 1) {
+    $v_ = 8 * $k
+    & $r3 'vasr-w' ($v_ + 2) $v_ 1; & $r3 'vasr-w' ($v_ + 3) $v_ 2; & $r3 'vand' ($v_ + 3) ($v_ + 3) 30; & $r3 'vadd-w' ($v_ + 2) ($v_ + 2) ($v_ + 3)
+    & $r3 'vadd-w' ($v_ + 4) ($v_ + 1) ($v_ + 2); & $r3 'vxor' ($v_ + 5) ($v_ + 1) ($v_ + 4); & $r3 'vxor' ($v_ + 6) ($v_ + 2) ($v_ + 4); & $r3 'vand' ($v_ + 5) ($v_ + 5) ($v_ + 6)
+    & $r3 'vcmp-gt-w' $k 31 ($v_ + 5)
+    & $r3 'vasr-w' ($v_ + 7) ($v_ + 1) 3; & $r3 'vxor' ($v_ + 7) ($v_ + 7) 29; & $r3 'vsub-w' ($v_ + 7) ($v_ + 7) ($v_ + 4)
+    & $op @{Op = 'vadd-w-q'; u = $k; x = ($v_ + 4); s = ($v_ + 7) }; & $op @{Op = 'vadd-w-q'; u = $k; x = 20; s = 30 }
+    & $store ($v_ + 4) 7 (128 * $k)
+}
+& $more 6 256; & $more 7 256
+& $op @{Op = 'endloop0' }
+}
 & $store 20 10
 Add-Folded; & $spent 116
 & $more 26 1; & $imm 5 $DownTiles; & $op @{Op = 'gtu'; d = 0; s = 5; t = 26 }; & $op @{Op = 'jump-p'; u = 0; Label = 'fold_down' }
@@ -368,4 +405,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($ParamsAt + $ParamsBytes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($RingAt + $Places * $UpWeights) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) PscSHA256=$($script:Psc.SHA256)"
