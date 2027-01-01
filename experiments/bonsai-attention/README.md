@@ -14,7 +14,7 @@ The kernels are PSC's (`transfer/hexagon-kernels/Heads.ps1` and `Folds.ps1`). Th
 ./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1
 ```
 
-PSC needs its draft 127. The second command takes about half a minute, and a few minutes more the first time, while PSC builds its parts. `-Pass Given -AttentionOnly` takes seconds.
+PSC needs 127. The second command takes about half a minute, and a few minutes more the first time, while PSC builds its parts. `-Pass Given -AttentionOnly` takes seconds.
 
 ## What is the chip's code and what isn't
 
@@ -128,7 +128,7 @@ Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps
 ### How it goes
 
 - **Roles, from the Kokoro generator.** The first thread owns the matrix unit and the copies. Four others own 16 rows each from the first step to the last. Each says how far it is in a word of its own. A wait that lasts too long ends the call for all.
-- **Weights once, in the order of use.** 4,416 tiles; a tile's 2-bit weights and its table for `FoldPlanes` are one copy. Eight places in fast memory, so up to seven tiles are on their way while one is multiplied.
+- **Weights once, in the order of use.** Two jobs of one or five tiles are one copy, their 2-bit weights and their tables for `FoldPlanes`. Four places in fast memory, so up to three copies are on their way while one is multiplied.
 - **Nothing large goes back to memory.** The matrix unit's planes have four places; queries are made and used six heads at a time; the feed forward goes in 17 pieces of 1,024 columns, and each piece's product is added straight into `x`.
 - **Whoever can go on does.** A thread that attends folds any tile that is ready between two queries, and `down_proj`'s tiles of a piece come after the next piece's `gate` and `up`, so the matrix unit has work while the codes are made. Where it still has to wait for all threads: the first norm's codes, the heads' codes, the second norm's.
 - **The cache** is 128 KB for each kept head and 128 positions. Older chunks come in through two places; the newest is built in fast memory, and only the 64 new positions go back.
@@ -144,6 +144,31 @@ Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps
 
 Fast memory: 8,054,784 of 8,388,608 bytes.
 
+### Faster, step 1: no scalar reads or writes of fast memory
+
+**On the phone: 12.4 ms for 64 rows, from 16.9; 15.1 with 320 earlier positions, from 27.6.** The guess it rests on, from the earlier form's ticks: 320 earlier positions cost 10.7 ms more, which is about 12 cycles a packet in `Look`, and `Look` took its query and its shares by some 320 scalar loads from fast memory for each query and chunk. The feed-forward
+half lost 4 of its 5 ms a thread in the same way. So now:
+
+- All that a hand reads or writes by scalars (records, what 1 is worth in each row, the layer's few numbers) stands in cached memory behind the stacks. Fast memory holds what vectors, the matrix unit and the DMA use.
+- `Look` takes the query over to its record by vectors first, and its loads run two packets ahead round the loop: 1,446 packets for a query and 128 positions, before 1,677.
+- New keys go to the cache by `KeepKeys`, 32 positions at once by vectors, a head a hand, in place of 16,384 scalar loads and stores a hand.
+
+The five cases of layer 3 give the same 1,104 digests as before, and `x2` with them.
+
+### Faster, step 2: what is paid once a tile is paid less often
+
+**QEMU only, no time yet.** The matrix unit needs about 16 ns for a set of 128 inputs and about 20 for its two readouts (the phone's figures). The rest of a tile's 0.3 to 0.5 microseconds doesn't grow with the tile: a look at a descriptor in mapped memory, a `syncht`, a wait for the last plane, a line of the tiles' table. `down_proj` has 2,720 tiles of 8 sets, so it paid most.
+
+- **Jobs.** Five of `down_proj`'s tiles are one job: one place, one publication, one call of the fold (`FoldTiles` in PSC). Every other tile is a job of its own.
+- **Batches.** Weights come two jobs at a time, one descriptor a batch: first all 2-bit weights, then each tile's steps and seed. 1,100 descriptors or so for a layer, before 4,416. Each byte is still read once. The first thread looks at the newest batch on its way first, so one look can answer for all before it.
+- **Passes.** A pass is a matrix, or a piece of one: 32 bytes say how many jobs it has and how large they are, and running pointers do the rest. The table of 4,416 tiles is gone.
+- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. `-PlainPlanes` builds the library without that, to time the difference.
+- **The feed-forward half by itself**, `x1` in, `x2` out, for the half that all 64 layers have: `-Feed` of the fixture and the library, `-Case feed` of the test. Only the full attention layers' matrices so far.
+
+Same answer: all 1,408 digests of layers 3 and 63 are the earlier form's. The feed-forward half alone, layer 3, from exact arithmetic: 0.087 % and 0.061 % relative RMS, worst number 0.028 % and 0.009 %.
+
+In the arena a layer's weights now stand in these batches (`New-AttentionRecord`), which whoever packs weights has to follow.
+
 ### What stands in, and so is unproven
 
 - **The matrix unit.** A vector routine makes the same sums from the same weights, codes and places. The phone's pass is `../ring-stream/New-DownloopLibrary.ps1`'s, instruction for instruction, for 8, 40 and 48 sets.
@@ -156,16 +181,24 @@ Fast memory: 8,054,784 of 8,388,608 bytes.
 
 **The form at 4848ac1c, layer 3 alone, is exact on the OnePlus 11** (2027-01-01, run by the session that holds the phone): all five cases and the timed one, 22 of 22 calls each. Without digests a whole layer takes about 16.9 ms for 64 rows; with 320 earlier positions about 27.6 ms.
 The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free place 4.1, codes 3.3, multiplying 5.0, and about 2.5 outside all of these. With 320 earlier positions the free place and the codes take 9.4 and 8.6 and the rest stays.
-**The program for all 16 layers has not run on a phone.** The hashes in the table below are the earlier form's.
 
-Needs the PSC of draft 127 (`transfer/hexagon-kernels/Heads.ps1`). Smallest first:
+**Step 1's form (575563b9), the program for all 16 layers, is exact there with layer 3 and 320 earlier positions**, no wrong digest of 40,960 in any call. Ticks of the first thread in timed calls, in the order below:
+
+| Earlier positions | Call | first copies | weights | a free place | codes | multiplying | the end |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 238,000 (12.4 ms) | 859 | 35,978 | 25,259 | 21,663 | 101,789 | 2,277 |
+| 320 | 289,500 (15.1 ms) | 389 | 36,022 | 50,356 | 47,886 | 101,590 | 2,354 |
+
+**Step 2's form and the feed-forward half alone have not run on a phone.** The hashes in the table below are the first form's.
+
+Needs PSC with `KeepKeys` in `transfer/hexagon-kernels/Heads.ps1`. Smallest first:
 
 ```powershell
 ./experiments/bonsai-attention/New-AttentionCallFixture.ps1 -Weights <weights folder> -Values <values folder> -Psc <PSC.ps1> -Block 0 -Half
 ./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Psc <PSC.ps1> -Check build/bonsai-attention/call-half-0
 ```
 
-Then `-Block 1 -Half` (`call-half-1`), `-Block 0` (`call-whole-0`), `-Block 1` (`call-whole-1`), and `-Block 0 -Past 320` (`call-whole-0-320`). `-Timed` with any of them writes `...-timed`: no digests, so `call=` is the layer's own ticks. That one is held against zeros and says nothing about the answer.
+Then `-Block 0 -Feed` (`call-feed-0`), `-Block 1 -Half` (`call-half-1`), `-Block 0` (`call-whole-0`), `-Block 1` (`call-whole-1`), and `-Block 0 -Past 320` (`call-whole-0-320`). `-Timed` with any of them writes `...-timed`: no digests, so `call=` is the layer's own ticks. That one is held against zeros and says nothing about the answer.
 
 | Folder | SHA-256 of `check-in.bin` | of `check-tables.bin` | of `check-expected.bin` |
 | --- | --- | --- | --- |
@@ -194,5 +227,5 @@ The first thread's ticks are in the record from byte 1,024: until the first tile
 
 ## Left for the phone
 
-- A run of the program for all 16 layers.
+- Step 2's form, whole and the feed-forward half alone; then another layer than 3.
 - Ideas, not tried: keys and queries in 8 bits would halve the scores' packets; two queries could share one load of a key; `Align` could be folded into the kernels behind it.
