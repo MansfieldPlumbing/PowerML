@@ -11,14 +11,29 @@ class ChainPlain {
     static [float[]] Floats([int[]]$x, [double]$unit) { [float[]]$made = [float[]]::new($x.Length); for ([int]$i = 0; $i -lt $x.Length; $i++) { $made[$i] = [float]($x[$i] * $unit) }; return $made }
     static [double[]] Doubles([int[]]$x, [double]$unit) { [double[]]$made = [double[]]::new($x.Length); for ([int]$i = 0; $i -lt $x.Length; $i++) { $made[$i] = $x[$i] * $unit }; return $made }
     static [double[]] Codes([byte[]]$codes) { [double[]]$made = [double[]]::new($codes.Length); for ([int]$i = 0; $i -lt $codes.Length; $i++) { $made[$i] = [int]$codes[$i] - 128 }; return $made }
-    # The norm's 1 / RMS (single precision), which the codes do not need: the normed rows for the dense matrices, and what a code of 1 is worth from the row step's E and P
-    static [void] Norm([float[]]$x, [float[]]$gains, [int[]]$found, [float[]]$normed, [double[]]$steps) {
+    # 1 / RMS of each row of 5,120, as New-JoinLibrary.ps1's kernel works it out, every float operation rounded on its own: the squares added in order, times
+    # 1 / 5,120, 1e-6 added, and the recurrence's inverse root (three Newton steps)
+    static [float[]] Scales([float[]]$x) {
+        [float[]]$made = [float[]]::new(64); [float]$share = [float](1.0 / 5120.0)
         for ([int]$r = 0; $r -lt 64; $r++) {
-            [float]$sum = 0.0; for ([int]$i = 0; $i -lt 5120; $i++) { [float]$v = $x[5120 * $r + $i]; $sum = [float]($sum + [float]($v * $v)) }
-            [float]$f = [float](1.0 / [Math]::Sqrt([float]($sum / [float]5120.0) + [float]1e-6))
+            [float]$sum = 0.0; for ([int]$i = 0; $i -lt 5120; $i++) { [float]$v = $x[5120 * $r + $i]; $sum = [RecallPlain]::Add($sum, [RecallPlain]::Mul($v, $v)) }
+            $made[$r] = [RecallPlain]::InverseRoot([RecallPlain]::Sub([RecallPlain]::Mul($sum, $share), [float]-1e-6))
+        }
+        return $made
+    }
+    # what the codes do not need: the normed rows for the dense matrices, and what a code of 1 is worth from the row step's E and P
+    static [void] Norm([float[]]$x, [float[]]$gains, [int[]]$found, [float[]]$normed, [double[]]$steps) {
+        [float[]]$scale = [ChainPlain]::Scales($x)
+        for ([int]$r = 0; $r -lt 64; $r++) {
+            [float]$f = $scale[$r]
             for ([int]$i = 0; $i -lt 5120; $i++) { $normed[5120 * $r + $i] = [float]([float]($x[5120 * $r + $i] * $f) * $gains[$i]) }
             $steps[$r] = [double]$f * $found[2 * $r + 1] * [Math]::Pow(2.0, $found[2 * $r] - 152) / 127.0
         }
+    }
+    # New-JoinLibrary.ps1's kernel: the residual add in 2^-20 (32 bits, wrapping), the sum as floats, and each row's 1 / RMS. made: x1, then their floats, then 64 scales
+    static [void] Join([int[]]$x, [int[]]$back, [int[]]$x1, [float[]]$floats, [float[]]$scale) {
+        for ([int]$i = 0; $i -lt 327680; $i++) { $x1[$i] = [int](((([long]$x[$i] + $back[$i]) + 2147483648L) -band 4294967295L) - 2147483648L); $floats[$i] = [RecallPlain]::Mul([float]$x1[$i], [float](1.0 / 1048576.0)) }
+        [float[]]$s = [ChainPlain]::Scales($floats); for ([int]$r = 0; $r -lt 64; $r++) { $scale[$r] = $s[$r] }
     }
     static [int[]] Inner([int[]]$gate, [int[]]$up, [int[]]$signs, [byte[]]$silu) {
         [int[]]$made = [int[]]::new($gate.Length)

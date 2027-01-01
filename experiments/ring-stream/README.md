@@ -577,3 +577,20 @@ proven for all inputs).
 ```
 
 Passes if all calls of both modes give `rc=0` and `wrong=0` and each run ends with `finished=joined` and no `error=`.
+
+### The joins: residual add and the norm's scale. NOT run on a phone.
+
+`New-JoinLibrary.ps1` adds what a stage gives back to the residual stream (whole numbers in 2^-20), makes the sum's floats for the next norm's row step, and works out
+each row's 1 / RMS. `New-JoinFixture.ps1` makes its `-Check` folder; the PC model is `[ChainPlain]::Join`, which the chain model now uses for the same scale. PC
+against the reference, both blocks: x1 within 0.000004 relative RMS, scales within 0.000002. One thread, no packets: its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-JoinFixture.ps1 -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/join
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/join
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0 of=2621696` and the run ends with `finished=check` and no `error=`.
+
+**The chain on the chip is not built.** Every stage's kernel is a whole program with its own registers, buffer places and labels. One call needs them as parts that
+take their places as arguments, and each conversion between two parts (N to the next format, the MLP's SiLU input) as exact chip steps; the PC model still rounds
+those its own way.
