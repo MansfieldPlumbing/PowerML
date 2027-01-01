@@ -351,8 +351,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
         Part "codes_$width" 'Plain' {
             $script:k.Enter(); Mov 24 0; Mov 25 1; Mov 26 2; Mov 27 3; Mov 17 4; Put 2 19 $h_.Times; Imm 1 ($width / 64); Keep 1 2 0; $script:k.Float(1, 1e-6); Keep 1 2 8; $script:k.Float(1, 1 / $width); Keep 1 2 12; Keep 5 2 16; Imm 1 $normed; Keep 1 2 20
             Put 3 19 $h_.Record; Imm 1 ($width / 128); Keep 1 3 0; Mov 1 2 24; Keep 1 3 4; Imm 16 0
-            Label "row$width"; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 4; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; Call 'row_times'; Near 0 $fast_.Turned; Imm 1 ($width / 1024); Call 'row_turn'
-            Put 2 19 $h_.Record; Keep 27 2 8; Near 0 $fast_.Turned; Imm 1 3; $script:k.R3('and', 1, 16, 1); Times 1 1 $width; Near 3 $fast_.Codes; Sum 1 1 3; Call 'row_codes'
+            Label "row$width"; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 4; Put 5 19 $h_.Record; Keep 27 5 8; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; Imm 4 3; $script:k.R3('and', 4, 16, 4); Times 4 4 $width; Near 6 $fast_.Codes; Sum 4 4 6; Call 'row_through'
             Imm 1 3; $script:k.R3('and', 1, 16, 1); IfIs 1 3 "tile$width"; Goto "on$width"; Label "tile$width"; Near 0 $fast_.Codes; Mov 1 26; Imm 2 ($width / 128); Imm 3 $width; Call 'tile_codes'; Mov 26 26 128
             Label "on$width"; Put 2 19 $h_.Limit; Get 0 2 0; Call 'fold_some'; Put 24 24 (4 * $width); Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 "coded$width"; Goto "row$width"; Label "coded$width"; $script:k.Leave()
         }
@@ -364,7 +363,7 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
     }
     Add-DigestParts
     if ($Emulate) { Add-StandParts }
-    foreach ($one in @('queries', 'Queries'), @('align', 'Align'), @('soften', 'Soften'), @('mix', 'Mix'), @('gate_read', 'GateRead'), @('row_times', 'RowTimes'), @('row_turn', 'RowTurn'), @('row_codes', 'RowCodes'), @('tile_codes', 'TileCodes'), @('add_one', 'AddRow')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HeadKernels]::($one[1])($one[0]) }) }
+    foreach ($one in @('queries', 'Queries'), @('align', 'Align'), @('soften', 'Soften'), @('mix', 'Mix'), @('gate_read', 'GateRead'), @('row_through', 'RowThrough'), @('tile_codes', 'TileCodes'), @('add_one', 'AddRow')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HeadKernels]::($one[1])($one[0]) }) }
     if (!$Half) { $script:parts.Add(@{ Name = 'silu_times'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu_times' }) + [GateKernels]::SiluTimes('silu_times') }) }
     $script:parts.Add(@{ Name = 'fold'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [FoldKernels]::FoldTiles('fold') })
     if (!$Half) { $script:parts.Add(@{ Name = 'fold_into'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold_into' }) + [FoldKernels]::FoldInto('fold_into') }); $script:parts.Add(@{ Name = 'into_scales'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_into_scales' }) + [FoldKernels]::IntoScales('into_scales') }) }
