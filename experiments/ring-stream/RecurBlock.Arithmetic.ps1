@@ -14,9 +14,10 @@ class RecurBlockPlain {
         return $most / ([Math]::Pow(2.0, $bits - 1) - 1.0)
     }
     # y: 64 rows of 10,240 (q at 128 qh, k at 2,048 + 128 qh, v at 4,096 + 128 h). side, e: 64 rows of 6,144. fade, rate: 64 rows of 48. state: 48 tables, changed
-    # bits: of the keys and queries, of S_0 for the products, of the deltas for the table's update; used in mode 2 alone
+    # bits: of the keys and queries in the products, of S_0 for the products, of the deltas for the table's update, of the keys (times R) in the table's update; used in
+    # mode 2 alone
     static [void] Run([int]$mode, [int[]]$bits, [double[]]$y, [double[]]$side, [double[]]$fade, [double[]]$rate, [double[]]$speed, [double[]]$shift, [double[]]$gains, [double[]]$state, [double[]]$e) {
-        [double[]]$k = [double[]]::new(8192); [double[]]$q = [double[]]::new(8192); [double[]]$keep = [double[]]::new(64); [double[]]$g = [double[]]::new(64)
+        [double[]]$k = [double[]]::new(8192); [double[]]$q = [double[]]::new(8192); [double[]]$exact = [double[]]::new(8192); [double[]]$keep = [double[]]::new(64); [double[]]$g = [double[]]::new(64)
         [double[]]$delta = [double[]]::new(8192); [double[]]$read = [double[]]::new(128); [double[]]$look = [double[]]::new(128); [double[]]$s0 = [double[]]::new(16384); [double[]]$given = [double[]]::new(16384); [double[]]$r = [double[]]::new(64)
         [double]$q15 = 1.0 / 32768.0; [double]$kunit = [Math]::Pow(2.0, 1 - $bits[0]); [double]$one24 = 1.0 / 16777216.0; [double]$root = [Math]::Sqrt(128.0)
         for ([int]$h = 0; $h -lt 48; $h++) {
@@ -28,6 +29,7 @@ class RecurBlockPlain {
                 for ([int]$i = 0; $i -lt 128; $i++) {
                     [double]$kv = $y[10240 * $t + 2048 + 128 * $qh + $i] * $kn; [double]$qv = $y[10240 * $t + 128 * $qh + $i] * $qn
                     # the query is given to the matrix unit without its 1 / sqrt(128), which the read takes back
+                    $exact[128 * $t + $i] = $kv
                     if ($mode -eq 2) { $kv = [RecurBlockPlain]::Whole($kv, $kunit); $qv = [RecurBlockPlain]::Whole($qv * $root, $kunit) / $root }
                     $k[128 * $t + $i] = $kv; $q[128 * $t + $i] = $qv
                 }
@@ -88,8 +90,8 @@ class RecurBlockPlain {
             for ([int]$i = 0; $i -lt 16384; $i++) { $state[$table + $i] = $s0[$i] * $p }
             for ([int]$t = 0; $t -lt 64; $t++) {
                 for ([int]$i = 0; $i -lt 128; $i++) {
-                    [double]$a = $k[128 * $t + $i] * $r[$t]
-                    if ($mode -eq 2) { $a = [RecurBlockPlain]::Whole($a, $kunit) }
+                    [double]$a = $(if ($mode -eq 2) { $exact[128 * $t + $i] } else { $k[128 * $t + $i] }) * $r[$t]
+                    if ($mode -eq 2) { $a = [RecurBlockPlain]::Whole($a, [Math]::Pow(2.0, 1 - $bits[3])) }
                     for ([int]$j = 0; $j -lt 128; $j++) { [double]$d = $delta[128 * $t + $j]; if ($mode -eq 2) { $d = [Math]::Round($d / $of) * $of }; $state[$table + 128 * $i + $j] += $a * $d }
                 }
             }

@@ -8,7 +8,9 @@ before: relative RMS at most 3 %, and no row further off than a tenth of that ro
 .EXAMPLE
 ./experiments/ring-stream/Test-RecurBlock.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1>
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [string]$Out = "$PSScriptRoot/../../build/ring-stream/recur-block")
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [string]$Out = "$PSScriptRoot/../../build/ring-stream/recur-block",
+    # with -Blocks, also: that many blocks in a row, the two blocks' inputs by turns, each form on its own table, the 16-bit one held against double precision
+    [int]$Blocks = 0)
 $ErrorActionPreference = 'Stop'; $psc = (Resolve-Path -LiteralPath $PscPath).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $dll = "$Out/RecurBlockPlain-$((Get-FileHash "$PSScriptRoot/RecurBlock.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
 if (!(Test-Path -LiteralPath $dll)) { $null = & $psc -Mode Compile -SourcePath "$PSScriptRoot/RecurBlock.Arithmetic.ps1" -OutputPath $dll -Deterministic -ClassName RecurBlockPlain }
@@ -33,8 +35,8 @@ function Show-Off([string]$name, [double[]]$made, [double[]]$value, [int]$width)
     $relative = [Math]::Sqrt($offs / $squares)
     [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}: relative RMS {1:0.000000}, worst {2:0.000000} of a row''s largest, {3} rows over 0.1{4}', $name, $relative, $worst, $over, $(if ($relative -gt 0.03 -or $over) { '  OUTSIDE' } else { '' }))
 }
-$ways = @(@(0, @(16,16,16), 'row by row'), @(1, @(16,16,16), 'block form'))
-foreach ($b in @(@(16,16,16), @(24,16,16), @(16,24,16), @(16,16,24), @(24,16,24))) { $ways += , @(2, $b, "block form, keys $($b[0]), table $($b[1]), deltas $($b[2]) bits") }
+$ways = @(@(0, @(16,16,16,16), 'row by row'), @(1, @(16,16,16,16), 'block form'))
+foreach ($b in @(@(16,16,16,16), @(24,16,16,24), @(16,16,16,24), @(24,16,16,16))) { $ways += , @(2, $b, "block form, keys $($b[0]) in products and $($b[3]) in the update, table $($b[1]), deltas $($b[2]) bits") }
 foreach ($way in $ways) {
     $recurMode, $recurBits, $recurName = $way
     $state = [double[]]::new(786432)
@@ -43,5 +45,19 @@ foreach ($way in $ways) {
         $plain::Run($recurMode, [int[]]$recurBits, (Get-Doubles "$at/bent.f32"), (Get-Doubles "$at/side.f32"), (Get-Doubles "$at/fade.f32"), (Get-Doubles "$at/rate.f32"), $speed, $shift, $gains, $state, $e)
         Show-Off "$recurName, block $block, e" $e (Get-Doubles "$at/e.f32") 6144
         Show-Off "$recurName, block $block, tables" $state (Get-Doubles "$at/state.f32") 128
+    }
+}
+if ($Blocks) {
+    $exact = [double[]]::new(786432); $whole = [double[]]::new(786432); $e = [double[]]::new(393216); $f = [double[]]::new(393216)
+    $inputs = foreach ($block in 0, 1) { $at = "$from/block$block/coded"; , @((Get-Doubles "$at/bent.f32"), (Get-Doubles "$at/side.f32"), (Get-Doubles "$at/fade.f32"), (Get-Doubles "$at/rate.f32")) }
+    for ($n = 0; $n -lt $Blocks; $n++) {
+        $in = $inputs[$n % 2]
+        $plain::Run(1, [int[]]@(16, 16, 16, 16), $in[0], $in[1], $in[2], $in[3], $speed, $shift, $gains, $exact, $e)
+        $plain::Run(2, [int[]]@(24, 16, 16, 24), $in[0], $in[1], $in[2], $in[3], $speed, $shift, $gains, $whole, $f)
+        if ($n -lt 4 -or ($n + 1) % 8 -eq 0) {
+            $most = 0.0; foreach ($v in $exact) { if ([Math]::Abs($v) -gt $most) { $most = [Math]::Abs($v) } }
+            Show-Off "after $($n + 1) blocks, e" $f $e 6144
+            Show-Off "after $($n + 1) blocks, tables (largest value $($most.ToString('0.00')) of the 128 that 2^-24 holds)" $whole $exact 128
+        }
     }
 }
