@@ -26,6 +26,7 @@ $Out = (Resolve-Path -LiteralPath $Out).Path
 # a thread's work room (the functions name KAt, QAt, WAt and ScratchAt)
 $KAt = 0; $QAt = 512; $NumbersAt = 1024; $ScratchAt = 1152; $WAt = 1280; $ReadAt = 1792; $NormedAt = 2304; $SiluAt = 3840; $OnesAt = 5376; $RecordAt = 6912; [long]$EndAt = 7552; [long]$ParamsCopy = 8192
 if ($RoomsAt + $Threads * $Room -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+$CachedK = 0; $CachedQ = 512; $CachedNumbers = 1024; $CachedScratch = 1152
 [long]$Stacks = 4722688; $OutputBytes = $Stacks + $Threads * 8192
 if ($EOut -ne 4096 -or $StateOut -ne $EOut + 1572864 -or $Stacks -ne $StateOut + 3145728) { throw 'New-RecallLibrary.ps1''s output has changed.' }
 
@@ -51,6 +52,8 @@ foreach ($w in 0..($Threads - 1)) { & $op @{Op = 'load'; d = 0; s = 23; Offset =
 # ---- a thread. r0: its numbers. r16 the row, r17 the head, r18 the numbers (speed, shift, series, gains, SiLU's tables), r19 its work room, r20 input, r21 the group
 # of three heads, r22 this row's bent, r23 output, r24 this head's table, r25 this row's fades, r26 a vector of work room, r27 512 times the group, r28 its tables
 function Get-Times3 { & $imm 1 3; & $op @{Op = 'mpyi'; d = 1; s = 21; t = 1 } }    # r1 = 3 r21, the group's first head
+# the place, in the thread's own stack (its bottom, far below anything the stack holds), of what is stored and then read one word at a time
+function Get-Cached([int]$to, [int]$at) { & $ri 'lsr-i' $to 21 2; & $ri 'asl-i' $to $to 13; & $r3 'add' $to $to 23; & $place $to $to ($Stacks + $at) }
 function Add-Copy([string]$name) {
     & $loop 384 $name
     foreach ($k in 0..3) { & $load $k 9 (128 * $k) }
@@ -67,12 +70,10 @@ $script:threadStep = $j.Count; & $label 'recall_thread'
 & $imm 1 $Room; & $op @{Op = 'mpyi'; d = 1; s = 3; t = 1 }; & $r3 'add' 1 2 1; & $place 19 1 $RoomsAt
 & $op @{Op = 'asl-i'; d = 21; s = 3; i = 2 }
 & $op @{Op = 'addi'; d = 1; s = 21; i = 4 }; & $place 2 19 $EndAt; & $write 2 0 1
-& $place 26 19 $ScratchAt
+Get-Cached 26 $CachedScratch
 # the numbers into fast memory
-& $place 18 19 $ParamsCopy; & $read 9 16 12; & $op @{Op = 'addi'; d = 10; s = 18; i = 0 }
-& $loop 12 'numbers'
-& $load 0 9; & $store 0 10; & $more 9 128; & $more 10 128
-& $op @{Op = 'endloop0' }
+# the numbers are read where they are: a scalar read of fast memory costs several times one of cacheable memory
+& $read 18 16 12
 # SiluTimes' second factor and record: 3 sets of 128, the value of 1 = 2^-23, its tables at 256
 & $splat 0 0x40000000L; & $place 9 19 $OnesAt
 & $loop 12 'ones'
@@ -94,12 +95,12 @@ Add-Copy 'tables_in'
 Add-Measure 14 15
 Add-Sum 15 14 116; Add-InverseRoot; Add-Scale 14 133; Add-Split
 & $place 6 19 $WAt; foreach ($k in 0..3) { & $load $k 6 (128 * $k) }
-Add-Apply 0 4; & $place 6 19 $KAt; foreach ($k in 0..3) { & $store (4 + $k) 6 (128 * $k) }
+Add-Apply 0 4; Get-Cached 6 $CachedK; foreach ($k in 0..3) { & $store (4 + $k) 6 (128 * $k) }
 & $r3 'add' 9 22 27
 Add-Measure 14 15
 Add-Sum 15 14 116; & $set 1 128.0; & $r3 'sfmpy' 0 0 1; Add-InverseRoot; Add-Scale 14 120; Add-Split
 & $place 6 19 $WAt; foreach ($k in 0..3) { & $load $k 6 (128 * $k) }
-Add-Apply 0 4; & $place 6 19 $QAt; & $imm 7 16; foreach ($k in 0..3) { & $r3 'vasl-w' (4 + $k) (4 + $k) 7; & $store (4 + $k) 6 (128 * $k) }
+Add-Apply 0 4; Get-Cached 6 $CachedQ; & $imm 7 16; foreach ($k in 0..3) { & $r3 'vasl-w' (4 + $k) (4 + $k) 7; & $store (4 + $k) 6 (128 * $k) }
 Get-Times3; & $op @{Op = 'addi'; d = 17; s = 1; i = 0 }
 & $label 'head'
 # ---- d = 1 - exp(-speed softplus(fade + shift)); r9 = the fade's place
@@ -133,19 +134,19 @@ Add-Power
 & $imm 1 0; & $r3 'eq' 0 3 1; & $op @{Op = 'jump-p'; u = 0; Label = 'none_lost' }; & $jump 'kept'
 & $label 'none_lost'; & $imm 10 0
 & $label 'kept'
-& $ri 'asl-i' 10 10 16; & $place 9 19 $NumbersAt; & $write 9 0 10; & $write 9 4 11
+& $ri 'asl-i' 10 10 16; Get-Cached 9 $CachedNumbers; & $write 9 0 10; & $write 9 4 11
 # ---- g = 1 / (1 + exp(-rate)), as Q15
 & $place 9 25 $RateAt; & $read 0 9 0; & $set 1 -1.4426950408889634; & $r3 'sfmpy' 0 0 1
 Add-Power
 & $set 1 -1.0; & $r3 'sfsub' 0 0 1
 Add-Inverse
 & $set 1 32768.0; & $r3 'sfmpy' 0 0 1; & $set 1 -0.5; & $r3 'sfsub' 0 0 1; & $r2 'conv-sf2w-chop' 0 0; & $imm 1 32767; & $r3 'min' 0 0 1; & $ri 'asl-i' 0 0 16
-& $place 9 19 $NumbersAt; & $write 9 8 0
+Get-Cached 9 $CachedNumbers; & $write 9 8 0
 # ---- fade the table and look the key up: four vectors with registers of their own, so that the packets overlap
 Get-Times3; & $r3 'sub' 1 17 1; & $ri 'asl-i' 1 1 16; & $r3 'add' 24 28 1
-& $place 9 19 $NumbersAt; & $read 1 9 0; & $r2 'vsplat' 30 1; & $read 6 9 4
+Get-Cached 9 $CachedNumbers; & $read 1 9 0; & $r2 'vsplat' 30 1; & $read 6 9 4
 foreach ($k in 8..11) { & $r3 'vxor' $k $k $k }
-& $place 1 19 $KAt; & $ri 'addi' 2 24 0
+Get-Cached 1 $CachedK; & $ri 'addi' 2 24 0
 & $loop 128 'look'
 & $read 3 1 0; & $more 1 4; & $r2 'vsplat' 31 3
 foreach ($c in 0..3) { & $load $c 2 (128 * $c) }
@@ -154,11 +155,11 @@ foreach ($c in 0..3) { & $r3 'vmpyo-w-h-rnd' (4 + $c) $c 30; & $r3 'vasr-w' (4 +
 & $op @{Op = 'endloop0' }
 # ---- what is missing, halved: ((v >> 1) - found) g
 & $ri 'asl-i' 1 17 9; & $place 9 22 16384; & $r3 'add' 9 9 1; & $imm 7 1
-& $place 10 19 $NumbersAt; & $read 1 10 8; & $r2 'vsplat' 29 1
+Get-Cached 10 $CachedNumbers; & $read 1 10 8; & $r2 'vsplat' 29 1
 foreach ($c in 0..3) { & $load $c 9 (128 * $c); & $r3 'vasr-w' $c $c 7; & $r3 'vsub-w' $c $c (8 + $c); & $r3 'vmpyo-w-h-rnd' (12 + $c) $c 29 }
 # ---- write it and read with the query
 foreach ($k in 16..19) { & $r3 'vxor' $k $k $k }
-& $place 1 19 $KAt; & $place 5 19 $QAt; & $ri 'addi' 2 24 0; & $imm 6 2; & $imm 7 13
+Get-Cached 1 $CachedK; Get-Cached 5 $CachedQ; & $ri 'addi' 2 24 0; & $imm 6 2; & $imm 7 13
 & $loop 128 'write'
 & $read 3 1 0; & $more 1 4; & $r2 'vsplat' 31 3; & $read 3 5 0; & $more 5 4; & $r2 'vsplat' 30 3
 foreach ($c in 0..3) { & $load $c 2 (128 * $c) }
