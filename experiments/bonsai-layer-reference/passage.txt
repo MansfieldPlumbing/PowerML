@@ -1,0 +1,7 @@
+A loom keeps its threads in order by a simple rule: every thread that goes up must come down again before the shuttle returns. Break the rule once and the cloth shows it for a yard. People who weave for a living do not think about the rule; they listen for it, the way a driver listens to an engine.
+
+def step(row, state):
+    kept = [0.9 * s for s in state]
+    return [k + r for k, r in zip(kept, row)]
+
+The same idea appears in a filter that forgets a little of the past at each step. What is the value of the state after three steps if every row is 1.0 and the state starts at zero? First step: 1.0. Second step: 1.9. Third step: 2.71. After many steps it settles near ten.
