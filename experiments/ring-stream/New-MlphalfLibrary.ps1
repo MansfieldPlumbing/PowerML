@@ -32,7 +32,14 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # the join's floats and squares by the vector unit (vadd, vsub and vmpy of .sf: not used on the chip before b4c99c84, and the suspected fault), off unless asked for
     [switch]$VectorJoin,
     # the roles before "the matrix unit and the row threads at once" (README): a slice at a time, gate and up's tiles, then the row stage, then down's
-    [switch]$OldRoles)$ErrorActionPreference = 'Stop'
+    [switch]$OldRoles,
+    # not the MLP half: the recurrent half's norm1 row step, then in_proj_qkv and in_proj_z (512 tiles of the MLP's gate and up kind) in the same roles, each row's N
+    # brought to fixed point (Recurrent.Arithmetic.ps1). New-RecurrentModel.ps1 -Fixture writes what it runs on.
+    [switch]$Projections,
+    # a file that gets the row stage's steps as they stand in the library, for Test-Projections.ps1
+    [string]$RowSteps)
+$ErrorActionPreference = 'Stop'
+if ($Projections -and $OldRoles) { throw '-Projections is for the new roles only.' }
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
@@ -51,6 +58,7 @@ $loop = { param([int]$times, [string]$name) & $imm 4 $times; & $op @{Op = 'loop0
 function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kernel.Length - 8)]) { & $op $step_ } }
 
 [int]$Behind = $Serial ? 1 : 2; [int]$Pieces = 17; [int]$Threads = 4; [int]$UpTiles = 64; [int]$DownTiles = 160; [int]$Total = $Pieces * ($UpTiles + $DownTiles)
+if ($Projections) { $Pieces = 8; $Total = $Pieces * $UpTiles }
 [int]$UpWeights = 40960; [int]$DownWeights = 8192; [int]$UpPlanes = 163840; [int]$UpTable = 2688; [int]$DownTable = 640; [int]$SumBytes = $DownTiles * 8192
 [long]$UpTotal = $Pieces * $UpTiles * $UpTable; [long]$DownTotal = $Pieces * $DownTiles * $DownTable
 # fast memory: the weights ring at 0 (two places of the larger tile), then
@@ -97,6 +105,9 @@ $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op
 # buffer 2, from its byte 4,096
 [long]$ColsFrom = 210176; [long]$RowFrom = 214272; [long]$PlacesFrom = 275712; [long]$UpTablesFrom = 296192; [long]$DownTablesFrom = 3220736; [long]$WeightsFrom = 4961536
 [long]$WeightsEnd = $WeightsFrom + $Pieces * ($UpTiles * $UpWeights + $DownTiles * $DownWeights)
+# the projections' tables and weights are shorter, and their result stands behind everything else the job writes: 64 rows of 16,384 (mixed's 10,240, side's 6,144)
+[long]$ProjectOut = $Stacks + 32768; [long]$ProjectBytes = 4194304
+if ($Projections) { $WeightsFrom = 1675264; $WeightsEnd = $WeightsFrom + $Total * $UpWeights; $OutputBytes = $ProjectOut + $ProjectBytes }
 # the output: the join's x1, floats and 1 / RMS, then the row step's, then the stacks
 
 $RowWords = {
@@ -125,6 +136,34 @@ $CodesEnd = {
     & $label 'kept'
 }
 . "$PSScriptRoot/Inner.Steps.ps1"
+# One row of one slice's 2,048 columns to fixed point, in the place of the inner stage: r16 the row, r17 the slice (0 to 4 qkv's, 5 to 7 z's), r18 the parameters
+# (words 0 and 1: K of qkv and of z; from byte 4,096 each column's E less its matrix's least, slice after slice), r22 the slice's N. t = (N 2^v m + 2^14) >> 15, then
+# down by p - d with rounding; where that is not positive the same two shifts go up (a vector shift by a negative number of places) and the rounding bit is 0.
+function Add-ProjectRow {
+    & $imm 1 5; & $op @{Op = 'gtu'; d = 0; s = 1; t = 17 }; & $op @{Op = 'jump-p'; u = 0; Label = 'mixed' }
+    Add-Factor 1
+    & $jump 'factored'
+    & $label 'mixed'
+    Add-Factor 0
+    & $label 'factored'
+    & $splat 29 1; & $op @{Op = 'vsplat'; d = 28; s = 6 }
+    & $op @{Op = 'asl-i'; d = 9; s = 16; i = 7 }; & $r3 'add' 9 22 9
+    & $op @{Op = 'asl-i'; d = 10; s = 17; i = 13 }; & $r3 'add' 10 10 18; & $imm 1 4096; & $r3 'add' 10 10 1
+    & $op @{Op = 'asl-i'; d = 11; s = 16; i = 16 }; & $op @{Op = 'asl-i'; d = 1; s = 17; i = 13 }; & $r3 'add' 11 11 1; & $r3 'add' 11 11 21; & $imm 1 $ProjectOut; & $r3 'add' 11 11 1
+    & $imm 1 8192
+    & $loop 16 'project'
+    # five vector registers a group (v28 p, v29 1 and v30 m stay): N then t, E - base then the rounding bit, down, down less 1, the result
+    foreach ($k in 0..3) { & $load (5 * $k) 9; & $r3 'add' 9 9 1; & $load (5 * $k + 1) 10 (128 * $k) }
+    foreach ($k in 0..3) {
+        $v_ = 5 * $k
+        & $r3 'vasl-w' $v_ $v_ 7; & $r3 'vmpyo-w-h-rnd' $v_ $v_ 30
+        & $r3 'vsub-w' ($v_ + 2) 28 ($v_ + 1); & $r3 'vsub-w' ($v_ + 3) ($v_ + 2) 29
+        & $r3 'vasr-wv' ($v_ + 4) $v_ ($v_ + 2); & $r3 'vasr-wv' ($v_ + 1) $v_ ($v_ + 3); & $r3 'vand' ($v_ + 1) ($v_ + 1) 29; & $r3 'vadd-w' ($v_ + 4) ($v_ + 4) ($v_ + 1)
+        & $store ($v_ + 4) 11 (128 * $k)
+    }
+    & $more 10 512; & $more 11 512
+    & $op @{Op = 'endloop0' }
+}
 
 # ---- the first thread's transfers. r1 the descriptor's number, r2 from, r3 to, r6 bytes; r23 record
 $script:labels = 0
@@ -378,6 +417,7 @@ Add-Folded; & $spent 116
     Add-RowRole
 }
 # ---- x2 = x1 + ((sum R + 2^14) >> 15, shifted down by the column's places with rounding), in place, its 16 rows: a tile's row is 32 columns in a row
+if (!$Projections) {
 & $mine
 & $read 5 18 20; & $op @{Op = 'vsplat'; d = 30; s = 5 }; & $splat 29 1
 & $op @{Op = 'asl-i'; d = 16; s = 27; i = 4 }; & $op @{Op = 'imm'; d = 17; i = 0 }
@@ -397,6 +437,7 @@ Add-Folded; & $spent 116
 & $when 27 0 'timed'; & $jump 'done'
 & $label 'timed'; & $spent 132
 & $label 'done'
+} else { & $op @{Op = 'syncht' } }
 & $op @{Op = 'imm'; d = 0; i = 3 }; & $op @{Op = 'imm'; d = 5; i = 0 }; & $op @{Op = 'trap0'; i = 0x55 }
 & $op @{Op = 'syncht' }; & $op @{Op = 'imm'; d = 0; i = 0 }; & $op @{Op = 'got-call'; Import = 'qurt_thread_exit'; d = 14 }
 
@@ -413,6 +454,10 @@ while ($k -lt $j.Count) {
     }
     $k = $end + 1
 }
+if ($RowSteps) {
+    $a_ = 0; while ($j[$a_].Op -ne 'label' -or $j[$a_].Name -ne 'hook_row') { $a_++ }; $b_ = $a_; while ($j[$b_].Op -ne 'label' -or $j[$b_].Name -ne 'hook_row_end') { $b_++ }
+    [IO.File]::WriteAllText($RowSteps, (ConvertTo-Json -Compress -InputObject @($j.GetRange($a_, $b_ - $a_ + 1))))
+}
 $layout = [ordered]@{ Tiles = 1; InputBytes = 2621440; WeightBytes = 4096 + $WeightsEnd; ParameterBytes = 4096; OutputBytes = $OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutputBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $j.ToArray() $layout)
 $at = $front.IndexOf($j[$script:threadStep]); $pcs = @(foreach ($n in $script:pcSteps) { $front.IndexOf($j[$n]) })
@@ -427,4 +472,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($OldRoles ? $RingAt + $Places * $UpWeights : $PlanesAt + $PlanePlaces * $UpPlanes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) OldRoles=$([int][bool]$OldRoles) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($OldRoles ? $RingAt + $Places * $UpWeights : $PlanesAt + $PlanePlaces * $UpPlanes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) OldRoles=$([int][bool]$OldRoles)$($Projections ? ' Projections=1' : '') PscSHA256=$($script:Psc.SHA256)"

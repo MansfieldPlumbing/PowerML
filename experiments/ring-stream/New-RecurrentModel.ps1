@@ -11,7 +11,9 @@ relative RMS (their rows outside the 10 % mark printed, not passed).
 .EXAMPLE
 ./experiments/ring-stream/New-RecurrentModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/recurrent
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [Parameter(Mandatory)][string]$Out, [string]$Faculties)
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [Parameter(Mandatory)][string]$Out, [string]$Faculties,
+    # a folder that gets what New-MlphalfLibrary.ps1 -Projections runs on (block 0), in <Fixture>/projections
+    [string]$Fixture)
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 if (!$Faculties) { $Faculties = "$Out/faculty" }; $null = New-Item -ItemType Directory -Force -Path $Faculties; $Faculties = (Resolve-Path -LiteralPath $Faculties).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors', 'NativeEncoding', 'ElfEncoding', 'Hexagon', 'HexagonExecution') {
@@ -70,6 +72,31 @@ foreach ($block in 0, 1) {
     # ---- the projections, each N to its fixed unit by its row's factor
     $qkv = Invoke-Matrix 'linear_attn.in_proj_qkv' $codes; $mixed = Convert-N $qkv $f $top $peak ($qkv.Base - 1)
     $z = Invoke-Matrix 'linear_attn.in_proj_z' $codes; $side = Convert-N $z $f $top $peak ($z.Base - 2)
+    if ($Fixture -and $block -eq 0) {
+        # what New-MlphalfLibrary.ps1 -Projections runs on: parameters (K of qkv and z, each column's E less the base), column tables, the row step's tables, the
+        # fold tables and the weights, 320 tiles of qkv and then 192 of z
+        $all = [byte[]]::new(22646784); $Repack = Get-Type "$PSScriptRoot/MlpSlice.Arithmetic.ps1" MlpSlicePlain
+        $words = [int[]]@(($qkv.Base - 153), ($z.Base - 154)); [Buffer]::BlockCopy($words, 0, $all, 0, 8)
+        $first = 0; $slice = 0
+        foreach ($one in $qkv, $z) {
+            $by = [int[]]::new($one.Outputs); for ($i = 0; $i -lt $one.Outputs; $i++) { $by[$i] = $one.Least[$i] - $one.Base }; [Buffer]::BlockCopy($by, 0, $all, 4096 + 8192 * $slice, 4 * $one.Outputs)
+            0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $Glue = $using:Glue; $m = $using:one; $n = $using:threads; $Glue::Tables($m.Two, $m.Scales, $using:all, 296192, $using:first, [int][Math]::Floor($m.Outputs * $_ / $n), [int][Math]::Floor($m.Outputs * ($_ + 1) / $n)) }
+            foreach ($line in 0, 63) { $wrong = $Glue::Differ($one.Two, $all, 296192, $first, $codes, $one.N, $one.Outputs, $line); if ($wrong) { throw "The fold tables and the weights give another N in $wrong columns of row $line." } }
+            $tiled = $Repack::Repack($one.Two, 1280, $one.Outputs, 160); [Buffer]::BlockCopy($tiled, 0, $all, 1675264 + 40960 * $first, $tiled.Length)
+            $first += $one.Outputs / 32; $slice += $one.Outputs / 2048
+        }
+        $pass = 0; foreach ($e in 24, 16, 8, 1) { for ($column = 0; $column -lt 32; $column++) { [BitConverter]::GetBytes([uint32]($e -shl 10)).CopyTo($all, 210176 + 256 * $pass + 4 * $column) }; $pass++ }
+        [Array]::Copy($rows1, 0, $all, 214272, 61440)
+        $in = [byte[]]::new(2621440); [Buffer]::BlockCopy($x, 0, $in, 0, 1310720)
+        $expected = [byte[]]::new(4194304); for ($r = 0; $r -lt 64; $r++) { [Buffer]::BlockCopy($mixed, 40960 * $r, $expected, 65536 * $r, 40960); [Buffer]::BlockCopy($side, 24576 * $r, $expected, 65536 * $r + 40960, 24576) }
+        $to = "$Fixture/projections"; $null = New-Item -ItemType Directory -Force -Path $to
+        [IO.File]::WriteAllBytes("$to/check-in.bin", $in); [IO.File]::WriteAllBytes("$to/check-tables.bin", $all); [IO.File]::WriteAllBytes("$to/check-expected.bin", $expected)
+        # the model's exact N, qkv's then z's, for Test-Projections.ps1
+        $words = [byte[]]::new(4194304); [Buffer]::BlockCopy($qkv.N, 0, $words, 0, 2621440); [Buffer]::BlockCopy($z.N, 0, $words, 2621440, 1572864); [IO.File]::WriteAllBytes("$to/n.bin", $words)
+        $words = [byte[]]::new(768); [Buffer]::BlockCopy($f, 0, $words, 0, 256); [Buffer]::BlockCopy($found, 0, $words, 256, 512); [IO.File]::WriteAllBytes("$to/row.bin", $words)
+        [IO.File]::WriteAllText("$to/check-run.txt", "mlphalf $($in.Length) $($all.Length) 7229824 3035520")
+        "projections: expected SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($expected)))"
+    }
     # ---- the normed rows for the two dense matrices (two single-precision multiplies a number), their sums, fade and rate
     $normed = [float[]]::new(327680); $C::Norm($xf, $gains1, $found, $normed, [double[]]::new(64))
     $sums = [int[]]::new(6208); $Ssm::Sums($normed, $denseTables, $sums)

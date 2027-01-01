@@ -24,6 +24,38 @@ class RecurrentPlain {
             }
         }
     }
+    # FoldPlanes' tables for a projection's columns $from to $to - 1, as MlpHalfPlain.Tables lays a tile of 32 outputs out (2,688 bytes: 40 groups of 64 bytes of
+    # steps, then the 32 seeds); the tiles stand one after another from tile $first of the fold tables at $at
+    static [void] Tables([byte[]]$two, [byte[]]$scales, [byte[]]$made, [int]$at, [int]$first, [int]$from, [int]$to) {
+        [long[]]$c = [long[]]::new(40)
+        for ([int]$n = $from; $n -lt $to; $n++) {
+            $null = [MlpHalfPlain]::Column($scales, 40, $n, $c)
+            [int]$tile = $at + 2688 * ($first + ($n -shr 5)); [int]$o = $n -band 31; [long]$seed = 0
+            for ([int]$g = 0; $g -lt 40; $g++) {
+                if ($c[$g] -ge 32768) { throw 'A coefficient does not fit int16.' }
+                [long]$z = 0; for ([int]$k = 128 * $g; $k -lt 128 * $g + 128; $k++) { $z += (([int]$two[1280 * $n + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1 }
+                $seed -= 128 * $c[$g] * $z
+                [int]$p = $tile + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$p] = [byte]($c[$g] -band 255); $made[$p + 1] = [byte](($c[$g] -shr 8) -band 255)
+            }
+            if ($seed -gt 2147483647L -or $seed -lt -2147483648L) { throw 'A seed does not fit in 32 bits.' }
+            for ([int]$b = 0; $b -lt 4; $b++) { $made[$tile + 2560 + 4 * $o + $b] = [byte](($seed -shr (8 * $b)) -band 255) }
+        }
+    }
+    # N of row $row again, from a column's table entry and the 2-bit weights on the row's codes: how many of the columns differ from the model's N
+    static [int] Differ([byte[]]$two, [byte[]]$made, [int]$at, [int]$first, [byte[]]$codes, [int[]]$n, [int]$outputs, [int]$row) {
+        [int]$wrong = 0
+        for ([int]$o = 0; $o -lt $outputs; $o++) {
+            [int]$tile = $at + 2688 * ($first + ($o -shr 5)); [int]$lane = $o -band 31
+            [long]$sum = [BitConverter]::ToInt32($made, $tile + 2560 + 4 * $lane)
+            for ([int]$g = 0; $g -lt 40; $g++) {
+                [long]$p = 0
+                for ([int]$k = 128 * $g; $k -lt 128 * $g + 128; $k++) { $p += ((([int]$two[1280 * $o + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1) * [int]$codes[5120 * $row + $k] }
+                $sum += [long][BitConverter]::ToInt16($made, $tile + 128 * ($g -shr 1) + 4 * $lane + 2 * ($g -band 1)) * $p
+            }
+            if ($sum -ne $n[$outputs * $row + $o]) { $wrong++ }
+        }
+        return $wrong
+    }
     # x times 2^places: up exactly (it has to stay in int32), or down with rounding, halves upward
     static [int[]] Shifted([int[]]$x, [int]$places) {
         [int[]]$made = [int[]]::new($x.Length)

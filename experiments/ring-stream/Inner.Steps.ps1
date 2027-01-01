@@ -17,7 +17,8 @@ if (!$CodesStart) {
 }
 # One matrix's row into 1,024 contiguous numbers: r9 the row in its first tile, r10 its columns' multipliers, r11 where; Kx the word of its base. The row is r16,
 # r18 the tables, r19 the work room.
-function Add-Convert([int]$word, [string]$name) {
+# A row's factor, K read from word $word of the parameters: r2 to r7, r12 and r30 (v) set. r16 the row.
+function Add-Factor([int]$word) {
     # s = (f P) / 127, its exponent raised by E + K; m its mantissa in 15 bits, p = 126 - exponent; where p < 1 N goes up 1 - p places first
     # r2 the row's 1 / RMS, r3 its E, r5 its P
     & $RowWords
@@ -26,6 +27,9 @@ function Add-Convert([int]$word, [string]$name) {
     & $imm 1 0x007FFFFF; & $r3 'and' 5 2 1; & $imm 1 0x00800000; & $r3 'or' 5 5 1; & $op @{Op = 'lsr-i'; d = 5; s = 5; i = 9 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 16 }; & $op @{Op = 'vsplat'; d = 30; s = 5 }
     # r6 = p, r7 = max(0, 1 - p), r6 = max(1, p)
     & $op @{Op = 'lsr-i'; d = 3; s = 2; i = 23 }; & $imm 6 126; & $r3 'sub' 6 6 3; & $imm 1 1; & $r3 'sub' 7 1 6; & $imm 3 0; & $r3 'max' 7 7 3; & $r3 'max' 6 6 1; & $op @{Op = 'addi'; d = 12; s = 6; i = -1 }
+}
+function Add-Convert([int]$word, [string]$name) {
+    Add-Factor $word
     & $splat 29 1
     # the N stand 8,192 apart (a tile after another); the multipliers and the row side by side
     & $imm 1 8192

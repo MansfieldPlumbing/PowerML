@@ -851,3 +851,17 @@ Both blocks are within the layer's marks (the tables' rows are printed, not judg
 | turn to codes | `New-TurnLibrary.ps1` | by rows |
 
 Order of work proposed: (1) the matrix passes with convert, qkv and z, checked against the model's words; (2) taps and recurrence by threads; (3) turn, out_proj, the join. The kernels proven so far are one thread, unpacked and without fast memory, so their being exact says nothing about time; no time is estimated here.
+
+### The qkv and z passes (`-Projections`). NOT RUN on a phone
+
+`New-MlphalfLibrary.ps1 -Projections` builds the first step of that order on the MLP half's roles: norm1's row step, then 8 slices of 64 tiles (qkv's 5, z's 3; the MLP's gate and up kind, so the same matrix pass, planes, fold tables ring and `FoldPlanes`), and in the place of the inner stage each row thread converts its 16 rows of the slice's 2,048 columns. No down passes; so before slice s the matrix thread waits until every thread has converted slice s - 2, which keeps N's two places apart. The result is 64 rows of 16,384 int32 (mixed's 10,240 in 2^-24, then side's 6,144 in 2^-23), 4 MiB from byte 3,035,520 of the output (`check-run.txt`'s fifth word). Writing it to main memory is for the check; the taps and the recurrence are to take it from fast memory. Without the switch the library is byte for byte the one before.
+
+PC checks, in order:
+
+```
+New-RecurrentModel.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recurrent -Fixture build/ring-stream/recurrent-fixture
+New-MlphalfLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -Projections -RowSteps build/ring-stream/project-row.json
+Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.json
+```
+
+The last one runs the library's convert steps on the model's N: `projections row stage: 1048576 of 1048576 words equal to the model's`. The fixture builder also makes N again from the fold tables and the 2-bit weights on rows 0 and 63 and stops if a column differs. Not run on the PC as code: the folds, the row step and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/projections -Projections`; right is `rc=0 done=1 wrong=0 of=4194304` on every call. The convert is the first use of a vector shift by a negative number of places on this chip; if the words are wrong there, look at that first.
