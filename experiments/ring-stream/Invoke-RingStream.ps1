@@ -112,7 +112,10 @@ if ($Mlp) {
 }
 if ($Joined) {
     $job = 'RingStream.Joined.Host.ps1'; $run = @('joined'); $Handles = $true; $Joined = (Resolve-Path -LiteralPath $Joined).Path
-    & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc -Pairs ([int][IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' ')[1])
+    # jn-run.txt: tiles, multiply pairs, and inputs over 32 where that is not 160
+    $shape = [IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' '); $size = @{ Tiles = [int]$shape[0]; Pairs = [int]$shape[1] }
+    if ($shape.Length -gt 2) { $size.Depth = [int]$shape[2]; $size.TablesAt = 131072 + 2048 * $size.Depth; $size.PlanesAt = $size.TablesAt + 65536 }
+    & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc @size
     $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
     foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
 }
@@ -234,7 +237,7 @@ try {
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Row -or $Check) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" -Tiles $size.Tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }

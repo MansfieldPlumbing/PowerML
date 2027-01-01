@@ -497,3 +497,32 @@ Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with 
 ### Layer 0 stages 1 to 3 on the phone (2026-12-31)
 
 Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. Every check passed over 11 calls with the app's files restored: the eight projection parts 0 wrong words of 1,441,792 each, depth first and layer first; the row step 0 wrong; fade and rate 0 of 24,832; taps and SiLU 0 of 5,243,008; the recurrence 0 of 4,718,592. This shows the chip equals the PC model of each stage on that stage's reference inputs. The stages are not chained, and their times mean nothing yet (one thread, no fast memory).
+
+### Stages 4 and 5, matrix parts. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 4` takes the reference's codes of the turned, gated heads (`coded/e-turned.i8`) and makes three `-Joined` folders of `out_proj` (6,144
+inputs, 5,120 outputs; `out0`, `out1`, and `out2` with 32 tiles). `-Stage 5` takes the codes of the turned second norm and makes nine folders each of `gate_proj` and
+`up_proj` at their full 17,408 outputs (`gate0` to `gate8`, `up0` to `up8`; the last of each has 32 tiles). The kernel is `New-JoinedLibrary.ps1`'s, unchanged; a
+`jn-run.txt` with a third word gives its depth (192 for `out_proj`). `JoinedPlain.Tables` now makes a longer record above 40 groups and the same bytes up to 40.
+
+On the PC the chip's intended integers equal the reference's N in every word of all 21 folders. Stage 1's 40 files and its library
+(`A53D46C7...`) are the bytes that passed on the phone.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 4 -Out build/ring-stream/stage4
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Out build/ring-stream/stage5
+foreach ($part in @(0..2 | ForEach-Object { "stage4/out$_" }) + @(0..8 | ForEach-Object { "stage5/gate$_"; "stage5/up$_" })) {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/$part
+}
+```
+
+Passes if, in every run, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are as before.
+Like stage 1's, these runs do not connect to one another and say nothing about the layer's time.
+
+**`down_proj` at its full width.** With the reference's codes the largest |N| of layer 0 is 0.072 of int32 (two blocks), but the bound from the scales alone (17,408
+inputs, every weight and code at its extreme) is 2.16 times int32: it fits on this data and is not proven to fit for any input.
+
+**Not built:** the codes of stages 4 and 5's inputs on the chip, `down_proj` at full width, both residual adds, the second norm, and stage 6, the chain. There is no
+one-call layer and no whole-layer time. For a later joined layer, one pass reads at least 95.7 MB of 2-bit codes and 6.0 MB of scales (the same weights are 83.7 MB
+as PTQ1_0); the tables as `New-JoinedLibrary.ps1` takes them would add 23.9 MB for those scales in place of the 6.0. Calculated from the shapes, not measured.

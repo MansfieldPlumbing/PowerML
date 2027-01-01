@@ -27,16 +27,17 @@ class JoinedPlain {
     }
     static [int] Code([byte[]]$rows, [int]$rowBytes, [int]$n, [int]$k) { return (([int]$rows[$n * $rowBytes + ($k -shr 2)] -shr (2 * ($k -band 3))) -band 3) - 1 }
     # rows: 2-bit codes, rowBytes a row; scales: FP16, 40 a row; record bytes for a tile: 40 groups of two vectors of 64 int16 (c and 2,047, then c >> 11, each output
-    # twice), then C as 32 int32; padded to 10,496. least: Eo of each output. With pairs = 1 every coefficient has to fit int16 and the first vector holds it whole.
+    # twice), then C as 32 int32; padded to 10,496 (more than 40 groups: C right after them, padded to 256 bytes). least: Eo of each output. With pairs = 1 every coefficient has to fit int16 and the first vector holds it whole.
     # most[0] gets the largest coefficient.
     static [byte[]] Tables([byte[]]$rows, [int]$rowBytes, [byte[]]$scales, [int]$outputs, [int]$groups, [int[]]$least, [int]$pairs, [long[]]$most) {
-        [byte[]]$made = [byte[]]::new(10496 * ($outputs / 32)); [int[]]$pair = [int[]]::new(2); [int[]]$m = [int[]]::new($groups); [int[]]$e = [int[]]::new($groups)
+        [int]$size = [Math]::Max(10496, (256 * $groups + 128 + 255) -band -256); [int]$seedAt = [Math]::Max(10240, 256 * $groups)
+        [byte[]]$made = [byte[]]::new($size * ($outputs / 32)); [int[]]$pair = [int[]]::new(2); [int[]]$m = [int[]]::new($groups); [int[]]$e = [int[]]::new($groups)
         for ([int]$n = 0; $n -lt $outputs; $n++) {
             [int]$eo = 99
             for ([int]$g = 0; $g -lt $groups; $g++) { [JoinedPlain]::Split([BitConverter]::ToUInt16($scales, 2 * ($groups * $n + $g)), $pair); $m[$g] = $pair[0]; $e[$g] = $pair[1]; if ($pair[0] -ne 0 -and $pair[1] -lt $eo) { $eo = $pair[1] } }
             if ($eo -eq 99) { $eo = 25 }
             $least[$n] = $eo
-            [long]$seed = 0; [int]$tile = 10496 * ($n -shr 5); [int]$o = $n % 32
+            [long]$seed = 0; [int]$tile = $size * ($n -shr 5); [int]$o = $n % 32
             for ([int]$g = 0; $g -lt $groups; $g++) {
                 [long]$c = 0; if ($m[$g] -ne 0) { $c = [long]$m[$g] -shl ($e[$g] - $eo) }
                 if ($c -ge 4194304) { throw 'A coefficient needs more than 22 bits.' }
@@ -53,7 +54,7 @@ class JoinedPlain {
                 }
             }
             [byte[]]$word = [BitConverter]::GetBytes([int]((($seed + 2147483648L) -band 4294967295L) - 2147483648L))
-            [Array]::Copy($word, 0, $made, $tile + 10240 + 4 * $o, 4)
+            [Array]::Copy($word, 0, $made, $tile + $seedAt + 4 * $o, 4)
         }
         return $made
     }
