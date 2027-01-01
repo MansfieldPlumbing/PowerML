@@ -47,6 +47,10 @@ param(
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
     [switch]$Whole,
+    # With -Whole: which form of the block, First, Tight or Close (New-JoinedBlockLibrary.ps1), and -Joined that form's folder of New-BlockFixture.ps1
+    [ValidateSet('First', 'Tight', 'Close')][string]$Which = 'First',
+    # With -Whole: seconds of calls one after another at the end, to see what holds when the matrix unit, the vector threads and the weight reads work together
+    [ValidateRange(0, 80)][int]$Steady = 0,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -111,7 +115,7 @@ if ($Joined) {
 if ($Whole) {
     $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
     $pairs = [IO.File]::ReadAllText("$Joined/jb-run.txt").Split(' ')
-    & "$PSScriptRoot/New-JoinedBlockLibrary.ps1" -Out "$work/blocklib" -Base $base -PscPath $Psc -Pairs ([int]$pairs[0]) -DownPairs ([int]$pairs[1])
+    & "$PSScriptRoot/New-JoinedBlockLibrary.ps1" -Out "$work/blocklib" -Base $base -PscPath $Psc -Pairs ([int]$pairs[0]) -DownPairs ([int]$pairs[1]) -Which $Which
     $stage['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
     foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $stage["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
 }
@@ -185,6 +189,7 @@ try {
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp -or $Joined) { $arguments = "Warm:10" }
+        if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {

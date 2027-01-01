@@ -88,6 +88,83 @@ class JoinedPlain {
             }
         }
     }
+    # PTQ1_0 blocks as 2-bit codes, 32 bytes a block, 0, 1, 2 for -1, 0, 1
+    static [byte[]] Two([byte[]]$raw) {
+        [int]$blocks = $raw.Length / 28; [byte[]]$made = [byte[]]::new(32 * $blocks)
+        for ([int]$b = 0; $b -lt $blocks; $b++) {
+            for ([int]$j = 0; $j -lt 26; $j++) {
+                [int]$first = $j; [int]$apart = 16; [int]$count = 5
+                if ($j -ge 24) { $first = 96 + $j; $apart = 2; $count = 4 } elseif ($j -ge 16) { $first = 64 + $j; $apart = 8 }
+                [int]$v = [int]$raw[28 * $b + $j]
+                for ([int]$n = 0; $n -lt $count; $n++) { $v = 3 * $v; [int]$k = $first + $apart * $n; [int]$at = 32 * $b + ($k -shr 2); $made[$at] = [byte]([int]$made[$at] -bor (($v -shr 8) -shl (2 * ($k -band 3)))); $v = $v -band 255 }
+            }
+        }
+        return $made
+    }
+    static [byte[]] Steps([byte[]]$raw) {
+        [int]$blocks = $raw.Length / 28; [byte[]]$made = [byte[]]::new(2 * $blocks)
+        for ([int]$b = 0; $b -lt $blocks; $b++) { $made[2 * $b] = $raw[28 * $b + 26]; $made[2 * $b + 1] = $raw[28 * $b + 27] }
+        return $made
+    }
+    # Tables' record of a tile for PSC's FoldPlanes: 64 bytes a group, group g's step of output o at 128 (g / 2) + 4 o + 2 (g % 2), then minus C. An output's steps and C
+    # move left by $move places; $turn -1 changes the sign of an output, whose weights then have to change theirs.
+    static [byte[]] Tight([byte[]]$wide, [int]$tile, [int]$groups, [int]$outputs, [int[]]$move, [int[]]$turn) {
+        [int]$size = 64 * $groups + 128; [byte[]]$made = [byte[]]::new($size * ($outputs / 32))
+        for ([int]$n = 0; $n -lt $outputs; $n++) {
+            [int]$from = $tile * ($n -shr 5); [int]$to = $size * ($n -shr 5); [int]$o = $n % 32
+            for ([int]$g = 0; $g -lt $groups; $g++) {
+                [int]$c = [int][BitConverter]::ToInt16($wide, $from + 256 * $g + 4 * $o) -shl $move[$n]; if ($c -gt 32767) { throw 'A step does not fit int16 with one power for the matrix.' }
+                [int]$at = $to + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$at] = [byte]($c -band 255); $made[$at + 1] = [byte](($c -shr 8) -band 255)
+            }
+            [long]$seed = -[long][BitConverter]::ToInt32($wide, $from + 10240 + 4 * $o) * $turn[$n] * (1L -shl $move[$n])
+            [byte[]]$word = [BitConverter]::GetBytes([int]((($seed + 2147483648L) -band 4294967295L) - 2147483648L)); [Array]::Copy($word, 0, $made, $to + 64 * $groups + 4 * $o, 4)
+        }
+        return $made
+    }
+    # the codes with the sign of some outputs changed: 0 and 2 change places
+    static [byte[]] Turned([byte[]]$rows, [int]$rowBytes, [int[]]$turn) {
+        [byte[]]$made = [byte[]]$rows.Clone()
+        for ([int]$k = 0; $k -lt $rows.Length; $k++) { if ($turn[[int][Math]::Floor([double]$k / $rowBytes)] -lt 0) { $made[$k] = [byte](0xAA - [int]$rows[$k]) } }
+        return $made
+    }
+    # Expected's tiles as rows of all outputs in one piece, moved and turned
+    static [byte[]] Rows([int[]]$sums, [int]$outputs, [int[]]$move, [int[]]$turn) {
+        [byte[]]$made = [byte[]]::new(4 * $sums.Length)
+        for ([int]$r = 0; $r -lt 64; $r++) {
+            for ([int]$n = 0; $n -lt $outputs; $n++) {
+                [long]$v = [long]$sums[2048 * ($n -shr 5) + 32 * $r + ($n % 32)] * $turn[$n] * (1L -shl $move[$n]); if ($v -gt 2147483647L -or $v -lt -2147483648L) { throw 'A fold does not fit in 32 bits.' }
+                [byte[]]$word = [BitConverter]::GetBytes([int]$v); [Array]::Copy($word, 0, $made, 4 * ($outputs * $r + $n), 4)
+            }
+        }
+        return $made
+    }
+    # What the matrix unit leaves for a tile of 32 outputs: each sum of t (q + 128) over 128 inputs, 16 bits, low bytes and high bytes apart. A stand-in for tests.
+    # of: where the 256 bytes of 32 inputs have the weight of input i and output o, at 32 i + o, counted in weights
+    static [void] Planes([byte[]]$weights, [int]$from, [int[]]$of, [byte[]]$acts, [int]$first, [int]$groups, [byte[]]$made, [int]$to) {
+        [int[]]$t = [int[]]::new(128)
+        for ([int]$g = 0; $g -lt $groups; $g++) {
+            for ([int]$o = 0; $o -lt 32; $o++) {
+                for ([int]$k = 0; $k -lt 128; $k++) { [int]$q = $of[32 * ($k -band 31) + $o]; $t[$k] = ((([int]$weights[$from + 1024 * $g + 256 * ($k -shr 5) + ($q -shr 2)] -shr (2 * ($q -band 3))) -band 3) -shl 30) -shr 30 }
+                for ([int]$r = 0; $r -lt 64; $r++) {
+                    [int]$sum = 0; for ([int]$k = 0; $k -lt 128; $k++) { $sum += $t[$k] * [int]$acts[$first + 2048 * (4 * $g + ($k -shr 5)) + 32 * $r + ($k -band 31)] }
+                    [int]$at = $to + 4096 * $g + 128 * ($r -shr 2) + 4 * $o + ($r -band 3); $made[$at] = [byte]($sum -band 255); $made[$at + 2048] = [byte](($sum -shr 8) -band 255)
+                }
+            }
+        }
+    }
+    # The fold of such planes with FoldPlanes' table: N, 64 rows of 32
+    static [void] Fold([byte[]]$planes, [byte[]]$tables, [int]$from, [int]$groups, [int[]]$made, [int]$to) {
+        for ([int]$r = 0; $r -lt 64; $r++) {
+            for ([int]$o = 0; $o -lt 32; $o++) {
+                [long]$sum = [BitConverter]::ToInt32($tables, $from + 64 * $groups + 4 * $o)
+                for ([int]$g = 0; $g -lt $groups; $g++) {
+                    [int]$at = 4096 * $g + 128 * ($r -shr 2) + 4 * $o + ($r -band 3); [int]$p = (([int]$planes[$at] -bor ([int]$planes[$at + 2048] -shl 8)) -shl 16) -shr 16
+                    $sum += [long]$p * [BitConverter]::ToInt16($tables, $from + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1))
+                }
+                $made[$to + 32 * $r + $o] = [int]$sum
+            }
+        }
+    }
 }
 # The PC's answer for the whole block in double precision, with the exact SiLU and nothing quantized: gate and up as above (64 rows an output, one after the other),
 # SiLU(gate) up, times the signs, each row's 1,024 through a Walsh-Hadamard transform over 32, and down (weights s t, from the PTQ1_0 rows of its first 1,024 inputs).

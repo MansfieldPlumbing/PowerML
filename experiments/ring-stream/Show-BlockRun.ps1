@@ -24,10 +24,17 @@ if ($decode.Count) {
     [string]::Format($culture, 'PTQ1_0 digit decode alone, not the whole unpacking: a thread does the bytes of 10 gate tiles (358,400) in {0:0.0} us, {1:0.00} us a tile; four at once, {2:0.00} us a tile; wrong digits {3} in {4} checks', $us, ($us / 10), ($us / 40), ($checks | Measure-Object -Sum).Sum, $checks.Count)
 }
 [regex]::Match($text, '(?m)^gateup .*$').Value
+foreach ($w in [regex]::Matches($text, '(?m)^steady=([0-9.]+) to=([0-9.]+) calls=(\d+) ticks=(\d+) matrix=(\d+) cycles=(\d+) longest=(\d+) checked=(\d+) bad=(\d+)')) {
+    $v = @($w.Groups[1..9].Value | ForEach-Object { [double]::Parse($_, $culture) }); if (!$v[2]) { "seconds $($v[0]) to $($v[1]): no calls"; continue }
+    [string]::Format($culture, 'seconds {0,5:0.0} to {1,5:0.0}: {2} calls, {3:0.000} ms on average, longest {4:0.000} ms; matrix {5:0.0} % of a call, {6:0.0} % of the wall clock; core {7:0} MHz; wrong results so far {8} ({9} calls compared here)',
+        $v[0], $v[1], $v[2], ($v[3] / $v[2] / 19200.0), ($v[6] / 19200.0), (100.0 * $v[4] / $v[3]), (100.0 * $v[4] / 19200000.0 / ($v[1] - $v[0])), ($v[5] / ($v[3] / 19.2)), $v[8], $v[7])
+}
+[regex]::Match($text, '(?m)^steadystop .*$').Value
 $m = [regex]::Match($text, '(?m)^results=(\S+)')
 if (!$m.Success) { 'no results'; return }
 [byte[]]$bytes = [Convert]::FromBase64String($m.Groups[1].Value)
 [int[]]$n = [int[]]::new(160 * 2048); [Buffer]::BlockCopy($bytes, 0, $n, 0, 4 * $n.Length); [float[]]$steps = [float[]]::new(64); [Buffer]::BlockCopy($bytes, 4 * $n.Length, $steps, 0, 256)
+"results SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)))"      # down's N and the 64 steps; the README has what they have to be
 [int[]]$least = [int[]]::new(5120); [Buffer]::BlockCopy([IO.File]::ReadAllBytes("$Joined/jb-least.bin"), 0, $least, 0, 20480)
 [byte[]]$b = [IO.File]::ReadAllBytes("$Joined/jb-reference.bin"); [double[]]$reference = [double[]]::new($b.Length / 8); [Buffer]::BlockCopy($b, 0, $reference, 0, $b.Length)
 $dll = @(Get-ChildItem -LiteralPath $Joined -Filter 'JoinedPlain-*.dll' | Sort-Object LastWriteTime)[-1].FullName

@@ -324,6 +324,51 @@ turned by `vshuff` into the matrix unit's order. Bits are dropped in two places 
 Both pass the tolerance (3 % and 10 %). With HVX the first thread waits for a free place 25.3 %, weights 11.9 %, the row stage 8.0 %, first transfers 1.7 %. Layer first
 is 3.171 ms (5.9 %; the row stage 42.9 %, the last folds 25.6 %). Down's output is the same word for word in all calls of both orders, and gate's and up's N is exact.
 
+### Stage 4: a tighter fold and a closer SiLU, ready to run and NOT run yet
+
+**No phone has run this.** The three forms below are built and their vector steps checked in QEMU, which has no matrix unit, DMA, fast memory or clock.
+`New-JoinedBlockLibrary.ps1 -Which` makes them; the first form's library is the same bytes as before.
+
+| `-Which` | Folds of a thread and tile of gate or up | One row of the row stage | Down: relative RMS | Worst element |
+|---|---|---|---|---|
+| `First`: the block as in stage 3 | not counted in this check | 1,326 packets | 1.03 % | 8.66 % |
+| `Tight`: PSC's `FoldPlanes` | 474 packets, 0 wrong words | 1,326 packets | the same bits as `First` | the same |
+| `Close`: also PSC's `SiluTimes` | 479 packets, 0 wrong words | 1,217 packets | 0.78 % | 5.08 % |
+
+These are the rows of [bonsai-layer-reference](https://github.com/MansfieldPlumbing/PowerML/pull/59), not the ones of stage 3, so 1.03 % and stage 3's 1.31 % don't compare.
+QEMU counts packets. In PSC's kernel test the fold alone went from 1,088 packets to 441. What that is worth on the phone is what the runs are for.
+
+**A guess that the first two runs settle.** `First`'s fold threads read their coefficients, 256 bytes a group, from main memory through the cache. In stage 1 one iteration
+of about 5 packets took about 50 cycles and four threads were only 1.9 times as fast as one, which looks more like waiting than like work. `Tight` needs 64 bytes a group
+and brings all of them into fast memory by DMA before the first tile. If the guess is wrong, `Tight` gains little over `First`.
+
+Needs PSC with [`Folds.ps1`](https://github.com/MansfieldPlumbing/PSC/pull/125) and the values that `experiments/bonsai-layer-reference/New-LayerReference.ps1` writes (both links are open
+pull requests). Then, on the PC with the phone:
+
+```powershell
+# the files of all three forms, first/, tight/ and close/: about 35 seconds once its assemblies are built
+./experiments/ring-stream/New-BlockFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/fixture
+# without a phone: the vector steps in QEMU, one form at a time; prints the digest that the phone has to give
+./experiments/ring-stream/Test-BlockSteps.ps1 -Which Tight -Joined build/ring-stream/fixture/tight -Base build/ring-stream/base -PscPath <PSC.ps1> -Out build/ring-stream/steps
+# the phone, one form after another: First, Tight, Close
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+    -Joined build/ring-stream/fixture/tight -Whole -Which Tight
+# the form that wins, once more, with a minute of calls one after another at the end and the temperatures
+... -Whole -Which Tight -Steady 60 -Temps
+```
+
+What counts as right: `gateup wrong=0`, no word differing from the first call, and this `results SHA-256` in the output (down's 327,680 numbers and the 64 steps):
+
+| `-Which` | results SHA-256 |
+|---|---|
+| `First` and `Tight` | `3ED852F17AD9E7C64D9C78AACEAFE45D5C598CD0BF571465633752276AB785BA` |
+| `Close` | `7D8EB7C338D1004E63456AAD58D1A5556F5030F37D5246B3556641520120622B` |
+
+The digests hold for the fixture made on Linux with `jn-weights.bin` `063ff2340f27109b...` (`First`, `Tight`) and `cab43441d0e1468b...` (`Close`); if a PC's files differ,
+`Test-BlockSteps.ps1` says the digest for them. `-Steady` prints a line for every five seconds: calls, their time, the matrix unit's share of a call and of the wall clock,
+the core clock, and how many of the compared results were wrong. It reads about 5 MB a call, so it is not the 49 GB/s read of the section before; it shows what holds when
+all three units work for a minute. `-Steady` has run only against a stand-in for the phone's interface.
+
 ### The rate over 72 seconds
 
 `-Read -Buffers 8 -Passes 1400 -Temps`: 2 GiB a call, user DMA, 2 engines, sums checked in every call. 3,006.5 GB read in 72.2 s. In every five-second window the
