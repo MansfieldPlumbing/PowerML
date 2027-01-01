@@ -68,8 +68,8 @@ foreach ($block in 0, 1) {
         $fade[48 * $r + $n] = [float]($sums[96 * $r + $n] * [Math]::Pow(2, $sums[6144 + $r] + $denseG[$n] - 144)); $rate[48 * $r + $n] = [float]($sums[96 * $r + 48 + $n] * [Math]::Pow(2, $sums[6144 + $r] + $denseG[48 + $n] - 144)) } }
     # ---- taps and SiLU over the three kept rows and these, the recurrence, and its result's codes
     $all = [float[]]::new(686080); [Array]::Copy($kept, 0, $all, 0, 30720); $mixedFixed = $C::Whole($mixed, 16777216.0); $mf = $C::Floats($mixedFixed, [Math]::Pow(2, -24)); [Array]::Copy($mf, 0, $all, 30720, 655360); [Array]::Copy($mf, 61 * 10240, $kept, 0, 30720)
-    $taps = [int[]]::new(655360); $bent = [int[]]::new(655360); $E = $Conv::Run($all, $convTables, $taps, $bent)
-    $bentFixed = $C::Whole($C::Doubles($bent, [Math]::Pow(2, [BitConverter]::ToInt32($convTables, 164288) + $E - 154)), 16777216.0)
+    $taps = [int[]]::new(655360); $bent = [int[]]::new(655360); $convExponent = $Conv::Run($all, $convTables, $taps, $bent)
+    $bentFixed = $C::Whole($C::Doubles($bent, [Math]::Pow(2, [BitConverter]::ToInt32($convTables, 164288) + $convExponent - 154)), 16777216.0)
     $e = [int[]]::new(393216); $Recall::Run($bentFixed, $fade, $rate, $speed, $shift, $gains, $series, $state, $C::Whole($side, 8388608.0), $silu, $e)
     $codes = [byte[]]::new(393216); $Turn::Codes($e, $signs6144, 64, 6144, $codes, $found)
     for ($r = 0; $r -lt 64; $r++) { $steps[$r] = $found[2 * $r + 1] * [Math]::Pow(2, -18 - $found[2 * $r]) / (127 * 32) }
