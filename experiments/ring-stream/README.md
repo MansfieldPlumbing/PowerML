@@ -93,7 +93,7 @@ New here: the digest kernel, the slot loop, the host's producer and the PC's dig
 
 ### Other phones, and Qualcomm's Device Cloud. NOT run on any of them yet
 
-`-Soc` names the chip (SM8550 if left out); the libraries stay Hexagon V73 ones, and whether a newer chip runs them is what such a run finds out. The Razr+ 2024 (SM8635) has 4 MiB of fast memory: it takes `-Check` only, with `-Vtcm 4194304`, and a library that needs more refuses to be built.
+`-Soc` names the chip (SM8550 if left out); the libraries stay Hexagon V73 ones, and whether a newer chip runs them is what such a run finds out. The Razr+ 2024 (SM8635) has 4 MiB of fast memory: it takes `-Hmx` (32 tiles in place of 96) and `-Check`, with `-Vtcm 4194304`, and a library that needs more refuses to be built.
 
 A cloud phone is reached with `-CloudPort <port>` in place of the three ADB arguments: the local port of the SSH tunnel that the session's Connect dialog shows. That tunnel ends at an ADB server, which platform-tools' client does not speak to; `device-cloud/adb.ps1` does, with no adb.exe. It also sets `/data` to 771 before each `run-as`, which those phones need. It has run against a pretend server on a PC only. The Kokoro app has to be installed and opened once:
 

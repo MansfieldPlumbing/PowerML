@@ -44,7 +44,7 @@ param(
     [switch]$Hmx,
     # One of the MLP slice's matrix runs (RingStream.Mlp.Host.ps1): the folder New-MlpSlice.ps1 wrote, and which of its two runs
     [string]$Mlp, [ValidateSet('gateup', 'down', 'downfull')][string]$Slice = 'gateup',
-    # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory, for -Mlp and -Check
+    # -Mlp only: DMA instead of the processor's copies, with two-place rings for weights and sums; -MostGroups caps the groups a weight load serves; -Vtcm the chip's fast memory, for -Mlp, -Hmx and -Check
     [switch]$Dma, [ValidateRange(1, 64)][int]$MostGroups = 64, [long]$Vtcm = 8388608,
     # The joined block's first stage (RingStream.Joined.Host.ps1): the folder New-JoinedSlice.ps1 wrote
     [string]$Joined,
@@ -77,7 +77,7 @@ $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::Invaria
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path; $work = Join-Path $repo 'build/ring-stream'; $base = "$work/base"; $emission = "$work/library"
 $pin = '04379280ec97704a335cfa2a73b81854b6bb3c21'
 if (!$BuildOnly -and !$CloudPort -and !($NativeArtifact -and $NativeSha256 -and $RegistryRoot)) { throw 'Say -NativeArtifact, -NativeSha256 and -RegistryRoot, or -CloudPort for a cloud phone.' }
-if ($Soc -eq 'SM8635' -and !$BuildOnly -and (!$Check -or $Vtcm -gt 4194304)) { throw 'The SM8635 has 4 MiB of fast memory: only -Check with -Vtcm 4194304.' }
+if ($Soc -eq 'SM8635' -and !$BuildOnly -and (!($Check -or $Hmx) -or $Vtcm -gt 4194304)) { throw 'The SM8635 has 4 MiB of fast memory: only -Hmx and -Check, with -Vtcm 4194304.' }
 $null = New-Item -ItemType Directory -Force -Path $work
 if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
     $null = New-Item -ItemType Directory -Force -Path $base
@@ -114,8 +114,10 @@ if ($Gate) {
 }
 if ($Hmx) {
     $job = 'RingStream.Hmx.Host.ps1'; $run = @('hmx'); $Handles = $true
-    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/hmx" -Base $base -PscPath $Psc
-    $stage['kokoro/dsp/libbg_hmx_skel.so'] = "$work/hmx/libbg_hmx_skel.so"
+    # a third of the tiles, and everything closer together, where fast memory is 4 MiB
+    $tiles = $Vtcm -lt 8388608 ? 32 : 96; $small = $tiles -eq 32 ? @{ Tiles = 32; ActAt = 1310720; TablesAt = 1966080; PlanesAt = 2097152; VtcmBytes = $Vtcm } : @{}; $folder = "$work/hmx$($tiles -eq 32 ? '-small' : '')"
+    & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out $folder -Base $base -PscPath $Psc @small
+    $stage['kokoro/dsp/libbg_hmx_skel.so'] = "$folder/libbg_hmx_skel.so"
     $reference = "$work/HmxRunPlain-$((Get-FileHash "$PSScriptRoot/HmxRun.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
     if (!(Test-Path -LiteralPath $reference)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/HmxRun.Arithmetic.ps1" -OutputPath $reference -Deterministic -ClassName HmxRunPlain }
 }
@@ -234,6 +236,7 @@ try {
         if ($Read) { $arguments = "Buffers:$Buffers;Passes:$Passes;Reserve:2500" }
         if ($Gate) { $arguments = "Warm:20" }
         if ($Hmx -or $Mlp -or $Joined -or $Row -or $Check) { $arguments = "Warm:10" }
+        if ($Hmx) { $arguments += ";Tiles:$tiles" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
         $log = '/data/local/tmp/ring-stream-temps.txt'
         if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
@@ -263,7 +266,7 @@ try {
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Row -or $Check) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" -Tiles $size.Tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference -Tiles $tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Gate) { & "$PSScriptRoot/Show-GateTiming.ps1" -Answer "$work/$mode-$stamp.txt" -Variants "$work/gatelib/variants.txt" -Reference $GateReference | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Read) {
