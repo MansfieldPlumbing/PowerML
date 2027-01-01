@@ -162,7 +162,7 @@ The five cases of layer 3 give the same 1,104 digests as before, and `x2` with t
 - **Jobs.** Five of `down_proj`'s tiles are one job: one place, one publication, one call of the fold (`FoldTiles` in PSC). Every other tile is a job of its own.
 - **Batches.** Weights come two jobs at a time, one descriptor a batch: first all 2-bit weights, then each tile's steps and seed. 1,100 descriptors or so for a layer, before 4,416. Each byte is still read once. The first thread looks at the newest batch on its way first, so one look can answer for all before it.
 - **Passes.** A pass is a matrix, or a piece of one: 32 bytes say how many jobs it has and how large they are, and running pointers do the rest. The table of 4,416 tiles is gone.
-- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. That saves about 3 % of the feed-forward half on the phone; `-PlainPlanes` builds it without.
+- **Planes in turns.** Sets read their two planes low, high, then high, low, so a column table is loaded once a set and not twice. That saves about 3 % of the feed-forward half on the phone; that form built it without.
 - **The feed-forward half by itself**, `x1` in, `x2` out, for the half that all 64 layers have: `-Feed` of the fixture and the library, `-Case feed` of the test. Only the full attention layers' matrices so far.
 
 Same answer: all 1,408 digests of layers 3 and 63 are the earlier form's. The feed-forward half alone, layer 3, from exact arithmetic: 0.087 % and 0.061 % relative RMS, worst number 0.028 % and 0.009 %.
@@ -179,7 +179,7 @@ The feed-forward half no longer needs the buffer, so a second group of 64 rows w
 
 ### Faster, step 4: the matrix unit makes the scores and the reads
 
-**QEMU only, no time yet.** Queries times keys and shares times values are matrix products too, only with both sides made during the call. They cost a hand 1,446 packets for a query and 128 positions; now it is about 360, and the unit's part is some 1.5 microseconds for a head, 64 rows and 128 positions (an estimate from the Kokoro generator's phone times).
+**On the phone, with step 3: 6.7 ms for 64 rows, from 8.2; 7.3 with 320 earlier positions, from 10.8; the feed-forward half by itself 4.4, from 5.2.** 320 earlier positions cost 0.6 ms, before 2.6. Queries times keys and shares times values are matrix products too, only with both sides made during the call. They cost a hand 1,446 packets for a query and 128 positions; now it is about 360, and the unit's part is some 1.5 microseconds for a head, 64 rows and 128 positions (an estimate from the Kokoro generator's phone times).
 
 - PSC's `PairKernels` split each int16 into two bytes, multiply on the unit, and join the sums' bytes to the same int32. So nothing is rounded anew: the digests of what the heads read and gate, of `x1`, of every step of the feed forward and of `x2` are step 3's, in layers 3 and 63.
 - **The cache has another form.** Keys and values stand as the unit's weights: signed low bytes, and 16,384 bytes behind them the high ones. A chunk is still 131,072 bytes a head, and 64 new positions two pieces of 32,768. A number above 32,639 is kept as that.
@@ -193,6 +193,14 @@ The feed-forward half no longer needs the buffer, so a second group of 64 rows w
 - **Fast memory, QuRT's threads, the vector lock, and the wrapper** around the job.
 - **When the chip's DMA reads a descriptor's link.** In QEMU the copying thread reads it after it has said that the copy is done. With as many descriptors as places, a descriptor could be filled in again in between, and the call then waited for ever (found by the track that builds the model's ends). There are twice as many now, 16 for the 8 tiles and 4 for the 2 older chunks, so one is only used again once the copy behind it is done too. Whether the chip needs that isn't known.
 - LLVM 18 was asked once about the library: it decodes every word but the matrix unit's 13, and accepts all 5,110 packets (registers, slots, pipes). The 13 are all in the down loop's library, which has run on the phone.
+
+### Faster, step 5: the matrix unit doesn't wait for its own last store
+
+**QEMU only, no time yet.** Three changes that don't touch a number; all 1,528 digests of layer 3 stay as they were.
+
+- A job's end is told while the next job runs, after its first eight sets. Before, the thread read a job's last planes back first and the unit stood still, 1,632 times in the feed-forward half. Before the thread waits for anything, it tells at once.
+- A set's second store doesn't keep the sums, so there is no clear. The probe of that form is exact on the OnePlus (`../ring-stream/New-ReadoutLibrary.ps1`, form 5).
+- A row's norm, transform and codes are one kernel, PSC's `RowThrough`: 31 to 35 % fewer packets.
 
 ### On the phone
 
@@ -214,7 +222,15 @@ The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free 
 | whole, 0 earlier | 158,000 (8.2 ms) | 857 | 19,008 | 36,013 | 23,015 | 64,325 | 2,170 |
 | whole, 320 earlier | 207,500 (10.8 ms) | 566 | 19,270 | 60,068 | 46,429 | 64,577 | 2,273 |
 
-**Steps 3 and 4 have not run on a phone.** The hashes in the table below are the first form's.
+**Steps 3 and 4 (f1291e0c, with PSC at efc059b9) are exact there**, six cases, every call: the attention half for two blocks, the whole layer with 320 earlier positions, and the three timed ones. The last column is the matrix unit's scores and reads.
+
+| Case | Call | first copies | weights | a free place | codes | multiplying | the end | scores, reads |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| feed-forward half | 84,400 (4.4 ms) | 604 | 13,639 | 8,697 | 3,823 | 46,771 | 1,165 | |
+| whole, 0 earlier | 128,800 (6.7 ms) | 613 | 15,820 | 12,985 | 13,095 | 64,385 | 1,290 | 1,184 |
+| whole, 320 earlier | 139,800 (7.3 ms) | 471 | 15,812 | 11,929 | 12,994 | 64,794 | 1,154 | 3,256 |
+
+Libraries: `attncall` DADE3B4E…F97, `attnfeed` 69F76FC7…4A2. The hashes in the table below are the first form's.
 
 Needs PSC with `KeepKeys` in `transfer/hexagon-kernels/Heads.ps1`. Smallest first:
 
