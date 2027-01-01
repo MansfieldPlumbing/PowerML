@@ -92,7 +92,7 @@ try {
             for ($r = 0; $r -lt $many; $r++) { $at = [EndCall]::Lists - 4096; $made.Add([pscustomobject][ordered]@{ Rows = $many; What = "list $r"; At = $at + 256 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 256 * $r, 160) }); $made.Add([pscustomobject][ordered]@{ Rows = $many; What = "unit $r"; At = $at + 1024 + 8 * $r; Bytes = [Convert]::ToHexString($run.Out, $at + 1024 + 8 * $r, 8) }) }
             $seen = [byte[]]$run.Out.Clone(); foreach ($one in $made.Where({ $_.Rows -eq $many })) { [Array]::Clear($seen, $one.At, $one.Bytes.Length / 2) }; Test-That (![Linq.Enumerable]::Any($seen, [Func[byte, bool]] { param($b) $b -ne 0 })) 'and it writes nothing else'
         }
-        if ($write_) { $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say 'written to EndCall.Expected.csv' } else { Test-That ((($made | ConvertTo-Csv) -join "`n") -ceq ((Import-Csv $csv | ConvertTo-Csv) -join "`n")) 'the bytes of EndCall.Expected.csv' }
+        if ($write_) { $made | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say 'written to EndCall.Expected.csv' } else { $lines_ = foreach ($all in $made, (Import-Csv $csv)) { ($all | ForEach-Object { "$($_.Rows) $($_.What) $($_.At) $($_.Bytes)" }) -join "`n" }; Test-That ($lines_[0] -ceq $lines_[1]) 'the bytes of EndCall.Expected.csv' }
     }
 } finally { $file.Close() }
 if ($bad) { throw "$bad checks failed." }; Write-Host 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'
