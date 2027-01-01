@@ -699,3 +699,7 @@ The kernel of 9804cd37 ran on the V73 phone (three fixtures, every call `rc=0 do
 ### The one-call MLP half on the phone: exact, and its first time (2027-01-01)
 
 Run on the V73 phone after the sections above: with the ready words moved, `mlphalf`, `mlphalf-cut` and `mlphalf-block1` give 0 wrong of 1,310,976 in all 22 calls each, no timeouts, app files restored. Call about 21.0 ms for 64 rows (about 402,000 ticks of the 19.2 MHz timer). Phases: input join 6.7 ms, row step 1.8, setup 0.17, the 17-slice loop 11.8 (matrix unit 3.43 ms, 29 % of the loop, 16 % of the call), residual 0.34. The join and row step are unscheduled, one thread. Weights and compact tables given per call: 71.8 MB against a minimum of about 71 MB (from the shapes, not measured).
+
+#### Faster, step 1: each thread joins and steps its own rows (not yet run on the phone)
+
+The exact run took about 21.0 ms a call, of which the residual add and norm (6.8 ms) and the row step (1.85 ms) ran on one thread in unpacked loops before anything else. Now each fold thread does both for its own 16 rows, in packed loops, with the activations written straight to fast memory (no cache clean and no transfer), while the first thread loads the tables. The matrix unit waits for all 64 rows (`acts_wait`): a row's 1 / RMS, largest and transform take the whole row, so its first activation cannot come sooner. The `phases_ms` line now ends with each thread's `join=` and `row=`.
