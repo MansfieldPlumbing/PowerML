@@ -15,6 +15,8 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # $Squares, a block that leaves in r12 the address of 20,480 bytes in memory: the rows' floats and their squares are then made by the vector unit, the same words, and
     # only the squares' sum, in the same order, is scalar (New-MlphalfLibrary.ps1; the library of this file by itself is unchanged)
     [scriptblock]$Squares,
+    # with -Squares: the same floats and squares by integer operations only (Join.Integer.ps1), the squares' sum by scalar sfsub as without -Squares
+    [switch]$Integer,
     [scriptblock]$Begin = { & $op @{Op = 'imm'; d = 16; i = 0 } }, [scriptblock]$End = { & $imm 1 64 })
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
@@ -30,13 +32,14 @@ $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt3
 & $label 'connected_job'; & $enter 0; & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 0 }; $first = $j.Count
 & $op @{Op = 'addi'; d = 17; s = 20; i = 0 }; & $place 18 20 1310720; & $place 19 23 4096; & $place 24 23 1314816; & $place 25 23 2625536
 & $Begin
-if ($Squares) {
+if ($Integer) { . "$PSScriptRoot/Join.Integer.ps1" }
+if ($Squares -and !$Integer) {
     # float(x) = float(x >> 16) 65,536 + float(x & 65,535): both terms exact, so one rounding, as conv-w2sf. float(h) for an int16 h is (bits of 1.5 2^23) + h, less 1.5 2^23
     $vs = { param([int]$v, [long]$value) & $imm 5 $value; & $op @{Op = 'vsplat'; d = $v; s = 5 } }
     & $vs 30 0x4B400000L; & $vs 28 0xFFFFL; & $vs 27 0x4B000000L; & $vs 26 0x47800000L; & $vs 25 0x35800000L; & $imm 6 16
 }
 & $label 'row'
-if ($Squares) {
+if ($Integer) { Add-IntegerRow } elseif ($Squares) {
     & $Squares
     & $imm 4 160; & $op @{Op = 'loop0-r'; s = 4; Label = 'add' }; & $label 'add'
     & $op @{Op = 'vload'; d = 0; s = 17; Offset = 0 }; & $op @{Op = 'vload'; d = 1; s = 18; Offset = 0 }; & $r3 'vadd-w' 2 0 1; & $op @{Op = 'vstore'; t = 2; s = 19; Offset = 0 }

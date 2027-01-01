@@ -32,7 +32,12 @@ param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [
     # the join's floats and squares by the vector unit (vadd, vsub and vmpy of .sf: not used on the chip before b4c99c84, and the suspected fault), off unless asked for
     [switch]$VectorJoin,
     # the roles before "the matrix unit and the row threads at once" (README): a slice at a time, gate and up's tiles, then the row stage, then down's
-    [switch]$OldRoles)$ErrorActionPreference = 'Stop'
+    [switch]$OldRoles,
+    # the 8 DMA descriptors in fast memory (at 8,126,464, free in both layouts) in place of the record, with no cache operations: the done check then reads no DDR
+    [switch]$NearDescriptors,
+    # the join's floats and squares by scalar operations, as before the integer vector operations (Join.Integer.ps1, the same bits) became the way
+    [switch]$ScalarJoin)
+$ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path
 $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
 $PowerML = $Base
@@ -80,7 +85,9 @@ $last_ = { & $op @{Op = 'asl-i'; d = 1; s = 27; i = 4 }; & $op @{Op = 'addi'; d 
 [long]$FloatsOut = 1314816; [long]$ScalesOut = 2625536; [long]$RowOut = 2625792; [long]$FoundOut = $RowOut + 331776
 [long]$CountOut = $FloatsOut; [long]$Stacks = $RowOut + 376960; [long]$OutputBytes = $Stacks + 32768
 # the squares of a thread's row stand where the row step alone would put the activations, which go to fast memory here
-$vector_ = @{}; if ($VectorJoin) { $vector_.Squares = { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) } }
+if ($VectorJoin -and $ScalarJoin) { throw '-VectorJoin or -ScalarJoin, not both.' }
+$IntegerJoin = !$ScalarJoin -and !$VectorJoin -and !$OldRoles
+$vector_ = @{}; if ($IntegerJoin) { $vector_.Integer = $true }; if ($VectorJoin -or $IntegerJoin) { $vector_.Squares = { if (!$RowOut) { throw 'RowOut is not set.' }; & $imm 1 20480; & $r3 'mpyi' 12 27 1; & $r3 'add' 12 12 23; & $place 12 12 ($RowOut + 4096) } }
 $joinPart = & "$PSScriptRoot/New-JoinLibrary.ps1" @with -Begin $first_ -End $last_ @vector_
 $rowPart = & "$PSScriptRoot/New-RowLibrary.ps1" @with -End $last_ -Begin { & $op @{Op = 'asl-i'; d = 19; s = 27; i = 4 } } `
     -Work { if (!$ThreadRowAt -or !$RowRoom) { throw 'The row room is not placed yet.' }; & $read 24 22 0; & $imm 1 $RowRoom; & $r3 'mpyi' 1 27 1; & $r3 'add' 24 24 1; & $place 24 24 $ThreadRowAt; & $place 25 24 20480; & $place 26 24 40960 } `
@@ -126,19 +133,21 @@ $CodesEnd = {
 }
 . "$PSScriptRoot/Inner.Steps.ps1"
 
+[long]$DescAt = 8126464
+$descriptor = { if ($NearDescriptors) { & $r3 'add' 4 4 18; & $place 4 4 $DescAt } else { & $r3 'add' 4 4 23; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 } } }
 # ---- the first thread's transfers. r1 the descriptor's number, r2 from, r3 to, r6 bytes; r23 record
 $script:labels = 0
 $send = {
     $n = $script:labels++
-    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }
-    & $op @{Op = 'imm'; d = 5; i = 0 }; & $write 4 0 5; & $imm 5 0x30000000L; & $op @{Op = 'or'; d = 5; s = 5; t = 6 }; & $write 4 4 5; & $write 4 8 2; & $write 4 12 3; & $op @{Op = 'dccleana'; s = 4 }; & $op @{Op = 'syncht' }; & $op @{Op = 'release-at'; s = 4 }
+    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $descriptor
+    & $op @{Op = 'imm'; d = 5; i = 0 }; & $write 4 0 5; & $imm 5 0x30000000L; & $op @{Op = 'or'; d = 5; s = 5; t = 6 }; & $write 4 4 5; & $write 4 8 2; & $write 4 12 3; if ($NearDescriptors) { & $op @{Op = 'syncht' } } else { & $op @{Op = 'dccleana'; s = 4 }; & $op @{Op = 'syncht' }; & $op @{Op = 'release-at'; s = 4 } }
     & $read 5 23 256; & $when 5 1 "link_$n"; & $op @{Op = 'dmstart'; s = 4 }; & $op @{Op = 'imm'; d = 5; i = 1 }; & $write 23 256 5; & $jump "sent_$n"
     & $label "link_$n"; & $read 5 23 260; & $op @{Op = 'dmlink'; s = 5; t = 4 }; & $op @{Op = 'dmpoll'; d = 0 }; & $label "sent_$n"; & $write 23 260 4
 }
 $wait = {
     $n = $script:labels++
-    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $op @{Op = 'add'; d = 4; s = 4; t = 23 }; & $op @{Op = 'addi'; d = 4; s = 4; i = 2048 }; & $imm 7 16777216
-    & $label "look_$n"; & $op @{Op = 'dmpoll'; d = 0 }; & $op @{Op = 'dcinva'; s = 4 }; & $op @{Op = 'syncht' }; & $read 2 4 4; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 31 }; & $when 2 1 "here_$n"
+    & $op @{Op = 'imm'; d = 4; i = 7 }; & $op @{Op = 'and'; d = 4; s = 1; t = 4 }; & $op @{Op = 'asl-i'; d = 4; s = 4; i = 6 }; & $descriptor; & $imm 7 16777216
+    & $label "look_$n"; & $op @{Op = 'dmpoll'; d = 0 }; if (!$NearDescriptors) { & $op @{Op = 'dcinva'; s = 4 } }; & $op @{Op = 'syncht' }; & $read 2 4 4; & $op @{Op = 'lsr-i'; d = 2; s = 2; i = 31 }; & $when 2 1 "here_$n"
     # the new roles count the looks that found the tile not there (phase word 68, as a count): none, and the wait's time is the cost of looking
     if (!$OldRoles) { & $read 3 23 (68 + $Phases); & $more 3 1; & $write 23 (68 + $Phases) 3 }
     & $op @{Op = 'addi'; d = 7; s = 7; i = -1 }; & $when 7 0 "lost_$n"; & $op @{Op = 'pause'; i = 8 }; & $jump "look_$n"
@@ -427,4 +436,4 @@ $made = Build; foreach ($w in 0..($Threads - 1)) { if ([long]$made.Layout.At[$at
 if ($where.Count -ne $script:emitted) { throw "The weight.n word stands $($where.Count) times, not $($script:emitted)." }
 foreach ($spot in $where) { $library[$spot] = $loads['c'] }
 [IO.File]::WriteAllBytes("$Out/libbg_mlphalf_skel.so", $library)
-"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($OldRoles ? $RingAt + $Places * $UpWeights : $PlanesAt + $PlanePlaces * $UpPlanes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) OldRoles=$([int][bool]$OldRoles) PscSHA256=$($script:Psc.SHA256)"
+"Mlphalf Library SHA256=$((Get-FileHash "$Out/libbg_mlphalf_skel.so").Hash) Bytes=$($library.Length) GivenBytes=$($layout.WeightBytes) VtcmUsed=$($OldRoles ? $RingAt + $Places * $UpWeights : $PlanesAt + $PlanePlaces * $UpPlanes) PackedLoops=$packedLoops Serial=$([int][bool]$Serial) TwoPlaces=$([int][bool]$TwoPlaces) PlainAdd=$([int][bool]$PlainAdd) VectorJoin=$([int][bool]$VectorJoin) OldRoles=$([int][bool]$OldRoles) NearDescriptors=$([int][bool]$NearDescriptors) IntegerJoin=$([int][bool]$IntegerJoin) PscSHA256=$($script:Psc.SHA256)"
