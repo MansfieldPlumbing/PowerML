@@ -5,8 +5,8 @@ Layer 0 chained on the PC in the chip's arithmetic: every stage reads what the s
 .DESCRIPTION
 Experiment only. Blocks 0 and 1 of the layer reference, block 1 with block 0's tables and three kept rows. The stage models are the ones the chip was held against
 (Row, Ssm, Conv, Recall, Turn); the matrices are exact whole-number sums of their input codes; Chain.Arithmetic.ps1 says what stands between them.
-What counts as right, set before the first run and unchanged from the task: the layer's output (x2) and the 48 tables within 3 % relative RMS of double precision
-(exact/), no element off by more than 10 % of its row's largest. down's fold has to stay in int32 on these blocks; NOT PROVEN for all inputs.
+What counts as right (provisional, the project lead's choice, after the first run): against double precision (exact/), the layer's output (x2) within 3 % relative RMS with
+no element off by more than 10 % of its row's largest; the 48 tables within 3 % relative RMS, as the README reads, and their rows outside the 10 % mark printed, not passed. down's fold has to stay in int32 on these blocks; NOT PROVEN for all inputs.
 The MLP's one code step is the largest transformed h of block 0 over 127. No chip kernel computes this chain yet; the conversions between units are the PC's rounding.
 .EXAMPLE
 ./experiments/ring-stream/New-ChainModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/chain
@@ -91,8 +91,10 @@ foreach ($block in 0, 1) {
     [string]::Format($culture, 'block {0}: {1} of {2} MLP codes cut; largest |down N| {3:0.0000} of int32', $block, $cut[0], $h.Length, ($most / 2147483647.0))
     foreach ($one in @(@('x2', $C::Doubles($x2, [Math]::Pow(2, -20)), 5120), @('state', $C::Doubles($state, [Math]::Pow(2, -24)), 128))) {
         $name, $got, $width = $one; $off = $C::Off($got, (Get-Floats "$exact/$name.f32"), $width)
-        [string]::Format($culture, 'block {0} {1}: relative RMS {2:0.000000}, worst {3:0.000000} of a row''s largest, {4} rows over 0.1', $block, $name, $off[0], $off[1], $off[2])
-        if ($off[0] -gt 0.03 -or $off[2] -gt 0) { $bad = $true }
+        $share = 100.0 * $off[2] / ($got.Length / $width)
+        [string]::Format($culture, 'block {0} {1}: relative RMS {2:0.000000}, worst {3:0.000000} of a row''s largest, {4} rows ({5:0.00} %) outside the 10% mark{6}', $block, $name, $off[0], $off[1], $off[2], $share, $(if ($name -eq 'state') { ', not passed' } else { '' }))
+        # the output by both limits; the tables by relative RMS only (provisional, the project lead's choice), their rows outside 10 % printed and not passed
+        if ($off[0] -gt 0.03 -or ($name -ne 'state' -and $off[2] -gt 0)) { $bad = $true }
     }
     # for information: x1, the same numbers of the reference's own 8-bit set (what the codes alone cost), and the chain against that set
     $coded = Get-Floats "$((Resolve-Path -LiteralPath $Values).Path)/layer0/block$block/coded/state.f32"; $truth = Get-Floats "$exact/state.f32"
