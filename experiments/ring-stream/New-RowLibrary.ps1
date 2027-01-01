@@ -22,6 +22,8 @@ $PowerML = $Base
 [int]$width = $Turn ? 6144 : 5120; [int]$vectors = $width / 32; [int]$blocks = $width / 1024
 [long]$WordsAt = 4096 + 64 * $width; [long]$RowAt = $WordsAt + 4096; [long]$CodesAt = $RowAt + 4 * $width; [long]$ScratchAt = $CodesAt + 4 * $width; [long]$OutBytes = $ScratchAt + 128
 $library = $Turn ? 'turn' : 'row'
+# what the entry asks of the weight buffer at least: -Rows host gives 65,536, -Checks host gives the header and the tables rounded up to 4,096
+[long]$WeightBytes = $Turn ? (4096 + 4 * $width + 4095) -band -4096 : 65536
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"
 . "$Base/yue2/phone-test/LowBit.Common.ps1"
 $r3 = { param([string]$o, [int]$d, [int]$s, [int]$t) & $op @{Op = $o; d = $d; s = $s; t = $t } }
@@ -141,7 +143,7 @@ foreach ($v in 8, 10, 9, 11) { & $store $v 2; & $r3 'add' 2 2 5 }
 & $place 17 17 (4 * $width); & $more 19 1; & $imm 1 64; & $op @{Op = 'gtu'; d = 0; s = 1; t = 19 }; & $op @{Op = 'jump-p'; u = 0; Label = 'row' }
 & $op @{Op = 'hwticks'; d = 0 }; & $op @{Op = 'store-d'; s = 23; t = 0; Offset = 8 }; & $op @{Op = 'imm'; d = 0; i = 1 }; & $write 23 44 0; & $leave
 
-$layout = [ordered]@{ Tiles = 1; InputBytes = 256 * $width; WeightBytes = 65536; ParameterBytes = 4096; OutputBytes = $OutBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutBytes / 2; ResidentPayloads = $true }
+$layout = [ordered]@{ Tiles = 1; InputBytes = 256 * $width; WeightBytes = $WeightBytes; ParameterBytes = 4096; OutputBytes = $OutBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $OutBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $j.ToArray() $layout)
 $made = [HexagonLibrary]::Create($script:Hexagon, [HexagonTarget]::V73(), "libbg_${library}_skel.so", "bg_${library}_skel_handle_invoke", [HexagonStep]::FromTables($script:Hexagon, [object[]]$front))
 [IO.File]::WriteAllBytes("$Out/libbg_${library}_skel.so", [byte[]]$made.Bytes)
