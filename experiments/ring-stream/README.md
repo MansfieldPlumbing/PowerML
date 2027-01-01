@@ -473,3 +473,22 @@ tap sums, 0.000018 for the SiLU); **the chip has to give the PC model's words to
 ```
 
 Passes if all 11 calls give `rc=0 done=1 wrong=0 of=5243008`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 3, the recurrence. NOT run on a phone.
+
+`New-RecallLibrary.ps1` takes block 1 from the state after block 0: the keys' and queries' norms, the 48 tables' fade, look-up and write, the read, its norm, and
+`SiLU(side) x read`. The format is fixed point, because HVX float add and multiply give zero on this phone and PSC has no qf32: state and bent rows 2^-24, keys
+2^-30, queries 2^-17, side rows 2^-23, result 2^-18. The few numbers a row and a table have (softplus, exponentials, square roots) are scalar single precision.
+`Recall.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: against double precision, relative RMS at most 3 % and nothing further off than 10 % of its row's largest, for the result and
+the 48 tables. Measured on the PC: result 0.0019 and 0.0014, tables 0.00018 and 0.054. Two earlier formats failed it (16-bit keys: 121 table rows over; state at
+2^-23: 1 row over by one unit); the format was changed, not the tolerance. The largest table number is 494,086,641 of 2,147,483,647, about four times of room, and
+the sums wrap rather than saturate. **The chip has to give the PC model's words to the bit.** One vector thread, no fast memory; its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-RecallFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/recall
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/recall
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
