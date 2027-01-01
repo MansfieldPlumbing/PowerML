@@ -695,3 +695,7 @@ The kernel of 9804cd37 ran on the V73 phone (three fixtures, every call `rc=0 do
 - Cause found by reading, not yet proven on the phone: the words by which fold threads 2 and 3 say a piece's codes are ready stood in two DMA descriptors, so the matrix unit could start down's tiles before those threads had written their codes. The words are moved.
 - The phase words are moved from record offset 64 to 1,024.
 - A wrong call now also prints `wrong_words=` with the rows and output tiles. `-Serial` on `Invoke-RingStream.ps1` builds the kernel in which the matrix unit starts no tile before the one before it is folded.
+
+### The one-call MLP half on the phone: exact, and its first time (2027-01-01)
+
+Run on the V73 phone after the sections above: with the ready words moved, `mlphalf`, `mlphalf-cut` and `mlphalf-block1` give 0 wrong of 1,310,976 in all 22 calls each, no timeouts, app files restored. Call about 21.0 ms for 64 rows (about 402,000 ticks of the 19.2 MHz timer). Phases: input join 6.7 ms, row step 1.8, setup 0.17, the 17-slice loop 11.8 (matrix unit 3.43 ms, 29 % of the loop, 16 % of the call), residual 0.34. The join and row step are unscheduled, one thread. Weights and compact tables given per call: 71.8 MB against a minimum of about 71 MB (from the shapes, not measured).
