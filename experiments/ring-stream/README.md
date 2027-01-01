@@ -558,3 +558,9 @@ units and the MLP's SiLU input are the PC's rounding. Within 3 % relative RMS an
 so a check by rows of 128 is not met by 8-bit codes. The chain against that 8-bit set also has 11 and 8 rows over. The tolerance is unchanged.
 
 MLP: no code was cut on either block (the step is from block 0); the largest |N| of `down_proj` was 0.049 and 0.015 of int32 (not proven for all inputs).
+
+### Layer 0 stages 4 and 5 on the phone, and the open question on the state tables (2026-12-31)
+
+On the V73 phone: all 21 matrix parts of stages 4 and 5 equal the PC model in every word; the stage 4 and 5 input kernel (`-Check turn`) 0 wrong of 393,728 and the second norm's row step (`-Row row-norm2`) 0 wrong. The joined layer is not built and has no time.
+
+The chain's PC model (`New-ChainModel.ps1`) passes at the layer's output (relative RMS 0.39 and 0.37 % on two blocks). Its state tables are within 0.15 % relative RMS, but 65 and 71 rows of 128 are off by more than 10 % of the row's largest, and the reference's own 8-bit codes fail that row rule too (65 and 67 rows). The tolerance written above applies the 10 % rule to output elements; the earlier plan applied it to the tables as well. Which one binds is the owner's decision; nothing was changed.
