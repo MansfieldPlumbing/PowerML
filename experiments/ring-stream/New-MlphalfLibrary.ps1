@@ -41,7 +41,7 @@ $more = { param([int]$r, [int]$by) & $op @{Op = 'addi'; d = $r; s = $r; i = $by 
 $splat = { param([int]$v, [long]$value) & $imm 8 $value; & $op @{Op = 'vsplat'; d = $v; s = 8 } }
 $set = { param([int]$r, [double]$value) & $imm $r ([BitConverter]::SingleToUInt32Bits([float]$value)) }
 $loop = { param([int]$times, [string]$name) & $imm 4 $times; & $op @{Op = 'loop0-r'; s = 4; Label = $name }; & $label $name }
-function Add-Kernel([hashtable[]]$Steps) { foreach ($step_ in $Steps[7..($Steps.Length - 8)]) { & $op $step_ } }
+function Add-Kernel([hashtable[]]$Kernel) { foreach ($step_ in $Kernel[7..($Kernel.Length - 8)]) { & $op $step_ } }
 
 [int]$Behind = $Serial ? 1 : 2; [int]$Pieces = 17; [int]$Threads = 4; [int]$UpTiles = 64; [int]$DownTiles = 160; [int]$Total = $Pieces * ($UpTiles + $DownTiles)
 [int]$UpWeights = 40960; [int]$DownWeights = 8192; [int]$UpPlanes = 163840; [int]$UpTable = 2688; [int]$DownTable = 640; [int]$SumBytes = $DownTiles * 8192
@@ -112,7 +112,7 @@ function Add-Part([string]$prefix, [hashtable[]]$steps) {
 
 # ---- one matrix pass of a piece. r17 the tile of all, r18 fast memory, r19 the piece, r21 buffer 2, r23 record, r24 the tile in the pass, r26 the next tile's weights
 $script:emitted = 0
-function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [long]$actsAt, [int]$otherBytes, [bool]$down) {
+function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [long]$passActsAt, [int]$otherBytes, [bool]$down) {
     & $op @{Op = 'imm'; d = 24; i = 0 }
     & $label "tile_$n"
     & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 5; s = 17; t = 5 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 2 }; & $op @{Op = 'add'; d = 5; s = 5; t = 23 }; & $read 1 5 144
@@ -135,7 +135,7 @@ function Add-MatrixPass([string]$n, [int]$count, [int]$bytes, [int]$groups, [lon
         & $label "coded_$n"
     }
     & $from
-    & $place 10 18 $actsAt; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 12; s = 17; t = 5 }; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 }; & $r3 'add' 12 12 18
+    & $place 10 18 $passActsAt; & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 12; s = 17; t = 5 }; & $imm 5 $UpWeights; & $op @{Op = 'mpyi'; d = 12; s = 12; t = 5 }; & $r3 'add' 12 12 18
     & $op @{Op = 'imm'; d = 5; i = 1 }; & $op @{Op = 'and'; d = 9; s = 17; t = 5 }; & $imm 5 $UpPlanes; & $op @{Op = 'mpyi'; d = 9; s = 9; t = 5 }; & $place 1 18 $PlanesAt; & $r3 'add' 9 9 1
     & $op @{Op = 'imm'; d = 11; i = 31 }; & $imm 13 128; & $imm 2 2048; & $imm 3 256; & $imm 4 4096; & $place 8 18 $ColsAt; & $imm 7 $groups
     & $op @{Op = 'loop0-r'; s = 7; Label = "groups_$n" }; & $label "groups_$n"

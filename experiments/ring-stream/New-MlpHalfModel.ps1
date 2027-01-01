@@ -118,9 +118,9 @@ foreach ($block in 0, 1) {
             for ($i = 0; $i -lt 5120; $i++) { $lanes[32 + $i % 32] += $countsBy[$i] }
             [Buffer]::BlockCopy($lanes, 0, $expected, 1310720, 256)
             $to = "$Fixture/$name"; $null = New-Item -ItemType Directory -Force -Path $to
-            $input = [byte[]]::new(2621440); [Buffer]::BlockCopy($x1, 0, $input, 0, 1310720)
-            [IO.File]::WriteAllBytes("$to/check-in.bin", $input); [IO.File]::WriteAllBytes("$to/check-tables.bin", $all); [IO.File]::WriteAllBytes("$to/check-expected.bin", $expected)
-            [IO.File]::WriteAllText("$to/check-run.txt", "mlphalf $($input.Length) $($all.Length) 3035520")
+            $checkIn = [byte[]]::new(2621440); [Buffer]::BlockCopy($x1, 0, $checkIn, 0, 1310720)
+            [IO.File]::WriteAllBytes("$to/check-in.bin", $checkIn); [IO.File]::WriteAllBytes("$to/check-tables.bin", $all); [IO.File]::WriteAllBytes("$to/check-expected.bin", $expected)
+            [IO.File]::WriteAllText("$to/check-run.txt", "mlphalf $($checkIn.Length) $($all.Length) 3035520")
             "$name`: $($n[0]) codes cut, $([Linq.Enumerable]::Sum($countsBy)) saturated additions; expected SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($expected)))"
         }
     }
