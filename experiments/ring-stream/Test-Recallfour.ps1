@@ -43,7 +43,10 @@ $m.Code[$labels['hook_silu']] = 27; $m.Code[$labels['hook_group_end']] = 28
 $m.In = [IO.File]::ReadAllBytes("$Fixture/check-in.bin"); $m.Tables = [IO.File]::ReadAllBytes("$Fixture/check-tables.bin"); $expected = [IO.File]::ReadAllBytes("$Fixture/check-expected.bin")
 $silu = [byte[]]::new(384); [Array]::Copy($m.Tables, 1024, $silu, 0, 384)
 $outBytes = [int][IO.File]::ReadAllText("$Fixture/check-run.txt").Split(' ')[3]
-$m.Out = [byte[]]::new($outBytes); $m.Arguments = [byte[]]::new(64)
+$m.Out = [byte[]]::new($outBytes)
+# each thread's stack bottom holds its 1,280 bytes of words; they start spoiled
+$stacks = 4722688; $cached = 1280; foreach ($w in 0..3) { [Array]::Fill($m.Out, [byte]0xA5, $stacks + 8192 * $w, $cached) }
+$m.Arguments = [byte[]]::new(64)
 # the words of the fast memory a thread may touch: its tables and its work room
 $tablesBytes = 196608; $roomsAt = 4 * $tablesBytes; $room = 16384; $vtcmBytes = $roomsAt + 4 * $room
 $spoiled = [byte[]]::new($vtcmBytes); [Array]::Fill($spoiled, [byte]0xA5)
@@ -76,8 +79,9 @@ foreach ($w in 0..3) {
 if ($groups -ne 16 -or $silus -ne 1024) { throw "The threads ran $groups groups and $silus rows of groups, not 16 and 1024." }
 # the whole output: the model's words from byte 4,096, zero before and after
 $image = [byte[]]::new($outBytes); [Array]::Copy($expected, 0, $image, 4096, $expected.Length)
+foreach ($w in 0..3) { [Array]::Clear($m.Out, $stacks + 8192 * $w, $cached) }
 if (!(Get-Same $m.Out 0 $outBytes $image 0)) {
     $wrong = 0; for ($i = 0; $i -lt $outBytes; $i += 4) { $got = [BitConverter]::ToInt32($m.Out, $i); $want = [BitConverter]::ToInt32($image, $i); if ($got -ne $want) { if ($wrong -lt 5) { "byte $i`: got $got, want $want" }; $wrong++ } }
     throw "$wrong words are wrong."
 }
-"recallfour threads: $($expected.Length / 4) of $($expected.Length / 4) words equal to the model's, nothing else written"
+"recallfour threads: $($expected.Length / 4) of $($expected.Length / 4) words equal to the model's, nothing else written but $cached bytes at the bottom of each stack"
