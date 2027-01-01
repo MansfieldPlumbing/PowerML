@@ -1,10 +1,10 @@
 #requires -Version 7.7
 <#
 .SYNOPSIS
-Reference values for one recurrent and one full attention layer of Bonsai, step by step, for the chip to be held against. No phone.
+Reference values for layers of Bonsai, step by step, for the chip to be held against. No phone.
 .DESCRIPTION
-Layer 0 (recurrent) and layer 3 (full attention), each on two blocks of 64 tokens in a row, so that what a layer hands on to the next block is
-checked too. The input is the first 128 tokens of passage.txt; layer 3 gets what layers 0 to 2 make of them.
+-Layers says which: as given, layer 0 (recurrent) and layer 3 (full attention). Each on two blocks of 64 tokens in a row, so that what a layer hands on to
+the next block is checked too. The input is the first 128 tokens of passage.txt; a layer gets what the exact layers before it make of them.
 
 Two sets of values for each layer. "exact": double precision, nothing rounded, exact SiLU, exp and sigmoid. "coded": the same, but each ternary
 matrix takes its inputs as the matrix unit does, a row of whole numbers from -127 to 127 times the row's largest over 127. Its codes (.i8), the
@@ -13,11 +13,14 @@ same N, to the bit. Everything else is .f32, rows of 64 after each other.
 
 The exact set is itself checked against qwen/Layers.ps1, PowerML's own layer in 32-bit floating point.
 Weights: qwen/Convert-BonsaiGguf.ps1 -Weights <folder> -Fetch. Values go into -Out, outside what git tracks; reference.csv has their SHA-256.
+-Steps keeps only the files of these names in the table that is written (x, x1, x2, ...); the folder always gets all of them, about 150 MB a layer.
 .EXAMPLE
 ./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights ../bonsai-gguf -Out build/bonsai-layer-reference/values
+.EXAMPLE
+./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights ../bonsai-gguf -Out build/bonsai-layer-reference/values -Layers (0..15).ForEach({ 4 * $_ + 3 }) -Steps x, x1, x2 -Table attention.csv
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Out, [string]$Table, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
-$ErrorActionPreference = 'Stop'; $given = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Table = $Table; Threads = $Threads; Here = $PSScriptRoot }
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Out, [string]$Table, [ValidateRange(0, 63)][int[]]$Layers = @(0, 3), [string[]]$Steps, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $given = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Table = $Table; Threads = $Threads; Here = $PSScriptRoot; Layers = @($Layers | Sort-Object -Unique); Steps = $Steps }
 $null = New-Item -ItemType Directory -Force $Out; $given.Out = (Resolve-Path -LiteralPath $Out).Path; $given.Root = Split-Path (Split-Path $PSScriptRoot)
 . "$($given.Root)/qwen/Qwen.ps1"; Import-Qwen; . "$($given.Root)/src/hexagon/PowerML.Psc.ps1"; $psc = Get-PowerMLPsc $given.Root
 $clock = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock.Elapsed.TotalSeconds, $text) }
@@ -111,20 +114,24 @@ function Invoke-Layer($c, [double[]]$x, [hashtable]$held) {
 
 $tokens = ([type]'QwenWords')::Create([IO.File]::ReadAllLines("$($given.Weights)/merges.txt"), $script:QwenUnmade, $script:QwenSigns).Tokens([IO.File]::ReadAllText("$($given.Here)/passage.txt").Replace("`r`n", "`n"))
 if ($tokens.Length -lt 128) { throw "passage.txt has only $($tokens.Length) tokens." }; $tokens = [int[]]$tokens[0..127]; [IO.File]::WriteAllText("$($given.Out)/tokens.txt", $tokens -join ' ')
-$words = & $find 'model.language_model.embed_tokens.weight'; $came = @{}; $went = @{}; $held = @{}; $heldCoded = @{}
+$words = & $find 'model.language_model.embed_tokens.weight'; $came = @{}; $went = @{}; $flow = @{}; $sizes = [Collections.Generic.List[object]]::new()
 foreach ($block in 0, 1) {
     $raw = [byte[]]::new(64 * 1120); for ($r = 0; $r -lt 64; $r++) { [Array]::Copy($words.Bytes(1120L * $tokens[64 * $block + $r], 1120), 0, $raw, 1120 * $r, 1120) }
-    $t = [sbyte[]]::new(64 * 5120); $P::Codes($raw, 40, $t, 0, 64); $x = $P::Embed($t, $P::Scales($raw, 64 * 40), $signs[5120])
-    foreach ($n in 0..3) {
-        $held[$n] ??= @{}; $heldCoded[$n] ??= @{}; $save = $n -in 0, 3; $came["$n-$block"] = $x
-        $next = Invoke-Layer @{ Layer = $n; Block = $block; Coded = $false; Save = $save } $x $held[$n]; Say "layer $n, block ${block}: exact"
-        if ($save) { $null = Invoke-Layer @{ Layer = $n; Block = $block; Coded = $true; Save = $true } $x $heldCoded[$n]; Say "layer $n, block ${block}: coded" }
-        $went["$n-$block"] = $next; $x = $next
+    $t = [sbyte[]]::new(64 * 5120); $P::Codes($raw, 40, $t, 0, 64); $flow[$block] = $P::Embed($t, $P::Scales($raw, 64 * 40), $signs[5120])
+}
+# a layer at a time, both blocks, so that only one layer's weights are open
+foreach ($n in 0..$given.Layers[-1]) {
+    $held = @{}; $heldCoded = @{}; $save = $n -in $given.Layers
+    foreach ($block in 0, 1) {
+        $x = $flow[$block]; $next = Invoke-Layer @{ Layer = $n; Block = $block; Coded = $false; Save = $save } $x $held; Say "layer $n, block ${block}: exact"
+        if ($save) { $came["$n-$block"] = $x; $went["$n-$block"] = $next; $null = Invoke-Layer @{ Layer = $n; Block = $block; Coded = $true; Save = $true } $x $heldCoded; Say "layer $n, block ${block}: coded" }
+        $flow[$block] = $next
     }
+    foreach ($m in $matrices.Values.Where({ $_.Bits })) { $sizes.Add([pscustomobject]@{ Name = $m.Name; Outputs = $m.Outputs; Inputs = $m.Inputs; Most = $m.Most; Bits = $m.Bits }) }; $matrices.Clear(); $fixed.Clear(); $exact.Clear()
 }
 $file.Close()
 # PowerML's own layer on the same rows
-$checks = foreach ($n in 0, 3) {
+$checks = foreach ($n in $given.Layers) {
     $q = (Open-Qwen $given.Weights -Only $n -Threads $given.Threads -Room 128).Model; $q.Since = $n; $q.Until = $n + 1
     foreach ($block in 0, 1) {
         $in = $P::Single($came["$n-$block"]); $made = [float[]]::new($in.Length)
@@ -135,6 +142,7 @@ $checks = foreach ($n in 0, 3) {
     }
 }
 Say 'checked against qwen/Layers.ps1'
-$rows | Export-Csv -LiteralPath ($given.Table ? $given.Table : "$($given.Out)/reference.csv") -UseQuotes AsNeeded
+# in the order of the text: a block's layers, then the next block's
+@(foreach ($block in 0, 1) { $rows.Where({ $_.File -like "*/block$block/*" -and (!$given.Steps -or [IO.Path]::GetFileNameWithoutExtension($_.File) -in $given.Steps) }) }) | Export-Csv -LiteralPath ($given.Table ? $given.Table : "$($given.Out)/reference.csv") -UseQuotes AsNeeded
 foreach ($one in $checks) { Write-Host "layer $($one.Layer), block $($one.Block): $($one.What): $($one.Decibels) dB apart, relative RMS $($one.RelativeRms), the worst number $($one.WorstOfRowPeak) of its row's largest" }; if ($checks.Where({ $_.Decibels -lt 80 })) { throw 'The reference and PowerML''s own layer are less than 80 dB apart.' }
-$matrices.Values.Where({ $_.Bits }) | Sort-Object { $_.Name } | ForEach-Object { Write-Host "$($_.Name.Replace('model.language_model.layers.', '')): $($_.Outputs) x $($_.Inputs), largest coefficient $($_.Most), N needs $([Math]::Ceiling($_.Bits)) bits" }
+$sizes | Sort-Object Name | ForEach-Object { Write-Host "$($_.Name.Replace('model.language_model.layers.', '')): $($_.Outputs) x $($_.Inputs), largest coefficient $($_.Most), N needs $([Math]::Ceiling($_.Bits)) bits" }

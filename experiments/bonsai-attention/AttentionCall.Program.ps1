@@ -1,4 +1,4 @@
-# A full attention layer of Bonsai 2.5 27B in one call, 64 rows: the steps of its program, for the phone and, with -Emulate, for QEMU. README.md, "The layer in one call".
+# Any of the 16 full attention layers of Bonsai 2.5 27B in one call, 64 rows: the steps of its program, for the phone and, with -Emulate, for QEMU. README.md, "The layer in one call".
 # Dot-source it where PSC's HexagonExecution faculty (StepList) and its kernels (Rows, Folds, Heads of transfer/hexagon-kernels) are loaded.
 #
 # Roles, as in the Kokoro generator: the first thread owns the matrix unit and the copies, four others ("hands") own 16 rows each, from the first step to the last. A tile's weights
@@ -12,12 +12,15 @@ class AttentionCall {
     static [hashtable] Fast() { return @{ Ring = 0; Planes = 425984; Codes = 1212416; InnerCodes = 1605632; Small = 1736704; X = 1890304; Work = 3201024; Angles = 3463168; Steps = 3479552; N = 3483648; E = 5056512; Asked = 6629376; States = 6825984; New = 7268352; Old = 7792640; End = 8054784 } }
     # the small tables' parts, the same in what is given and in fast memory
     static [hashtable] Small() { return @{ Numbers = 0; Silu = 1024; AskGains = 1408; KeyGains = 1920; Columns = 4096; N1 = 8192; N2 = 18432; E = 28672; Inner = 40960; Keys = 75776; Values = 79872; Asks = 83968; Joined = 133120; End = 153600 } }
-    # the numbers, 4 bytes each: gains' tops as RowTimes wants them, what 1 is worth after each matrix over what it was worth in its row's codes, and how many chunks of 128 positions a kept head has room for
-    static [string[]] $Numbers = @('N1', 'N2', 'E', 'Inner', 'Ask', 'Key', 'AskUnit', 'ValueUnit', 'JoinedUnit', 'GateUnit', 'InnerUnit', 'DownUnit', 'Chunks')
+    # the numbers, 4 bytes each: gains' tops as RowTimes wants them, what 1 is worth after each matrix over what it was worth in its row's codes, and ReadUnit, what 1 is worth in what the heads read
+    static [string[]] $Numbers = @('N1', 'N2', 'E', 'Inner', 'Ask', 'Key', 'AskUnit', 'ValueUnit', 'ReadUnit', 'JoinedUnit', 'GateUnit', 'InnerUnit', 'DownUnit')
     static [int] $Ring = 8; static [int] $RingBytes = 53248; static [int] $Places = 4; static [int] $PlaneBytes = 196608; static [int] $Digests = 80; static [int] $Attention = 608; static [int] $Whole = 4416
     static [int] $XBytes = 1310720; static [int] $ChunkBytes = 131072
-    # Where the given buffer's parts are, from its byte 4,096
-    static [int] $Tiles = 153600; static [int] $Stream = 294912
+    # Nothing in the program belongs to one layer. Behind x stand, 4 bytes each: how many positions came before this block, whether digests are wanted, the layer's number, where the kept keys and
+    # values are (pages of 4,096 bytes from the arena's first), and how many chunks of 128 positions a kept head has room for. The layer is looked up in the head of its arena, ../bonsai-weight-pack's
+    # (4,096 bytes: 'BNSA', which arena, of how many, how many layers, bytes; from 128 on 32 bytes a layer: number, kind, where it starts, bytes, where its lines and its tiles are, how many tiles, its
+    # small tables' bytes). A layer's record: the small tables, a line for each tile, the tiles.
+    static [int] $Arena = 0x41534E42; static [int] $Kind = 1; static [int] $Tiles = 153600; static [int] $Stream = 294912
     # The tiles in the order of use: matrix, first output, first set of 128 inputs, sets, where the codes and N are, N's bytes from row to row, the stage that every hand must have reached
     static [Collections.Generic.List[object]] Order([bool] $half) {
         [hashtable] $f = [AttentionCall]::Fast(); [Collections.Generic.List[object]] $made = [Collections.Generic.List[object]]::new(); [int] $slot = 786432
@@ -34,17 +37,17 @@ class AttentionCall {
     }
 }
 
-# Bytes: where the cache starts in what is given, and how far into the output thread $n's stack reaches, 1 to 4 the hands', 5 and 6 for -Emulate
+# Bytes: a layer's record, and how far into the output thread $n's stack reaches, 1 to 4 the hands', 5 and 6 for -Emulate
 function Get-AttentionCallStream([switch]$Half) { $end = [AttentionCall]::Stream; foreach ($one in [AttentionCall]::Order([bool]$Half)) { $end += 1088 * $one[3] + 128 }; ($end + 4095) -band -4096 }
 function Get-AttentionCallStacks([int]$n) { 4096 + 512 * [AttentionCall]::Digests + [AttentionCall]::XBytes + 8192 * $n }
 
 # -Stall, with -Emulate: the copies stop after 100, to see that all threads leave. -Late: after every 16th copy the engine stands still between saying that it is done and looking which one comes next
 function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall, [switch]$Late) {
-    $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : [AttentionCall]::Whole; $digestBytes = 512 * [AttentionCall]::Digests; $stream = Get-AttentionCallStream -Half:$Half
+    $f = [AttentionCall]::Fast(); $s = [AttentionCall]::Small(); $tiles = $Half ? [AttentionCall]::Attention : [AttentionCall]::Whole; $digestBytes = 512 * [AttentionCall]::Digests
     $number = @{}; $at = 0; foreach ($name in [AttentionCall]::Numbers) { $number[$name] = $f.Small + 4 * $at++ }
     # the record (r23): 0 and 8 ticks, 44 done, 176 who gave up, 1,024 on the first thread's ticks (the wrapper writes two times of its own at 64); each word that others wait for stands
     # 64 bytes or more from any other thread's, and none in a descriptor
-    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Started = 256; Tail = 260; Head = 264; Finish = 268; Past = 384; Chunk = 388; Wants = 392; Kept = 396; OldAt = 400; OldLeft = 404; Chunks = 420; Layer = 180; Multiplied = 512; Given = 640; Here = 576; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
     # Descriptors. Twice as many for the weights and the older chunks as they have places: the engine reads which one comes next after it has said that one is done, so a descriptor may be filled
     # in again only once the one behind it is done too. With as many as places that held only as long as the engine was quick (found by second/duet, in the ends' program).
     $d_ = @{ Tiles = 16; Old = 16; Olds = 4; X = 20; Angles = 21; Small = 22; Kept = 23; End = 31 }
@@ -89,7 +92,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     function Since { Clock; Keep 12 23 412 }
     function Spent([int]$o) { Clock; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Get 13 23 $o; Sum 12 12 13; Keep 12 23 $o }
     # where the chunk of this block's own positions stands in the cache, for one kept head; r2, r3 and r15 are lost
-    function KeptAt([int]$d, [int]$head) { Get 2 21 (4 * [Array]::IndexOf([AttentionCall]::Numbers, 'Chunks')); Times 2 2 $head; Get 3 23 $w_.Chunk; Sum 2 2 3; Left 2 2 17; Get $d 23 $w_.Kept; Sum $d $d 2 }
+    function KeptAt([int]$d, [int]$head) { Get 2 23 $w_.Chunks; Times 2 2 $head; Get 3 23 $w_.Chunk; Sum 2 2 3; Left 2 2 17; Get $d 23 $w_.Kept; Sum $d $d 2 }
     # where a label stands, for QuRT; filled in when the library is laid out
     function Far([int]$d, [string]$to) { $script:wired.Add(@{ At = $script:k.Steps.Count; To = "call_$to" }); $script:k.Steps.Add(@{ Op = 'add-pc'; d = $d; i = 0 }); $script:k.Steps.Add(@{ Op = 'lo'; x = 15; i = 0 }); $script:k.Steps.Add(@{ Op = 'hi'; x = 15; i = 0 }); Sum $d $d 15 }
     function Lock([bool]$take) { if (!$Emulate) { Imm 0 ($take ? 1 : 3); Imm 5 0; System 0x55 } }
@@ -100,9 +103,13 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     # ======== the first thread. r16 tile, r17 its line of the table, r18 fast memory, r20 input, r21 given, r23 record, r24 next tile to send, r25 next chunk to send, r26 chunks that are here, r27 chunks there are
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0)
     Imm 0 0; foreach ($o in @(44; 0..7 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Here; 0..3 | ForEach-Object { foreach ($o in 0, 4, 8, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
-    Put 21 21 4096; Put 1 20 ([AttentionCall]::XBytes); Get 2 1 0; Keep 2 23 $w_.Past; Get 3 1 4; Keep 3 23 $w_.Wants; $script:k.I('lsr-i', 3, 2, 7); Keep 3 23 $w_.Chunk; Left 27 3 2; Keep 3 23 $w_.OldLeft
-    # the cache stands behind the weights
-    Put 5 21 $stream; Keep 5 23 $w_.Kept; Keep 5 23 $w_.OldAt
+    Put 1 20 ([AttentionCall]::XBytes); Get 2 1 0; Keep 2 23 $w_.Past; Get 3 1 4; Keep 3 23 $w_.Wants; Get 3 1 16; Keep 3 23 $w_.Chunks
+    # the cache, and the layer's record, which r21 is from here on. What isn't there, or is no full attention layer with these tiles, isn't run: done says 3
+    Put 21 21 4096; Get 5 1 12; Left 5 5 12; Sum 5 5 21; Keep 5 23 $w_.Kept; Keep 5 23 $w_.OldAt; Get 4 1 8; Keep 4 23 $w_.Layer; Get 5 21 0; IfIs 5 ([AttentionCall]::Arena) 'arena'; Goto 'other'
+    Label 'arena'; Get 6 21 12; Mov 7 21 128; Label 'seek'; IfMoreThan 6 0 'entry'; Goto 'other'; Label 'entry'; Get 5 7 0; $script:k.R3('eq', 0, 5, 4); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_found' }); Mov 7 7 32; Mov 6 6 -1; Goto 'seek'
+    Label 'other'; Imm 0 3; Keep 0 23 44; $script:k.Leave()
+    Label 'found'; Get 5 7 4; IfIs 5 ([AttentionCall]::Kind) 'kind'; Goto 'other'; Label 'kind'; Get 5 7 16; IfIs 5 ([AttentionCall]::Tiles) 'lined'; Goto 'other'; Label 'lined'; Get 5 7 24; IfMoreThan 5 ($tiles - 1) 'known'; Goto 'other'; Label 'known'; Get 5 7 8; Sum 21 21 5
+    $script:k.I('lsr-i', 3, 2, 7); Keep 3 23 $w_.Chunk; Left 27 3 2; Keep 3 23 $w_.OldLeft
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-AttentionCallStacks 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
     # x, the angles and the small tables; the other half of the chunk that this block completes
     Send $d_.X { Mov 10 20 } { Put 11 18 $f.X } ([AttentionCall]::XBytes)
@@ -156,8 +163,8 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     Label 'hand'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Lock $true; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12
     Left 1 20 16; Put 19 18 $f.Work; Sum 19 19 1; Left 1 20 7; Put 22 23 $w_.Hands; Sum 22 22 1; Put 1 19 $h_.Limit; Keep 29 1 4; Imm 2 0; Keep 2 1 0
     Wait { param($to) Get 2 23 $w_.Given; IfMoreThan 2 0 $to } 'leave'
-    # what stays the same for all rows: 1 in x is worth 2^-20, in what the heads read 2^-27
-    foreach ($one in @(1280, -20), @(1536, -27)) { Imm 2 ([BitConverter]::SingleToInt32Bits([float][Math]::Pow(2, $one[1]))); Put 1 18 ($f.Steps + $one[0]); Left 3 20 6; Sum 1 1 3; foreach ($i in 0..15) { Keep 2 1 (4 * $i) } }
+    # what stays the same for all rows: 1 in x is worth 2^-20, in what the heads read as much as the layer says
+    foreach ($one in 1280, 1536) { if ($one -eq 1280) { Imm 2 ([BitConverter]::SingleToInt32Bits([float][Math]::Pow(2, -20))) } else { Put 15 18 $number['ReadUnit']; Get 2 15 0 }; Put 1 18 ($f.Steps + $one); Left 3 20 6; Sum 1 1 3; foreach ($i in 0..15) { Keep 2 1 (4 * $i) } }
     Put 1 19 ($h_.Gate + 256); Put 2 18 ($f.Small + $s.Silu); Put 3 19 ($h_.Silu + 256); foreach ($q in 0..2) { $script:k.Load('vload', 0, 2, 128 * $q); $script:k.Store('vstore', 0, 1, 128 * $q); $script:k.Store('vstore', 0, 3, 128 * $q) }
     function Stage([int]$n) { Tell; Imm 1 $n; Keep 1 22 4 }
     # r{d} = an address plus this hand's first row
@@ -275,7 +282,7 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
         Label 'asking'; IfMore 27 25 'chunks'; Goto 'pumped'; Label 'chunks'; Least 4 8; Mov 4 4 2; IfMore 4 25 'ask_chunk'; Goto 'pumped'
         Label 'ask_chunk'; Get 10 23 $w_.OldAt; Imm 5 1; $script:k.R3('and', 5, 25, 5); Left 11 5 17; Put 4 18 $f.Old; Sum 11 11 4; Imm 3 131072; Imm 5 ($d_.Olds - 1); $script:k.R3('and', 5, 25, 5); Left 5 5 6; Put 1 23 ($w_.Descriptors + 64 * $d_.Old); Sum 1 1 5; Call 'send'; Mov 25 25 1
         # the next one: of this kept head, or the next head's first
-        Get 10 23 $w_.OldAt; Put 10 10 131072; Get 2 23 $w_.OldLeft; Mov 2 2 -1; IfMoreThan 2 0 'same_head'; Get 2 23 $w_.Chunk; Get 3 21 (4 * [Array]::IndexOf([AttentionCall]::Numbers, 'Chunks')); $script:k.R3('sub', 3, 3, 2); Left 3 3 17; Sum 10 10 3; Label 'same_head'; Keep 10 23 $w_.OldAt; Keep 2 23 $w_.OldLeft
+        Get 10 23 $w_.OldAt; Put 10 10 131072; Get 2 23 $w_.OldLeft; Mov 2 2 -1; IfMoreThan 2 0 'same_head'; Get 2 23 $w_.Chunk; Get 3 23 $w_.Chunks; $script:k.R3('sub', 3, 3, 2); Left 3 3 17; Sum 10 10 3; Label 'same_head'; Keep 10 23 $w_.OldAt; Keep 2 23 $w_.OldLeft
         Label 'pumped'; $script:k.Op('dealloc-return')
     }
     # a hand's tiles: r0 how far
