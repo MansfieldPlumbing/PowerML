@@ -13,6 +13,8 @@ class PackLayer {
 class PackArena { [int]$Number; [long]$Bytes; [PackLayer[]]$Layers }
 class BonsaiPack {
     static [int]$Outputs = 5120; static [int]$Inner = 17408; static [int]$Slice = 1024
+    # A recurrent layer's small tables: room for its program's own, then the matrices that are not ternary: a and b, 96 rows of 5,120, the four taps of 10,240 channels, and the 97 words of their powers of two
+    static [int]$Own = 153600; static [hashtable] Dense() { $o = [BonsaiPack]::Own; return @{ Rates = $o; Taps = $o + 983040; Powers = $o + 1064960; End = $o + 1065472 } }
     # The feed forward, the same in every layer: gate and up of a slice of 1,024 inner channels, and then down of the slice before it
     static [object[]] Feed() {
         $made = foreach ($s in 0..17) {
@@ -26,7 +28,7 @@ class BonsaiPack {
     # Each kind's tiles, and the bytes its program keeps for small tables before them. A kind is a list and a number here, so that it can follow the program that reads it.
     static [Collections.Specialized.OrderedDictionary] Kinds() {
         return [ordered]@{
-            recurrent = @{ Tables = 153600; Tiles = { [BonsaiPack]::Recurrent() } }
+            recurrent = @{ Tables = [BonsaiPack]::Dense().End; Tiles = { [BonsaiPack]::Recurrent() } }
             attention = @{ Tables = [AttentionCall]::Tiles; Tiles = { [AttentionCall]::Order($false) } }
             head      = @{ Tables = [EndCall]::Small().End; NoLines = $true; Tiles = { for ($k = 0; $k -lt [EndCall]::Tiles; $k++) { , @('lm_head', ([EndCall]::Quarter * ($k -band 3) + 32 * ($k -shr 2)), 0, 40) } } }
         }
