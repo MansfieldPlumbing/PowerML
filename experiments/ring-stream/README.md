@@ -803,3 +803,15 @@ Outside the loop stays about 2.7 ms (10.25 - 7.58: join and row, setup, residual
 ### Vector join
 
 It is independent (before the loop, about 1.7 ms of the 2.7), but I would not put it in the same change. Plain `.sf` arithmetic does not work on this chip. The qf forms are not known to round as the scalar `sfmpy` and `conv-w2sf` do, and the output must stay exact; that needs its own one-call probe comparing every value. An integer form (normalise and round int32 to float in vector integer operations) can be exact by construction, if PSC's catalog has the shift counts needed (not checked). If it works it saves perhaps 0.9 ms more (not in the estimate).
+
+### The roles, built (not yet run on the phone)
+
+Built as designed, in `MlpHalf.Roles.ps1`; `-OldRoles` builds the library that ran before (SHA-256 D378A96E..., byte for byte). Three differences from the design: the tables go through a ring of **4** slices for up and another for down (with 3, the matrix thread would have had to wait for the fourth slice's folds before queueing); fast memory used is 6.0 MB; and the codes' and N's two copies are by the slice's parity.
+
+Checked on the PC with the emitted steps:
+
+- The matrix thread and the four row threads run together in random interleavings (three runs completed, on the build before the `weight_looks_again` count was added: plain, transfers only when waited for, and that with one row thread slowed; runs with the matrix thread slowed, and of `-Serial`, did not finish). The matrix unit, folds and row stage are replaced by code that checks tags. In each all 3,808 tiles were multiplied and folded by all four threads and all 272 rows a thread done, each operand (weights, tables, planes, N, codes) being the one the order calls for, no planes place, N or descriptor reused early, and no wait gave up.
+- The row stage's own steps (odd and even slice) and down's add give the same bytes as the old roles' steps on the same random inputs.
+- Not covered: the folding kernels' own steps (unchanged from PSC), real transfer times, and the memory system's ordering between threads.
+
+The `phases_ms` line now also has `weight_looks_again`: looks that found a weight tile not yet there. If it is near 0 while `wait_weights` is not, the time is the cost of the one look (a read of the descriptor in DDR) and not late transfers.
