@@ -632,3 +632,19 @@ before its shift. The whole sum without a shift is 1.45 to 2.20. With shift 1 it
 ```powershell
 ./experiments/ring-stream/Measure-DownBound.ps1 -Weights <weights .safetensors> -PscPath <PSC.ps1> -Out build/ring-stream/bound
 ```
+
+### `down_proj` in 17 slices in one call, with the shifted saturating sum. NOT run on a phone.
+
+`New-DownloopLibrary.ps1` does all of `down_proj` (17,408 inputs in 17 slices of 1,024, 5,120 outputs, 64 rows) in one call: the matrix pass of the joined block over
+2,720 tiles, PSC's `FoldPlanes` with 64 bytes a group, and on the same thread the shift by 1 with rounding, the saturating add and the count. Buffer 2 holds, in call
+order, the fold tables (1.74 MB) and then the weights (22.3 MB). The fold threads' steps have run nowhere (no QEMU here); the PC model is exact integer arithmetic.
+
+On the reference's codes of `h`, the 17 exact slice sums add up to the reference's N in all 327,680 words. `downloop-high` and `downloop-low` start the sums 1,000,000
+from the ends of int32 so that additions saturate (692,534 and 686,771 of them); they are tests of the saturation and count only.
+
+```powershell
+./experiments/ring-stream/New-DownloopFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/downloop    # and downloop-high, downloop-low
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310848` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
