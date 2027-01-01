@@ -1,0 +1,35 @@
+# Runs the one-call layer's steps in QEMU's user mode: dot-source after PSC's kernel test's beginning (Get-Code's $catalog, $step, $packets, $option, $layoutOf, $encoder, $encoding) and AttentionCall.Program.ps1.
+function ConvertTo-CallSteps([object]$made, [object[]]$job) {
+    $all = [Collections.Generic.List[object]]::new(); $all.AddRange($step::FromTables($catalog, $job))
+    foreach ($part in $made.Parts) { $list = $step::FromTables($catalog, [object[]]$part.Steps); if ($part.Mode -eq 'Group') { $list = $packets::Group($catalog, $list, $option::Create(4, 31, $true)) }; $all.AddRange($list) }
+    $typed = [Array]::CreateInstance($step, $all.Count); $all.ToArray().CopyTo($typed, 0); , $typed
+}
+function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242) {
+    $made = New-AttentionCallSteps -Emulate -Half:$Half; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = Get-AttentionCallStream -Half:$Half; if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
+    [long]$codeAt = 0x100000; [long]$fast = 0x10000000; [long]$inAt = 0x20000000; [long]$givenAt = 0x30000000; [long]$outAt = 0x40000000; $outBytes = $made.OutputBytes
+    $s = [StepList]::new('start'); foreach ($pair in @(29, ($outAt + $outBytes + 65536)), @(18, $fast), @(20, $inAt), @(21, $givenAt), @(23, $outAt)) { $s.Imm($pair[0], $pair[1]) }; $s.Steps.Add(@{ Op = 'call-direct'; Label = 'connected_job' })
+    foreach ($pair in @($outAt, (Get-AttentionCallStacks 0)), @(($givenAt + 4096 + $cacheAt), ($given.Length - $cacheAt))) { $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $pair[0]); $s.Imm(2, $pair[1]); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }) }
+    $s.Imm(6, 94); $s.Imm(0, 0); $s.Steps.Add(@{ Op = 'trap0'; i = 1 })
+    $list = ConvertTo-CallSteps $made ([object[]]($s.Steps.ToArray() + $made.Job)); $layout = $layoutOf::Create($catalog, $list); $code = [byte[]]::new($layout.Size); $encoder::Encode($encoding, $list, $layout, 0L, [Collections.Generic.Dictionary[string, long]]::new(), $code, 0)
+    # ELF, 32 bits, for machine 164: code, fast memory with noise in it, input, given behind 4,096 bytes of a header, and room for the output
+    $fastBytes = [byte[]]::new(8388608); $C::Noise($fastBytes, 0, $fastBytes.Length, $Noise); $head = [byte[]]::new(65536); ([byte[]](0x7F, 0x45, 0x4C, 0x46, 1, 1, 1)).CopyTo($head, 0)
+    foreach ($pair in @(16, 2), @(18, 164), @(40, 52), @(42, 32), @(44, 5)) { [BitConverter]::GetBytes([uint16]$pair[1]).CopyTo($head, $pair[0]) }; foreach ($pair in @(20, 1), @(24, $codeAt), @(28, 52), @(36, 0x73)) { [BitConverter]::GetBytes([uint32]$pair[1]).CopyTo($head, $pair[0]) }
+    $file = "$Folder/run-$PID"; $stream = [IO.File]::Create($file); $part = 52; [long]$at = 65536
+    try {
+        $stream.Position = 65536
+        foreach ($one in @($codeAt, $code, 0, 5), @($fast, $fastBytes, 0, 6), @($inAt, $in, 0, 6), @(($givenAt + 4096), $given, 4096, 6), @($outAt, [byte[]]::new(0), ($outBytes + 131072), 6)) {
+            # the given starts a page into its 64 KB
+            $skip = [int]($one[0] % 65536); [long]$more = $one[0] -eq $outAt ? $one[2] : 0; $stream.Position = $at + $skip; $stream.Write($one[1], 0, $one[1].Length)
+            foreach ($value in 1, ($at + $skip), $one[0], $one[0], $one[1].Length, ($one[1].Length + $more), $one[3], 65536) { [BitConverter]::GetBytes([uint32]$value).CopyTo($head, $part); $part += 4 }; $at = ($at + $skip + $one[1].Length + 65535) -band -65536
+        }
+        $stream.Position = 0; $stream.Write($head, 0, $head.Length)
+    } finally { $stream.Dispose() }
+    if (!$IsWindows) { [IO.File]::SetUnixFileMode($file, 'UserRead,UserWrite,UserExecute') }; $clock = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $info = [Diagnostics.ProcessStartInfo]::new($Qemu, [string[]]@('-cpu', 'v73', $file)); $info.RedirectStandardOutput = $true; $process = [Diagnostics.Process]::Start($info); $said = [IO.MemoryStream]::new(); $copying = $process.StandardOutput.BaseStream.CopyToAsync($said)
+        if (!$process.WaitForExit(1000 * $Seconds)) { $process.Kill($true); throw "The program was still running after $Seconds s." }; $copying.Wait(); if ($process.ExitCode) { throw "The program ended with $($process.ExitCode)." }
+    } finally { Remove-Item -LiteralPath $file -ErrorAction Ignore }
+    $all = $said.ToArray(); $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $cacheAt) { throw "The program wrote $($all.Length) bytes." }
+    $d = 512 * [AttentionCall]::Digests; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
+    [pscustomobject]@{ Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $clock.Elapsed.TotalSeconds; CodeBytes = $code.Length }
+}

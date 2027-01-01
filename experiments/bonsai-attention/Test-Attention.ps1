@@ -12,12 +12,14 @@ The ternary products are the one part that is not the chip's code here: QEMU has
 made, and are exact. The step behind the matrix unit, PSC's FoldPlanes, makes the same numbers of three tiles of every matrix, to the bit, from the sums the matrix unit would
 leave. Everything else is PSC's kernels (transfer/hexagon-kernels, HeadKernels and GateKernels). QEMU counts packets, not time.
 
+-Keep writes the run's x1 and its cache of keys and values to a folder, for Test-AttentionCall.ps1 to compare with.
+
 Tolerances were set before the first run: given, 0.3 % relative RMS, no number off by more than 1 % of its row's largest, codes within 1; run, 3 % and 10 %.
 .EXAMPLE
 ./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('Given', 'Run')][string[]]$Pass = @('Given', 'Run'), [switch]$AttentionOnly, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
-$ErrorActionPreference = 'Stop'; $at = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Root = Split-Path (Split-Path $PSScriptRoot); Tool = Split-Path (Resolve-Path -LiteralPath $Psc).Path; Qemu = $Qemu; Threads = $Threads; Pass = $Pass; Half = [bool]$AttentionOnly }
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('Given', 'Run')][string[]]$Pass = @('Given', 'Run'), [switch]$AttentionOnly, [string]$Keep, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $at = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Root = Split-Path (Split-Path $PSScriptRoot); Tool = Split-Path (Resolve-Path -LiteralPath $Psc).Path; Qemu = $Qemu; Threads = $Threads; Pass = $Pass; Half = [bool]$AttentionOnly; Keep = $Keep }; if ($Keep) { $at.Keep = (New-Item -ItemType Directory -Force -Path $Keep).FullName }
 . "$($at.Root)/qwen/Qwen.ps1"; Import-Qwen
 $plain = @(Get-ChildItem "$($at.Root)/build/bonsai-layer-reference/*.dll" | Sort-Object LastWriteTime)[-1]; if (!$plain) { throw 'Run New-LayerReference.ps1 first.' }
 $P = [Reflection.Assembly]::LoadFrom($plain.FullName).GetType('BonsaiPlain', $true)
@@ -145,7 +147,7 @@ function Invoke-Block($c, $held) {
     $joined = Get-Sums $c joined 'self_attn.o_proj' $e; $m = New-Memory ([ordered]@{ X = 4 * 64 * 5120; joined = 4 * 64 * 5120; 'joined-shifts' = 20480; AddRecord = 64 * 256 } + (Get-CodeParts 5120)); $xBytes.CopyTo($m.Bytes, $m.At.X); Add-Sums $m joined $joined
     for ($r = 0; $r -lt 64; $r++) { Set-Record $m ($m.At.AddRecord + 256 * $r) @(@(0, 80), @(4, [float]($joined.Units[$r] / $unitX))); Add-Call $m AddRow @(($base + $m.At.X + 20480 * $r), ($base + $m.At.joined + 20480 * $r), ($base + $m.At.AddRecord + 256 * $r)) }
     Add-Codes $m n2 5120 $m.At.X 20480 $fine $true; Invoke-Calls $m; Test-Step $c joined $A::Numbers($m.Bytes, $m.At.joined, 64, 5120, 20480, $joined.Units) 5120; $x1 = $A::Numbers($m.Bytes, $m.At.X, 64, 5120, 20480, $fine); Test-Step $c x1 $x1 5120
-    $n2 = Get-Codes $m 5120; Test-Codes $c n2 $n2.Codes 5120; [Array]::Copy($m.Bytes, $m.At.X, $xBytes, 0, $xBytes.Length); Say "${said}: back to the model's width, second norm, codes: $($m.Packets) packets"
+    $n2 = Get-Codes $m 5120; Test-Codes $c n2 $n2.Codes 5120; [Array]::Copy($m.Bytes, $m.At.X, $xBytes, 0, $xBytes.Length); if ($at.Keep -and $c.Pass -eq 'Run') { [IO.File]::WriteAllBytes("$($at.Keep)/x1-$($c.Block).bin", $xBytes); [IO.File]::WriteAllBytes("$($at.Keep)/keys-$($c.Block).bin", $held.Keys); [IO.File]::WriteAllBytes("$($at.Keep)/values-$($c.Block).bin", $held.Values) }; Say "${said}: back to the model's width, second norm, codes: $($m.Packets) packets"
     if ($at.Half) { return }
     # the feed forward: SiLU of gate times up, codes, and back
     $gate = Get-Sums $c gate 'mlp.gate_proj' $n2; $up = Get-Sums $c up 'mlp.up_proj' $n2; foreach ($one in $gate, $up) { if ($A::Most($one.N) -ge 536870912) { throw 'The fold''s numbers have more than 30 bits: SiluTimes needs them shifted.' } }
