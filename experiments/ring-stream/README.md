@@ -820,9 +820,9 @@ The `phases_ms` line now also has `weight_looks_again`: looks that found a weigh
 
 Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
 
-### Descriptors in fast memory (`-NearDescriptors`, one phone run, lost; do not rerun as it stands)
+### Descriptors in fast memory (`-NearDescriptors`: the phone restarted in its one run; the runner refuses it)
 
-With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262... (built on the scalar join). In its one phone run the laptop lost the phone during the check; whether the switch caused that is not known.
+With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) `wait_weights` was 1.32 ms with `weight_looks_again` 0: no look found a tile late, so the time is the looks themselves. The switch puts the 8 descriptors in fast memory, with no cache operations, so a look reads no DDR. Whether the DMA engine takes descriptors there on this chip is not known; if not, expect a fault or `timed_out=1`. On the PC: one interleaving run with the descriptors at their fast-memory addresses passed. Default library unchanged (D1E6CC97...); with the switch 6D3CC262... (built on the scalar join). In its one phone run (2027-01-01) the phone restarted while the check was running, with this library on it; very likely the cause. The app files were intact.
 
 ### Join in integer vector operations (the default since 2027-01-01; `-ScalarJoin` for the scalar join)
 
@@ -848,3 +848,61 @@ With the roles on the phone (about 9.0 ms a call, loop 6.42, `wait_codes` 0.00) 
 **Fast memory** (8 MiB, bytes): weights ring 0 (163,840), column tables 163,840, parameters 167,936, activations 491,520, codes 819,200 (2 x 65,536), N 950,272 (2 x 524,288), row threads' work rooms 1,998,848 (4 x 24,576), column sums 2,097,152 (1,310,720), fold tables 3,407,872 (rings of 4 slices, up then down), row step rooms 4,505,600, planes 4,718,592 to 6,029,312. Free above that but for the descriptors of `-NearDescriptors` at 8,126,464.
 
 **Check before the phone.** Dump the built steps and run matrix and row threads together on the PC with tags in place of the matrix unit and folds; compare each real step block (folds aside) with an exact model or with the steps that ran. The phone is the only test of transfers' timing and of instructions not yet run there: `.sf` vector arithmetic did not work.
+
+## The recurrent half of layer 0 (norm1 to the residual add): the PC model
+
+`New-RecurrentModel.ps1` (with `Recurrent.Arithmetic.ps1`) runs x to x1 on blocks 0 and 1 in the chip's arithmetic, block 1 on block 0's tables and kept rows. It is `New-ChainModel.ps1` up to x1 with the PC's double rounding between stages replaced: a matrix's N is exact from the 2-bit weights, and goes to fixed point by the row's factor as the MLP inner stage makes it (a 15-bit mantissa and a shift), but with the column's shift after the multiply: these matrices' columns are 3 to 5 places apart, and shifting N up first leaves int32. The taps' result goes to 2^-24 by one shift (2 places up on both blocks). It ends at out_proj's result in 2^-20, which is what the MLP half's join adds to x (that join and the second norm's row step are built and run).
+
+| Block | What | Relative RMS | Worst, of its row's largest | Rows outside 10 % |
+|---|---|---|---|---|
+| 0 | x1 | 0.317 % | 0.289 % | 0 of 64 |
+| 1 | x1 | 0.293 % | 0.195 % | 0 of 64 |
+| 0 | 48 tables | 0.146 % | 115 % | 66 |
+| 1 | 48 tables | 0.133 % | 89 % | 71 |
+
+Both blocks are within the layer's marks (the tables' rows are printed, not judged). The largest converted number is 0.404 of int32. out_proj's result, which the chip has to give to the bit: SHA-256 `17BFF6D9...` on block 0, `E77613E1...` on block 1.
+
+### Plan for the chip's code
+
+**Reuse check.** PSC 127 (`26fde50`, `Heads.ps1`) and PowerML 69 (`4e63ee6`, the cloud track's full attention layer 3) were read. Their row kernels (`RowTimes`, `RowTurn`, `RowCodes`) and `AddRow`, `Align` are close to this half's steps but round differently from the models layer 0 was held against, and none has run on a phone; the plan does not take them. `FoldPlanes`, `SiluTimes` and the two roles (`MlpHalf.Roles.ps1`) are taken as they are.
+
+| Step | Arithmetic proven on the chip by | What the one call needs |
+|---|---|---|
+| norm1 row step and codes | `New-RowLibrary.ps1` | built (as the MLP's row step) |
+| qkv, z, out_proj products | matrix parts; `FoldPlanes` | new pass list: 320 + 192 + 160 tiles of 32 outputs (the MLP has 3,808). out_proj has 48 groups a tile, 196,608 bytes of planes: more than a place (163,840) |
+| N to fixed point | the inner stage's factor and multiply | **new order**: multiply, then shift by the column's difference; other widths and scales |
+| normed rows for the dense matrices | none (the checks were fed them) | **new**: two single-precision multiplies a number, scalar first |
+| fade and rate sums | `New-SsmLibrary.ps1` | make callable on a thread's rows, packed, in fast memory |
+| mixed to float | none in this form | **new**, small: int32 to float times 2^-24 (`Join.Integer.ps1`'s way, or scalar) |
+| taps and SiLU | `New-ConvLibrary.ps1` | by channels on 4 threads; **its one exponent is the largest over all rows and channels**, so the threads meet once before it |
+| taps' result to 2^-24 | none | **new**, small: one shift |
+| recurrence and gate | `New-RecallLibrary.ps1` (one thread, no fast memory) | by heads, 12 a thread, rows in order; its 3 tables a thread in fast memory. The long part |
+| turn to codes | `New-TurnLibrary.ps1` | by rows |
+
+Order of work proposed: (1) the matrix passes with convert, qkv and z, checked against the model's words; (2) taps and recurrence by threads; (3) turn, out_proj, the join. The kernels proven so far are one thread, unpacked and without fast memory, so their being exact says nothing about time; no time is estimated here.
+
+### The qkv and z passes (`-Projections`). NOT RUN on a phone
+
+`New-MlphalfLibrary.ps1 -Projections` builds the first step of that order on the MLP half's roles: norm1's row step, then 8 slices of 64 tiles (qkv's 5, z's 3; the MLP's gate and up kind, so the same matrix pass, planes, fold tables ring and `FoldPlanes`), and in the place of the inner stage each row thread converts its 16 rows of the slice's 2,048 columns. No down passes; so before slice s the matrix thread waits until every thread has converted slice s - 2, which keeps N's two places apart. The result is 64 rows of 16,384 int32 (mixed's 10,240 in 2^-24, then side's 6,144 in 2^-23), 4 MiB from byte 3,035,520 of the output (`check-run.txt`'s fifth word). Writing it to main memory is for the check; the taps and the recurrence are to take it from fast memory. Without the switch the library is byte for byte the one before.
+
+PC checks, in order:
+
+```
+New-RecurrentModel.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recurrent -Fixture build/ring-stream/recurrent-fixture
+New-MlphalfLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -Projections -RowSteps build/ring-stream/project-row.clixml
+Test-Projections.ps1 -Fixture build/ring-stream/recurrent-fixture/projections -Steps build/ring-stream/project-row.clixml
+```
+
+The last one runs the library's convert steps on the model's N: `projections row stage: 1048576 of 1048576 words equal to the model's`. The fixture builder also makes N again from the fold tables and the 2-bit weights on rows 0 and 63 and stops if a column differs. Not run on the PC as code: the folds, the row step and the DMA and matrix steps. On the phone: `Invoke-RingStream.ps1 -Check build/ring-stream/recurrent-fixture/projections -Projections`; right is `rc=0 done=1 wrong=0 of=4194304` on every call. The convert is the first use of a vector shift by a negative number of places on this chip; if the words are wrong there, look at that first.
+
+### The recurrence on four threads (`recallfour`). NOT RUN on a phone
+
+The second step of that order, the recurrence and gate, which the plan calls the long part. `New-RecallfourLibrary.ps1` is `New-RecallLibrary.ps1`'s arithmetic on four vector threads, and its scalar functions are that file's own. The split is by heads, not by rows (a row needs the table the row before left): 12 heads a thread, four groups of three, rows in order, the group's three tables in fast memory; a key and a query are made once a row and group instead of once a head. Loop bodies are in packets. It does not yet take the taps' result from the stage before: its input is `New-RecallFixture.ps1`'s.
+
+```
+New-RecallfourFixture.ps1 -Weights <weights> -Values <values> -PscPath <PSC.ps1> -Out build/ring-stream/recallfour
+New-RecallfourLibrary.ps1 -Out <folder> -Base <base> -PscPath <PSC.ps1> -ThreadSteps build/ring-stream/recallfour-thread.clixml
+Test-Recallfour.ps1 -Fixture build/ring-stream/recallfour -Steps build/ring-stream/recallfour-thread.clixml -PscPath <PSC.ps1>
+```
+
+The last one runs all four threads' whole code from the library's steps, packets included, and prints `recallfour threads: 1179648 of 1179648 words equal to the model's, nothing else written`. PSC's `SiluTimes` is not interpreted there (the model's SiLU stands in its place), and the first thread's making and joining of the threads is not run. On the phone: `Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/recallfour`; right is all 11 calls with `rc=0 done=1 wrong=0 of=4718592`, `finished=check`, no `error=`, and the app's files as before. `call=` is the whole call, the tables' way in and out included. Each head and row still reads 384 scalar words of k and q from fast memory in its two long loops; if the time is poor, look at that first (not measured).
