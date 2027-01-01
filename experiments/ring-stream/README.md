@@ -652,3 +652,19 @@ Passes if every call says `rc=0 done=1 wrong=0 of=1310848` and the run ends with
 ### Down loop, join pairs and residual on the phone (2027-01-01)
 
 Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. All passed over 11 calls with the app's files restored: the 17-slice down loop (`downloop`, and the two saturation tests) 0 wrong of 1,310,848; the residual join, `joinrow` and `recallturn` 0 wrong; the full-width `down_proj` matrix part 0 wrong words. The first `downloop` run failed on the PC's USB link ("semaphore timeout") and passed when run again. Times are not reported: these kernels are not scheduled.
+
+### The MLP half in the chip's arithmetic, and its one new part as a kernel. NOT run on a phone.
+
+`MlpHalf.Arithmetic.ps1` states every conversion in whole numbers, from `x1` to `x2`. On the reference's `x1`, `x2` is within both limits on blocks 0 and 1: relative
+RMS 0.25 % and 0.24 %, no row over; no code cut and no saturated addition (the one code gain is from block 0). No chip kernel computes the whole half yet. Its row step,
+matrix passes and `down_proj` loop have run on the phone in other libraries.
+
+`New-InnerLibrary.ps1` is the part that had no kernel: gate's and up's N of all 17 pieces to `down_proj`'s activations (each row's step, SiLU times up, the sign, the
+transform, the fixed code gain with cut codes counted). `inner` is the real case; `inner-cut` has codes 8 times as large, so 90,088 are cut (a test of the count).
+
+```powershell
+./experiments/ring-stream/New-MlpHalfModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/mlphalf -Fixture build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/inner    # and inner-cut
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1114240` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.

@@ -88,6 +88,10 @@ class MlpHalfPlain {
             $made[$i] = [byte]($q + 128)
         }
     }
+    # the codes that Codes cuts, by column modulo 32: what the chip's 32 lanes count
+    static [void] Lanes([int[]]$v, [int]$gain, [int]$places, [int[]]$made) {
+        for ([int]$i = 0; $i -lt $v.Length; $i++) { [int]$q = [MlpHalfPlain]::Down(((([long]$v[$i] * $gain) + 16384) -shr 15), $places); if ($q -gt 127 -or $q -lt -127) { $made[$i % 32]++ } }
+    }
     # down's columns $from to $to - 1 in 17 slices of 8 groups, and the residual add. counts[n]: saturated additions of column n; most[n]: its largest |sum| after the adds
     static [void] Down2([byte[]]$two, [byte[]]$scales, [byte[]]$codes, [int]$shift, [int]$gain, [int]$places, [int[]]$x1, [int[]]$x2, [int[]]$counts, [long[]]$most, [int]$from, [int]$to) {
         [long[]]$c = [long[]]::new(136); [int[]]$t = [int[]]::new(17408); [int[]]$q = [int[]]::new(17408 * 64)

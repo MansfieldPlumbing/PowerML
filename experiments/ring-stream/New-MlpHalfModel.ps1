@@ -9,7 +9,9 @@ row's largest. The one code gain is from block 0. MlpHalf.Arithmetic.ps1 says ev
 ./experiments/ring-stream/New-MlpHalfModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/mlphalf
 #>
 param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$PscPath, [Parameter(Mandatory)][string]$Out,
-    [string]$Faculties, [ValidateRange(1, 8)][int]$DownShift = 1)
+    [string]$Faculties, [ValidateRange(1, 8)][int]$DownShift = 1,
+    # write inner/ and inner-cut/ under here: New-InnerLibrary.ps1's -Check files, block 0; the second has codes 8 times as large, so that many are cut
+    [string]$Fixture)
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $psc = (Resolve-Path -LiteralPath $PscPath).Path
 if (!$Faculties) { $Faculties = "$Out/faculty" }; $null = New-Item -ItemType Directory -Force -Path $Faculties; $Faculties = (Resolve-Path -LiteralPath $Faculties).Path
 foreach ($name in 'HandleTable', 'ScriptType', 'Sha256', 'ByteSource', 'Tensor', 'Json', 'Safetensors', 'NativeEncoding', 'ElfEncoding', 'Hexagon', 'HexagonExecution') {
@@ -55,6 +57,26 @@ foreach ($block in 0, 1) {
         "one code gain for all rows and pieces: $gain, then $places places (largest transformed h of block 0: $($top[0])); least E: gate $baseGate, up $baseUp"
     }
     $cut = [long[]]::new(1); $inner = [byte[]]::new(1114112); $Half::Codes($h, $gain, $places, $inner, $cut)
+    if ($Fixture -and $block -eq 0) {
+        $in = [byte[]]::new(8912896); $pack = [int[]]::new(2228224)
+        foreach ($k in 0..16) { foreach ($t in 0..63) { $m = $t -lt 32 ? $gate : $up; for ($r = 0; $r -lt 64; $r++) { [Array]::Copy($m.N, 17408 * $r + 1024 * $k + 32 * ($t % 32), $pack, 2048 * (64 * $k + $t) + 32 * $r, 32) } } }
+        [Buffer]::BlockCopy($pack, 0, $in, 0, $in.Length)
+        $tables = [byte[]]::new(210176)
+        $words = [int[]]::new(32); $words[0] = $baseGate - 154; $words[1] = $baseUp - 151; [Buffer]::BlockCopy($f, 0, $tables, 128, 256); [Buffer]::BlockCopy($found, 0, $tables, 384, 512); [Array]::Copy($silu, 0, $tables, 896, 384)
+        foreach ($one in @(@($gate, $baseGate, 1280), @($up, $baseUp, 70912))) { $x = [int[]]::new(17408); for ($i = 0; $i -lt 17408; $i++) { $a = $one[0].Least[$i] - $one[1]; if ($a -gt 15) { throw 'A column is too far above the base.' }; $x[$i] = 1 -shl $a }; [Buffer]::BlockCopy($x, 0, $tables, $one[2], 69632) }
+        [Buffer]::BlockCopy($signs, 0, $tables, 140544, 69632)
+        foreach ($case in @(@('inner', $places), @('inner-cut', ($places - 3)))) {
+            $name, $by = $case; $words[2] = $gain -shl 16; $words[3] = $by; [Buffer]::BlockCopy($words, 0, $tables, 0, 128)
+            $n = [long[]]::new(1); $got = [byte[]]::new(1114112); $Half::Codes($h, $gain, $by, $got, $n)
+            $expected = [byte[]]::new(1114240); $lanes = [int[]]::new(32)
+            for ($r = 0; $r -lt 64; $r++) { for ($column = 0; $column -lt 17408; $column += 32) { [Array]::Copy($got, 17408 * $r + $column, $expected, 2048 * ($column -shr 5) + 32 * $r, 32) } }
+            $Half::Lanes($h, $gain, $by, $lanes); [Buffer]::BlockCopy($lanes, 0, $expected, 1114112, 128)
+            $to = "$Fixture/$name"; $null = New-Item -ItemType Directory -Force -Path $to
+            [IO.File]::WriteAllBytes("$to/check-in.bin", $in); [IO.File]::WriteAllBytes("$to/check-tables.bin", $tables); [IO.File]::WriteAllBytes("$to/check-expected.bin", $expected)
+            [IO.File]::WriteAllText("$to/check-run.txt", "inner $($in.Length) $($tables.Length) $(4096 + 1114240 + 32768)")
+            "$name`: $($n[0]) codes cut; expected SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($expected)))"
+        }
+    }
     $x2 = [int[]]::new(327680); $counts = [int[]]::new(5120); $sums = [long[]]::new(5120)
     0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $Half = $using:Half; $m = $using:down; $n = $using:threads; $Half::Down2($m.Two, $m.Scales, $using:inner, $using:DownShift, $using:gain, $using:places, $using:x1, $using:x2, $using:counts, $using:sums, [int][Math]::Floor(5120 * $_ / $n), [int][Math]::Floor(5120 * ($_ + 1) / $n)) }
     $saturated = [Linq.Enumerable]::Sum([int[]]$counts); $largest = [Linq.Enumerable]::Max([long[]]$sums)
