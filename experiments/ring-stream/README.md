@@ -815,3 +815,7 @@ Checked on the PC with the emitted steps:
 - Not covered: the folding kernels' own steps (unchanged from PSC), real transfer times, and the memory system's ordering between threads.
 
 The `phases_ms` line now also has `weight_looks_again`: looks that found a weight tile not yet there. If it is near 0 while `wait_weights` is not, the time is the cost of the one look (a read of the descriptor in DDR) and not late transfers.
+
+### New thread roles on the phone (2027-01-01)
+
+Built as designed above and exact over 22 calls on each of the three fixtures on the V73 phone, app files restored: about 9.0 ms for 64 rows (was 10.25; the design's estimate of 6.5 to 7.8 was not reached). Loop 6.4 ms, matrix unit 3.12 ms (49 % of the loop), no wait for codes. `wait_weights` stays 1.32 ms with `weight_looks_again` 0: the weights are already there when asked, so by the builder's reading the time is the DMA descriptor read in DDR, not bandwidth (not yet tested). The sections above that say it is not built are earlier than this.
