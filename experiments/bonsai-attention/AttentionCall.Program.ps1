@@ -40,6 +40,8 @@ class AttentionCall {
 # Bytes: a layer's record, and how far into the output thread $n's stack reaches, 1 to 4 the hands', 5 and 6 for -Emulate
 function Get-AttentionCallStream([switch]$Half) { $end = [AttentionCall]::Stream; foreach ($one in [AttentionCall]::Order([bool]$Half)) { $end += 1088 * $one[3] + 128 }; ($end + 4095) -band -4096 }
 function Get-AttentionCallStacks([int]$n) { 4096 + 512 * [AttentionCall]::Digests + [AttentionCall]::XBytes + 8192 * $n }
+# and all of the output: behind the stacks a room of 4,096 bytes for each hand, and what 1 is worth in each row
+function Get-AttentionCallOutput { (Get-AttentionCallStacks 7) + 20480 }
 
 # -Stall, with -Emulate: the copies stop after 100, to see that all threads leave. -Late: after every 16th copy the engine stands still between saying that it is done and looking which one comes next
 function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall, [switch]$Late) {
@@ -358,5 +360,5 @@ function New-AttentionCallSteps([switch]$Emulate, [switch]$Half, [switch]$Stall,
     foreach ($one in @('queries', 'Queries'), @('keep_keys', 'KeepKeys'), @('keep_value', 'KeepValue'), @('align', 'Align'), @('look', 'Look'), @('gate_read', 'GateRead'), @('row_times', 'RowTimes'), @('row_turn', 'RowTurn'), @('row_codes', 'RowCodes'), @('tile_codes', 'TileCodes'), @('add_one', 'AddRow')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HeadKernels]::($one[1])($one[0]) }) }
     if (!$Half) { $script:parts.Add(@{ Name = 'silu_times'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu_times' }) + [GateKernels]::SiluTimes('silu_times') }) }
     $script:parts.Add(@{ Name = 'fold'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [FoldKernels]::FoldPlanes('fold', $true) })
-    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = $steps_ + 4096 }
+    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-AttentionCallOutput) }
 }
