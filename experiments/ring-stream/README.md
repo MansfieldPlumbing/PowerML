@@ -1,0 +1,674 @@
+# Ring stream: a COPYING BASELINE only
+
+**Status: stopped. This is not a design to build on.** The owner requires that weights are never copied, and this ring copies every byte into a registered slot. It is kept as a measured baseline for what copying costs, and nothing else.
+
+One Hexagon V73 session on an SM8550 phone registered four slots of 64 MiB and a mailbox of 64 KiB once (268,500,992 bytes, 64 KiB over 256 MiB) and streamed 48 slots (3,221,225,472 bytes) through them in one long call. The chip moved each slot to fast memory by DMA and digested it. The PC worked out every digest on its own.
+
+## Measured (December 31, 2026)
+
+| Fed from | Pass | GB/s | Call wall ms | Host source ms | Host copy ms | Chip waited for a slot ms | Waited for DMA ms | Digest ms | Digests right |
+|---|---|---|---|---|---|---|---|---|---|
+| memory | 1 (cold) | 10.36 | 311.0 | 0 | 282.1 | 184.4 | 3.2 | 109.1 | 48/48 |
+| memory | 2 | 11.79 | 273.2 | 0 | 255.9 | 153.8 | 3.2 | 109.1 | 48/48 |
+| memory | 3 | 11.81 | 272.7 | 0 | 255.1 | 154.5 | 3.1 | 109.1 | 48/48 |
+| file | 1 | 3.99 | 808.3 | 562.5 | 216.0 | 681.2 | 3.2 | 109.1 | 48/48 |
+| file | 2 | 4.02 | 801.5 | 596.4 | 186.4 | 681.3 | 3.0 | 109.1 | 48/48 |
+| file | 3 | 4.19 | 768.5 | 550.0 | 202.5 | 650.8 | 3.0 | 109.1 | 48/48 |
+
+- The host never waited for a free slot; the chip waited for the host.
+- "File" is very likely the page cache: the 3 GiB file was written just before (2.4 s), and Cached rose by about 3 GiB. No cold storage read was measured.
+- DMA and digest overlap, so the chip's DMA rate alone was not measured.
+- DSP clock 1401.6 MHz. Thermal status 0, battery 36.4 C, nsp0 39.4 C before and after. Available memory about 9.5 to 10.2 GB.
+- Giving up, tried once each: with the host filling nothing from slot 5 the chip returned after 5 s with state 2 and 5 consumed; with the abort flag it returned with state 4 and 5 consumed. The DMA time limit and the host's two limits were not exercised.
+- After every run the app's 18 files matched their hashes from before.
+- The table's run was made before `-GiveUp` was added; without it the job does the same.
+
+Library SHA-256 `1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02`, PSC.ps1 SHA-256 `A017FEFEC1AE7BEBE16A7DA4AAFCEAA0E443F5956C4AB4A2F03EF20948C75894`.
+
+## Delayed handles, no copies: they do not get past the window
+
+`-Handles` (`RingStream.Handles.Host.ps1`): buffers are allocated and filled once in place, then registered one after another with `fastrpc_mmap(..., FASTRPC_MAP_FD_DELAYED)` in one session and kept. No call to the chip is made.
+
+| Buffer | Registered before one is refused (code 1) | Bytes | First register ms | Release ms | Register again ms |
+|---:|---:|---:|---:|---:|---:|
+| 64 MiB | 37 of 96 | 2,483,027,968 | 0.6 to 3.7 | 0.4 to 0.7 | 0.50 |
+| 256 MiB | 9 of 24 | 2,415,919,104 | 1.5 to 4.5 | 0.6 to 0.9 | 0.73 |
+| 1024 MiB | 2 of 6 | 2,147,483,648 | about 7 to 9 | 1.7 (one reading) | not taken |
+
+The same at every size:
+
+- After releasing one, then after releasing **all** of them (`fastrpc_munmap` returned 0 each time), the refused buffer was still refused.
+- A buffer registered before registered again at once.
+- After **freeing** four buffers, the refused one went in.
+- `FASTRPC_MAP_FD_NOMAP` (16) was refused (code 1) even with nothing registered.
+
+So registering takes address space at once, delayed or not, and releasing does not give it back while the buffer lives. Rotating registration with every allocation kept cannot get further either. A published copy of the driver for this chip family (LineageOS `android_kernel_qcom_sm8550`, `drivers/char/adsprpc.c`, `fastrpc_mmap_create`) sets `DMA_ATTR_DELAYED_UNMAP` for every ordinary buffer it maps, which fits; it has not been shown that the phone's build is the same. Its `NOMAP` branch asks for a buffer in one physical piece, which these are not.
+
+### The chip's side, and other ways in
+
+- `-Handles -Probe`: the chip calls `HAP_mmap` on file numbers. With nothing registered none of 24 mapped. The 9 registered ones mapped (about 0.02 ms each), their first words were right, and `HAP_munmap` answered 0. After that and the host's release, the tenth was still refused.
+- `rpcmem_alloc` with flags 1 (cached, what llama.cpp asks for) stops at the same 9. The phone's library does not export `rpcmem_alloc2`. All 24 buffers allocate, so allocation is not the limit.
+- A second session in the same process: the reservation (request 13) answered 20, and opening `_session=1` anyway answered -1.
+
+### Three arenas in three processes, one loader
+\n**The two scripts of this section are no longer here.** `RingStream.Children.Host.ps1` and the program of `New-RingChild.ps1` handed file numbers over a socket through the C runtime, which this repository does not bind. The numbers below were measured with them at commit `5d3de8ce`, where they still are; the same holds for `-VtcmPass` further down and for the `heap` way of `-Alloc`.
+
+`-Arenas 3 -Buffers 8 -BufferMB 256` (`RingStream.Children.Host.ps1`, `New-RingChild.ps1`): the app process allocated all 24 buffers and filled them once, mapped its own 8 for the chip as delayed handles, and started two children (`/system/bin/linker64` on a PSC-built program in the app's files). Each child was handed the file numbers of its 8 buffers over a socket (SCM_RIGHTS), mapped them in a FastRPC session of its own, and kept them.
+
+- **All 6 GiB were mapped at once**, one window per process, and every arena's digests were right: 96 of 96 quarter digests, worked out on the PC from the byte pattern. A child registers a buffer another process allocated, and its chip session sees the loader's bytes.
+- A child was then killed and a new one handed the same file numbers: 32 of 32 right again, 265 ms from the kill to the last digest, nothing loaded again.
+- Loading (writing the pattern into 6 GiB) took 0.5 to 0.8 s; a child was ready 0.15 to 0.22 s after its start. About 4.1 GiB stayed free.
+- Android ending child processes of an app was not provoked, and was not watched for beyond these seconds.
+
+`rpcmem_alloc` was enough; `/dev/dma_heap` was not needed. Every run left the app's 18 files as they were.
+
+## DMA read speed from mapped weights into fast memory
+
+`-Read -Buffers 8 -Passes 5` (`RingStream.Read.Host.ps1`, the library's `-Dma` mode). One arena: 8 buffers of 256 MiB (2 GiB) mapped as delayed handles. Each engine is a QuRT thread with its own user DMA queue, moving its part of the set in order, 2 MiB a transfer (two chained descriptors, `PowerML.DmaCopy.ps1`), one transfer in flight, into its own 2 MiB of VTCM. Time is from the first thread's start to the last one's end; thread creation is outside it. Buffers were allocated, filled and mapped anew for each engine count.
+
+| Engines | Cold pass (first read through a new mapping) | Warm passes 2 to 5 |
+|---|---|---|
+| 1 | 47.6 GB/s | 47.5 to 47.8 GB/s |
+| 2 | 49.3 GB/s | 49.3 to 49.5 GB/s |
+| 4 | 49.2 GB/s | 48.0 to 48.9 GB/s |
+
+One engine nearly reaches what four do, and there is no cold penalty to speak of. Core clock read from the chip's cycle counter: 1,402 MHz (the runner's wrapper's vote; none added). `nsp0` 39.4 C and battery 35.4 C before and after, thermal status 0. Each engine's sum of three words per 2 MiB chunk matched the PC's; the rest of the bytes moved were not compared. The whole measurement is under 1.5 s of reading, so this is not a thermal soak.
+
+## Reuse check
+
+| Taken | From |
+|---|---|
+| Phone wrapper, DMA send, wait and idle, zero kernel, session and map calls | branch `bonsai-phone-test` at `04379280` (`yue2/phone-test/LowBit.Common.ps1`, `bonsai/phone-test/`) |
+| Runner, used unchanged, taken out with `git archive` | `tools/Invoke-GeneratorTailProbe.ps1` at the same commit |
+| Mailbox protocol and bounded wait | `src/jobs/Kokoro.Generator60x16Run.ps1` (`-InputRingMailbox`) |
+| `StepList`, packets, library writer, compiler | PSC (`transfer/hexagon-kernels/Kernels.ps1`, `Hexagon` faculty) |
+
+New here: the digest kernel, the slot loop, the host's producer and the PC's digest. The runner's harness binds `setenv` natively, which policy forbids in the canonical path; it was used as it is and nothing of that binding is in this folder.
+
+## Run
+
+```powershell
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root>
+```
+
+## The 64-row gate projection, timed (before any pipelining)
+
+The verified block of `experiment/bonsai-resident-projection-20261231` (`7afd4459`), its own emission with a repeat count, marks and clock votes added by exact text edits (`New-GateTimingLibraries.ps1`, run by `Invoke-RingStream.ps1 -Gate`). PSC: `feat/hexagon-program-faculty-20261231` at `79cb8a8`, because current PSC main has no `HexagonExecution` faculty. 20 warm calls a build on the OnePlus 11; the output was the verified run's in 21 of 21 calls for all six builds; the 18 app files were as before afterwards.
+
+**HMX is busy 0.6 % of the call** (turbo; 0.8 % with the highest votes). While it is idle: vector work 94 %, DMA 2 %, handoff and setup 3 %.
+
+| | Turbo (1,402 MHz) | Highest votes (1,478 MHz) |
+|---|---|---|
+| One block on the chip | 2.28 ms | 2.18 ms |
+| A block, 8 to a call | 2.21 ms | 2.09 ms |
+| Fixed per call | 0.07 ms | 0.07 ms |
+
+One block, from the marks (turbo): float rescale on one thread 2.18 ms (10 calls); DMA 0.055 ms (551,936 bytes, 53 copies); unpack 0.018 ms; HMX 0.014 ms (40 calls, each with its barrier); add and twins 0.015 ms. The other threads wait on the rescale thread. One of the highest votes returned -1, and the HMX clock could not be read (-3).
+
+For scale: 10.5 million multiplies in 15 us is 0.7 TMAC/s; `yue2/phone-test/low-bit/README.md` measured 2-bit weights loaded by the matrix unit itself at about 16 TMAC/s from VTCM.
+
+Estimate from this one block, not a measurement: 52.48 million scale quartets are 164,000 such blocks, about 360 s for one 64-row pass (0.18 tokens/s), about the same at 32, 128 or 256 rows because the rescale grows with the rows. The matrix time alone would be about 2.3 s, and 6.7 GB of weights at 49 GB/s about 0.14 s.
+
+## A long matrix run over 2-bit weights
+
+`Invoke-RingStream.ps1 -Hmx` (`New-HmxRunLibrary.ps1`): the matrix unit loads 2-bit weights itself, and an output tile's sums stay in the unit over all 5,120 inputs (160 multiplies) before they are read out. 96 tiles, 3,932,160 bytes of weights, in VTCM; core 1,402 MHz; 10 warm calls a case on the OnePlus 11. The weights were random codes, not Bonsai's (the time does not depend on the values). Sums of tiles 0, 47 and 95 were checked against plain arithmetic: none wrong. The 18 app files were as before afterwards.
+
+The timed loop is matrix work only (it was 68 % of the whole call; the rest copies weights in and sums out).
+
+| Rows | A pass over the 96 tiles | A row |
+|---|---|---|
+| 1 | 63.0 us | 63.0 us |
+| 32 | 63.1 us | 1.97 us |
+| 64 | 63.2 us (15.9 TMAC/s) | 0.99 us |
+| 128, both groups on each tile in turn | 126.6 us | 0.99 us |
+| 128, two 64-row jobs back to back | 126.3 us | 0.99 us |
+
+A multiply takes 64 rows whether or not they are used. 128 rows are two multiplies, so two 64-row jobs cost the same and keep the working buffers 64 rows wide (320 KB of activations and 8 KB of sums a tile, against 640 KB and 16 KB).
+
+## The rescale spread over the four vector threads
+
+The verified rescale is scalar FP32 on one thread. Variant `w` gives each batch's rescale four calls, a quarter of the folds each, so the planner spreads them over the four vector threads; same instructions, same results. The output was the verified one in 21 of 21 calls. One block on the chip: 2.28 ms before, 0.99 ms after (turbo); 4 blocks in one call 3.69 ms. HMX is busy 1.4 % of the call; the four threads are in the rescale about 0.86 ms each.
+
+### Packed HVX float: fast, not the same numbers, not adopted
+
+- PSC's words for `vmpy-sf`, `vadd-sf` and `vsub-sf` agree with LLVM's table of Hexagon instructions, where they stand under the IEEE float feature. On this V73 they left zeros. Another session's reading of the V73 manual is that it documents only QFloat arithmetic there (not checked here).
+- Variants `p` (one call a batch) and `q` (four): `v29.sf = v6.w` (the V73 int32 to FP32 conversion, which PSC's catalog does not have; the script writes its word into the finished library), then `vmpy` and `vadd` to qf32, each converted back to FP32.
+- The conversion alone is exact: variants `cv` and `cs` gave the same 2,048 values. (The earlier run's wrong conversion was built from QFloat adds.)
+- The multiply and add are not: **1,658 of 2,048 outputs differ** from the verified run, at most 2,816 float steps, 8.9e-8 absolute, 1.9e-4 relative. The same in all of `p1`, `p8`, `p1m`, `q1`, `q4`, `q1m`.
+
+| One block on the chip, turbo | ms | HMX busy | Output |
+|---|---:|---:|---|
+| scalar, one thread (verified) | 2.280 | 0.6% | exact |
+| scalar, four threads | 0.990 | 1.4% | exact |
+| packed, one thread | 0.121 | 12.2% | 1,658 differ |
+| packed, four threads | 0.124 | 12.2% | 1,658 differ |
+
+The exact four-thread form stays. Using the packed one, building IEEE rounding from integer vector instructions, or moving to an integer rescale are open; the first and last change numbers and need the owner's decision. Only the one verified input was compared.
+
+## Bytes per second with caches and votes
+
+2 GiB read into VTCM, user DMA, 2 engines, warm, sums right in every case. One library to a run.
+
+| Source L2 bypass | Bus vote | GB/s |
+|---|---|---|
+| on | wrapper only | 49.2 |
+| on | bus max | 49.5 |
+| off | wrapper only | 26.2 |
+| off | bus max | 26.2 |
+
+Destination bypass off: 49.4. CPU-cached buffers instead of uncached: 49.2. No way for the app to leave out the system-level cache was found or tried.
+
+## Layer 0's MLP slice: real weights in the matrix unit's order, three products
+
+`New-MlpSlice.ps1` takes the first 1,024 rows of `ffn_gate` and `ffn_up` (all 5,120 inputs) and every row of `ffn_down` (its first 1,024 inputs) from the affine2 safetensors file (SHA-256 `5AD74AF0...38E5AE`, the one PowerML's `experiments/bonsai-ptq` records), repacks them into the matrix unit's 2-bit order, and works out the expected sums from the GGUF file's own blocks with a separate decoder. `Invoke-RingStream.ps1 -Mlp <folder> -Slice gateup|down` runs them on the chip with 64 rows a group, one weight load a call, 1 to as many groups as fit beside the weights in 8 MiB. The model files stay where they are; nothing of them is in the repository.
+
+**This is not the depth-first slice.** The activations are random bytes, the two runs are not connected, and only the raw sums are made: no scales, biases, transforms, SiLU or quantization.
+
+| Run | Groups | Matrix ms | Call ms | Matrix share | Call ms a group | Wrong sums |
+|---|---:|---:|---:|---:|---:|---:|
+| gate and up | 1 | 0.043 | 5.57 | 0.8% | 5.57 | 0 of 131,072 |
+| | 2 | 0.086 | 8.21 | 1.0% | 4.10 | not read back |
+| | 4 | 0.170 | 13.40 | 1.3% | 3.35 | not read back |
+| | 6 | 0.255 | 18.47 | 1.4% | 3.08 | 0 of 786,432 |
+| down | 1 | 0.028 | 7.13 | 0.4% | 7.13 | 0 of 327,680 |
+| | 2 | 0.058 | 12.74 | 0.5% | 6.37 | not read back |
+| | 4 | 0.110 | 23.88 | 0.5% | 5.97 | not read back |
+| | 5 | 0.137 | 29.51 | 0.5% | 5.90 | 0 of 1,638,400 |
+
+The matrix unit multiplies at 15.4 to 15.8 TMAC/s (gate and up) and 11.5 to 12.3 (down). The rest of each call is the job's own `memcpy` of weights, activations and output planes through the processor, one after the other; it uses no DMA and overlaps nothing. So these shares say what this test job waits for, not what a pipelined slice would.
+
+## The packed rescale after 8-bit quantization
+
+The verified block's activations are real ones (rotated activations of 64 rows from two documents, from the replay `experiments/bonsai-resident` pins), its weights the real gate slice. The pages of `t1` (exact) and `p1` (packed) were quantized on the PC by rows of 32 outputs, symmetric 8 bits, peak / 127, ties to even. Tolerance set before computing it: no code may change. **0 of 2,048 codes changed.** This is the gate's rescale output; the model quantizes later, after SiLU times up and the transform, which this did not test. The float differences above had been seen before this rule was set.
+
+### The same three products with DMA and no processor copy
+
+`-Dma`: the chip's user DMA (L2 bypass both ways) brings the tables and the activations, then one tile's weights while the tile before it is multiplied, and takes each tile's sums out while the next is multiplied. Weights and sums pass through two-place rings in fast memory; the activations of all the groups stay. One chain of four descriptors. Every group of a tile runs before the next tile, so one load of a tile's weights serves them all. One thread; no vector work in this job. All sums against the GGUF blocks were right at 1 group and at the most (24 for gate and up, 16 for down, capped there to keep the read-back small). No transfer was lost.
+
+| Run | Groups a weight load | Call ms | Call ms a group | Matrix busy | Waited: weights | place for sums | first transfers | last sums | asking and the rest |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| gate and up | 1 | 0.150 | 0.150 | 33.8% | 13.5% | 15.7% | 10.3% | 0.7% | 26.0% |
+| | 6 | 0.404 | 0.067 | 64.7% | 7.6% | 4.0% | 12.5% | 0.4% | 10.8% |
+| | 16 | 0.904 | 0.056 | 75.9% | 3.8% | 1.7% | 13.1% | 0.4% | 5.1% |
+| | 24 | 1.309 | 0.055 | 78.3% | 3.5% | 1.1% | 13.4% | 0.4% | 3.3% |
+| down | 1 | 0.257 | 0.257 | 16.7% | 31.9% | 14.0% | 2.9% | 0.3% | 34.1% |
+| | 6 | 0.395 | 0.066 | 44.6% | 16.5% | 9.2% | 3.8% | 0.4% | 25.4% |
+| | 16 | 0.693 | 0.043 | 64.0% | 10.6% | 5.7% | 4.4% | 0.4% | 14.9% |
+
+Against the `memcpy` job: 6 groups of gate and up went from 18.47 ms to 0.40 ms. "First transfers" is the wait for the tables, all the activations and the first tile's weights before anything can multiply; a pipeline that keeps state in fast memory would not pay it each time. The sums here leave fast memory as 32-bit values, which a real slice would not send out: it would requantize or add them in place.
+
+## Fast memory between the processes: it does not pass
+
+`-Arenas 3 -VtcmPass`: each call takes all 8 MiB of fast memory and gives it back when it returns. The app and its two children take turns: one call fills fast memory by DMA from a shared buffer, a later call reads it out by DMA into another.
+
+- **Nothing is left over.** In 13 hand-overs (app to child, child to child, child to app, the same process again, once after 200 ms) every 4 KiB page read back as 0. That holds even for two calls of one process.
+- The check of the transfers themselves, fill and read out inside one call, gave all 2,048 pages right in each of the three processes.
+- Fast memory stood at the same address in all three.
+- So handing state from arena to arena goes through shared DDR: 8 MiB in took 0.164 ms and out 0.170 ms of DMA (about 50 GB/s). An empty call by the app, taking and giving back fast memory, took 0.44 ms on the host (median of 20); the children's calls were not timed, and the gaps between processes include the test's own signalling through pipes.
+- Not tried: one long call that keeps fast memory, and two arenas holding parts of it at once. Whether it is cleared when given back or when taken is not known.
+
+### `ffn_down` at its full width
+
+`New-MlpSlice.ps1 -Full`, `-Slice downfull -Dma`: all 5,120 rows over all 17,408 inputs (22.3 MB of real weights, 544 multiplies a tile against 32 before). Seven groups of 64 rows fit. 0 wrong sums at 1 and at 7 groups.
+
+| Groups | Call ms | Call ms a group | Matrix busy | Waited: weights | place for sums | first transfers | last sums | the rest |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.720 | 0.720 | 52.4% | 19.4% | 5.9% | 4.8% | 0.1% | 17.6% |
+| 2 | 0.997 | 0.498 | 73.5% | 8.0% | 3.0% | 5.6% | 0.1% | 9.8% |
+| 4 | 1.738 | 0.434 | 82.5% | 3.8% | 2.1% | 5.8% | 0.1% | 5.8% |
+| 6 | 2.500 | 0.417 | 85.3% | 3.2% | 1.5% | 5.8% | 0.1% | 4.1% |
+| 7 | 2.879 | 0.411 | 86.3% | 2.8% | 1.3% | 5.9% | 0.1% | 3.7% |
+
+So the low share of the 1,024-input run was mostly its narrow tiles: the costs paid once a tile weighed far more.
+
+### One group of rows, the case generation meets
+
+A matrix pass costs the same for 1 to 64 rows, so one group is the least a pass can do. Busy share: gate and up 33.8%, down at full width 52.4%. Part of it is reading alone. **Calculated** from about 49 GB/s: a gate or up tile needs 40 KiB of weights in and 8 KiB of sums out, about 1.0 us, against 0.8 us of multiplying; a full-width down tile 139 KiB and 8 KiB, about 3.0 us, against 2.4 us. Those alone are about 0.07 ms and 0.50 ms a call, against 0.150 and 0.720 measured. The rest is per-tile work on the one thread (writing a descriptor, flushing it, starting or linking it, polling), the two-tile look-ahead, and the first transfers; "the rest" column is a remainder and is not broken down further. More rows a pass, fewer weight bytes, or weights that stay in fast memory are what would move the reading part.
+
+## Beside the Kokoro generator
+
+Kokoro's figures are from PowerML main, `docs/results/generator-150x-study-sm8550-20261221.md` and `generator-one-pass-planes-sm8550-20261221.md`, each from the build those pages name. They are not one build, and its work (8-bit convolutions, with vector stages between) is not this work.
+
+| About | Kokoro generator | These products now |
+|---|---|---|
+| Matrix share | Held about 44 of 91 ms (48%); 58% in its lockstep section. It waits mostly for the four vector threads' fill and combine | 78 to 86% with many groups, 34 to 52% with one. No vector work yet, so nothing else to wait for |
+| DMA waiting | 6.0 of 91 ms (6.6%) | 4 to 7% at the most groups, 25 to 32% at one group (weights and a place for sums) |
+| Weights ahead | Most sections keep their sets in fast memory. The 256-channel section queues each branch's next set one whole phase early; queuing it too soon made a `dmwait` catch it (waiting went from 6.1 to 16.3 ms) | One tile ahead, waited by the transfer's own done bit |
+| Reuse of a weight load | 8-tile blocks halve the reloads (647 MB a window before); 3.6 ms a window | Every group of a tile before the next tile: up to 24 (gate, up) and 7 (down) |
+| Chained transfers | Queued work behind the running job | One chain of four descriptors, written one at a time as they are asked |
+| State | Histories, level rings and records stay in fast memory across blocks | Only the activations of the call; nothing is kept between calls, and fast memory does not survive a return (above) |
+| Results | A convolution's output goes to the vector threads in fast memory and into the next stage | Sums leave fast memory as 32-bit planes |
+| Threads | A controller that issues the convolutions and vector workers that overlap them; workers 93% busy in the lockstep section | One thread does everything; no vector workers |
+
+What Kokoro does that this does not yet: passes results to the next stage in fast memory; runs vector work while the matrix unit multiplies, on other threads; keeps state and often the weights resident for a long run without returning; and queues the next weights a whole phase ahead, not one tile.
+
+## The joined MLP block: what it computes and what counts as right
+
+Written before the first run of this block. The slice is layer 0's MLP for inner channels 0 to 1,023 on 64 rows: gate and up (2 x 1,024 outputs by 5,120 inputs), then
+SiLU(gate) x up, then down's signs and 1,024-point Walsh-Hadamard transform over 32, 8-bit codes, and down over those 1,024 inputs (5,120 outputs). The inputs are the
+pinned replay's gate inputs, which are already rotated. Stages, each with its own check:
+
+1. **Fold.** Per output o and group g of 128 inputs the scale is s = M 2^(E - 25) with M odd or zero; with Eo the least E of the output, the chip makes
+   `N[r,o] = sum_g (M_g << (E_g - Eo)) p[r,o,g] - C[o]`, p the matrix unit's sum of t (q + 128), C the part the 128 adds. N is an int32 and exact
+   (on layer 0 the coefficients need at most 22 bits and N at most 31). gate = step_r 2^(Eo - 25) N.
+   Right means: every word of N equals the PC's N, worked out from the GGUF file's blocks, in both orders (fold beside the matrix unit, and layer first).
+2. **Gate, turn and down.** SiLU on the chip will be an integer table (PSC's GateBytes kind): **approximate**, for this experiment only, never a production path.
+   Right means, for down's output against a PC reference in double precision with the exact SiLU and no quantization: relative RMS error at most 3 %, and no
+   element off by more than 10 % of its row's largest absolute value. The two orders must give identical bytes.
+
+One weight layout is streamed: the affine2 file's 2-bit codes in the matrix unit's order, 32 bytes for 128 inputs of an output, with the 2-byte scale kept in a table
+(the bias is its negative). One token through every ternary matrix (the token table left out: only looked-up rows are read) is 6,399,590,400 bytes of codes and
+399,974,400 of scales, 6.80 GB; the same weights as PTQ1_0 are 5.60 GB.
+
+### Stage 1: gate and up, folded on a second thread
+
+`New-JoinedSlice.ps1`, `New-JoinedLibrary.ps1`, `RingStream.Joined.Host.ps1`, `Show-JoinedRun.ps1`; run with `Invoke-RingStream.ps1 -Joined <folder>`. One SM8550
+phone, medians of 10 warm calls, 64 tiles (2 x 1,024 outputs by 5,120 inputs, 2.6 MB of weights), one 64-row group, the existing runner (with its `setenv` binding).
+
+| Order | Call | Matrix unit at work | What the first thread waited for | Fold thread at work |
+|---|---|---|---|---|
+| fold beside the matrix unit | 1.204 ms | 8.4 % | a free place for planes 77.2 %, the fold's end 2.8 %, weights 2.4 % | 1.135 ms (94 %) |
+| all matrix work, then the fold | 7.084 ms | 1.1 % | the fold's end 93.2 % | 6.601 ms (93 %) |
+
+All 131,072 words of N are equal to the PC's in every call of both orders (22 calls). Against double precision on the unquantized activations the exact N gives a
+relative RMS error of 0.69 %, from the 8-bit codes. The fold, on one thread and with one instruction to a packet, is now the limit; the matrix unit waits for it.
+The layer-first call also reads its planes back from DDR through the cache, so its fold time is not the fold's arithmetic alone.
+
+With four fold threads (each takes 4 of a tile's 16 groups of 4 rows; the first thread gives up its vector unit meanwhile) and then with the fold's inner loop grouped
+into packets by PSC, the same run, again exact in every call of both orders:
+
+| Fold | Depth first: call | Matrix unit | Waiting for a free place | Fold at work, one thread of four | Layer first: call |
+|---|---|---|---|---|---|
+| 1 thread, unpacked | 1.204 ms | 8.4 % | 77.2 % | 1.135 ms | 7.084 ms |
+| 4 threads, unpacked | 0.691 ms | 15.1 % | 60.6 % | 0.602 ms | 2.396 ms |
+| 4 threads, packed | 0.622 ms | 16.2 % | 57.6 % | 0.535 ms | 2.356 ms |
+
+The matrix unit's 16.2 % is 0.101 ms: about twice the 0.051 ms of the earlier run of the same matrices with one readout a tile (0.150 ms call, 33.8 %), which is what
+reading out every 128 inputs costs. The fold is still the limit. Four threads gave 1.9 times, not 4; each group takes four 16-by-16-bit multiplies that fill the
+multiply units, since a coefficient has up to 22 bits and is taken in two halves. Not yet tried: one multiply pair where an output's coefficients fit 15 bits.
+
+The gate and up coefficients of this slice are small (the largest is 2,694, so each fits int16): with one multiply pair a coefficient (`-Pairs 1`, which
+`New-JoinedSlice.ps1` refuses where a coefficient does not fit) the same run is 0.434 ms depth first, matrix unit 22.8 %, waiting for a free place 45.1 %,
+weights 6.1 %, a fold thread at work 0.366 ms; layer first 1.906 ms. All words equal the PC's in all 22 calls. The two-pair form stays for wider coefficients.
+
+### Stage 2: the whole block in one call
+
+`New-JoinedBlockLibrary.ps1`, `RingStream.Block.Host.ps1`, `Show-BlockRun.ps1`; run with `Invoke-RingStream.ps1 -Joined <folder> -Whole`. Gate and up (64 tiles), then
+each of the four threads takes 16 rows through the row stage, then down over the 1,024 inner channels (160 tiles, 5,120 outputs), its fold on the same threads. The row
+stage is **scalar float code with an APPROXIMATE SiLU** (the sigmoid from a table of 1,024 straight pieces), not PSC's integer kernel, which goes straight to bytes and
+leaves no place for the transform. Its float operations are IEEE ones in a fixed order, so both orders give the same bytes. Gate's and up's N stays in fast memory, and
+the codes are written there for down.
+
+| Order | Call | Matrix unit | The first thread waited for | One thread's row stage |
+|---|---|---|---|---|
+| depth first | 4.604 ms | 4.4 % (0.201 ms) | the row stage 84.6 %, a free place 4.1 %, weights 1.9 % | 3.875 ms |
+| layer first | 7.004 ms | 2.5 % | the row stage 74.4 %, the last folds 11.7 %, weights 1.3 % | 3.148 ms |
+
+Down's output is the same word for word in all 22 calls of both orders. Against double precision with the exact SiLU and nothing quantized it is 0.87 % relative RMS
+(allowed 3 %), the largest element off by 1.70 % of its row's largest (allowed 10 %): **pass**. A last call that copies gate's and up's N out finds all 131,072 words
+exact. The first version of the row stage read N from fast memory and wrote codes there one word at a time and took 4.760 ms; both now move by vectors. The row stage
+is where nearly all of the time goes: it is scalar, one instruction to a packet.
+
+### Stage 3: the row stage on the vector unit
+
+The row stage is now integer HVX, the same four threads, 16 rows each. SiLU follows PSC's `GateBytes` (int16 in steps of 1/512, the hump in 64 pieces by `vlut16`,
+table as `RowKernels::GateTable`); the product with up is brought to up's largest exponent per column; the 1,024-point Walsh-Hadamard is five stages inside a vector
+(a `vshuff`, add, subtract, `vshuff` per butterfly pair) and five between vectors; codes come from the top half of the word times a gain, and four rows' codes are
+turned by `vshuff` into the matrix unit's order. Bits are dropped in two places besides the SiLU (the int16 SiLU input, the headroom shift before the transform).
+
+| Row stage | Call, depth first | Matrix unit busy | One thread's row stage | Down: relative RMS | Worst element |
+|---|---|---|---|---|---|
+| scalar float | 4.604 ms | 4.4 % | 3.875 ms | 0.87 % | 1.70 % |
+| integer HVX | 0.788 ms | 25.4 % | 0.053 ms | 1.31 % | 4.08 % |
+
+Both pass the tolerance (3 % and 10 %). With HVX the first thread waits for a free place 25.3 %, weights 11.9 %, the row stage 8.0 %, first transfers 1.7 %. Layer first
+is 3.171 ms (5.9 %; the row stage 42.9 %, the last folds 25.6 %). Down's output is the same word for word in all calls of both orders, and gate's and up's N is exact.
+
+### Stage 4: a tighter fold and a closer SiLU, ready to run and NOT run yet
+
+**No phone has run this.** The three forms below are built and their vector steps checked in QEMU, which has no matrix unit, DMA, fast memory or clock.
+`New-JoinedBlockLibrary.ps1 -Which` makes them; the first form's library is the same bytes as before.
+
+| `-Which` | Folds of a thread and tile of gate or up | One row of the row stage | Down: relative RMS | Worst element |
+|---|---|---|---|---|
+| `First`: the block as in stage 3 | not counted in this check | 1,326 packets | 1.03 % | 8.66 % |
+| `Tight`: PSC's `FoldPlanes` | 474 packets, 0 wrong words | 1,326 packets | the same bits as `First` | the same |
+| `Close`: also PSC's `SiluTimes` | 479 packets, 0 wrong words | 1,217 packets | 0.78 % | 5.08 % |
+
+These are the rows of [bonsai-layer-reference](https://github.com/MansfieldPlumbing/PowerML/pull/59), not the ones of stage 3, so 1.03 % and stage 3's 1.31 % don't compare.
+QEMU counts packets. In PSC's kernel test the fold alone went from 1,088 packets to 441. What that is worth on the phone is what the runs are for.
+
+**A guess that the first two runs settle.** `First`'s fold threads read their coefficients, 256 bytes a group, from main memory through the cache. In stage 1 one iteration
+of about 5 packets took about 50 cycles and four threads were only 1.9 times as fast as one, which looks more like waiting than like work. `Tight` needs 64 bytes a group
+and brings all of them into fast memory by DMA before the first tile. If the guess is wrong, `Tight` gains little over `First`.
+
+Needs PSC with [`Folds.ps1`](https://github.com/MansfieldPlumbing/PSC/pull/125) and the values that `experiments/bonsai-layer-reference/New-LayerReference.ps1` writes (both links are open
+pull requests). Then, on the PC with the phone:
+
+```powershell
+# the files of all three forms, first/, tight/ and close/: about 35 seconds once its assemblies are built
+./experiments/ring-stream/New-BlockFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/fixture
+# without a phone: the vector steps in QEMU, one form at a time; prints the digest that the phone has to give
+./experiments/ring-stream/Test-BlockSteps.ps1 -Which Tight -Joined build/ring-stream/fixture/tight -Base build/ring-stream/base -PscPath <PSC.ps1> -Out build/ring-stream/steps
+# the phone, one form after another: First, Tight, Close
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+    -Joined build/ring-stream/fixture/tight -Whole -Which Tight
+# the form that wins, once more, with a minute of calls one after another at the end and the temperatures
+... -Whole -Which Tight -Steady 60 -Temps
+```
+
+What counts as right: `gateup wrong=0`, no word differing from the first call, and this `results SHA-256` in the output (down's 327,680 numbers and the 64 steps):
+
+| `-Which` | results SHA-256 |
+|---|---|
+| `First` and `Tight` | `3ED852F17AD9E7C64D9C78AACEAFE45D5C598CD0BF571465633752276AB785BA` |
+| `Close` | `7D8EB7C338D1004E63456AAD58D1A5556F5030F37D5246B3556641520120622B` |
+
+The digests hold for the fixture made on Linux with `jn-weights.bin` `063ff2340f27109b...` (`First`, `Tight`) and `cab43441d0e1468b...` (`Close`); if a PC's files differ,
+`Test-BlockSteps.ps1` says the digest for them. `-Steady` prints a line for every five seconds: calls, their time, the matrix unit's share of a call and of the wall clock,
+the core clock, and how many of the compared results were wrong. It reads about 5 MB a call, so it is not the 49 GB/s read of the section before; it shows what holds when
+all three units work for a minute. `-Steady` has run only against a stand-in for the phone's interface.
+
+### The rate over 72 seconds
+
+`-Read -Buffers 8 -Passes 1400 -Temps`: 2 GiB a call, user DMA, 2 engines, sums checked in every call. 3,006.5 GB read in 72.2 s. In every five-second window the
+median rate within a call is 48.8 or 48.9 GB/s (lowest single call 46.1), the core 1402 MHz, no wrong sums; over the wall clock, the gaps between calls counted,
+40.8 to 42.3 GB/s. The highest temperatures the thermal service listed while it ran: nsp0 56.4 C, skin 39.9 C, battery 33.6 C; thermal status 0 before and after.
+(The log mixes the service's cached and current entries, so only the highest values are used.) So about 49 GB/s is a rate that holds for a minute, not only a burst.
+It does not show what holds when the matrix and vector units work at the same time for that long.
+
+### The two weight layouts
+
+The layout streamed in everything above is the 2-bit one (affine2 codes in the matrix unit's order): 6.80 GB of codes and scales for one full pass of the model
+without `token_embd`. PTQ1_0 holds the same weights in 5.60 GB, five base-3 digits a byte, and the matrix unit cannot take it as it is.
+
+A run now also times, in the same library (mode 4), getting the digits out of PTQ1_0 bytes on the four vector threads, fast memory to fast memory, their values
+checked. This is only part of the unpacking: the codes are not put where the matrix unit wants them. The method is the plain one (times 3, take the carry, five times,
+one vector at a time); table lookups were not tried, so it is what this kernel costs, not a proven least.
+
+| | For a gate or up tile (32 outputs, 5,120 inputs) |
+|---|---|
+| matrix unit multiplies it (measured in stage 1) | about 1.6 us |
+| 2-bit bytes read, 40,960 and 1,280 of scales, at 49 GB/s | 0.86 us (calculated) |
+| PTQ1_0 bytes read, 35,840 | 0.73 us (calculated) |
+| digit decode alone, one thread | 12.94 us |
+| digit decode alone, four threads at once | 3.23 us |
+
+So as written, decoding alone takes twice as long as the matrix unit needs for the tile, with all four vector threads and before any reordering, and these are the
+threads that also fold and run the row stage. Calculated for a full pass: PTQ1_0 saves about 25 ms of reading (114 against 139 ms) and costs about 0.5 s of
+decoding by this kernel. The 2-bit layout is the one to stream unless a much cheaper unpacking is found.
+
+## Layer 0 on the chip
+
+### Stage 1, matrix part: queries, keys, values and the gate. NOT run on a phone.
+
+`New-Layer0Stage1.ps1` takes the codes of the layer reference (PowerML 59, `coded/n1-turned.i8`, block 0) and writes eight `-Joined` folders of 2,048 outputs each:
+`qkv0` to `qkv4` (`in_proj_qkv`, 10,240 outputs) and `z0` to `z2` (`in_proj_z`, 6,144), 5,120 inputs, 64 rows. The kernel is `New-JoinedLibrary.ps1`'s, unchanged, with one
+multiply pair a coefficient (largest coefficient 3,876). On the PC the chip's intended exact integers, from the weight bytes, equal the reference's N in all
+1,048,576 words; `jn-expected.bin` holds the reference's N.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/stage1
+foreach ($part in 'qkv0','qkv1','qkv2','qkv3','qkv4','z0','z1','z2') {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/stage1/$part
+}
+```
+
+Passes if, in every one of the eight runs, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are
+as before. That is 64 x 16,384 words equal to double precision's N for these codes, to the bit.
+
+**Not built yet:** the norm, signs, transform and quantization that make the codes (the chip has no kernel for a row of 5,120 floats), `ssm_alpha` and `ssm_beta`, and
+stages 2 to 6. The runs above therefore do not connect to one another and say nothing about the layer's time.
+
+### Stage 1, row step: gains, signs, transform, row peak, codes. NOT run on a phone.
+
+`New-RowLibrary.ps1` makes the first norm's row step of layer 0 for 64 rows of 5,120 floats: each channel's gain and sign as whole numbers under the row's largest
+exponent, a Walsh-Hadamard transform of each 1,024, the row's largest, and codes in the matrix unit's order. The norm's 1 / RMS is one number a row and cancels in the
+codes; a row's step needs it and is not made. One vector thread, one instruction a packet, no fast memory: it is there to be right, and its time means nothing.
+`Row.Arithmetic.ps1` is the PC model, the same whole-number steps. The transform and the code steps are the joined block's, but the gain carries 7 places more: with
+the joined block's gain, 14 % of the codes were one off here.
+
+Tolerance, set before the first run: the PC model differs from double precision's codes by at most 1 and in at most 1 % of them (measured on the PC: 708 of 327,680,
+0.216 %, by 1); **the chip has to give the PC model's codes and each row's two words to the bit.**
+
+```powershell
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/row
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Row build/ring-stream/row
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 words_wrong=0`, the run ends with `finished=row` and no `error=`, and the app's files are as before.
+
+### Stage 1, fade and rate matrices (in_proj_a, in_proj_b). NOT run on a phone.
+
+`New-SsmLibrary.ps1` takes 64 normed rows of 5,120 floats times two dense matrices of 48 x 5,120 each. A row is whole numbers under its largest exponent E, a weight
+row int16 under its own G, products rounded to their upper bits, sums in 32 bits: value = sum x 2^(E + G - 144). The input is the reference's normed rows
+(`coded/n1.f32`): the norm's scale is not made on the chip yet, and neither is the sums' conversion to float. One vector thread; its time means nothing.
+`Ssm.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row of 48 (measured on the PC: 0.000292
+for the fade, 0.000214 for the rate); **the chip has to give the PC model's words to the bit.**
+
+`RingStream.Check.Host.ps1` (`-Check <folder>`) is a host for any such one-call check: `check-run.txt` names the library and the sizes.
+
+```powershell
+./experiments/ring-stream/New-SsmFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/ssm
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/ssm
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=24832`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 2, the recurrence's four taps and their SiLU (conv1d). NOT run on a phone.
+
+`New-ConvLibrary.ps1` takes block 1's 64 rows of 10,240 mixed products and the three rows before them, adds each channel's four rows by its four weights, and takes
+the SiLU with PSC's `[GateKernels]::SiluTimes`, unchanged, its second factor at 2^30. All 67 rows are whole numbers under the block's largest exponent, so one block
+is not yet a stream: a stream needs that exponent fixed ahead or the three kept rows rescaled. The head norms are left to the recurrence stage, where the numbers
+the queries and keys are held in gets decided. One vector thread; its time means nothing. `Conv.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: the PC model is no further from double precision than 0.001 of the largest of each row (measured on the PC: 0.000017 for the
+tap sums, 0.000018 for the SiLU); **the chip has to give the PC model's words to the bit.** The input is the reference's mixed products as floats.
+
+```powershell
+./experiments/ring-stream/New-ConvFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/conv
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/conv
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=5243008`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Stage 3, the recurrence. NOT run on a phone.
+
+`New-RecallLibrary.ps1` takes block 1 from the state after block 0: the keys' and queries' norms, the 48 tables' fade, look-up and write, the read, its norm, and
+`SiLU(side) x read`. The format is fixed point, because HVX float add and multiply give zero on this phone and PSC has no qf32: state and bent rows 2^-24, keys
+2^-30, queries 2^-17, side rows 2^-23, result 2^-18. The few numbers a row and a table have (softplus, exponentials, square roots) are scalar single precision.
+`Recall.Arithmetic.ps1` is the PC model.
+
+Tolerance, set before the first run: against double precision, relative RMS at most 3 % and nothing further off than 10 % of its row's largest, for the result and
+the 48 tables. Measured on the PC: result 0.0019 and 0.0014, tables 0.00018 and 0.054. Two earlier formats failed it (16-bit keys: 121 table rows over; state at
+2^-23: 1 row over by one unit); the format was changed, not the tolerance. The largest table number is 494,086,641 of 2,147,483,647, about four times of room, and
+the sums wrap rather than saturate. **The chip has to give the PC model's words to the bit.** One vector thread, no fast memory; its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-RecallFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/recall
+./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> -Check build/ring-stream/recall
+```
+
+Passes if all 11 calls give `rc=0 done=1 wrong=0 of=4718592`, the run ends with `finished=check` and no `error=`, and the app's files are as before.
+
+### Layer 0 stages 1 to 3 on the phone (2026-12-31)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. Every check passed over 11 calls with the app's files restored: the eight projection parts 0 wrong words of 1,441,792 each, depth first and layer first; the row step 0 wrong; fade and rate 0 of 24,832; taps and SiLU 0 of 5,243,008; the recurrence 0 of 4,718,592. This shows the chip equals the PC model of each stage on that stage's reference inputs. The stages are not chained, and their times mean nothing yet (one thread, no fast memory).
+
+### Stages 4 and 5, matrix parts. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 4` takes the reference's codes of the turned, gated heads (`coded/e-turned.i8`) and makes three `-Joined` folders of `out_proj` (6,144
+inputs, 5,120 outputs; `out0`, `out1`, and `out2` with 32 tiles). `-Stage 5` takes the codes of the turned second norm and makes nine folders each of `gate_proj` and
+`up_proj` at their full 17,408 outputs (`gate0` to `gate8`, `up0` to `up8`; the last of each has 32 tiles). The kernel is `New-JoinedLibrary.ps1`'s, unchanged; a
+`jn-run.txt` with a third word gives its depth (192 for `out_proj`). `JoinedPlain.Tables` now makes a longer record above 40 groups and the same bytes up to 40.
+
+On the PC the chip's intended integers equal the reference's N in every word of all 21 folders. Stage 1's 40 files and its library
+(`A53D46C7...`) are the bytes that passed on the phone.
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 4 -Out build/ring-stream/stage4
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Out build/ring-stream/stage5
+foreach ($part in @(0..2 | ForEach-Object { "stage4/out$_" }) + @(0..8 | ForEach-Object { "stage5/gate$_"; "stage5/up$_" })) {
+    ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root> -Psc <PSC.ps1> `
+        -Joined build/ring-stream/$part
+}
+```
+
+Passes if, in every run, all calls of both modes give `rc=0` and `wrong=0`, the run ends with `finished=joined` and no `error=`, and the app's files are as before.
+Like stage 1's, these runs do not connect to one another and say nothing about the layer's time.
+
+**`down_proj` at its full width.** With the reference's codes the largest |N| of layer 0 is 0.072 of int32 (two blocks), but the bound from the scales alone (17,408
+inputs, every weight and code at its extreme) is 2.16 times int32: it fits on this data and is not proven to fit for any input.
+
+**Not built:** the codes of stages 4 and 5's inputs on the chip, `down_proj` at full width, both residual adds, the second norm, and stage 6, the chain. There is no
+one-call layer and no whole-layer time. For a later joined layer, one pass reads at least 95.7 MB of 2-bit codes and 6.0 MB of scales (the same weights are 83.7 MB
+as PTQ1_0); the tables as `New-JoinedLibrary.ps1` takes them would add 23.9 MB for those scales in place of the 6.0. Calculated from the shapes, not measured.
+
+### Stages 4 and 5, input codes on the chip. NOT run on a phone.
+
+Stage 5's is the row step with the second norm (`New-RowFixture.ps1 -Norm 2`, the same library). Stage 4's is `New-RowLibrary.ps1 -Turn`: 6,144 whole numbers a row
+as stage 3 leaves them (2^-18), signs, no gain; `New-TurnFixture.ps1` makes the fixture, `Turn.Arithmetic.ps1` is the PC model. Tolerance as the row step's, set before
+the first run. PC model against the reference, blocks 0 and 1: stage 4 codes differ in 0.203 and 0.201 %, by 1, steps within 0.0024 %; stage 5 in 0.603 and 0.718 %, by 1.
+
+```powershell
+./experiments/ring-stream/New-TurnFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/turn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/turn
+./experiments/ring-stream/New-RowFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Norm 2 -Out build/ring-stream/row-norm2
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Row build/ring-stream/row-norm2
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (the row step also `words_wrong=0`) and the run ends with `finished=check` or `finished=row` and no `error=`.
+
+### The chain on the PC: the output passes, the tables fail
+
+`New-ChainModel.ps1` runs layer 0 on blocks 0 and 1 with every stage reading what the stage before it made, fixed units between them, `down_proj` at its full width
+with one code step for all rows and all 1,024-column pieces (from block 0), and both residual adds. No chip kernel computes this chain, and the conversions between
+units and the MLP's SiLU input are the PC's rounding. Within 3 % relative RMS and no element off by more than 10 % of its row's largest, against double precision:
+
+| | Block 0 | Block 1 |
+|---|---|---|
+| layer output x2: relative RMS, worst, rows over | 0.39 %, 0.30 %, 0 | 0.37 %, 0.22 %, 0 |
+| 48 tables, a row of 128: the same | 0.15 %, 117 %, **65** | 0.13 %, 89 %, **71** |
+| the reference's own 8-bit set, tables | 0.15 %, 125 %, **65** | 0.13 %, 71 %, **67** |
+
+**The check fails on the tables.** The last line has no chip arithmetic in it: it is the layer reference in double precision with only the matrices' 8-bit input codes,
+so a check by rows of 128 is not met by 8-bit codes. The chain against that 8-bit set also has 11 and 8 rows over. The tolerance is unchanged.
+
+MLP: no code was cut on either block (the step is from block 0); the largest |N| of `down_proj` was 0.049 and 0.015 of int32 (not proven for all inputs).
+
+### Layer 0 stages 4 and 5 on the phone, and the open question on the state tables (2026-12-31)
+
+On the V73 phone: all 21 matrix parts of stages 4 and 5 equal the PC model in every word; the stage 4 and 5 input kernel (`-Check turn`) 0 wrong of 393,728 and the second norm's row step (`-Row row-norm2`) 0 wrong. The joined layer is not built and has no time.
+
+The chain's PC model (`New-ChainModel.ps1`) passes at the layer's output (relative RMS 0.39 and 0.37 % on two blocks). Its state tables are within 0.15 % relative RMS, but 65 and 71 rows of 128 are off by more than 10 % of the row's largest, and the reference's own 8-bit codes fail that row rule too (65 and 67 rows). The tolerance written above applies the 10 % rule to output elements; the earlier plan applied it to the tables as well. Which one binds is the owner's decision; nothing was changed.
+
+### `down_proj` at its full width, matrix part. NOT run on a phone.
+
+`New-Layer0Stage1.ps1 -Stage 5 -Down` makes three `-Joined` folders of `down_proj` (17,408 inputs, depth 544, 5,120 outputs: `down0`, `down1`, and `down2` with 32
+tiles) on the reference's codes of `h`, with the same kernel. The PC integers equal the reference's N in all 327,680 words, and the fold fits int32 on these codes (not
+proven for all inputs).
+
+```powershell
+./experiments/ring-stream/New-Layer0Stage1.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Stage 5 -Down -Out build/ring-stream/stage5down
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Joined build/ring-stream/stage5down/down0    # and down1, down2
+```
+
+Passes if all calls of both modes give `rc=0` and `wrong=0` and each run ends with `finished=joined` and no `error=`.
+
+### The joins: residual add and the norm's scale. NOT run on a phone.
+
+`New-JoinLibrary.ps1` adds what a stage gives back to the residual stream (whole numbers in 2^-20), makes the sum's floats for the next norm's row step, and works out
+each row's 1 / RMS. `New-JoinFixture.ps1` makes its `-Check` folder; the PC model is `[ChainPlain]::Join`, which the chain model now uses for the same scale. PC
+against the reference, both blocks: x1 within 0.000004 relative RMS, scales within 0.000002. One thread, no packets: its time means nothing.
+
+```powershell
+./experiments/ring-stream/New-JoinFixture.ps1 -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/join
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/join
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0 of=2621696` and the run ends with `finished=check` and no `error=`.
+
+**The chain on the chip is not built.** Every stage's kernel is a whole program with its own registers, buffer places and labels. One call needs them as parts that
+take their places as arguments, and each conversion between two parts (N to the next format, the MLP's SiLU input) as exact chip steps; the PC model still rounds
+those its own way.
+
+### Two joined calls. NOT run on a phone.
+
+`New-ChainLibrary.ps1` runs two stages in one call, the second reading what the first wrote: the parts are the other libraries' own steps (`-Part`), one after the other
+on one thread, with only the three buffer pointers moved between them. The parts alone are the bytes they were.
+
+| `-Which` | First | Second | Between them |
+|---|---|---|---|
+| `recallturn` | the recurrence, out_norm and gate | stage 4's input codes | nothing: `e` is int32 2^-18 in both |
+| `joinrow` | residual add, floats, 1 / RMS | the second norm's row step | nothing: the floats are the row step's input |
+
+`New-ChainFixture.ps1` makes the `-Check` folder from the two parts' fixtures and their PC models.
+
+```powershell
+./experiments/ring-stream/New-ChainFixture.ps1 -Which joinrow -First build/ring-stream/join -Second build/ring-stream/row-norm2 -PscPath <PSC.ps1> -Out build/ring-stream/joinrow
+./experiments/ring-stream/New-ChainFixture.ps1 -Which recallturn -First build/ring-stream/recall -Second build/ring-stream/turn -PscPath <PSC.ps1> -Out build/ring-stream/recallturn
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/joinrow    # and recallturn
+```
+
+Passes if all calls give `rc=0 done=1 wrong=0` (`of=2953984` for joinrow, `of=5116416` for recallturn) and the run ends with `finished=check` and no `error=`.
+Not yet joined: everything with the matrix unit (its kernel has its own threads and a results order the next stage cannot read as it is), the dense matrices and
+taps before the recurrence, gate and up's SiLU, and `down_proj`.
+
+### `down_proj` in 17 slices: a rounding shift before each addition. PC model only.
+
+**This is a deliberate difference from the exact sum.** The whole-width fold of `down_proj` can pass int32 in the worst case, so each 1,024-input slice's exact sum is
+shifted right with rounding (1 for layer 0) and then added with saturation; saturated additions are counted. The shift is a per-layer builder parameter
+(`New-ChainModel.ps1 -DownShift`), and the chip has to match this model bit for bit. No chip kernel does it yet.
+
+Layer 0 with shift 1 passes on blocks 0 and 1: x2 relative RMS 0.39 % and 0.37 %, no row over; state tables 0.15 % and 0.13 % relative RMS, with 65 and 71 rows
+(1.06 % and 1.16 %) outside the 10 % mark, not passed. No saturation and no cut code; the largest sum was 0.025 of int32.
+
+Worst case from the real weights and 8-bit codes (`Measure-DownBound.ps1`, all 64 layers), as parts of int32: one slice at most 0.196 (layer 34), so a slice fits
+before its shift. The whole sum without a shift is 1.45 to 2.20. With shift 1 it fits in every layer but **21, 22 and 30** (1.101, 1.007, 1.002), which need shift 2.
+
+```powershell
+./experiments/ring-stream/Measure-DownBound.ps1 -Weights <weights .safetensors> -PscPath <PSC.ps1> -Out build/ring-stream/bound
+```
+
+### `down_proj` in 17 slices in one call, with the shifted saturating sum. NOT run on a phone.
+
+`New-DownloopLibrary.ps1` does all of `down_proj` (17,408 inputs in 17 slices of 1,024, 5,120 outputs, 64 rows) in one call: the matrix pass of the joined block over
+2,720 tiles, PSC's `FoldPlanes` with 64 bytes a group, and on the same thread the shift by 1 with rounding, the saturating add and the count. Buffer 2 holds, in call
+order, the fold tables (1.74 MB) and then the weights (22.3 MB). The fold threads' steps have run nowhere (no QEMU here); the PC model is exact integer arithmetic.
+
+On the reference's codes of `h`, the 17 exact slice sums add up to the reference's N in all 327,680 words. `downloop-high` and `downloop-low` start the sums 1,000,000
+from the ends of int32 so that additions saturate (692,534 and 686,771 of them); they are tests of the saturation and count only.
+
+```powershell
+./experiments/ring-stream/New-DownloopFixture.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/downloop    # and downloop-high, downloop-low
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1310848` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
+
+### Down loop, join pairs and residual on the phone (2027-01-01)
+
+Run on the V73 phone after the sections above were written, so where they say unrun, this is the later fact. All passed over 11 calls with the app's files restored: the 17-slice down loop (`downloop`, and the two saturation tests) 0 wrong of 1,310,848; the residual join, `joinrow` and `recallturn` 0 wrong; the full-width `down_proj` matrix part 0 wrong words. The first `downloop` run failed on the PC's USB link ("semaphore timeout") and passed when run again. Times are not reported: these kernels are not scheduled.
+
+### The MLP half in the chip's arithmetic, and its one new part as a kernel. NOT run on a phone.
+
+`MlpHalf.Arithmetic.ps1` states every conversion in whole numbers, from `x1` to `x2`. On the reference's `x1`, `x2` is within both limits on blocks 0 and 1: relative
+RMS 0.25 % and 0.24 %, no row over; no code cut and no saturated addition (the one code gain is from block 0). No chip kernel computes the whole half yet. Its row step,
+matrix passes and `down_proj` loop have run on the phone in other libraries.
+
+`New-InnerLibrary.ps1` is the part that had no kernel: gate's and up's N of all 17 pieces to `down_proj`'s activations (each row's step, SiLU times up, the sign, the
+transform, the fixed code gain with cut codes counted). `inner` is the real case; `inner-cut` has codes 8 times as large, so 90,088 are cut (a test of the count).
+
+```powershell
+./experiments/ring-stream/New-MlpHalfModel.ps1 -Weights <weights .safetensors> -Values <values folder> -PscPath <PSC.ps1> -Out build/ring-stream/mlphalf -Fixture build/ring-stream
+./experiments/ring-stream/Invoke-RingStream.ps1 <phone arguments> -Check build/ring-stream/inner    # and inner-cut
+```
+
+Passes if every call says `rc=0 done=1 wrong=0 of=1114240` and the run ends with `finished=check` and no `error=`. `-PscPath` needs a PSC with `Folds.ps1`.
+
+### The MLP half's inner stage on the phone (2027-01-01)
+
+Run on the V73 phone after the section above was written: `inner` and `inner-cut` (the cut-count test) both 0 wrong of 1,114,240 over 11 calls, app files restored. The one-call MLP half is not built.
