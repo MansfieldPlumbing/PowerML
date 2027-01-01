@@ -4,11 +4,11 @@ function ConvertTo-CallSteps([object]$made, [object[]]$job) {
     foreach ($part in $made.Parts) { $list = $step::FromTables($catalog, [object[]]$part.Steps); if ($part.Mode -eq 'Group') { $list = $packets::Group($catalog, $list, $option::Create(4, 31, $true)) }; $all.AddRange($list) }
     $typed = [Array]::CreateInstance($step, $all.Count); $all.ToArray().CopyTo($typed, 0); , $typed
 }
-function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late) {
-    $made = New-AttentionCallSteps -Emulate -Half:$Half -Stall:$Stall -Late:$Late; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = Get-AttentionCallStream -Half:$Half; if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
+function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Everything) {
+    $made = New-AttentionCallSteps -Emulate -Half:$Half -Stall:$Stall -Late:$Late; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, [AttentionCall]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }; $backAt = $Everything ? 0 : $cacheAt   # -Everything: all that was given comes back, not only this layer's cache
     [long]$codeAt = 0x100000; [long]$fast = 0x10000000; [long]$inAt = 0x20000000; [long]$givenAt = 0x30000000; [long]$outAt = 0x40000000; $outBytes = $made.OutputBytes
     $s = [StepList]::new('start'); foreach ($pair in @(29, ($outAt + $outBytes + 65536)), @(18, $fast), @(20, $inAt), @(21, $givenAt), @(23, $outAt)) { $s.Imm($pair[0], $pair[1]) }; $s.Steps.Add(@{ Op = 'call-direct'; Label = 'connected_job' })
-    foreach ($pair in @($outAt, (Get-AttentionCallStacks 0)), @(($givenAt + 4096 + $cacheAt), ($given.Length - $cacheAt))) { $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $pair[0]); $s.Imm(2, $pair[1]); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }) }
+    foreach ($pair in @($outAt, (Get-AttentionCallStacks 0)), @(($givenAt + 4096 + $backAt), ($given.Length - $backAt))) { $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $pair[0]); $s.Imm(2, $pair[1]); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }) }
     $s.Imm(6, 94); $s.Imm(0, 0); $s.Steps.Add(@{ Op = 'trap0'; i = 1 })
     $list = ConvertTo-CallSteps $made ([object[]]($s.Steps.ToArray() + $made.Job)); $layout = $layoutOf::Create($catalog, $list); $code = [byte[]]::new($layout.Size); $encoder::Encode($encoding, $list, $layout, 0L, [Collections.Generic.Dictionary[string, long]]::new(), $code, 0)
     # ELF, 32 bits, for machine 164: code, fast memory with noise in it, input, given behind 4,096 bytes of a header, and room for the output
@@ -29,7 +29,7 @@ function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [switch]$Half, [by
         $info = [Diagnostics.ProcessStartInfo]::new($Qemu, [string[]]@('-cpu', 'v73', $file)); $info.RedirectStandardOutput = $true; $process = [Diagnostics.Process]::Start($info); $said = [IO.MemoryStream]::new(); $copying = $process.StandardOutput.BaseStream.CopyToAsync($said)
         if (!$process.WaitForExit(1000 * $Seconds)) { $process.Kill($true); throw "The program was still running after $Seconds s." }; $copying.Wait(); if ($process.ExitCode) { throw "The program ended with $($process.ExitCode)." }
     } finally { Remove-Item -LiteralPath $file -ErrorAction Ignore }
-    $all = $said.ToArray(); $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $cacheAt) { throw "The program wrote $($all.Length) bytes." }
+    $all = $said.ToArray(); $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $backAt) { throw "The program wrote $($all.Length) bytes." }
     $d = 512 * [AttentionCall]::Digests; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
-    [pscustomobject]@{ Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $clock.Elapsed.TotalSeconds; CodeBytes = $code.Length }
+    [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $clock.Elapsed.TotalSeconds; CodeBytes = $code.Length }
 }
