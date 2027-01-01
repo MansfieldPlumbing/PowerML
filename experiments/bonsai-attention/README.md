@@ -144,6 +144,17 @@ Seen over four texts of 512 tokens from this repository (`Measure-KeptNumbers.ps
 
 Fast memory: 8,054,784 of 8,388,608 bytes.
 
+### Faster, step 1: no scalar reads or writes of fast memory
+
+A guess from the phone's ticks, **not yet measured**: 320 earlier positions cost 10.7 ms more, which is about 12 cycles a packet in `Look`, and `Look` took its query and its shares by some 320 scalar loads from fast memory for each query and chunk. The feed-forward
+half lost 4 of its 5 ms a thread in the same way. So now:
+
+- All that a hand reads or writes by scalars (records, what 1 is worth in each row, the layer's few numbers) stands in cached memory behind the stacks. Fast memory holds what vectors, the matrix unit and the DMA use.
+- `Look` takes the query over to its record by vectors first, and its loads run two packets ahead round the loop: 1,446 packets for a query and 128 positions, before 1,677.
+- New keys go to the cache by `KeepKeys`, 32 positions at once by vectors, a head a hand, in place of 16,384 scalar loads and stores a hand.
+
+The five cases of layer 3 give the same 1,104 digests as before, and `x2` with them.
+
 ### What stands in, and so is unproven
 
 - **The matrix unit.** A vector routine makes the same sums from the same weights, codes and places. The phone's pass is `../ring-stream/New-DownloopLibrary.ps1`'s, instruction for instruction, for 8, 40 and 48 sets.
@@ -158,7 +169,7 @@ Fast memory: 8,054,784 of 8,388,608 bytes.
 The first thread's ticks (19.2 MHz) in a timed call, in ms: weights 1.9, a free place 4.1, codes 3.3, multiplying 5.0, and about 2.5 outside all of these. With 320 earlier positions the free place and the codes take 9.4 and 8.6 and the rest stays.
 **The program for all 16 layers has not run on a phone.** The hashes in the table below are the earlier form's.
 
-Needs the PSC of draft 127 (`transfer/hexagon-kernels/Heads.ps1`). Smallest first:
+Needs PSC with `KeepKeys` in `transfer/hexagon-kernels/Heads.ps1`. Smallest first:
 
 ```powershell
 ./experiments/bonsai-attention/New-AttentionCallFixture.ps1 -Weights <weights folder> -Values <values folder> -Psc <PSC.ps1> -Block 0 -Half
