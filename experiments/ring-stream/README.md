@@ -541,3 +541,20 @@ the first run. PC model against the reference, blocks 0 and 1: stage 4 codes dif
 ```
 
 Passes if all calls give `rc=0 done=1 wrong=0` (the row step also `words_wrong=0`) and the run ends with `finished=check` or `finished=row` and no `error=`.
+
+### The chain on the PC: the output passes, the tables fail
+
+`New-ChainModel.ps1` runs layer 0 on blocks 0 and 1 with every stage reading what the stage before it made, fixed units between them, `down_proj` at its full width
+with one code step for all rows and all 1,024-column pieces (from block 0), and both residual adds. No chip kernel computes this chain, and the conversions between
+units and the MLP's SiLU input are the PC's rounding. Within 3 % relative RMS and no element off by more than 10 % of its row's largest, against double precision:
+
+| | Block 0 | Block 1 |
+|---|---|---|
+| layer output x2: relative RMS, worst, rows over | 0.39 %, 0.30 %, 0 | 0.37 %, 0.22 %, 0 |
+| 48 tables, a row of 128: the same | 0.15 %, 117 %, **65** | 0.13 %, 89 %, **71** |
+| the reference's own 8-bit set, tables | 0.15 %, 125 %, **65** | 0.13 %, 71 %, **67** |
+
+**The check fails on the tables.** The last line has no chip arithmetic in it: it is the layer reference in double precision with only the matrices' 8-bit input codes,
+so a check by rows of 128 is not met by 8-bit codes. The chain against that 8-bit set also has 11 and 8 rows over. The tolerance is unchanged.
+
+MLP: no code was cut on either block (the step is from block 0); the largest |N| of `down_proj` was 0.049 and 0.015 of int32 (not proven for all inputs).
