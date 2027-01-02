@@ -20,7 +20,7 @@ The model has 64 layers (48 recurrent, 16 with full attention). It is run **128 
 | Second pass | 279.9 |
 | Third pass | 278.4 |
 
-- `x` behind layer 63 was 0.97 to 1.41 % off the double-precision reference. Only the 128-token prompt has a reference next word.
+- `x` behind layer 63 was 0.97 to 1.41 % off the double-precision reference. Both prompts' next words match the PC: 128 tokens against the double-precision reference, 2,048 tokens against PowerML's 32-bit model.
 - This is **reading a prompt only**. Writing text has not been built or timed.
 - Loading took about 100 seconds before it, which the rate leaves out.
 - The phone was not cold for the first pass: the short prompt ran before it. The chip peaked at 82 °C. All 53 files on the phone were restored.
