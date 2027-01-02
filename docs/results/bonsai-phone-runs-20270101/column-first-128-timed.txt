@@ -1,0 +1,23 @@
+coltwo 0 rc=0 done=1 wrong=0 of=18432 call=140659
+ticks 0 857,4071,48137,5440,72167,1836
+coltwo 1 rc=0 done=1 wrong=0 of=18432 call=140630
+ticks 1 855,4094,47783,5534,72070,1897
+coltwo 2 rc=0 done=1 wrong=0 of=18432 call=140046
+ticks 2 852,4171,47413,5492,72063,1839
+coltwo 3 rc=0 done=1 wrong=0 of=18432 call=140668
+ticks 3 863,4317,47454,5508,72279,1896
+coltwo 4 rc=0 done=1 wrong=0 of=18432 call=140546
+ticks 4 855,4104,47834,5497,72014,1951
+coltwo 5 rc=0 done=1 wrong=0 of=18432 call=140444
+ticks 5 907,3934,47915,5520,71987,1872
+coltwo 6 rc=0 done=1 wrong=0 of=18432 call=139749
+ticks 6 890,4173,47269,5446,71712,1806
+coltwo 7 rc=0 done=1 wrong=0 of=18432 call=140782
+ticks 7 856,4000,48111,5518,72011,2097
+coltwo 8 rc=0 done=1 wrong=0 of=18432 call=140709
+ticks 8 860,4169,47775,5534,72160,1931
+coltwo 9 rc=0 done=1 wrong=0 of=18432 call=140658
+ticks 9 592,4452,47433,5451,72288,1914
+coltwo 10 rc=0 done=1 wrong=0 of=18432 call=140772
+ticks 10 862,3937,48183,5495,72196,1995
+finished=check
