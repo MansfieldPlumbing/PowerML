@@ -26,7 +26,7 @@ The model has 64 layers (48 recurrent, 16 with full attention). It is run **128 
 - The phone was not cold for the first pass: the short prompt ran before it. The chip peaked at 82 °C. All 53 files on the phone were restored.
 - Prism ML reports about 137 tokens a second on a Galaxy S26 Ultra. We have not measured that ourselves, and it is a different phone.
 
-Record: [PowerML 153](https://github.com/MansfieldPlumbing/PowerML/pull/153) (`docs/results/bonsai-whole-model-20270102`).
+Record: [the whole model on the phone](results/bonsai-whole-model-20270102/README.md).
 
 **The run used the `layers` library `AEEC9C86`. `main` now builds it at the highest core clock, which gives another SHA-256, and the whole model has not run with that one.**
 
