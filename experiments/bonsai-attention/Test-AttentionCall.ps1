@@ -22,16 +22,16 @@ param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Val
 $ErrorActionPreference = 'Stop'; $null = & "$PSScriptRoot/Use-BonsaiFixtures.ps1" -Psc $Psc; $model = (Resolve-Path -LiteralPath "$Weights/bonsai-2.5-27b-ptq1_0-from-gguf.safetensors").Path; $from = (Resolve-Path -LiteralPath $Values).Path; $csv = "$PSScriptRoot/AttentionCall.Expected.csv"
 $out = (New-Item -ItemType Directory -Force -Path "$PSScriptRoot/../../build/bonsai-attention/test-$PID").FullName; $made = @{ half = 2; whole = 2; chain = 5; line = 3 }
 # one call on a fixture of its own: which part, block and positions before, and what else to hold it against
-function Test-One([string]$Part, [int]$Block, [int]$Past, [switch]$Digests, [switch]$Near, [switch]$Late, [switch]$Stall, [switch]$Touch, [int[]]$Front = @()) {
-    $null = [BonsaiFixture]::Attention($model, $from, $out, '', $now, $Front, $Block, $Past, $Part, 0, $false, 0, ($Past -gt 384 ? 2048 : 512), $Threads); $check = [BonsaiCheck]::new($Threads); $check.Qemu = $Qemu; $check.Deep = $Deep; $check.Late = $Late; $check.Stall = $Stall; $check.Touch = $Touch; $check.Call($out, [byte[]]@())
-    if ($Near) { $file = [Safetensors]::Open($model); $check.Near($check.Exact($file), $Past); $file.Close() }; if ($Digests) { $check.Hold($csv, "$Part,$now,$Block,$Past,", [bool]$Write) }; $check.Said
+function Test-One([string]$Part, [int]$Block, [int]$Before, [switch]$Digests, [switch]$Near, [switch]$Late, [switch]$Stall, [switch]$Touch, [int[]]$Front = @()) {
+    $null = [BonsaiFixture]::Attention($model, $from, $out, '', $now, $Front, $Block, $Before, $Part, 0, $false, 0, ($Before -gt 384 ? 2048 : 512), $Threads); $check = [BonsaiCheck]::new($Threads); $check.Qemu = $Qemu; $check.Deep = $Deep; $check.Late = $Late; $check.Stall = $Stall; $check.Touch = $Touch; $check.Call($out, [byte[]]@())
+    if ($Near) { $file = [Safetensors]::Open($model); $check.Near($check.Exact($file), $Before); $file.Close() }; if ($Digests) { $check.Hold($csv, "$Part,$now,$Block,$Before,", [bool]$Write) }; $check.Said
 }
 try { foreach ($now in $Layer) { foreach ($one in $Case) { "---- layer $now, $one"; switch ($one) {
                 { $_ -in 'half', 'whole', 'chain', 'line' } { $check = [BonsaiCheck]::new($Threads); $check.Qemu = $Qemu; $check.Deep = $Deep; $check.Chain($model, $from, $out, $now, ($one -eq 'chain' ? 'whole' : $one), $made[$one]); $check.Said }
                 'feed' { foreach ($b in 0, 1) { Test-One feed $b (64 * $b) -Near } }
                 'long' { Test-One whole 0 320 -Near }
                 'phone' { foreach ($call in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320), @('feed', 0, 0), @('feed', 1, 64)) : (, @('whole', 1, 64))) { Test-One @call -Digests -Near } }
-                'linephone' { foreach ($past in 0, 256, 1024, 1920) { Test-One line 0 $past -Digests -Near } }
+                'linephone' { foreach ($Before in 0, 256, 1024, 1920) { Test-One line 0 $Before -Digests -Near } }
                 'among' { Test-One whole 1 64 -Front ($now -eq 7 ? 11 : 7) -Digests }
                 'late' { Test-One whole 1 64 -Late -Near }
                 'stall' { Test-One whole 1 64 -Stall }
