@@ -53,6 +53,14 @@ try {
             $busy = if ($t[3] -gt 0) { 100.0 * $t[4] / $t[3] } else { 0 }
             Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'phases_ms acts_wait={0:0.00} setup={2:0.00} loop={3:0.00} multiply={4:0.00} busy_share={5:0.0}% wait_weights={6:0.00} wait_planes={7:0.00} wait_codes={8:0.00} drain={9:0.00} inner={10:0.00},{11:0.00},{12:0.00},{13:0.00} fold={14:0.00},{15:0.00},{16:0.00},{17:0.00}', $t[0], $t[1], $t[2], $t[3], $t[4], $busy, $t[5], $t[6], $t[7], $t[8], $t[9], $t[10], $t[11], $t[12], $t[13], $t[14], $t[15], $t[16]) + " residual_ms=$(([BitConverter]::ToUInt32($phases, 68) / 19200.0).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)) timed_out=$([BitConverter]::ToInt32($record, 176)) weight_looks_again=$([BitConverter]::ToUInt32($phases, 4))" + [string]::Format([Globalization.CultureInfo]::InvariantCulture, ' join={0:0.00},{1:0.00},{2:0.00},{3:0.00} row={4:0.00},{5:0.00},{6:0.00},{7:0.00}', [object[]]$t[18..25]))
         }
+        # the unit's output table with real scales (New-TablescaleFixture.ps1): for each of the eight tables how many bytes are off, and some of them as set, output, row: got/want
+        if ($name -eq 'tablescale' -and $wrong -and !$pass) {
+            for ([int]$p = 0; $p -lt 8; $p++) {
+                [int]$many = 0; $some = [Collections.Generic.List[string]]::new()
+                for ([int]$g = 0; $g -lt 40; $g++) { for ([int]$k = 0; $k -lt 2048; $k++) { [int]$i = 16384 * $g + 2048 * $p + $k; if ($got[$i] -ne $expected[$i]) { $many++; if ($some.Count -lt 40 -and $many % 97 -eq 1) { $some.Add("$g,$(($k -band 127) -shr 2),$(4 * ($k -shr 7) + ($k -band 3)):$($got[$i])/$($expected[$i])") } } } }
+                Say "table $p wrong=$many of=81920 $($some -join ' ')"
+            }
+        }
         if ($code) { break }
     }
     $null = $Phone.Close.DynamicInvoke([object[]]@($handle))
