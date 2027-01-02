@@ -12,6 +12,14 @@ class TablesCall {
     static [int] $Stream = 507904; static [int] $Codes = 40960; static [int] $Scales = 1280; static [int] $PairBytes = 86016
     static [int] $Recur = 22528000
     static [int] Given() { return [TablesCall]::Recur + 31872 }
+    # The recurrence's rooms stand where x does, and the matrix unit reads them. Each of its tiles starts on a 2,048-byte line and no read's 4,096-byte window passes a 4 MB page
+    # of fast memory, so x starts on a 4,096-byte line, or on the next page where its 1,310,720 bytes a group would reach over one. Left where the map puts it, 256 bytes off,
+    # the phone stopped on the first tile that stood over the 4 MB line (recurone, Jan 2). QEMU's stand-in takes any address.
+    static [void] Align([hashtable] $m, [int] $groups) {
+        [int] $page = 4194304; [int] $bytes = $groups * [TablesCall]::XBytes; [int] $at = ([int] $m.X + 4095) -band -4096; [int] $end = $at + $bytes - 1
+        if (($at -shr 22) -ne ($end -shr 22)) { $at = (($at -shr 22) + 1) * $page }
+        $m.X = $at; $m.Work = $at + $bytes; $m.End = [int] $m.Work + 4 * [int] $m.WorkBytes
+    }
     # Fast memory for $groups of 64 rows, $places for sums, $bytes for tiles as bytes, $ring for pairs of 2-bit tiles and $slots for blocks of finished rows, all powers of two
     static [hashtable] Map([int] $groups, [int] $places, [int] $bytes, [int] $ring, [int] $slots) {
         [hashtable] $m = @{ Ring = 0; PlaceBytes = 6144 * $groups; RecordBytes = 768 + 8192 * $groups; SlotBytes = [TablesCall]::BlockBytes * $groups; WorkBytes = 40960 }; [int] $at = $ring * [TablesCall]::PairBytes
@@ -23,7 +31,7 @@ function Get-TablesStacks([int]$n) { 131072 + 8192 * $n }
 function Get-TablesOutput { (Get-TablesStacks 7) + 16384 + 4096 + 4096 }
 
 function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(2, 4)][int]$Slots = 4, [switch]$Recurrence, [switch]$Touch, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
-    $f = [TablesCall]::Map($Groups, $Places, $Bytes, $Ring, $Slots); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles, $Ring pairs and $Slots blocks take $($f.End) bytes of fast memory." }
+    $f = [TablesCall]::Map($Groups, $Places, $Bytes, $Ring, $Slots); if ($Recurrence) { [TablesCall]::Align($f, $Groups) }; if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles, $Ring pairs and $Slots blocks take $($f.End) bytes of fast memory." }
     $tiles = [TablesCall]::Tiles; $fours = 4 * $Groups; $rooms = Get-TablesStacks 7; $share = $rooms + 16384; $steps_ = $share + 4096; $standAt = Get-TablesStacks 6; $valuesAt = Get-TablesOutput; $longAt = $valuesAt + ($Recurrence ? 1572864 * $Groups + 1572864 : [TablesCall]::Blocks * $f.SlotBytes); $halfAt = $longAt + 16384; $bits = { param($n) [int][Math]::Log2($n) }
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Unit = 184; Started = 256; Tail = 260; Head = 264; Finish = 268; Ahead = 272; Wants = 392; KeptUnit = 396; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Input = 464; Cleared = 704; Descriptors = 2048 }
     # counters that several threads raise, $share bytes into the output: tickets for the first codes, tiles to make and to finish, blocks to use; pairs that are here; sets of 16 rows with codes; then for each place the tile that is there as bytes, and how
