@@ -155,14 +155,16 @@ function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [
             }; Put 7 23 $longAt; Get 9 7 28; return
         }
         # Written as weight.n; New-TablesLibrary.ps1 makes weight.sm of it, whose bytes 00 to 7F are 0 to 127 and 80 to FF -1 to -128. Every step of an address stands in the packet of the instruction that used it
+        # The start of a loop of r$count turns. With $table the table's address in r7 steps on in the same packet, behind it: a loop starts in slot 3 alone, so its start has to stand first in a packet
+        function Around([int]$count, [string]$name, [bool]$table) { if (!$table) { $script:k.Loop(0, $count, $name); return }; $script:k.Steps.Add(@{ Op = 'loop0-r'; s = $count; Label = "call_$name"; Pack = 1 }); Mov 7 7 256; Label $name }
         function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
-        function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }; $script:k.Op('endloop0') }
+        function Adds([int]$count, [string]$name, [switch]$Table) { Around $count $name $Table; foreach ($b in 0..7) { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }; $script:k.Op('endloop0') }
     function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256 }
         function Read { With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); Table; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-sat-ub'; s = 9; t = 28 }) }
         Mov 4 12; Mov 3 9; Imm 6 4; Mov 7 14; Table
         # eight sets, then the job before is told, and the rest
-        Mov 10 27; Adds 6 'byte_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Read; Imm 1 2; $script:k.Loop(1, 1, 'byte_span'); Table; Adds 6 'byte_adds'; Read; $script:k.Op('endloop1')
-        for ($g = 1; $g -lt $Groups; $g++) { Put 27 27 ([OutCall]::CodeBytes); Put 3 3 ([OutCall]::SumBytes); Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 14; Imm 1 3; $script:k.Loop(1, 1, "byte_span$g"); Table; Adds 6 "byte_adds$g"; Read; $script:k.Op('endloop1') }
+        Mov 10 27; Adds 6 'byte_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Read; Imm 1 2; $script:k.Loop(1, 1, 'byte_span'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); Adds 6 'byte_adds' -Table; Read; $script:k.Op('endloop1')
+        for ($g = 1; $g -lt $Groups; $g++) { Put 27 27 ([OutCall]::CodeBytes); Put 3 3 ([OutCall]::SumBytes); Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 14; Imm 1 3; $script:k.Loop(1, 1, "byte_span$g"); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); Adds 6 "byte_adds$g" -Table; Read; $script:k.Op('endloop1') }
     }
     # what stays in registers from job to job; whatever waits takes some of them
     function Constants { if (!$Emulate) { Imm 11 31; Imm 13 896; Imm 28 0 } }
