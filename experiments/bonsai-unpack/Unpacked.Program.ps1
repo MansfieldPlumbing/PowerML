@@ -14,7 +14,7 @@ class UnpackedCall {
     # What is given: 256 bytes of UnpackKernels' table, the unit's column tables at 1,024, the bites from 4,096 on.
     static [int] $Stream = 4096
     static [byte[]] Small() {
-        [byte[]] $made = [byte[]]::new(4096); [UnpackKernels]::Table().CopyTo($made, 0); [int[]] $top = @(24, 16, 8, 1)
+        [byte[]] $made = [byte[]]::new(4096); ([type]'UnpackKernels')::Table().CopyTo($made, 0); [int[]] $top = @(24, 16, 8, 1)
         for ([int] $p = 0; $p -lt 4; $p++) { for ([int] $c = 0; $c -lt 32; $c++) { [BitConverter]::GetBytes([uint32]($top[$p] -shl 10)).CopyTo($made, 1024 + 256 * $p + 4 * $c) } }   # bits 0, 8, 16 and 23 and up, as in yue2/phone-test/New-LowBitCheck.ps1
         return $made
     }
