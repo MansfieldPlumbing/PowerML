@@ -11,15 +11,41 @@ class AttentionCallPlain {
                 [double]$exact = [Math]::ScaleB($s[$n * $across + $from + $g], 25 - $least[$n]); [int]$v = [int]$exact
                 if ([double]$v -ne $exact -or $v -lt 0 -or $v -gt 32767) { throw 'A step is not whole, or does not fit 16 bits.' }
                 [int]$to = $steps + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$to] = [byte]($v -band 255); $made[$to + 1] = [byte](($v -shr 8) -band 255)
-                [int]$w = 128 * ($n * $across + $from + $g); [int]$all = 0
-                for ([int]$i = 0; $i -lt 128; $i++) {
-                    [int]$one = [int]$t[$w + $i]; $all += $one
-                    [int]$place = 512 * ($i -shr 4) + 16 * $o + 4 * ($i -band 3) + (($i -band 15) -shr 2); [int]$b = $at + 1024 * $g + ($place -shr 2)
-                    $made[$b] = [byte]([int]$made[$b] -bor (($one -band 3) -shl (2 * ($place -band 3))))
-                }
+                [int]$all = [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g)
                 $less -= [long](128 * $all) * [long]$v
             }
             [AttentionCallPlain]::PutWord($made, $steps + 64 * $groups + 4 * $o, [int]($less -band 0x7FFFFFFF) -bor ([int](($less -shr 31) -band 1) -shl 31))
+        }
+    }
+    # The 128 weights of output o in one set of inputs, 2 bits each; their sum
+    static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at) {
+        [int]$all = 0
+        for ([int]$i = 0; $i -lt 128; $i++) {
+            [int]$one = [int]$t[$w + $i]; $all += $one
+            [int]$place = 512 * ($i -shr 4) + 16 * $o + 4 * ($i -band 3) + (($i -band 15) -shr 2); [int]$b = $at + ($place -shr 2)
+            $made[$b] = [byte]([int]$made[$b] -bor (($one -band 3) -shl (2 * ($place -band 3))))
+        }
+        return $all
+    }
+    # One step an output for each $sets sets of 128 inputs: the mean of the steps, each counted as often as it has weights that are not 0. That is the one nearest to the weights.
+    static [double[]] Shared([sbyte[]]$t, [double[]]$s, [int]$across, [int]$sets, [int]$first, [int]$last, [double[]]$made) {
+        for ([int]$n = $first; $n -lt $last; $n++) {
+            for ([int]$g = 0; $g -lt $across; $g += $sets) {
+                [double]$sum = 0.0; [int]$count = 0; for ([int]$q = $g; $q -lt $g + $sets; $q++) { [int]$w = 128 * ($n * $across + $q); [int]$some = 0; for ([int]$i = 0; $i -lt 128; $i++) { if ([int]$t[$w + $i] -ne 0) { $some++ } }; $sum += $some * $s[$n * $across + $q]; $count += $some }
+                if ($count -gt 0) { $sum /= $count }; for ([int]$q = $g; $q -lt $g + $sets; $q++) { $made[$n * $across + $q] = $sum }
+            }
+        }
+        return $made
+    }
+    # The same tile for long sums (PSC's SumKernels): $s has one step for each $sets sets, times $worth it is a whole number below 65,536, 32 words a span. The seed, in sums times steps over 256, stands behind all spans.
+    static [void] LongTile([sbyte[]]$t, [double[]]$s, [double]$worth, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$steps) {
+        for ([int]$o = 0; $o -lt 32; $o++) {
+            [int]$n = $first + $o; [long]$less = 0; [int]$spans = [int]($groups / $sets)
+            for ([int]$span = 0; $span -lt $spans; $span++) {
+                [int]$c = [int][Math]::Round($s[$n * $across + $from + $span * $sets] * $worth); if ($c -lt 0 -or $c -gt 65535) { throw 'A step does not fit 16 bits.' }; [AttentionCallPlain]::PutWord($made, $steps + 128 * $span + 4 * $o, $c)
+                [int]$all = 0; for ([int]$g = $span * $sets; $g -lt ($span + 1) * $sets; $g++) { $all += [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g) }; $less -= [long](128 * $all) * [long]$c
+            }
+            [AttentionCallPlain]::PutWord($made, $steps + 128 * $spans + 4 * $o, [int]($less -shr 8))
         }
     }
     # Where the low byte of number i of position p of head h stands in the cache, $room positions a head: chunks of 128 positions, 65,536 bytes of keys, then as many of values, as the matrix unit takes them as weights (PSC's PairKernels). 64 positions are 16,384

@@ -4,15 +4,21 @@
 # x1 comes in and x2 goes out, whole numbers of 2^-20. Every tile of weights is read once and multiplied by all the rows, 64 at a time. A hand's rows are 16 of each 64. Nothing waits in a buffer that can be used up at once,
 # as in the Kokoro generator's fills: when a hand has the sums of 128 columns of gate and of up, it makes their product; down's sums go into x from the registers.
 class FeedCall {
-    static [int] $RingBytes = 90112; static [int] $JobBytes = 163840; static [int] $XBytes = 1310720; static [int] $CodeBytes = 327680; static [int] $PieceBytes = 65536; static [int] $Digests = 36
-    static [int] $Arena = 0x41534E42; static [int] $SmallBytes = 53248; static [int] $Passes = 53248; static [int] $Stream = 57344; static [int] $Jobs = 1728; static [int] $Tiles = 3808; static [int] $Rooms = 9
+    static [int] $XBytes = 1310720; static [int] $CodeBytes = 327680; static [int] $PieceBytes = 65536; static [int] $Digests = 36
+    static [int] $Arena = 0x41534E42; static [int] $SmallBytes = 53248; static [int] $Passes = 53248; static [int] $Stream = 57344; static [int] $Tiles = 3808; static [int] $Rooms = 9
     # the small tables' parts
     static [hashtable] Small() { return @{ Numbers = 0; Silu = 1024; Columns = 4096; Gains = 8192; Inner = 18432 } }
     static [string[]] $Numbers = @('Gains', 'Inner', 'GateUnit', 'InnerUnit', 'DownUnit')
     # Fast memory. $groups of 64 rows, $places for a job's planes and $ring for a batch of weights, both powers of two. What the matrix unit touches comes first.
-    static [hashtable] Map([int] $groups, [int] $places, [int] $ring) {
-        [hashtable] $m = @{ Ring = 0 }; [int] $at = $ring * [FeedCall]::RingBytes
-        $m.Planes = $at; $at += $places * $groups * [FeedCall]::JobBytes; $m.Codes = $at; $at += $groups * [FeedCall]::CodeBytes; $m.Inner = $at; $at += [FeedCall]::Rooms * $groups * [FeedCall]::PieceBytes
+    # $interval: how many inputs the matrix unit adds up before it is read, 128, 1,024 or 5,120, a whole row of gate and up. 128 is the model as it is. The others need one step an output for so many inputs; down has 1,024 at most,
+    # because its codes have a step for each 1,024. With them a job is four tiles, 128 columns, and a batch one job.
+    static [hashtable] Form([int] $interval) {
+        if ($interval -eq 128) { return @{ Interval = 128; Tiles = 1; Batch = 2; Jobs = 1728; RingBytes = 90112; JobBytes = 163840; GateSteps = 2688; PieceSteps = 640; GatePlanes = 163840; PiecePlanes = 32768 } }
+        [int] $spans = 5120 / $interval; return @{ Interval = $interval; Tiles = 4; Batch = 1; Jobs = 432; RingBytes = 169984; JobBytes = 122880; GateSteps = 128 * $spans + 128; PieceSteps = 256; GatePlanes = 24576 * $spans; PiecePlanes = 24576 }
+    }
+    static [hashtable] Map([int] $groups, [int] $places, [int] $ring, [int] $interval) {
+        [hashtable] $m = [FeedCall]::Form($interval); $m.Ring = 0; [int] $at = $ring * $m.RingBytes
+        $m.Planes = $at; $at += $places * $groups * $m.JobBytes; $m.Codes = $at; $at += $groups * [FeedCall]::CodeBytes; $m.Inner = $at; $at += [FeedCall]::Rooms * $groups * [FeedCall]::PieceBytes
         $m.Small = $at; $at += [FeedCall]::SmallBytes; $m.Product = $at; $at += $groups * 262144; $m.X = $at; $at += $groups * [FeedCall]::XBytes
         # a hand's own: a row on its way to codes, then for each 64 rows 16 KB of gate's and up's sums and what down's sums are worth in each row, for two blocks
         $m.Work = $at; $m.Sums = 40960; $m.Into = 40960 + 16384 * $groups; $m.WorkBytes = ($m.Into + 24576 * $groups + 2047) -band -2048; $at += 4 * $m.WorkBytes; $m.End = $at
@@ -31,24 +37,25 @@ class FeedCall {
         }
         return $made.ToArray()
     }
-    # The same as passes, 32 bytes each: jobs, a batch's bytes, its weights' bytes, a job's bytes of steps and seeds, and in 8 bits each sets, 1, the stage that every hand must have reached, and 0 for gate and up, for down 1 and the
-    # place of the block's first piece. A job is a tile; a batch is two jobs: all their 2-bit weights, then each job's steps and seeds.
-    static [int[]] Table() {
+    # The same as passes, 32 bytes each: jobs, a batch's bytes, its weights' bytes, a job's bytes of steps and seeds, and in 8 bits each sets, tiles, the stage that every hand must have reached, and 0 for gate and up, for down 1 and the
+    # place of the block's first piece. A job is a tile and a batch two jobs, or four tiles and one (Form): all their 2-bit weights, then each tile's steps and seeds.
+    static [int[]] Table([int] $interval) {
+        [hashtable] $f = [FeedCall]::Form($interval); [int] $t = $f.Tiles; [int] $all = $t * $f.Batch          # tiles of a job, of a batch
         [Collections.Generic.List[int]] $made = [Collections.Generic.List[int]]::new(); [int[][]] $blocks = [FeedCall]::Blocks(); [int] $b = 0
         for ([int] $s = 0; $s -le 17; $s++) {
-            if ($s -lt 17) { $made.AddRange([int[]]@(64, 87296, 81920, 2688, (40 + 256 + 65536), 0, 0, 0)) }
-            if ($b -lt 4) { [int[]] $one = $blocks[$b]; if ($s -eq $one[0] + $one[1]) { [int] $n = $one[1]; $made.AddRange([int[]]@(160, (17664 * $n), (16384 * $n), (640 * $n), (8 * $n + 256 + 65536 * ($s + 1) + 16777216 * (1 + $one[0] % 9)), 0, 0, 0)); $b++ } }
+            if ($s -lt 17) { $made.AddRange([int[]]@((64 / $t), ($all * (40960 + $f.GateSteps)), ($all * 40960), ($t * $f.GateSteps), (40 + 256 * $t + 65536), 0, 0, 0)) }
+            if ($b -lt 4) { [int[]] $one = $blocks[$b]; if ($s -eq $one[0] + $one[1]) { [int] $n = $one[1]; $made.AddRange([int[]]@((160 / $t), ($all * $n * (8192 + $f.PieceSteps)), ($all * $n * 8192), ($t * $n * $f.PieceSteps), (8 * $n + 256 * $t + 65536 * ($s + 1) + 16777216 * (1 + $one[0] % 9)), 0, 0, 0)); $b++ } }
         }
         return $made.ToArray()
     }
 }
-function Get-FeedStream { $end = [FeedCall]::Stream; foreach ($one in [FeedCall]::Order()) { $end += 1088 * $one[3] + 128 }; ($end + 4095) -band -4096 }
+function Get-FeedStream([int]$Interval = 128) { $end = [FeedCall]::Stream; $table = [FeedCall]::Table($Interval); $batch = [FeedCall]::Form($Interval).Batch; for ($i = 0; $i -lt $table.Length; $i += 8) { $end += $table[$i] / $batch * $table[$i + 1] }; ($end + 4095) -band -4096 }
 # how far into the output stack $n reaches, 1 to 4 the hands', 5 and 6 for -Emulate; and all of it, with a room for each hand and what 1 is worth in each row
 function Get-FeedStacks([int]$Groups, [int]$n) { 4096 + 512 * [FeedCall]::Digests + $Groups * [FeedCall]::XBytes + 8192 * $n }
 function Get-FeedOutput([int]$Groups) { (Get-FeedStacks $Groups 7) + 24576 + 16 * 4352 + 16 * 640 }
 
-function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(1, 2, 4, 8)][int]$Places = 4, [ValidateSet(2, 4, 8)][int]$Ring = 8, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
-    $f = [FeedCall]::Map($Groups, $Places, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places and $Ring batches take $($f.End) bytes of fast memory." }; $jobs = [FeedCall]::Jobs
+function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(1, 2, 4, 8)][int]$Places = 4, [ValidateSet(2, 4, 8)][int]$Ring = 8, [ValidateSet(128, 1024, 5120)][int]$Interval = 128, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+    $f = [FeedCall]::Map($Groups, $Places, $Ring, $Interval); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places and $Ring batches take $($f.End) bytes of fast memory." }; $jobs = $f.Jobs; $tiles_ = $f.Tiles; $batch_ = $f.Batch; $long = $Interval -ne 128; $longAt = Get-FeedOutput $Groups
     $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }; $rooms = Get-FeedStacks $Groups 7; $steps_ = $rooms + 16384; $scales_ = $steps_ + 8192; $worths_ = $scales_ + 16 * 4352; $standAt = Get-FeedStacks $Groups 6
     # the record (r23), 64 bytes apart for words of different threads: 0 and 8 ticks, 44 done, 176 who gave up, 180 the layer, 1,024 on the first thread's ticks
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 436; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
@@ -58,6 +65,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
     . "$PSScriptRoot/../bonsai-attention/AttentionCall.Steps.ps1"
 
+    function BatchOf([int]$d, [int]$job) { if ($batch_ -eq 2) { $script:k.I('lsr-i', $d, $job, 1) } else { Mov $d $job } }
     # ======== the first thread. r18 fast memory, r20 input, r21 the layer's record, r23 record, r22 jobs that all hands have folded, as last seen, r24 next batch to send
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0)
     Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given; 0..3 | ForEach-Object { foreach ($o in 0, 4, 12) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
@@ -69,7 +77,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-FeedStacks $Groups 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
     foreach ($g in 0..($Groups - 1)) { Send ($d_.X + $g) { Put 10 20 ($g * [FeedCall]::XBytes) } { Put 11 18 ($f.X + $g * [FeedCall]::XBytes) } ([FeedCall]::XBytes) }
     Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } ([FeedCall]::SmallBytes)
-    Imm 24 0; Imm 22 0; Put 1 21 ([FeedCall]::Stream); Keep 1 23 $w_.AskAt; Put 1 21 ([FeedCall]::Passes); Keep 1 23 $w_.AskPass; Get 2 1 0; $script:k.I('lsr-i', 2, 2, 1); Keep 2 23 $w_.AskLeft; Call 'pump'; Lock $false
+    Imm 24 0; Imm 22 0; Put 1 21 ([FeedCall]::Stream); Keep 1 23 $w_.AskAt; Put 1 21 ([FeedCall]::Passes); Keep 1 23 $w_.AskPass; Get 2 1 0; BatchOf 2 2; Keep 2 23 $w_.AskLeft; Call 'pump'; Lock $false
     foreach ($w in 0..3) {
         Put 7 23 ($w_.Mine + 32 * $w); Keep 18 7 0; Keep 21 7 4; Keep 23 7 8; Imm 1 $w; Keep 1 7 12
         if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-FeedStacks $Groups ($w + 1)); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; Tell; System 1; Mov 1 0; IfMoreThan 1 0 "made$w"; Put 0 23 ($w_.Mine + 32 * $w); Goto 'hand'; Label "made$w" }
@@ -108,12 +116,12 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     Stage 1; Digest 0 @(foreach ($g in 0..($Groups - 1)) { , @({ param($g) Mine 0 18 ($f.Codes + $g * [FeedCall]::CodeBytes) 32 }, 160, 4, 2048, $g) })
     Imm 16 0
     Label 'piece'; Put 2 19 $h_.Limit; Imm 1 0; Keep 1 2 0; Imm 17 0
-    Label 'tile'; Call 'fold_wait'; Imm 1 7; $script:k.R3('and', 1, 17, 1); IfIs 1 7 'silu'; Goto 'next_tile'
-    Label 'silu'; $script:k.I('lsr-i', 25, 17, 3); Left 25 25 9
+    Label 'tile'; Call 'fold_wait'; Imm 1 (8 / $tiles_ - 1); $script:k.R3('and', 1, 17, 1); IfIs 1 (8 / $tiles_ - 1) 'silu'; Goto 'next_tile'
+    Label 'silu'; $script:k.I('lsr-i', 25, 17, ($long ? 1 : 3)); Left 25 25 9
     foreach ($g in 0..($Groups - 1)) { Near 0 ($f.Sums + 16384 * $g); Imm 1 1024; Scales 2 $g; Mine 3 18 ($f.Product + 262144 * $g) 4096; Sum 3 3 25; Imm 4 4096; Put 5 18 ($f.Small + $s.Silu); Call 'silu_rows' }
-    Label 'next_tile'; Mov 17 17 1; IfMoreThan 17 63 'made_piece'; Goto 'tile'
+    Label 'next_tile'; Mov 17 17 1; IfMoreThan 17 (64 / $tiles_ - 1) 'made_piece'; Goto 'tile'
     # the piece's codes, in place r17. Behind the first piece of a block stand the jobs of the block before, so they may be folded meanwhile. Behind a block's last piece: what its sums are worth in x
-    Label 'made_piece'; Put 2 19 $h_.Limit; Get 1 22 0; foreach ($one in [FeedCall]::Blocks()[1..3]) { IfIs 16 $one[0] 'down_too' }; Goto 'no_down'; Label 'down_too'; Mov 1 1 160; Label 'no_down'; Keep 1 2 0; Mov 17 16; IfMoreThan 17 8 'later'; Goto 'placed'; Label 'later'; Mov 17 17 -9; Label 'placed'
+    Label 'made_piece'; Put 2 19 $h_.Limit; Get 1 22 0; foreach ($one in [FeedCall]::Blocks()[1..3]) { IfIs 16 $one[0] 'down_too' }; Goto 'no_down'; Label 'down_too'; Mov 1 1 (160 / $tiles_); Label 'no_down'; Keep 1 2 0; Mov 17 16; IfMoreThan 17 8 'later'; Goto 'placed'; Label 'later'; Mov 17 17 -9; Label 'placed'
     foreach ($g in 0..($Groups - 1)) {
         Mine 0 18 ($f.Product + 262144 * $g) 4096; Left 1 16 11; Put 2 18 ($f.Small + $s.Inner); Sum 1 1 2; Left 24 17 16; Mine 2 18 ($f.Inner + $g * [FeedCall]::Rooms * [FeedCall]::PieceBytes) 32; Sum 2 2 24; Left 25 17 6; Pieces 3 $g; Sum 3 3 25; Worth 4 $g 3; Number 5 'Inner'; Call 'codes_1024'
     }
@@ -140,22 +148,22 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Label 'job'; Call 'pump'; Mov 2 22 $Places; IfMore 2 16 'room'; Since; Call 'settle'; Wait { param($to) Least 22 0; Mov 2 22 $Places; IfMore 2 16 $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 8); Label 'room'
         # the newest batch first: copies end in the order of asking, so one look can answer for all that are on their way
         function Batch([int]$n) { Imm 3 ($d_.Tiles - 1); $script:k.R3('and', 3, $n, 3); Left 3 3 6; Put 1 23 $w_.Descriptors; Sum 1 1 3; Done 2 1 }
-        $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 'weighty'; Since; Call 'settle'; Wait { param($to) Mov 9 24 -1; Batch 9; IfMoreThan 2 0 'newest'; $script:k.I('lsr-i', 9, 16, 1); Batch 9; IfMoreThan 2 0 'newest'; Goto 'none_yet'; Label 'newest'; Mov 19 9 1; $script:k.I('lsr-i', 2, 16, 1); IfMore 19 2 $to; Label 'none_yet' } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 4); Label 'weighty'
+        BatchOf 2 16; IfMore 19 2 'weighty'; Since; Call 'settle'; Wait { param($to) Mov 9 24 -1; Batch 9; IfMoreThan 2 0 'newest'; BatchOf 9 16; Batch 9; IfMoreThan 2 0 'newest'; Goto 'none_yet'; Label 'newest'; Mov 19 9 1; BatchOf 2 16; IfMore 19 2 $to; Label 'none_yet' } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 4); Label 'weighty'
         # r26 the job's weights, r9 its planes, r27 the first 64 rows' codes, r25 from there to the next 64's
-        Since; Get 0 17 16; Get 1 17 8; $script:k.I('lsr-i', 1, 1, 1); Imm 3 1; $script:k.R3('and', 3, 16, 3); $script:k.R3('mpyi', 1, 1, 3); $script:k.I('lsr-i', 2, 16, 1); Imm 3 ($Ring - 1); $script:k.R3('and', 2, 2, 3); Times 26 2 ([FeedCall]::RingBytes); Sum 26 26 1; Sum 26 26 18
-        Imm 3 ($Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ($Groups * [FeedCall]::JobBytes); Put 1 18 $f.Planes; Sum 9 9 1
-        $script:k.I('lsr-i', 2, 0, 24); IfMoreThan 2 0 'of_piece'; Put 27 18 $f.Codes; Imm 25 ([FeedCall]::CodeBytes); Goto 'codes_known'; Label 'of_piece'; Mov 2 2 -1; Left 27 2 16; Put 1 18 $f.Inner; Sum 27 27 1; Imm 25 ([FeedCall]::Rooms * [FeedCall]::PieceBytes); Label 'codes_known'
+        Since; Get 0 17 16; Get 1 17 8; $script:k.I('lsr-i', 1, 1, 1); Imm 3 ($batch_ - 1); $script:k.R3('and', 3, 16, 3); $script:k.R3('mpyi', 1, 1, 3); BatchOf 2 16; Imm 3 ($Ring - 1); $script:k.R3('and', 2, 2, 3); Times 26 2 ($f.RingBytes); Sum 26 26 1; Sum 26 26 18
+        Imm 3 ($Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ($Groups * $f.JobBytes); Put 1 18 $f.Planes; Sum 9 9 1
+        $script:k.I('lsr-i', 2, 0, 24); IfMoreThan 2 0 'of_piece'; Put 27 18 $f.Codes; Imm 25 ([FeedCall]::CodeBytes); if ($long) { Imm 2 ($Interval / 128) }; Goto 'codes_known'; Label 'of_piece'; Mov 2 2 -1; Left 27 2 16; Put 1 18 $f.Inner; Sum 27 27 1; Imm 25 ([FeedCall]::Rooms * [FeedCall]::PieceBytes); if ($long) { Imm 2 8 }; Label 'codes_known'
         $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); $script:k.R3('and', 0, 0, 3)            # tiles of the job, sets of a tile
-        Mov 12 26; Tiles 27 ($f.Small + $s.Columns) $Groups 25
+        Mov 12 26; if ($long) { LongTiles 27 ($f.Small + $s.Columns) $Groups 25 } else { Tiles 27 ($f.Small + $s.Columns) $Groups 25 }
         Keep 9 23 $w_.Ends; Mov 16 16 1; Spent ($w_.Ticks + 16); Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
     Add-SettlePart
     # weights as far ahead as there are places: a batch's is free once the hands have folded both jobs of the one that was there
     Part 'pump' 'Group' {
-        $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; Imm 5 ($jobs / 2); IfMore 5 24 'more_weights'; Goto 'weighed'
-        Label 'more_weights'; Left 5 24 1; Mov 4 22 (2 * $Ring - 1); IfMore 4 5 'ask_batch'; Least 22 0; Mov 4 22 (2 * $Ring - 1); IfMore 4 5 'ask_batch'; Goto 'weighed'
-        Label 'ask_batch'; Get 10 23 $w_.AskAt; Get 4 23 $w_.AskPass; Get 3 4 4; Sum 5 10 3; Keep 5 23 $w_.AskAt; Get 5 23 $w_.AskLeft; Mov 5 5 -1; IfMoreThan 5 0 'same_pass'; Mov 4 4 32; Keep 4 23 $w_.AskPass; Get 5 4 0; $script:k.I('lsr-i', 5, 5, 1); Label 'same_pass'; Keep 5 23 $w_.AskLeft
-        Imm 5 ($Ring - 1); $script:k.R3('and', 5, 24, 5); Times 11 5 ([FeedCall]::RingBytes); Sum 11 11 18; Imm 5 ($d_.Tiles - 1); $script:k.R3('and', 5, 24, 5); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
+        $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; Imm 5 ($jobs / $batch_); IfMore 5 24 'more_weights'; Goto 'weighed'
+        Label 'more_weights'; Times 5 24 $batch_; Mov 4 22 ($batch_ * ($Ring - 1) + 1); IfMore 4 5 'ask_batch'; Least 22 0; Mov 4 22 ($batch_ * ($Ring - 1) + 1); IfMore 4 5 'ask_batch'; Goto 'weighed'
+        Label 'ask_batch'; Get 10 23 $w_.AskAt; Get 4 23 $w_.AskPass; Get 3 4 4; Sum 5 10 3; Keep 5 23 $w_.AskAt; Get 5 23 $w_.AskLeft; Mov 5 5 -1; IfMoreThan 5 0 'same_pass'; Mov 4 4 32; Keep 4 23 $w_.AskPass; Get 5 4 0; BatchOf 5 5; Label 'same_pass'; Keep 5 23 $w_.AskLeft
+        Imm 5 ($Ring - 1); $script:k.R3('and', 5, 24, 5); Times 11 5 ($f.RingBytes); Sum 11 11 18; Imm 5 ($d_.Tiles - 1); $script:k.R3('and', 5, 24, 5); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; $script:k.Op('dealloc-return')
     }
     Part 'fold_wait' 'Group' { $script:k.Enter(); Get 16 22 0; Wait { param($to) Get 2 23 $w_.Multiplied; IfMore 2 16 $to } 'leave'; Call 'fold_one'; $script:k.Leave() }
@@ -166,14 +174,14 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     }
     # the next job, this hand's rows. gate and up: to its own sums, 1,024 bytes a row, 128 columns of gate and 128 of up. down: into x. r16 the job, r17 its pass, r24 its planes, r25 its steps, r26 the pass' numbers, r27 how many jobs of the pass are done
     Part 'fold_one' 'Group' {
-        $script:k.Enter(); Get 16 22 0; Put 2 19 $h_.Pass; Get 17 2 0; Get 27 2 8; Get 26 17 16; Imm 1 ($Places - 1); $script:k.R3('and', 24, 16, 1); Times 24 24 ($Groups * [FeedCall]::JobBytes); Put 1 18 $f.Planes; Sum 24 24 1; Left 1 20 9; Sum 24 24 1
-        $script:k.I('lsr-i', 1, 16, 1); Imm 2 ($Ring - 1); $script:k.R3('and', 1, 1, 2); Times 25 1 ([FeedCall]::RingBytes); Sum 25 25 18; Get 2 17 8; Sum 25 25 2; Imm 2 1; $script:k.R3('and', 2, 16, 2); Get 3 17 12; $script:k.R3('mpyi', 2, 2, 3); Sum 25 25 2
+        $script:k.Enter(); Get 16 22 0; Put 2 19 $h_.Pass; Get 17 2 0; Get 27 2 8; Get 26 17 16; Imm 1 ($Places - 1); $script:k.R3('and', 24, 16, 1); Times 24 24 ($Groups * $f.JobBytes); Put 1 18 $f.Planes; Sum 24 24 1; Left 1 20 9; Sum 24 24 1
+        BatchOf 1 16; Imm 2 ($Ring - 1); $script:k.R3('and', 1, 1, 2); Times 25 1 ($f.RingBytes); Sum 25 25 18; Get 2 17 8; Sum 25 25 2; Imm 2 ($batch_ - 1); $script:k.R3('and', 2, 16, 2); Get 3 17 12; $script:k.R3('mpyi', 2, 2, 3); Sum 25 25 2
         $script:k.I('lsr-i', 1, 26, 24); IfMoreThan 1 0 'into'
-        foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * [FeedCall]::JobBytes); Mov 1 25; Near 3 ($f.Sums + 16384 * $g); Imm 4 7; $script:k.R3('and', 4, 27, 4); Left 4 4 7; Sum 3 3 4; Imm 4 40; Imm 5 1; Imm 6 1024; Call 'fold' }; Goto 'folded'
+        foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * $f.GatePlanes); Mov 1 25; Near 3 ($f.Sums + 16384 * $g); Imm 4 (8 / $tiles_ - 1); $script:k.R3('and', 4, 27, 4); Times 4 4 (128 * $tiles_); Sum 3 3 4; Imm 4 40; Imm 5 $tiles_; Imm 6 1024; Call 'fold' }; Goto 'folded'
         Label 'into'; Imm 2 255; $script:k.R3('and', 2, 26, 2); IfIs 2 40 'five0'; IfIs 1 1 'four0'
         foreach ($one in @('four', 1), @('four', 0), @('five', 0)) {
             $size, $half = $one; Label "$size$half"
-            foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * 32768 * ($size -eq 'five' ? 5 : 4)); Mov 1 25; Mine 3 18 ($f.X + $g * [FeedCall]::XBytes) 20480; Left 4 27 7; Sum 3 3 4; Imm 6 20480; Near 7 ($f.Into + 24576 * $g + 12288 * $half); Call "fold_$size" }
+            foreach ($g in 0..($Groups - 1)) { Put 0 24 ($g * $f.PiecePlanes * ($size -eq 'five' ? 5 : 4)); Mov 1 25; Mine 3 18 ($f.X + $g * [FeedCall]::XBytes) 20480; Times 4 27 (128 * $tiles_); Sum 3 3 4; Imm 5 $tiles_; Imm 6 20480; Near 7 ($f.Into + 24576 * $g + 12288 * $half); Call "fold_$size" }
             if ($size -ne 'five') { Goto 'folded' }
         }
         Label 'folded'; Tell; Mov 16 16 1; Keep 16 22 0; Mov 27 27 1; Put 2 19 $h_.Pass; Get 1 2 4; Mov 1 1 -1; IfMoreThan 1 0 'same'; Mov 17 17 32; Keep 17 2 0; Get 1 17 0; Imm 27 0; Label 'same'; Keep 1 2 4; Keep 27 2 8; $script:k.Leave()
@@ -189,10 +197,11 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
             Label "on$width"; Put 2 19 $h_.Limit; Get 0 2 0; Call 'fold_some'; Put 24 24 (4 * $width); Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 "coded$width"; Goto "row$width"; Label "coded$width"; $script:k.Leave()
         }
     }
-    Add-DigestParts; if ($Emulate) { Add-StandParts }
+    Add-DigestParts; if ($Emulate) { Add-StandParts; if ($long) { Add-LongStandParts } }
     foreach ($one in @('row_through', 'RowThrough'), @('tile_codes', 'TileCodes')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HeadKernels]::($one[1])($one[0]) }) }
     foreach ($one in @('silu_scales', 'SiluScales'), @('silu_rows', 'SiluRows')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [GateKernels]::($one[1])($one[0]) }) }
-    foreach ($one in @('fold', 'FoldTiles', 'Plain'), @('piece_scales', 'PieceScales', 'Group')) { $script:parts.Add(@{ Name = $one[0]; Mode = $one[2]; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [FoldKernels]::($one[1])($one[0]) }) }
-    foreach ($one in @('fold_four', 4), @('fold_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [FoldKernels]::FoldPieces($one[0], $one[1]) }) }
-    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-FeedOutput $Groups); VtcmUsed = $f.End }
+    foreach ($one in @(if (!$long) { , @('fold', 'FoldTiles', 'Plain') }; , @('piece_scales', 'PieceScales', 'Group'))) { $script:parts.Add(@{ Name = $one[0]; Mode = $one[2]; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [FoldKernels]::($one[1])($one[0]) }) }
+    foreach ($one in @('fold_four', 4), @('fold_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ($long ? [SumKernels]::Pieces($one[0], $one[1], 20480) : [FoldKernels]::FoldPieces($one[0], $one[1])) }) }
+    if ($long) { $script:parts.Add(@{ Name = 'fold'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [SumKernels]::Spans('fold', (5120 / $Interval), 1024) }) }
+    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-FeedOutput $Groups) + ($Emulate -and $long ? 16384 : 0); VtcmUsed = $f.End }
 }

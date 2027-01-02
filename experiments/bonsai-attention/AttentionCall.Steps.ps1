@@ -75,6 +75,47 @@ function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [int]$stride = 25)
     Label 'more_tiles'; $script:k.Loop(1, 1, 'small_tile0'); Mov 10 $codes; Sets 'set0'; $script:k.Op('endloop1'); Label 'tiles_over'
     for ($g = 1; $g -lt $groups; $g++) { Sum $codes $codes $stride; Mov 12 4; Mov 1 6; $script:k.Loop(1, 1, "small_tile$g"); Mov 10 $codes; Sets "set$g"; $script:k.Op('endloop1') }
 }
+# The same for long sums: r2 sets add up before the unit is read, and then three planes go out, 6,144 bytes for 64 rows by 32 outputs (PSC's SumKernels). r0 sets of a tile, a multiple of r2, and r2 of 8.
+function LongTiles([int]$codes, [long]$columns, [int]$groups = 1, [int]$stride = 25) {
+    if ($Emulate) {
+        function At([int]$o) { Put 5 23 $longAt; $o }
+        $null = At 0; foreach ($one in @(0, 0), @(1, 4), @(12, 8), @($codes, 12), @(2, 16), @(9, 20)) { Keep $one[0] 5 $one[1] }; Call 'settle'
+        foreach ($g in 0..($groups - 1)) {
+            $null = At 0; if ($g) { Get 1 5 12; Sum 1 1 $stride; Keep 1 5 12 }; Get 1 5 8; Keep 1 5 24; Get 1 5 4; Keep 1 5 28
+            Label "long_tile$g"; $null = At 0; Get 1 5 12; Keep 1 5 32; Get 1 5 0; Keep 1 5 36
+            Label "long_span$g"; $null = At 0; Get 1 5 16; Keep 1 5 40; Call 'stand_zero'
+            Label "long_set$g"; $null = At 0; Get 10 5 32; Get 12 5 24; Put 9 5 128; Call 'stand'; Call 'stand_add'; $null = At 0; Get 1 5 32; Put 1 1 8192; Keep 1 5 32; Get 1 5 24; Put 1 1 1024; Keep 1 5 24; Get 1 5 40; Mov 1 1 -1; Keep 1 5 40; IfMoreThan 1 0 "long_set$g"
+            Call 'stand_out'; $null = At 0; Get 1 5 36; Get 2 5 16; $script:k.R3('sub', 1, 1, 2); Keep 1 5 36; IfMoreThan 1 0 "long_span$g"; Get 1 5 28; Mov 1 1 -1; Keep 1 5 28; IfMoreThan 1 0 "long_tile$g"
+        }; $null = At 0; Get 9 5 20; return
+    }
+    function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
+    # two sets, r0 times
+    function Adds([string]$name) { $script:k.Loop(0, 0, $name); foreach ($b in 0..7) { With 10 2048; With 12 256; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }; $script:k.Op('endloop0') }
+    function Read { With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 15 }); With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-ub'; s = 9; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 }) }
+    # r3 spans of a tile, r2 pairs of sets of a span, r4 the weights, r6 the tiles
+    Imm 3 1; Label 'spans_known'; $script:k.R3('mpyi', 5, 3, 2); IfMore 0 5 'span_more'; Goto 'spans_all'; Label 'span_more'; Mov 3 3 1; Goto 'spans_known'; Label 'spans_all'; $script:k.I('lsr-i', 2, 2, 1); Mov 6 1; Mov 4 12
+    Imm 11 31; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 15 7 512; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
+    Mov 10 $codes; Imm 0 4; Adds 'long_first'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Mov 0 2 -4; IfMoreThan 0 0 'long_more'; Goto 'long_read'; Label 'long_more'; Adds 'long_rest'; Label 'long_read'; Read
+    Mov 1 3 -1; IfMoreThan 1 0 'long_spans'; Goto 'long_tiled'; Label 'long_spans'; $script:k.Loop(1, 1, 'long_span'); Mov 0 2; Adds 'long_adds'; Read; $script:k.Op('endloop1'); Label 'long_tiled'
+    for ($g = 0; $g -lt $groups; $g++) {
+        if ($g) { Sum $codes $codes $stride; Mov 12 4; Mov 5 6 } else { Mov 5 6 -1; IfMoreThan 5 0 'long_tile0'; Goto 'long_done0' }
+        Label "long_tile$g"; Mov 10 $codes; $script:k.Loop(1, 3, "long_span$g"); Mov 0 2; Adds "long_adds$g"; Read; $script:k.Op('endloop1'); Mov 5 5 -1; IfMoreThan 5 0 "long_tile$g"; Label "long_done$g"
+    }
+}
+function Add-LongStandParts {
+    # the stand-in for long sums: 16 times four rows of 32 int32 at 128 + 4,096 behind $longAt; a set's two planes at 128 are added, and then three planes go out to where word 20 says, 6,144 bytes further each time
+    Part 'stand_zero' 'Group' { Put 1 23 ($longAt + 4224); Imm 2 64; $script:k.R3('vxor', 0, 0, 0); $script:k.Loop(0, 2, 'zero'); $script:k.Store('vstore', 0, 1, 0); Mov 1 1 128; $script:k.Op('endloop0'); $script:k.Op('return') }
+    Part 'stand_add' 'Group' {
+        Put 1 23 ($longAt + 128); Put 2 1 2048; Put 3 23 ($longAt + 4224); Imm 4 16; Imm 5 0x00010001; $script:k.R2('vsplat', 30, 5); $script:k.Loop(0, 4, 'add')
+        $script:k.Load('vload', 0, 1, 0); $script:k.Load('vload', 1, 2, 0); $script:k.R3('vshuffe-b', 2, 1, 0); $script:k.R3('vshuffo-b', 3, 1, 0); foreach ($r in 0..3) { $script:k.Load('vload', (4 + @(0, 2, 1, 3)[$r]), 3, (128 * $r)) }
+        $script:k.R3('vmpy-acc-ww-h-h', 4, 2, 30); $script:k.R3('vmpy-acc-ww-h-h', 6, 3, 30); foreach ($r in 0..3) { $script:k.Store('vstore', (4 + @(0, 2, 1, 3)[$r]), 3, (128 * $r)) }; Mov 1 1 128; Mov 2 2 128; Mov 3 3 512; $script:k.Op('endloop0'); $script:k.Op('return')
+    }
+    Part 'stand_out' 'Group' {
+        Put 5 23 $longAt; Get 1 5 20; Put 2 1 6144; Keep 2 5 20; Put 2 1 2048; Put 4 1 4096; Put 3 23 ($longAt + 4224); Imm 6 16; $script:k.Loop(0, 6, 'out')
+        foreach ($r in 0..3) { $script:k.Load('vload', $r, 3, (128 * $r)) }; $script:k.R3('vshuffe-b', 4, 1, 0); $script:k.R3('vshuffo-b', 5, 1, 0); $script:k.R3('vshuffe-b', 6, 3, 2); $script:k.R3('vshuffo-b', 7, 3, 2)
+        $script:k.R3('vshuffe-h', 8, 6, 4); $script:k.R3('vshuffe-h', 9, 7, 5); $script:k.R3('vshuffo-h', 10, 6, 4); $script:k.Store('vstore', 8, 1, 0); $script:k.Store('vstore', 9, 2, 0); $script:k.Store('vstore', 10, 4, 0); foreach ($p in 1, 2, 4) { Mov $p $p 128 }; Mov 3 3 512; $script:k.Op('endloop0'); $script:k.Op('return')
+    }
+}
 function Add-SettlePart { Part 'settle' 'Group' { Get 1 23 $w_.Ends; if (!$Emulate) { Get 5 1 -2048; Get 5 1 -4096 }; Tell; Keep 16 23 $w_.Multiplied; $script:k.Op('return') } }
 
 function Add-SendPart {
