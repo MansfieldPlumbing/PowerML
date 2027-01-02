@@ -14,7 +14,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Direc
 $PowerML = $Base; $called = 'endcall'
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
-foreach ($part in 'Kernels', 'Rows', 'Folds', 'OneRow', 'Heads', 'Ends') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
+foreach ($part in 'Kernels', 'Rows', 'Folds', 'OneRow', 'Heads', 'Pairs', 'Ends') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
 . "$PSScriptRoot/../bonsai-attention/AttentionCall.Program.ps1"; . "$PSScriptRoot/EndCall.Program.ps1"
 if ([EndCall]::Fast().End -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
 $made = New-EndCallSteps; $given = 4096 + [EndCall]::Stream + [EndCall]::Tiles * [EndCall]::RingBytes

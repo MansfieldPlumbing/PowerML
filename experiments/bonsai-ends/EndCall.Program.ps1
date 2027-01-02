@@ -19,12 +19,14 @@ class EndCall {
 # $Few tokens a row come out. How many of the four rows are wanted stands in the input; the others cost nothing behind the fold, which makes four at once.
 function New-EndCallSteps([switch]$Emulate, [ValidateRange(1, 32)][int]$Few = 20) {
     # Called with a dot, the attention layer's function leaves its helpers here (Imm, Wait, Part ...), its record $w_ and its hands' rooms $h_, so there is one set of them.
-    $theirs = . New-AttentionCallSteps -Emulate:$Emulate -Half
+    $theirs = . New-AttentionCallSteps -Emulate:$Emulate -Which half
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
     $f = [EndCall]::Fast(); $s = [EndCall]::Small(); $stream = [EndCall]::Stream
     # a hand's room besides: sums of one set of 1,024 tokens for four rows where the turned row stood, lists, marks, and a record for each row
-    $m_ = @{ Sums = 0; Lists = 30720; Marks = 31744; Rows = 31872; Unit = 32128; Wanted = 32136 }
-    foreach ($one in $theirs.Parts) { if ($one.Name -in 'send', 'digest_new', 'digest', 'digest_out', 'stand', 'engine', 'row_times', 'row_turn', 'row_codes', 'tile_codes') { $script:parts.Add($one) } }
+    # all behind what the attention layer's hands keep in their first 4,096 bytes, of which the norm's records and the digest are used here
+    if ($h_.State -ne 4096 -or $w_.Mine + 128 -gt $w_.Descriptors -or $d_.End -lt 19) { throw 'The attention layer''s rooms have changed.' }; $h_.Turned = 4096; $h_.Codes = 28672
+    $m_ = @{ Sums = 4096; Lists = 34816; Marks = 35840; Rows = 35968; Unit = 36224; Wanted = 36232 }
+    foreach ($one in $theirs.Parts) { if ($one.Name -in 'send', 'digest_new', 'digest', 'digest_out', 'stand', 'engine', 'row_through', 'tile_codes') { $script:parts.Add($one) } }
     # only the first four rows are looked at here, so the routine that stands in for the matrix unit makes only those
     if ($Emulate) { $many = @($script:parts.Where({ $_.Name -eq 'stand' })[0].Steps.Where({ $_.Op -eq 'lo' -and $_.x -eq 4 -and $_.i -eq 16 })); if ($many.Count -ne 1) { throw 'The stand-in for the matrix unit has changed.' }; $many[0].i = 1 }
 
@@ -74,8 +76,8 @@ function New-EndCallSteps([switch]$Emulate, [ValidateRange(1, 32)][int]$Few = 20
     Put 1 21 ([EndCall]::XBytes + [EndCall]::SaidBytes); Get 1 1 4; Put 2 19 $m_.Wanted; Keep 1 2 0
     # its row to codes
     Put 16 19 $h_.Times; Imm 1 80; Keep 1 16 0; $script:k.Float(1, [Math]::Pow(2, -20)); Keep 1 16 4; $script:k.Float(1, 1e-6); Keep 1 16 8; $script:k.Float(1, 1 / 5120); Keep 1 16 12; Put 1 18 $f.Small; Get 1 1 0; Keep 1 16 16; Imm 1 1; Keep 1 16 20
-    Times 0 20 20480; Put 1 18 $f.X; Sum 0 0 1; Put 1 18 ($f.Small + $s.Gains); Mov 2 16; Put 3 19 $h_.Turned; Call 'row_times'; Put 0 19 $h_.Turned; Imm 1 5; Call 'row_turn'
-    Put 2 19 $h_.Record; Imm 1 40; Keep 1 2 0; Mov 1 16 24; Keep 1 2 4; Put 1 19 $m_.Unit; Keep 1 2 8; Put 0 19 $h_.Turned; Put 1 19 $h_.Codes; Call 'row_codes'
+    Times 0 20 20480; Put 1 18 $f.X; Sum 0 0 1; Put 1 18 ($f.Small + $s.Gains); Mov 2 16
+    Put 5 19 $h_.Record; Imm 4 40; Keep 4 5 0; Mov 4 16 24; Keep 4 5 4; Put 4 19 $m_.Unit; Keep 4 5 8; Put 3 19 $h_.Turned; Put 4 19 $h_.Codes; Call 'row_through'
     # what 1 in the row's sums is worth, and the penalty over that
     Put 16 19 $m_.Unit; Get 17 16 0; Put 1 18 $f.Small; Get 1 1 4; $script:k.R3('sfmpy', 17, 17, 1); Keep 17 16 0; [RowKernels]::Root($script:k, 6, 17, 7); $script:k.R3('sfmpy', 6, 6, 6)
     Put 1 21 ([EndCall]::XBytes + [EndCall]::SaidBytes + 16); Left 2 20 2; Sum 1 1 2; Get 1 1 0; $script:k.R3('sfmpy', 6, 6, 1); $script:k.Float(1, 0.5); $script:k.R3('sfadd', 6, 6, 1); $script:k.R2('conv-sf2w-chop', 6, 6); Keep 6 16 4; Tell; Imm 1 1; Keep 1 22 4

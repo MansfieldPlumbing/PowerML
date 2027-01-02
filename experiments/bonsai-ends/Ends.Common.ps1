@@ -44,7 +44,7 @@ function New-EndsSmall($Head, [double[]]$Gains, [double[]]$Signs, $A) {
 function New-EndsGiven($Head, [byte[]]$Small, $C, [int]$Threads) {
     $made = [byte[]]::new([EndCall]::Stream + [long][EndCall]::Tiles * [EndCall]::RingBytes); $Small.CopyTo($made, 0); $m = $Head.Clone(); $m.Least = [int[]]::new($m.Outputs); [Array]::Fill([int[]]$m.Least, [int]$m.Unit)
     $w = @{ M = $m; Made = $made; Tiles = [EndCall]::Tiles; Bytes = [EndCall]::RingBytes; Stream = [EndCall]::Stream; Quarter = [EndCall]::Quarter }
-    0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $w = $using:w; $m = $w.M; for ($k = $_; $k -lt $w.Tiles; $k += $using:Threads) { ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, ($w.Quarter * ($k -band 3) + 32 * ($k -shr 2)), 0, 40, $w.Made, ($w.Stream + $w.Bytes * $k)) } }; , $made
+    0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $w = $using:w; $m = $w.M; for ($k = $_; $k -lt $w.Tiles; $k += $using:Threads) { ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, ($w.Quarter * ($k -band 3) + 32 * ($k -shr 2)), 0, 40, $w.Made, ($w.Stream + $w.Bytes * $k), ($w.Stream + $w.Bytes * $k + 40960)) } }; , $made
 }
 # What changes from call to call. $X64: rows of x in parts of 2^-20
 function New-EndsInput([byte[]]$X64, [int[]]$Rows, [int[]]$Said, [float]$Penalty, $E, [switch]$Timed) {
