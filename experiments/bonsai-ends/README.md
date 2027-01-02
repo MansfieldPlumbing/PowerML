@@ -11,6 +11,7 @@ Before the first layer: a token's row out of the embedding. After the last: the 
 ./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights ../bonsai-gguf -Out build/bonsai-layer-reference/values
 ./experiments/bonsai-ends/Test-EndCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1
 ./experiments/bonsai-ends/Test-Ends.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1 -Case tokens, words
+./experiments/bonsai-ends/Test-TokenCall.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
 ```
 
 The first time the whole model reads 64 tokens on the PC, a few minutes; after that each of the four cases takes about a minute.
@@ -32,6 +33,10 @@ The first time the whole model reads 64 tokens on the PC, a few minutes; after t
 A sum takes at most 29 bits here; 31 are safe for the list.
 
 **Compiled, January 2, 2027.** In QEMU the compiled program writes the committed bytes again for one row, four rows and the made-up weights, also with late copies and with one thread that sleeps, in 15 to 30 s a case. The 20 logits of each of four rows are within 0.11 % of the row's largest of exact ones, and the likeliest word is the same in all four.
+
+## The beginning in one call
+
+`TokenCall.Program.ps1` in PSC's `transfer/hexagon-kernels/bonsai`, compiled: up to 128 tokens go in, and their rows come out as the first layer's `x`, 2,621,440 bytes. Four vector threads take the rows by turns, each in 20 KB of fast memory; there is no matrix unit in it and no DMA. The table is the chip's packing of all 248,320 rows, 286 MB. In QEMU every byte is the exact one for 128 tokens and for 3, and a number that is no token ends the call with 2 before anything outside of the table is read. The library is 12,532 bytes, SHA-256 `91DFA004…AA04CE5B` with the PSC.ps1 of hash `91546F4B…`.
 
 ## The end in one call
 
