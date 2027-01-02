@@ -28,7 +28,7 @@ The post that asked for the run set 137 tokens a second (Prism) as the number to
 - The time leaves out loading: the model's files were made in shared memory first, 100 s.
 - Pass 0 of the long prompt is not a cold phone: it came after three passes of the short one.
 - Prism's number was not measured again in this run.
-- The next word of the long prompt (token 91) has no reference here, so only prompt 0 says the answer is right.
+- The next word of the long prompt was compared with the PC afterwards and matches (below).
 
 ## Conditions
 
@@ -59,4 +59,11 @@ The post that asked for the run set 137 tokens a second (Prism) as the number to
 ## What was and wasn't compared
 
 - **128-token prompt:** compared with the double-precision reference. Same next word, and x behind layers 15, 31, 47 and 63 within 2 %.
-- **2,048-token prompt: nothing was compared when this run was recorded.** Its five likeliest words are only what the phone said: `91=22.68 29=12.27 27=12.17 248046=12.01 58=11.84`.
+- **2,048-token prompt: compared after the run, and it matches.** The PC read the same token ids with PowerML's own whole model in 32-bit floating point (`qwen/Layers.ps1`, compiled by PSC, from the same weights file). Its five likeliest words are the phone's, in the same order:
+
+  | Token | 91 | 29 | 27 | 248046 | 58 |
+  |---|---|---|---|---|---|
+  | PC | 22.71 | 12.27 | 12.10 | 11.98 | 11.75 |
+  | Phone | 22.68 | 12.27 | 12.17 | 12.01 | 11.84 |
+
+  The 128-token prompt on the same PC model gives `369=16.60 279=14.99`, the phone `369=16.56 279=14.94`. Only the last place's words were compared, not x layer by layer. To repeat it (about 20 minutes on a four-core PC): `read-prompts.ps1 -Repo <PowerML> -ModelFolder <folder of the weights> -Stage <stage folder>`; its output is `pc-reference.log`.
