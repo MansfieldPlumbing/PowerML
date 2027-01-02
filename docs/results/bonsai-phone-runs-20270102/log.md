@@ -423,3 +423,16 @@ All ticks lines:
     ticks 1152 8718 14380 616 0 1564 0 41696 742 8 0 0 hands 30172,29891,0 29516,30654,0 29614,30477,0 29710,30531,0
     ticks 1167 9549 13781 587 0 1590 0 41533 737 8 0 0 hands 30684,29568,0 29072,30963,0 29773,30203,0 29536,30544,0
     ticks 1147 9629 13492 592 0 1608 0 42166 729 6 0 0 hands 29320,30779,0 28959,31323,0 29771,30263,0 31051,29170,0
+
+## Board 445: attnline, 02:08 to 02:13 on January 2
+
+Runs, hashes and times are in README.md. The raw files hold a `ticks` line a call, printed by a line added to `RingStream.Check.Host.ps1` for the runs and taken out afterwards. Medians of 11 calls; call in ms, the rest in ticks of 19.2 MHz. Words in the order of PSC's `AttentionLine.Program.ps1`. The `hands` numbers in the raw files are counts of older chunks there, not ticks. The `ms call=` lines name the words in another program's order: don't read those names here.
+
+| File | Before | Case | Call, ms | start | tile not bytes yet | no free place | codes missing | end | scores and reads | between timed waits | before first |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `020803` | 0 | with digests | 2.352 | 1233 | 5228 | 7248 | 0 | 4282 | 2505 | 23957 | 784 |
+| `020853` | 1,024 | with digests | 4.703 | 1260 | 3712 | 33752 | 0 | 4468 | 21427 | 24910 | 776 |
+| `020942` | 1,920 | with digests | 6.652 | 1254 | 3695 | 54501 | 0 | 4389 | 37680 | 25467 | 789 |
+| `021034` | 0 | timed | 2.199 | 1247 | 5118 | 6801 | 0 | 1711 | 2568 | 23948 | 752 |
+| `021141` | 1,024 | timed | 4.534 | 1290 | 3282 | 33465 | 0 | 1775 | 21441 | 24894 | 785 |
+| `021236` | 1,920 | timed | 6.507 | 1265 | 3357 | 54514 | 0 | 1734 | 37745 | 25428 | 793 |
