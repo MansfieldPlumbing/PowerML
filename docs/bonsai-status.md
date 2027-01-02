@@ -34,6 +34,10 @@ Record: [the whole model on the phone](results/bonsai-whole-model-20270102/READM
 
 **The run used the `layers` library `AEEC9C86`. `main` now builds it at the highest core clock, which gives another SHA-256, and the whole model has not run with that one.**
 
+### Where the time goes
+
+Of about 447 to 460 ms a 128-token block, 14 ms are handoffs between the processes and the rest is the chip. About 60 ms on the chip are not explained yet: a slower clock or attention over longer text. Add `ByBlock:1` to `-Bonsai` on a whole run to tell them apart. [The sums](results/bonsai-time-per-block-20270102/README.md).
+
 ### Right on the phone
 
 OnePlus 11, 128 tokens unless said. Records: [phone runs of January 2](results/bonsai-phone-runs-20270102/README.md).
