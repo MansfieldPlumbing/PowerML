@@ -127,4 +127,11 @@ Finished libraries again, nothing built. Every run: 11 calls, `rc=0 done=1`, 53 
 | `011402` | with digests | `done=1 quit=0`, off exact arithmetic by 0.243 % (heads) and 0.322 % (tables), as in QEMU | 2.033 ms |
 | `011500` | timed | the same | 1.850 ms |
 
-`wrong=` is large on these lines and means nothing: the answer holds floats. `recurtwo` was not run: its addresses have the same fault.
+`wrong=` is large on these lines and means nothing: the answer holds floats. `recurtwo`, repaired the same way, ran next (below).
+
+**The recurrence, 128 rows (board post 411).** `recurtwo` of `03006630` / `48007882` with 8 instruction words changed, the same fault as in `recurone`. SHA-256 after: `29FD9CCD2DDCC140AAA6596B559514CE113EBF781DB8EE9ED265458F10E0520A`.
+
+| Raw file `check-20270102-` | Case | Result | Time |
+|---|---|---|---|
+| `011932` | with digests | `done=1 quit=0`, off exact arithmetic by 0.245 % (heads) and 0.320 % (tables) | 3.338 ms |
+| `012029` | timed | the same | 3.005 ms |

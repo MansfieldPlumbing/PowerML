@@ -12,17 +12,18 @@ the norm's codes, 1 to 17 the pieces' codes, 18 to 34 x after each piece), from 
 
 The first thread's ticks, record words from 1,024: until x1 and the small tables are in fast memory, waiting for weights, for a free place for planes, for codes, multiplying, and after the last tile.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 4)][int]$RowGroups = 1, [ValidateSet(0, 1, 2, 4, 8)][int]$Places = 0, [ValidateSet(2, 4, 8)][int]$Ring = 8, [switch]$Line, [switch]$Deep, [ValidateSet(4, 8)][int]$Tiles = 8, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 4)][int]$RowGroups = 1, [ValidateSet(0, 1, 2, 4, 8)][int]$Places = 0, [ValidateSet(2, 4, 8)][int]$Ring = 8, [switch]$Line, [switch]$Deep, [ValidateSet(4, 8)][int]$Tiles = 8, [string[]]$Votes, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
-$PowerML = $Base; $count = $RowGroups; $places_ = $Places ? $Places : $count -gt 2 ? 2 : 4; $ring_ = $Ring; $line_ = [bool]$Line; $deep_ = [bool]$Deep; $tiles_ = $Tiles; $called = "$($deep_ ? 'deepline' : $line_ ? 'line' : 'feed')$(@('one', 'two', 'three', 'four')[$count - 1])"
+$asked_ = $Votes; $PowerML = $Base; $count = $RowGroups; $places_ = $Places ? $Places : $count -gt 2 ? 2 : 4; $ring_ = $Ring; $line_ = [bool]$Line; $deep_ = [bool]$Deep; $tiles_ = $Tiles; $called = "$($deep_ ? 'deepline' : $line_ ? 'line' : 'feed')$(@('one', 'two', 'three', 'four')[$count - 1])"
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
 foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs', 'Sums', 'Unpack', 'Short', 'Halves', 'Loops', 'Tight') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
 . "$PSScriptRoot/Feed.Program.ps1"; . "$PSScriptRoot/Line.Program.ps1"
 $made = $line_ ? (New-LineSteps -Deep:$deep_ -Groups $count -Places ($Places ? $Places : 4) -Bytes $tiles_ -Ring ([Math]::Min(4, $ring_)) -VtcmBytes $VtcmBytes) : (New-FeedSteps -Groups $count -Places $places_ -Ring $ring_ -VtcmBytes $VtcmBytes); $given = 4096 + 4096 + ($line_ ? (Get-LineStream) : (Get-FeedStream))
 $layout = [ordered]@{ Tiles = 1; InputBytes = $count * [FeedCall]::XBytes + 128; WeightBytes = $given; ParameterBytes = 4096; OutputBytes = $made.OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $made.OutputBytes / 2; ResidentPayloads = $true }
-$front = @(Get-LowBitFront $made.Job $layout); $first = $front.IndexOf($made.Job[0]); for ($i = 0; $i -lt $made.Job.Length; $i++) { if (![object]::ReferenceEquals($front[$first + $i], $made.Job[$i])) { throw 'The wrapper changed the job steps.' } }
+# -Votes: what the library asks the chip's clocks for, such as Kokoro's live generator's HvxPower, CoreMax, HmxPower; otherwise the wrapper's own, with CoreTurbo
+if ($asked_) { $wrapper_ = ${function:New-PowerMLResBlockRunSteps}; function New-PowerMLResBlockRunSteps { & $wrapper_ @args -PowerVotes $asked_ } }; $front = @(Get-LowBitFront $made.Job $layout); $first = $front.IndexOf($made.Job[0]); for ($i = 0; $i -lt $made.Job.Length; $i++) { if (![object]::ReferenceEquals($front[$first + $i], $made.Job[$i])) { throw 'The wrapper changed the job steps.' } }
 # the routines' steps in packets, as PSC's own kernel test packs them
 $tail = [Collections.Generic.List[object]]::new()
 foreach ($part in $made.Parts) { $list = [HexagonStep]::FromTables($script:Hexagon, [object[]]$part.Steps); if ($part.Mode -eq 'Group') { $list = [HexagonPackets]::Group($script:Hexagon, $list, [HexagonPacketOptions]::Create(4, 63, $true)) }; $tail.AddRange($list) }

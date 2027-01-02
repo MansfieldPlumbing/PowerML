@@ -89,6 +89,11 @@ try {
             [byte[]]$phases = [byte[]]::new(1792); $M::Copy($out, $phases, 0, 1792)
             Say "ticks unit_waits=$([BitConverter]::ToInt32($phases, 1028)) hands=$((0..3).ForEach({ "$([BitConverter]::ToInt32($phases, 1296 + 128 * $_))+$([BitConverter]::ToInt32($phases, 1300 + 128 * $_))" }) -join ',')"
         }
+        # the attention programs' matrix thread: ticks (19.2 MHz) from record byte 1,024, in AttentionCall.Program.ps1's order
+        if ($name -like 'attn*') {
+            [byte[]]$words = [byte[]]::new(40); $M::Copy([IntPtr]::Add($out, 1024), $words, 0, 40); $t = (0..9).ForEach({ [BitConverter]::ToUInt32($words, 4 * $_) / 19200.0 }); $call = ([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0)) / 19200.0
+            Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'ms call={10:0.00} first_copies={0:0.00} weights={1:0.00} free_place={2:0.00} codes={3:0.00} multiplying={4:0.00} end={5:0.00} scores_reads={6:0.00} between={7:0.00} before_first={8:0.00} after_last={9:0.00} busy_share={11:0.0}%', [object[]]($t + $call + (100 * $t[4] / [Math]::Max($call, 0.001)))))
+        }
         if ($code) { break }
     }
     $null = $Phone.Close.DynamicInvoke([object[]]@($handle))

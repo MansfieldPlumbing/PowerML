@@ -289,6 +289,23 @@ Wrong everywhere from step 1 on, with step 0 right, points at the matrix pass or
 
 The first thread's ticks are in the record from byte 1,024: until the first tile can start, waiting for weights, for a free place, for codes, multiplying, and after the last tile. Multiplying over the call is the matrix unit's share.
 
+## Layers one behind the other
+
+`New-AttentionCallSteps -Runner` is the same program for one to eight full attention layers in one call: `x` goes into the first and the last one's `x2` comes out. QEMU only, and no phone library has it yet.
+The counts of jobs, batches of weights and matrix results run on across an edge; each layer has its own base for jobs and stages. Before a layer's last pass is multiplied, the first thread sends the next layer's small tables, and its
+cache where the block is the second half of its chunk. After that pass it waits for them and says so in a word, and only then do the hands go on. Without `-Runner` the steps and the three phone libraries are the same bytes as before.
+
+Beside what a plain call is told, from byte 1,310,752 of the input: how many layers, then each further one's number and its cache's page. With more than one layer at most 127 positions may come before, because older chunks aren't streamed.
+All caches have the same room. Record word 180 names the first layer only, and the digests are the last layer's.
+
+```powershell
+./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer 3,7 -Case run, late
+```
+
+Layers 3 and 7, and 3, 7 and 11, with 0 and 64 positions before: `x2` and every cache are the bytes of one plain call each. With 3 and 7, also while the copying thread pauses.
+
+On a phone the next layer's small tables are written over this one's while the matrix unit still reads the column table from them for the last pass. Those bytes are the same in every layer, but that hasn't run there.
+
 ## Left for the phone
 
 - The half as a line, 128 rows at a time: right in QEMU for all 16 layers, never run on a phone.

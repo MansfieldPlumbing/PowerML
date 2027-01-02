@@ -1,0 +1,36 @@
+#requires -Version 7.7
+<#
+.SYNOPSIS
+../bonsai-feed/Test-Feed.ps1 for Column.Program.ps1's order, in QEMU with the same stand-ins. x2 is held against exact arithmetic, and every digest against the original order's (../bonsai-feed/Feed.Expected.csv).
+.EXAMPLE
+./experiments/bonsai-column-first/Test-Column.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer 3 -RowGroups 1, 2
+#>
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateRange(0, 63)][int[]]$Layer = 3, [ValidateRange(1, 4)][int[]]$RowGroups = 1, [int]$Places = 0, [int]$Ring = 8, [switch]$Late, [switch]$Stall, [ValidateSet(0, 8)][int]$Strip = 8)
+$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_
+$qemu_ = $Qemu; $layers_ = $Layer; $counts_ = $RowGroups; $places_ = $Places; $ring_ = $Ring; $strip_ = $Strip; $late_ = [bool]$Late; $stall_ = [bool]$Stall; $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work
+$clock_ = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock_.Elapsed.TotalSeconds, $text) }
+$lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
+. ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work; . "$PSScriptRoot/Column.Program.ps1"; [FeedCall]::Use($strip_); . "$PSScriptRoot/../bonsai-attention/AttentionCall.Emulator.ps1"
+$csv = "$PSScriptRoot/../bonsai-feed/Feed.Expected.csv"; $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv }); $made = [Collections.Generic.List[object]]::new(); $table = [Collections.Generic.List[object]]::new(); $bad = 0; $ones = [double[]]::new(64); [Array]::Fill([double[]]$ones, [double][Math]::Pow(2, -20)); $x = [FeedCall]::XBytes
+foreach ($now in $layers_) { $alone = @{}; foreach ($count in $counts_) {
+        $said = & "$PSScriptRoot/New-ColumnFixture.ps1" @given_ -Layer $now -RowGroups $count -Strip $strip_; Say $said; $folder_ = ($said -split ': \d+ tiles')[0]
+        $P = [Reflection.Assembly]::LoadFrom(@(Get-ChildItem "$root/build/bonsai-layer-reference/*.dll" | Sort-Object LastWriteTime)[-1].FullName).GetType('BonsaiPlain', $true)
+        $A, $C = foreach ($name in 'Attention', 'AttentionCall') { [Reflection.Assembly]::LoadFrom("$work/${name}Plain-$((Get-FileHash "$PSScriptRoot/../bonsai-attention/$name.Arithmetic.ps1").Hash.Substring(0, 16)).dll").GetType("${name}Plain", $true) }
+        $steps = New-FeedSteps -Emulate -Groups $count -Places ($places_ ? $places_ : $count -gt 2 ? 2 : 4) -Ring $ring_ -Late:$late_ -Stall:$stall_; $in = [IO.File]::ReadAllBytes("$folder_/check-in.bin"); $tables = [IO.File]::ReadAllBytes("$folder_/check-tables.bin")
+        $first = Get-FeedStacks $count 0; $all = Invoke-CallSteps $steps $in $tables $folder_ $qemu_ $first $tables.Length 300 (88675123 + $count); $done = [BitConverter]::ToInt32($all, 44); $quit = [BitConverter]::ToInt32($all, 176)
+        if ($stall_) { if ($done -eq 2) { Say "layer $now, $(64 * $count) rows: the copies stopped, wait $quit gave up, all threads left" } else { $bad++; Say "the copies stopped, and done says $done" }; continue }
+        if ($done -ne 1 -or [BitConverter]::ToInt32($all, 180) -ne $now) { throw "Layer ${now}: done says $done, wait $quit." }; Say "layer $now, $(64 * $count) rows: one call, $($script:ranSeconds.ToString('0')) s in QEMU, $($steps.VtcmUsed) bytes of fast memory"
+        for ($g = 0; $g -lt $count; $g++) {
+            $block = $g -band 1; $bytes = [byte[]]::new($x); [Buffer]::BlockCopy($all, $first - ($count - $g) * $x, $bytes, 0, $x); $want = foreach ($name in 'x2', 'x1') { $b = [IO.File]::ReadAllBytes("$($given_.Values)/layer$now/block$block/exact/$name.f32"); $v = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $v, 0, $b.Length); , [double[]]$P::Wide($v) }
+            $got = $A::Numbers($bytes, 0, 64, 5120, 20480, $ones); $off = $P::Off($want[0], $got, 5120); $minus = [double[]]::new($got.Length); for ($i = 0; $i -lt $minus.Length; $i++) { $minus[$i] = -$want[1][$i] }; $adds = $P::Off($P::Plus($want[0], $minus), $P::Plus($got, $minus), 5120); $ok = $off[0] -le 0.03 -and $off[1] -le 0.10
+            $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).Substring(0, 16); if ($alone[$block] -and $alone[$block] -cne $hash) { $ok = $false }; $alone[$block] = $hash; if (!$ok) { $bad++ }
+            $table.Add([pscustomobject]@{ Layer = $now; Rows = 64 * $count; Group = $g; Block = $block; RelativeRms = '{0:0.000} %' -f (100 * $off[0]); Worst = '{0:0.000} %' -f (100 * $off[1]); WhatItAdds = '{0:0.00} %' -f (100 * $adds[0]); X2 = $hash; OK = $ok })
+        }
+        for ($n = 0; $n -lt 4 * [FeedCall]::Digests; $n++) { $d = [byte[]]$all[(4096 + 128 * $n)..(4223 + 128 * $n)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Layer = $now; Groups = $count; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
+    } }
+$table | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+if ($made.Count) {
+    $mine = { param($one) [int]$one.Layer -in $layers_ -and [int]$one.Groups -in $counts_ }; $text = { param($list) ($list | Sort-Object -Stable { [int]$_.Layer }, { [int]$_.Groups } | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n" }
+    if ((& $text $there.Where({ & $mine $_ })) -cne (& $text $made)) { $bad++; Say 'NOT THE SAME: the digests and Feed.Expected.csv' } else { Say "the same: $($made.Count) digests and Feed.Expected.csv" }
+}
+if ($bad) { throw "$bad checks failed." }; 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'
