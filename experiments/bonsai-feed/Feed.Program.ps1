@@ -141,7 +141,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         if ($Emulate) {
             Call 'settle'; foreach ($g in 0..($Groups - 1)) { Get 1 17 16; $script:k.I('lsr-i', 1, 1, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); Mov 12 26; Label "small_tile$g"; Keep 1 23 $w_.Left; Mov 10 27; Get 7 17 16; Imm 3 255; $script:k.R3('and', 7, 7, 3); Label "set$g"; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 "set$g"; Get 1 23 $w_.Left; Mov 1 1 -1; IfMoreThan 1 0 "small_tile$g"; Sum 27 27 25 }
         } else {
-            Mov 12 26; Tiles 27 ($f.Small + $s.Columns) $Groups ([FeedCall]::PieceBytes); 
+            Mov 12 26; Tiles 27 ($f.Small + $s.Columns) $Groups 25
         }
         Keep 9 23 $w_.Ends; Mov 16 16 1; Spent ($w_.Ticks + 16); Mov 20 20 -1; IfMoreThan 20 0 'job'; Mov 17 17 32; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'pass'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
