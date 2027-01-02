@@ -10,12 +10,12 @@ From tokens to the likeliest next words: the front, 64 layers and the end, 128 t
 # what runs on the phone, on a Linux computer: eight layers, about a minute the first time
 ./experiments/bonsai-host/Test-BonsaiHost.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
 # the phone: eight layers, x held against the reference behind layer 3; then all of them
-./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Layers:8;Stretches:2;Passes:2' -Values build/bonsai-layer-reference/values
-./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Passes:3;Keep:1' -Values build/bonsai-layer-reference/values -Temps
+./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Layers:8;Stretches:2;Passes:2'
+./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Passes:3;Keep:1' -Temps
 ```
 
 The checkpoint has to be in the app's `files/bonsai`. The phone makes its files from it, and with `Keep:1` leaves them in `files/bonsai/chip` (7.2 GB, only if 4 GB stay free), so that the next run only reads them. The prompts are `bonsai-tokens-0.txt`, the
-reference's 128 tokens, behind which token 369 is the likeliest by 1.61, and `bonsai-tokens-1.txt`, 2,048 tokens of this repository's README and docs. Each is read `Passes` times; the first is the cold one.
+reference's 128 tokens, behind which token 369 is the likeliest by 1.61, and `bonsai-tokens-1.txt`, 2,048 tokens of this repository's README and docs. Each is read `Passes` times; the first is the cold one. `reference` has rows 31, 63, 95 and 127 of x behind layers 3, 15, 31, 47 and 63 in double precision, as half floats, and the host says how far off the phone's are.
 
 ## How it stands
 

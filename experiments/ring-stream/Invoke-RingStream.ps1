@@ -72,8 +72,8 @@ param(
     # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
     [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
     # The whole of Bonsai 2.5 27B from tokens to the next word (../bonsai-host): the host's arguments, such as 'Layers:8;Stretches:2;Passes:2', or 'Passes:3' for all 64 layers. -Prompts: files of token numbers, in their order; the
-    # reference's prompt of 128 first. -Values: New-LayerReference.ps1's folder, to hold x against.
-    [ValidatePattern('^[A-Za-z]+:[0-9]+(;[A-Za-z]+:[0-9]+)*$')][string]$Bonsai, [string[]]$Prompts, [string]$Values,
+    # reference's prompt of 128 first.
+    [ValidatePattern('^[A-Za-z]+:[0-9]+(;[A-Za-z]+:[0-9]+)*$')][string]$Bonsai, [string[]]$Prompts,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -215,7 +215,7 @@ if ($Whole) {
 }
 $needs = 4096; $seconds = 300; $scripts = $PSScriptRoot
 if ($Bonsai) {
-    $job = 'Bonsai.Chip.Host.ps1'; $run = @('bonsai'); $Handles = $true; $seconds = 600; $scripts = "$PSScriptRoot/../bonsai-host"; $given = @{}; if ($Prompts) { $given.Prompts = $Prompts }; if ($Values) { $given.Values = $Values }
+    $job = 'Bonsai.Chip.Host.ps1'; $run = @('bonsai'); $Handles = $true; $seconds = 600; $scripts = "$PSScriptRoot/../bonsai-host"; $given = @{}; if ($Prompts) { $given.Prompts = $Prompts }
     $stage = & "$scripts/New-BonsaiStage.ps1" -Psc $Psc -Out "$work/bonsai" @given
     # weights and states in shared memory, 102 MB a layer and 0.6 GB for the two ends, and 2 GB for the host while it makes them
     $layers = 64; if ($Bonsai -match 'Layers:(\d+)') { $layers = [int]$Matches[1] }; $needs = [Math]::Max(4096, 2700 + 104 * $layers)

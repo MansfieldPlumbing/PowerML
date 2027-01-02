@@ -85,13 +85,18 @@ class BonsaiHost {
         [byte[]]$said = $this.EndOut.Read([EndCall]::Lists, 1056); [double]$unit = [BitConverter]::ToSingle($said, 1024); $this.Likeliest = [int[]]::new(20); $this.Logits = [double[]]::new(20); for ([int]$q = 0; $q -lt 20; $q++) { [long]$key = [BitConverter]::ToInt64($said, 8 * $q); if (!$key) { $this.Likeliest[$q] = -1; continue }; $this.Likeliest[$q] = [EndKernels]::KeyPlace($key); $this.Logits[$q] = [EndKernels]::KeySum($key) * $unit }; return $took
     }
     hidden [void] Note([ArenaCall]$one) { $this.Times.Add([double[]]@($one.Milliseconds, $one.Child, $one.Chip)) }
-    # x behind each stretch against the reference's, 128 rows of 5,120 floats, where the folder has them: x-15.f32 for what stands behind layer 15
+    # x behind each stretch against the reference's, rows 31, 63, 95 and 127, where the folder has them: x-15.f16 for what stands behind layer 15, four rows of 5,120 half floats. The reference has one prompt, so only the first block of it is held.
     hidden [void] Compare([string]$from) {
         for ([int]$s = 0; $s -lt $this.Stretches; $s++) {
-            [int]$number = $this.First($s) + $this.Many() - 1; [string]$path = [IO.Path]::Combine($from, "x-$number.f32"); if (![IO.File]::Exists($path)) { continue }; [byte[]]$got = $this.Outs[$s].Read([LayersCall]::XAt, [LayersCall]::XBytes); [byte[]]$want = [IO.File]::ReadAllBytes($path); [double]$off = 0.0; [double]$all = 0.0
-            for ([int]$i = 0; $i -lt 655360; $i++) { [double]$w = [BitConverter]::ToSingle($want, 4 * $i); [double]$d = [BitConverter]::ToInt32($got, 4 * $i) / 1048576.0 - $w; $off += $d * $d; $all += $w * $w }; $this.Tell("x behind layer ${number}: $([BonsaiHost]::Number(100 * [Math]::Sqrt($off / $all), '0.000')) % off the reference")
+            [int]$number = $this.First($s) + $this.Many() - 1; [string]$path = [IO.Path]::Combine($from, "x-$number.f16"); if (![IO.File]::Exists($path)) { continue }; [byte[]]$want = [IO.File]::ReadAllBytes($path); [string]$made = ''
+            for ([int]$r = 0; $r -lt 4; $r++) {
+                [byte[]]$got = $this.Outs[$s].Read([LayersCall]::XAt + 20480 * (32 * $r + 31), 20480); [double]$off = 0.0; [double]$all = 0.0
+                for ([int]$i = 0; $i -lt 5120; $i++) { [double]$w = [BonsaiHost]::FromHalf([int][BitConverter]::ToUInt16($want, 2 * (5120 * $r + $i))); [double]$d = [BitConverter]::ToInt32($got, 4 * $i) / 1048576.0 - $w; $off += $d * $d; $all += $w * $w }; $made += " $([BonsaiHost]::Number(100 * [Math]::Sqrt($off / $all), '0.00'))"
+            }
+            $this.Tell("x behind layer ${number}, % off the reference in rows 31, 63, 95, 127:$made")
         }
     }
+    static [double] FromHalf([int]$bits) { [int]$e = ($bits -shr 10) -band 31; [double]$m = $bits -band 1023; if ($e) { $m += 1024.0 } else { $e = 1 }; if ($bits -band 32768) { $m = -$m }; return [Math]::ScaleB($m, $e - 25) }
     # medians of a kind of call over the blocks: as the host saw them, the driver's call in the child, the chip's own ticks
     [string] Medians() {
         [int]$each = $this.Stretches + 1; [string]$made = ''; for ([int]$k = 0; $k -lt $each + 1; $k++) {
