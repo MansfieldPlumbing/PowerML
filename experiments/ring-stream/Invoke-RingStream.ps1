@@ -95,11 +95,11 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
-function Assert-Built([string]$Path, [string]$Sha256) {
-    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Not built: $Path. This runner builds nothing when -Library is given." }
-    [string]$found_ = (Get-FileHash -LiteralPath $Path).Hash
-    if ($Sha256 -and $found_ -ine $Sha256) { throw "$Path has SHA-256 $found_, not $Sha256." }
-    "built: $Path SHA256=$found_"
+function Assert-Built([string]$File, [string]$Sha256) {
+    if (!(Test-Path -LiteralPath $File -PathType Leaf)) { throw "Not built: $File. This runner builds nothing when -Library is given." }
+    [string]$found_ = (Get-FileHash -LiteralPath $File).Hash
+    if ($Sha256 -and $found_ -ine $Sha256) { throw "$File has SHA-256 $found_, not $Sha256." }
+    "built: $File SHA256=$found_"
 }
 if ($Library -or $LibrarySha256 -or $EmissionSha256 -or $FixtureSha256) {
     if (!($Check -and $Library -and $LibrarySha256)) { throw '-Check, -Library and -LibrarySha256 go together.' }
