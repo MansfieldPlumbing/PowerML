@@ -5,18 +5,20 @@ Runs the tables' one call in QEMU for a recurrent layer of Bonsai 2.5 27B and 64
 .DESCRIPTION
 The matrix unit, the copies and the threads are stand-ins (../bonsai-attention/README.md, "What stands in"). Limit, set before its first run: 1 % relative RMS for each kind of rows. Left out of the reference are both the 8-bit codes and the
 odd scales, so what differs is those and the chip. -Write puts the digests into Tables.Expected.csv, otherwise they are held against it. -Again takes the folder that an earlier run has filled. -Late and -Stall: copies that come late, or stop after 100.
+-Touch, with -Recurrence: the matrix unit's thread runs the recurrence's jobs by the phone's own steps, and a routine stands in place of each of the unit's words and takes what the steps left in the registers: a wrong address or a register
+that does not last shows in the numbers.
 -Recurrence goes on through the recurrence, from empty tables, and holds what goes on to out_proj and the 48 tables against the reference; a second call gets the first one's tables and kept rows.
 -OutProj runs the matrix behind the recurrence instead (Out.Program.ps1), on the reference's numbers of the heads; the limit is the same, for what it adds to x.
 .EXAMPLE
 ./experiments/bonsai-recur-tables/Test-Tables.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -RowGroups 1, 2
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateRange(0, 62)][int[]]$Layer = 0, [ValidateRange(1, 3)][int[]]$RowGroups = 1, [int]$Places = 32, [int]$Ring = 4, [int]$Tiles = 8, [int]$Slots = 4, [switch]$Write, [switch]$Late, [switch]$Stall, [switch]$Again, [switch]$Recurrence, [switch]$OutProj)
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateRange(0, 62)][int[]]$Layer = 0, [ValidateRange(1, 3)][int[]]$RowGroups = 1, [int]$Places = 32, [int]$Ring = 4, [int]$Tiles = 8, [int]$Slots = 4, [switch]$Write, [switch]$Late, [switch]$Stall, [switch]$Again, [switch]$Recurrence, [switch]$Touch, [switch]$OutProj)
 $ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_
 $form = @{ Places = $Places; Ring = $Ring; Bytes = $Tiles; Slots = $Slots; Late = [bool]$Late; Stall = [bool]$Stall }; $qemu_ = $Qemu; $layers_ = $Layer; $counts_ = $RowGroups; $write_ = [bool]$Write; $again_ = [bool]$Again; $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work
 $clock_ = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock_.Elapsed.TotalSeconds, $text) }
 $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work; . "$PSScriptRoot/Tables.Program.ps1"; . "$PSScriptRoot/Out.Program.ps1"; . "$PSScriptRoot/Recurrence.Steps.ps1"; . "$PSScriptRoot/../bonsai-attention/AttentionCall.Emulator.ps1"
-$out_ = [bool]$OutProj; $recur_ = [bool]$Recurrence; if ($recur_) { . "$root/qwen/Qwen.ps1"; Import-Qwen }; $name_ = $out_ ? 'Out' : 'Tables'; $csv = "$PSScriptRoot/$name_.Expected.csv"; $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv }); $made = [Collections.Generic.List[object]]::new(); $table = [Collections.Generic.List[object]]::new(); $bad = 0
+$out_ = [bool]$OutProj; $recur_ = [bool]$Recurrence; $touch_ = [bool]$Touch; if ($recur_) { . "$root/qwen/Qwen.ps1"; Import-Qwen }; $name_ = $out_ ? 'Out' : 'Tables'; $csv = "$PSScriptRoot/$name_.Expected.csv"; $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv }); $made = [Collections.Generic.List[object]]::new(); $table = [Collections.Generic.List[object]]::new(); $bad = 0
 foreach ($now in $layers_) { $runs = @{}; foreach ($count in $counts_) {
         $rows = 64 * $count; $folder_ = "$root/build/bonsai-recur-tables/$($out_ ? 'out-' : $recur_ ? 'recur-' : '')layer$now-$count"; if (!$again_ -or !(Test-Path -LiteralPath "$folder_/check-run.txt")) { Say (& "$PSScriptRoot/New-TablesFixture.ps1" @given_ -Layer $now -RowGroups $count -Everything -Recurrence:$recur_ -OutProj:$out_) }
         $P = [Reflection.Assembly]::LoadFrom(@(Get-ChildItem "$root/build/bonsai-layer-reference/*.dll" | Sort-Object LastWriteTime)[-1].FullName).GetType('BonsaiPlain', $true)
@@ -34,7 +36,7 @@ foreach ($now in $layers_) { $runs = @{}; foreach ($count in $counts_) {
             $table.Add([pscustomobject]$line); for ($n = 0; $n -lt 8; $n++) { $made.Add([pscustomobject][ordered]@{ Layer = $now; Groups = $count; Block = $n; Digest = [Convert]::ToHexString($all, 4096 + 128 * $n, 16) }) }; continue
         }
         if ($recur_) {
-            $steps = New-TablesSteps -Emulate -Recurrence -Groups $count @form; $in = [IO.File]::ReadAllBytes("$folder_/check-in.bin"); $tables = [IO.File]::ReadAllBytes("$folder_/check-tables.bin"); $valuesAt = Get-TablesOutput; $x = [TablesCall]::XBytes; $tablesAt = $valuesAt + 6 * $count * [RecurCall]::HeadBytes
+            $steps = New-TablesSteps -Emulate -Recurrence -Touch:$touch_ -Groups $count @form; $in = [IO.File]::ReadAllBytes("$folder_/check-in.bin"); $tables = [IO.File]::ReadAllBytes("$folder_/check-tables.bin"); $valuesAt = Get-TablesOutput; $x = [TablesCall]::XBytes; $tablesAt = $valuesAt + 6 * $count * [RecurCall]::HeadBytes
             $file = ([type]'Safetensors')::Open("$($given_.Weights)/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); $signs = $file.Find('signs.6144').Bytes(0, 6144); $file.Close()
             # 64 rows: two calls, the second with what the first gave back. 128: one
             foreach ($turn_ in 0..($count -eq 1 ? 1 : 0)) {

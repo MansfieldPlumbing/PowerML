@@ -22,7 +22,7 @@ class TablesCall {
 function Get-TablesStacks([int]$n) { 131072 + 8192 * $n }
 function Get-TablesOutput { (Get-TablesStacks 7) + 16384 + 4096 + 4096 }
 
-function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(2, 4)][int]$Slots = 4, [switch]$Recurrence, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(2, 4)][int]$Slots = 4, [switch]$Recurrence, [switch]$Touch, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
     $f = [TablesCall]::Map($Groups, $Places, $Bytes, $Ring, $Slots); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles, $Ring pairs and $Slots blocks take $($f.End) bytes of fast memory." }
     $tiles = [TablesCall]::Tiles; $fours = 4 * $Groups; $rooms = Get-TablesStacks 7; $share = $rooms + 16384; $steps_ = $share + 4096; $standAt = Get-TablesStacks 6; $valuesAt = Get-TablesOutput; $longAt = $valuesAt + ($Recurrence ? 1572864 * $Groups + 1572864 : [TablesCall]::Blocks * $f.SlotBytes); $halfAt = $longAt + 16384; $bits = { param($n) [int][Math]::Log2($n) }
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Unit = 184; Started = 256; Tail = 260; Head = 264; Finish = 268; Ahead = 272; Wants = 392; KeptUnit = 396; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Input = 464; Cleared = 704; Descriptors = 2048 }

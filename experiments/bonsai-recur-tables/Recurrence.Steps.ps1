@@ -67,15 +67,16 @@ function Add-RecurrenceParts {
     $script:stands = @{}
     function Point([int]$r, [int]$base_, [int]$offset) { $was = $script:stands[$r]; $by = $null -eq $was ? 0 : $offset - $was; $script:stands[$r] = $offset; if ($null -ne $was -and [Math]::Abs($by) -lt 32000) { if ($by) { Mov $r $r $by } } else { Put $r $base_ $offset } }
     function Product([int]$act, [int]$by, [switch]$Kept) {
-        if ($Emulate) { Put 10 24 $act; Put 12 ($Kept ? 25 : 24) $by; Call 'half_add'; return }
-        $u = $Kept ? 5 : 12; Point 10 24 $act; Point $u ($Kept ? 25 : 24) $by; $script:k.Steps.Add(@{ Op = 'hmx-pair'; Act = 'act-hf-single'; s = 10; t = 11; Wt = 'wt-hf'; u = $u; v = 13 })
+        if ($Emulate -and !$Touch) { Put 10 24 $act; Put 12 ($Kept ? 25 : 24) $by; Call 'half_add'; return }
+        $u = $Kept ? 5 : 12; Point 10 24 $act; Point $u ($Kept ? 25 : 24) $by
+        if ($Touch) { Call "touch_add$u"; return }; $script:k.Steps.Add(@{ Op = 'hmx-pair'; Act = 'act-hf-single'; s = 10; t = 11; Wt = 'wt-hf'; u = $u; v = 13 })
     }
-    function Out-Tile([int]$to, [switch]$Kept) { if ($Emulate) { Put 9 ($Kept ? 25 : 24) $to; Call 'half_out'; return }; $s_ = $Kept ? 6 : 9; Point $s_ ($Kept ? 25 : 24) $to; $script:k.Steps.Add(@{ Op = 'mxmem-after-hf'; s = $s_; t = 28 }) }
+    function Out-Tile([int]$to, [switch]$Kept) { if ($Emulate -and !$Touch) { Put 9 ($Kept ? 25 : 24) $to; Call 'half_out'; return }; $s_ = $Kept ? 6 : 9; Point $s_ ($Kept ? 25 : 24) $to; if ($Touch) { Call "touch_out$s_"; return }; $script:k.Steps.Add(@{ Op = 'mxmem-after-hf'; s = $s_; t = 28 }) }
     # what was written before has landed when this is back
-    function Landed([switch]$Kept) { if (!$Emulate) { Get 1 ($Kept ? 6 : 9) 0 } }
+    function Landed([switch]$Kept) { if (!$Emulate -or $Touch) { Get 1 ($Kept ? 6 : 9) 0 } }
     Part 'serve' 'Group' {
         $T_ = 2048; $low = { param($r, $c) 2048 * ($r + $c) }; $wide = { param($r, $c) 8192 * $r + 2048 * $c }; $tall = { param($r, $c) 4096 * $r + 2048 * $c }
-        $script:k.Enter(); Since; Call 'settle'; Imm 17 0; if (!$Emulate) { Imm 11 4094; Imm 13 2047; Imm 28 0; Put 7 18 ($f.Small + [RecurCall]::Output); $script:k.Op('mxclracc.hf'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }) }
+        $script:k.Enter(); Since; Call 'settle'; Imm 17 0; if (!$Emulate -or $Touch) { Imm 11 4094; Imm 13 2047; Imm 28 0; Put 7 18 ($f.Small + [RecurCall]::Output) }; if (!$Emulate) { $script:k.Op('mxclracc.hf'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }) }
         Label 'rc_hand'; Left 1 17 1; Put 2 26 $c_.Asks; Sum 1 1 2; $script:k.Load('load-ub', 2, 1, 0); IfMoreThan 2 0 'rc_asked'; Goto 'rc_next'
         Label 'rc_asked'; Room 24 17; IfMoreThan 2 1 'rc_table'; $script:stands = @{}
         foreach ($one in @('K', 'KK'), @('Q', 'QK')) { foreach ($at in @(0, 0), @(1, 0), @(1, 1)) { foreach ($i in 0..3) { Product ([RecurCall]::($one[0]) + (& $wide $at[0] $i)) ([RecurCall]::Turned + (& $tall $i $at[1])) }; Out-Tile ([RecurCall]::($one[1]) + (& $low $at[0] $at[1])) } }
@@ -89,6 +90,13 @@ function Add-RecurrenceParts {
         Label 'rc_next'; Mov 17 17 1; IfMoreThan 17 3 'rc_served'; Goto 'rc_hand'; Label 'rc_served'; Spent ($w_.Ticks + 24); $script:k.Leave()
     }
     if (!$Emulate) { return }
+    # -Touch: the phone's own steps of 'serve' run, and in place of each of the unit's words a routine that does the same from the registers those steps set, and leaves all of them as it found them
+    if ($Touch) {
+        foreach ($one in @('touch_add12', 12, 'half_add'), @('touch_add5', 5, 'half_add'), @('touch_out9', 9, 'half_out'), @('touch_out6', 6, 'half_out')) {
+            $name, $from, $into = $one
+            Part $name 'Plain' { $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Put 14 23 ($halfAt + 12288); foreach ($n in 0..13) { Keep $n 14 (4 * $n) }; if ($into -eq 'half_add' -and $from -ne 12) { Mov 12 $from }; if ($into -eq 'half_out' -and $from -ne 9) { Mov 9 $from }; Call $into; Put 14 23 ($halfAt + 12288); foreach ($n in 0..13) { Get $n 14 (4 * $n) }; $script:k.Op('dealloc-return') }
+        }
+    }
     # its stand-in: the sums as floats at $halfAt, the two tiles as floats behind them
     Part 'half_open' 'Plain' { Mov 2 0; Imm 10 16; $script:k.Loop(1, 10, 'half_two'); Imm 11 32; $script:k.Loop(0, 11, 'half_one'); foreach ($b in 0, 1) { [FloatStand]::LoadHalf($script:k, 3, 2 * $b); [FloatStand]::Wide($script:k, 3); Keep 3 1 (128 * $b) }; Mov 2 2 4; Mov 1 1 4; $script:k.Op('endloop0'); Mov 1 1 128; $script:k.Op('endloop1'); $script:k.Op('return') }
     Part 'half_add' 'Plain' {
