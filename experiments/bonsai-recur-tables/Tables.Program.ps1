@@ -10,7 +10,8 @@ class TablesCall {
     # what is given: small tables; fade's and rate's tiles as bytes, each with its coefficients; then pairs of tiles: 2-bit weights, scales, coefficients (C, Z and the four taps, a vector each)
     static [int] $Numbers = 0; static [int] $Silu = 128; static [int] $Masks = 512; static [int] $Columns = 768; static [int] $Gains = 1536; static [int] $SmallBytes = 12288; static [int] $Dense = 12288; static [int] $TileBytes = 163840; static [int] $Coefs = 768
     static [int] $Stream = 507904; static [int] $Codes = 40960; static [int] $Scales = 1280; static [int] $PairBytes = 86016
-    static [int] Given() { return [TablesCall]::Stream + 256 * [TablesCall]::PairBytes }
+    static [int] $Recur = 22528000
+    static [int] Given() { return [TablesCall]::Recur + 31872 }
     # Fast memory for $groups of 64 rows, $places for sums, $bytes for tiles as bytes, $ring for pairs of 2-bit tiles and $slots for blocks of finished rows, all powers of two
     static [hashtable] Map([int] $groups, [int] $places, [int] $bytes, [int] $ring, [int] $slots) {
         [hashtable] $m = @{ Ring = 0; PlaceBytes = 6144 * $groups; RecordBytes = 768 + 8192 * $groups; SlotBytes = [TablesCall]::BlockBytes * $groups; WorkBytes = 40960 }; [int] $at = $ring * [TablesCall]::PairBytes
@@ -21,17 +22,17 @@ class TablesCall {
 function Get-TablesStacks([int]$n) { 131072 + 8192 * $n }
 function Get-TablesOutput { (Get-TablesStacks 7) + 16384 + 4096 + 4096 }
 
-function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(2, 4)][int]$Slots = 4, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(2, 4)][int]$Slots = 4, [switch]$Recurrence, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
     $f = [TablesCall]::Map($Groups, $Places, $Bytes, $Ring, $Slots); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles, $Ring pairs and $Slots blocks take $($f.End) bytes of fast memory." }
-    $tiles = [TablesCall]::Tiles; $fours = 4 * $Groups; $rooms = Get-TablesStacks 7; $share = $rooms + 16384; $steps_ = $share + 4096; $standAt = Get-TablesStacks 6; $valuesAt = Get-TablesOutput; $longAt = $valuesAt + [TablesCall]::Blocks * $f.SlotBytes; $bits = { param($n) [int][Math]::Log2($n) }
-    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Unit = 184; Started = 256; Tail = 260; Head = 264; Finish = 268; Ahead = 272; Wants = 392; KeptUnit = 396; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Cleared = 704; Descriptors = 2048 }
+    $tiles = [TablesCall]::Tiles; $fours = 4 * $Groups; $rooms = Get-TablesStacks 7; $share = $rooms + 16384; $steps_ = $share + 4096; $standAt = Get-TablesStacks 6; $valuesAt = Get-TablesOutput; $longAt = $valuesAt + ($Recurrence ? 1572864 * $Groups + 1572864 : [TablesCall]::Blocks * $f.SlotBytes); $halfAt = $longAt + 16384; $bits = { param($n) [int][Math]::Log2($n) }
+    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Unit = 184; Started = 256; Tail = 260; Head = 264; Finish = 268; Ahead = 272; Wants = 392; KeptUnit = 396; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Input = 464; Cleared = 704; Descriptors = 2048 }
     # counters that several threads raise, $share bytes into the output: tickets for the first codes, tiles to make and to finish, blocks to use; pairs that are here; sets of 16 rows with codes; then for each place the tile that is there as bytes, and how
     # often its sums were taken; for each block its finished tiles; for each slot how often it was used; whether the rows' factors are there; and what the unit needs for 16 tiles
-    $c_ = @{ First = 0; Make = 128; Finish = 256; Use = 384; Arrived = 512; Coded = 640; Made = 768; Places = 896; Done = 1024; Used = 1152; Scaled = 1280; Next = 3072 }
+    $c_ = @{ First = 0; Make = 128; Finish = 256; Use = 384; Arrived = 512; Coded = 640; Made = 768; Places = 896; Done = 1024; Used = 1152; Scaled = 1280; Faded = 1408; Ended = 1536; Asks = 1664; Next = 3072 }
     $d_ = @{ Tiles = 2 * $Ring; X = 2 * $Ring; Small = 2 * $Ring + $Groups; Kept = 2 * $Ring + $Groups + 1; Dense = 2 * $Ring + $Groups + 2 }
     $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Base = 2056; Began = 2060; Look = 2068; Ahead = 2072 }; $fast_ = @{ Turned = 0; Codes = 20480 }; $number = @{ Gains = 0; One = 4; Taps = 16; Unit = 20 }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
-    . "$PSScriptRoot/../bonsai-attention/AttentionCall.Steps.ps1"
+    . "$PSScriptRoot/../bonsai-attention/AttentionCall.Steps.ps1"; if ($Recurrence) { . "$PSScriptRoot/Recurrence.Steps.ps1" }
     function And([int]$d, [int]$a, [int]$v) { Imm 14 $v; $script:k.R3('and', $d, $a, 14) }
     function Right([int]$d, [int]$a, [int]$n) { $script:k.I('lsr-i', $d, $a, $n) }
     function Bump([int]$offset) { Put 0 26 $offset; Call 'bump' }
@@ -44,6 +45,7 @@ function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1
     Mov 1 26; Imm 2 1024; $script:k.Loop(0, 2, 'wipe'); Keep 0 1 0; Mov 1 1 4; $script:k.Op('endloop0'); Imm 0 3; Put 1 26 $c_.Make; Keep 0 1 0
     Put 1 20 ($Groups * [TablesCall]::XBytes); foreach ($one in @(4, 'Wants'), @(8, 'Layer'), @(16, 'KeptUnit')) { Get 3 1 $one[0]; Keep 3 23 $w_[$one[1]] }; Get 5 1 12; IfMoreThan 5 0 'told'; Imm 5 4; Label 'told'; Keep 5 23 $w_.Ahead
     Put 21 21 4096; Get 5 21 ([TablesCall]::Numbers + 124); IfIs 5 ([TablesCall]::Magic) 'known'; Imm 0 3; Keep 0 23 44; $script:k.Leave(); Label 'known'
+    if ($Recurrence) { Keep 20 23 $w_.Input }
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-TablesStacks 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
     Lock $false
     foreach ($w in 0..4) {
@@ -142,10 +144,12 @@ function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1
     # the oldest block whose rows are all there: here only its digest, and its rows to the output if the input asks for them. The recurrence is to take its place. r1 = 1, otherwise 0
     Part 'use_one' 'Group' {
         $script:k.Enter(); Get 16 26 $c_.Use; IfMoreThan 16 ([TablesCall]::Blocks - 1) 'none_used'; Word 2 16 $c_.Done; Get 2 2 0; Imm 3 32; IfMoreThan 16 0 'whole_block'; Imm 3 3; Label 'whole_block'; IfMore 3 2 'none_used'
+        if ($Recurrence) { IfMoreThan 16 0 'of_heads'; Goto 'may_use'; Label 'of_heads'; Get 2 26 $c_.Faded; IfMoreThan 2 0 'may_use'; Goto 'none_used'; Label 'may_use' }
         Put 0 26 $c_.Use; Mov 2 16; Call 'claim'; IfMoreThan 1 0 'using'; Label 'none_used'; Imm 1 0; $script:k.Leave()
         Label 'using'; Clock; Keep 12 19 $h_.Began; And 17 16 ($Slots - 1); Times 24 17 $f.SlotBytes; Put 1 18 $f.Slots; Sum 24 24 1; Call 'digest_new'; Mov 0 24; Imm 1 1; Imm 2 ($f.SlotBytes / 128); Imm 3 0; IfMoreThan 16 0 'of_block'; Put 0 24 (7 * 32768 * $Groups + 128); Imm 1 (64 * $Groups); Imm 2 3; Imm 3 512
         Label 'of_block'; Call 'digest'; Right 0 16 2; And 20 16 3; Call 'digest_out'
-        Get 1 23 $w_.Wants; IfMoreThan 1 1 'values'; Goto 'no_values'; Label 'values'; Times 2 16 $f.SlotBytes; Put 1 23 $valuesAt; Sum 1 1 2; Mov 2 24; Imm 3 ($f.SlotBytes / 128); $script:k.Loop(0, 3, 'values_out'); $script:k.Load('vload', 0, 2, 0); $script:k.Store('vstore', 0, 1, 0); Mov 1 1 128; Mov 2 2 128; $script:k.Op('endloop0'); Label 'no_values'
+        if ($Recurrence) { Mov 1 24; IfMoreThan 16 0 'heads'; Mov 0 24; Call 'rc_first'; Goto 'no_values'; Label 'heads'; Mov 0 16 -1; Call 'rc_head'; Label 'no_values' }
+        else { Get 1 23 $w_.Wants; IfMoreThan 1 1 'values'; Goto 'no_values'; Label 'values'; Times 2 16 $f.SlotBytes; Put 1 23 $valuesAt; Sum 1 1 2; Mov 2 24; Imm 3 ($f.SlotBytes / 128); $script:k.Loop(0, 3, 'values_out'); $script:k.Load('vload', 0, 2, 0); $script:k.Store('vstore', 0, 1, 0); Mov 1 1 128; Mov 2 2 128; $script:k.Op('endloop0'); Label 'no_values' }
         # with the last one also the three rows that the next block of rows needs
         IfIs 16 ([TablesCall]::Blocks - 1) 'kept_out'; Goto 'used'; Label 'kept_out'; Call 'digest_new'; Put 24 18 $f.Kept; Mov 0 24; Imm 1 1; Imm 2 ([TablesCall]::KeptBytes / 128); Imm 3 0; Call 'digest'; Imm 0 4; Imm 20 1; Call 'digest_out'
         Put 1 23 8192; Mov 2 24; Imm 3 ([TablesCall]::KeptBytes / 128); $script:k.Loop(0, 3, 'kept_row'); $script:k.Load('vload', 0, 2, 0); $script:k.Store('vstore', 0, 1, 0); Mov 1 1 128; Mov 2 2 128; $script:k.Op('endloop0')
@@ -173,10 +177,13 @@ function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1
     # The matrix unit's tiles. r16 tiles done, r19 tiles that the feeder has cleared, as last seen. That a tile's sums are there is told while the next one runs; before the thread waits, it tells. Waits are timed by what was missing
     Part 'matrix' 'Group' {
         $script:k.Enter(); Imm 16 0; Imm 19 0; Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }) }
-        Label 'job'; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
-        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; IfMore 19 16 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants
+        Label 'job'; if ($Recurrence) { Asked 'serving' }; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
+        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) if ($Recurrence) { Asked $to }; Get 19 23 $w_.Cleared; IfMore 19 16 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants; if ($Recurrence) { Goto 'job' }
         Label 'cleared'; And 1 16 15; Left 1 1 3; Put 2 26 $c_.Next; Sum 1 1 2; Get 12 1 0; Get 9 1 4
-        ByteTile; Keep 9 23 $w_.Ends; Mov 16 16 1; IfMoreThan 16 ($tiles - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
+        ByteTile; Keep 9 23 $w_.Ends; Mov 16 16 1; IfMoreThan 16 ($tiles - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'
+        # what the hands still ask for, until every head is through
+        if ($Recurrence) { Goto 'rest'; Label 'serving'; Call 'serve'; Constants; if (!$Emulate) { $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }) }; IfMoreThan 16 ($tiles - 1) 'rest'; Goto 'job'; Label 'rest'; Wait { param($to) Asked $to; Get 2 26 $c_.Ended; IfMoreThan 2 ([TablesCall]::Blocks - 2) $to } 'stopped'; Get 2 26 $c_.Ended; IfMoreThan 2 ([TablesCall]::Blocks - 2) 'stopped'; Goto 'serving' }
+        Label 'stopped'; $script:k.Leave()
     }
     # Copies, and the tiles that may begin: a tile must be bytes, its place for sums empty, and the codes there. r24 pairs asked for, r19 pairs here, r17 tiles cleared, r22 what is still to be told (1 the hands may start, 2 fade and rate are here), r27 how often nothing moved
     Part 'feeder' 'Group' {
@@ -207,7 +214,7 @@ function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1
         Imm 1 3; $script:k.R3('and', 1, 16, 1); IfIs 1 3 'row_tile'; Goto 'row_on'; Label 'row_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 40; Imm 3 5120; Call 'tile_codes'; Mov 26 26 128
         Label 'row_on'; Put 24 24 20480; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'rows_done'; Goto 'row'; Label 'rows_done'; $script:k.Leave()
     }
-    Add-DigestParts
+    Add-DigestParts; if ($Recurrence) { Add-RecurrenceParts }
     if ($Emulate) {
         Add-StandParts
         # the matrix unit's stand-in for bytes, as the line's: 16 times four rows of 32 int32 at 128 behind $longAt
@@ -230,5 +237,5 @@ function New-TablesSteps([switch]$Emulate, [ValidateRange(1, 3)][int]$Groups = 1
     foreach ($one in @('row_through', 'RowThrough', 'Head'), @('tile_codes', 'TileCodes', 'Head'), @('tap_scales', 'Scales', 'Tap')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     # loops whose turns overlap stand in packets already
     foreach ($one in @('tile_taps', $true, $true), @('tile_silu', $false, $true), @('tile_plain', $false, $false)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [TapKernels]::Tile($one[0], $one[1], $one[2], 512) }) }
-    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = $valuesAt + [TablesCall]::Blocks * $f.SlotBytes + ($Emulate ? 16384 : 0); VtcmUsed = $f.End }
+    [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = $longAt + ($Emulate ? 32768 : 0); VtcmUsed = $f.End }
 }

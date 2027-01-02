@@ -33,6 +33,21 @@ class TablesPlain {
         for ([int]$r = 0; $r -lt $rows; $r++) { for ([int]$c = 0; $c -lt $columns; $c++) { $y[$columns * $r + $c] = [Math]::ScaleB([BitConverter]::ToInt32($made, $at + 512 * ($rows * $eighth + $r) + 4 * ($first + $c)), -24) } }
         return $y
     }
+    # the recurrence's answer as rows of 6,144 without out_proj's signs: 1,024 columns of all rows after another, whole numbers of 2^-23
+    static [double[]] Heads([byte[]]$made, [int]$at, [int]$rows, [byte[]]$signs) {
+        [double[]]$y = [double[]]::new($rows * 6144)
+        for ([int]$r = 0; $r -lt $rows; $r++) { for ([int]$c = 0; $c -lt 6144; $c++) { [double]$v = [Math]::ScaleB([BitConverter]::ToInt32($made, $at + 4096 * ($rows * ($c -shr 10) + $r) + 4 * ($c -band 1023)), -23); if ($signs[$c] -gt 127) { $v = -$v }; $y[6144 * $r + $c] = $v } }
+        return $y
+    }
+    # 48 tables of 128 keys by 128 values from tiles of 32 by 32 half floats, which hold them at 256 times their size
+    static [double[]] Tables([byte[]]$made, [int]$at) {
+        [double[]]$y = [double[]]::new(786432)
+        for ([int]$n = 0; $n -lt 786432; $n++) {
+            [int]$r = ($n -shr 7) -band 127; [int]$c = $n -band 127; [int]$to = $at + 32768 * ($n -shr 14) + 8192 * ($r -shr 5) + 2048 * ($c -shr 5) + 128 * (($r -band 31) -shr 1) + 4 * ($c -band 31) + 2 * ($r -band 1)
+            [int]$h = [int]$made[$to] + 256 * [int]$made[$to + 1]; [int]$e = ($h -shr 10) -band 31; [int]$m = $h -band 1023; [double]$v = 0.0; if ($e -eq 0) { $v = [Math]::ScaleB([double]$m, -32) } else { $v = [Math]::ScaleB([double]($m + 1024), $e - 33) }; if ($h -gt 32767) { $v = -$v }; $y[$n] = $v
+        }
+        return $y
+    }
     # relative RMS of a against b
     static [double[]] Off([double[]]$a, [double[]]$b) { [double]$d = 0.0; [double]$all = 0.0; for ([int]$i = 0; $i -lt $a.Length; $i++) { $d += ($a[$i] - $b[$i]) * ($a[$i] - $b[$i]); $all += $b[$i] * $b[$i] }; return [double[]]@($d, $all) }
 }
