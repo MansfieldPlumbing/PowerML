@@ -25,10 +25,11 @@ function Add-CodesParts([long]$shorts) {
         Label 'halves_tile'; Near 0 ($fast_.Codes1 ?? $fast_.Codes); Mov 1 26; Imm 2 8; Imm 3 1024; Call 'tile_codes'; Mov 26 26 128; Label 'halves_on'; Put 24 24 4096; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'halves_done'; Goto 'halves'; Label 'halves_done'; $script:k.Leave()
     }
 }
-# for each 64 rows: r2 times, r0 pairs of sets add up, and the sums go out as two planes of bytes with the output's scale in them, by the tables at r14. Keeps r16 to r25
+# for each 64 rows: r2 times, r0 pairs of sets add up, and the sums go out as two planes of bytes with the output's scale in them, by the tables at r8, because every comparison with a number loses r14. Keeps r16 to r25
+# With $Touch the phone's own steps run in QEMU, and each of the unit's reads and writes the first vector of what it is given: a wrong address or a wait that never ends shows, the numbers mean nothing
 function ByteTiles {
-    if ($Emulate) {
-        Put 7 23 $longAt; foreach ($one in @(0, 0), @(2, 4), @(12, 8), @(9, 12), @(5, 16), @(14, 44)) { Keep $one[0] 7 $one[1] }; Call 'settle'
+    if ($Emulate -and !$Touch) {
+        Put 7 23 $longAt; foreach ($one in @(0, 0), @(2, 4), @(12, 8), @(9, 12), @(5, 16), @(8, 44)) { Keep $one[0] 7 $one[1] }; Call 'settle'
         foreach ($g in 0..($Groups - 1)) {
             Put 7 23 $longAt; Get 1 7 4; Keep 1 7 20; Get 1 7 44; Keep 1 7 40; Get 1 7 8; Keep 1 7 24; Get 1 7 12; if ($g) { Get 2 7 16; Sum 1 1 2; Keep 1 7 12; Sum 27 27 25 }; Keep 1 7 28; Keep 27 7 32
             Label "byte_span$g"; Put 7 23 $longAt; Get 1 7 0; Left 1 1 1; Keep 1 7 36; Call 'byte_zero'; Label "byte_set$g"; Put 7 23 $longAt; Get 10 7 32; Get 12 7 24; Call 'byte_set'; Put 7 23 $longAt; Get 1 7 32; Put 1 1 8192; Keep 1 7 32; Get 1 7 24; Put 1 1 4096; Keep 1 7 24; Get 1 7 36; Mov 1 1 -1; Keep 1 7 36; IfMoreThan 1 0 "byte_set$g"
@@ -37,14 +38,14 @@ function ByteTiles {
     }
     # Written as weight.n; New-FeedLibrary.ps1 makes weight.sm of it, whose bytes 00 to 7F are 0 to 127 and 80 to FF -1 to -128. Every step of an address stands in the packet of the instruction that used it
     function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
-    function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }; $script:k.Op('endloop0') }
-function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256 }
-    function Read { With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); Table; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-sat-ub'; s = 9; t = 28 }) }
-    Mov 4 12; Mov 3 9; Mov 6 0; Mov 7 14; Table
+    function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { if ($Touch) { foreach ($one in @(10, 2048), @(12, 1024)) { $script:k.Load('vload', 0, $one[0], 0); Mov $one[0] $one[0] $one[1] } } else { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }) }; $script:multiplies++ }; $script:k.Op('endloop0') }
+    function Table { if ($Touch) { $script:k.Load('vload', 0, 7, 0); Mov 7 7 256; return }; $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256 }
+    function Read { if ($Touch) { $script:k.Store('vstore', 0, 9, 0); Mov 9 9 2048; Table; $script:k.Store('vstore', 0, 9, 0); Mov 9 9 2048; return }; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); Table; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-sat-ub'; s = 9; t = 28 }) }
+    Mov 4 12; Mov 3 9; Mov 6 0; Mov 7 8; Table
     # eight sets, then the job before is told, and the rest of the first sum
     Mov 10 27; Imm 0 4; Adds 0 'byte_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Mov 0 6 -4; IfMoreThan 0 0 'byte_more'; Goto 'byte_read'; Label 'byte_more'; Adds 0 'byte_rest'; Label 'byte_read'; Read
     Mov 1 2 -1; IfMoreThan 1 0 'byte_spans'; Goto 'byte_done'; Label 'byte_spans'; $script:k.Loop(1, 1, 'byte_span'); Table; Adds 6 'byte_adds'; Read; $script:k.Op('endloop1'); Label 'byte_done'
-    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 14; $script:k.Loop(1, 2, "byte_span$g"); Table; Adds 6 "byte_adds$g"; Read; $script:k.Op('endloop1') }
+    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 8; $script:k.Loop(1, 2, "byte_span$g"); Table; Adds 6 "byte_adds$g"; Read; $script:k.Op('endloop1') }
 }
 function Add-ByteStandParts {
     # the matrix unit's stand-in for bytes, as Add-LongStandParts': 16 times four rows of 32 int32 at 128 behind $longAt

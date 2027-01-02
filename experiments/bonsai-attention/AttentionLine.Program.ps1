@@ -28,7 +28,7 @@ class AttentionLine {
 function Get-AttentionLineStacks([int]$n) { 8192 + 2 * [AttentionLine]::XBytes + 8192 * $n }
 function Get-AttentionLineOutput { (Get-AttentionLineStacks 7) + 49152 }
 
-function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late, [switch]$Touch, [long]$VtcmBytes = 8388608) {
     $f = [AttentionLine]::Map(); $s = [AttentionLine]::Small(); if ($f.End -gt $VtcmBytes) { throw "The parts take $($f.End) bytes of fast memory." }; if ($f.X + 2 * [AttentionLine]::XBytes -gt $f.Pairs) { throw 'x reaches what the last reads need.' }
     $Groups = 2; $jobs = [AttentionLine]::Jobs; $first_ = [AttentionLine]::First; $batches_ = [AttentionLine]::Batches; $number = @{}; $at = 0; foreach ($name in [AttentionLine]::Names) { $number[$name] = $s.Numbers + 4 * $at++ }; $x_ = [AttentionLine]::XBytes
     $rooms = Get-AttentionLineStacks 7; $share = $rooms + 32768; $steps_ = $share + 4096; $worths_ = $steps_ + 4096; $standAt = Get-AttentionLineStacks 6; $longAt = Get-AttentionLineOutput
@@ -236,7 +236,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         Clock; Get 13 19 $h_.Began; $script:k.R3('sub', 12, 12, 13); Get 13 22 36; Sum 12 12 13; Keep 12 22 36; Imm 1 1; $script:k.Leave()
     }
     # what stays in registers from job to job; whatever waits takes some of them
-    function Constants { if (!$Emulate) { Imm 11 31; Imm 13 896; Imm 28 0 } }
+    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 896; Imm 28 0 } }
     # The matrix unit's jobs, and between them what the heads need: scores and reads come first. r16 jobs done, r19 jobs that the feeder has cleared, as last seen, r24 scores and reads done. Nothing else is looked up or worked out here.
     Part 'matrix' 'Group' {
         $script:k.Enter(); Imm 16 0; Imm 19 0; Imm 24 0; Put 1 18 ($f.Kept + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }
@@ -246,7 +246,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         foreach ($set in 0, 1) { Mov 0 20; Put 1 22 (32768 * $set); Put 2 25 (32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_score' }; Put 2 25 (32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Scored; Mov 2 2 1; Keep 2 23 $w_.Scored; Goto 'attend_done'
         Label 'attend_read'; foreach ($set in 0..3) { Mov 0 20; Put 1 22 (4096 * $set); Put 2 25 (32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_read' }; Put 2 25 (3 * 32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Read; Mov 2 2 1; Keep 2 23 $w_.Read
         Label 'attend_done'; Spent ($w_.Ticks + 24); Mov 24 24 1; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }; Goto 'job'
-        Label 'cleared'; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(14, 28)) { Get $one[0] 1 $one[1] }
+        Label 'cleared'; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(8, 28)) { Get $one[0] 1 $one[1] }
         ByteTiles; Keep 9 23 $w_.Ends; Mov 16 16 1; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
     # Copies, the jobs that may begin, and the heads' scores and reads. r24 batches asked for, r19 batches here, r17 jobs cleared, r27 how often nothing moved
@@ -273,11 +273,12 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         Label 'fed_up'; $script:k.Leave()
     }
     # Weights as far ahead as there are places: one is free once both tiles of the batch that was there are bytes. And which batches are here, for the hands; only the feeder looks at the descriptors.
+    # A copy whose source goes over a boundary of 1 MiB: this thread reads a word behind it first, so that the page is known before the engine, which has no thread to find it for it, gets there
     Part 'pump' 'Group' {
         $ring_ = [AttentionLine]::Ring; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; IfMoreThan 24 ($jobs / 2 - 1) 'weighed'; Mov 5 24 (-$ring_); Imm 14 0; $script:k.R3('gt', 0, 14, 5); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_ask_batch' })
         Left 5 5 1; Put 4 26 $c_.Made; And 3 5 15; Left 3 3 2; Sum 3 3 4; Get 1 3 0; IfMore 1 5 'one_gone'; Goto 'weighed'; Label 'one_gone'; Get 1 3 4; Mov 5 5 1; IfMore 1 5 'ask_batch'; Goto 'weighed'
         Label 'ask_batch'; Imm 3 (2 * [AttentionLine]::LongJob); IfMoreThan 24 ($first_ / 2 - 1) 'ask_piece'; Goto 'ask_known'; Label 'ask_piece'; Imm 3 (2 * [AttentionLine]::PieceJob); Label 'ask_known'
-        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; And 5 24 ($ring_ - 1); Times 11 5 ([AttentionLine]::RingBytes); Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
+        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; Right 2 10 20; Mov 4 5 -1; Right 4 4 20; IfMore 4 2 'next_page'; Goto 'on_page'; Label 'next_page'; Left 4 4 20; Get 2 4 0; Label 'on_page'; And 5 24 ($ring_ - 1); Times 11 5 ([AttentionLine]::RingBytes); Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
     }
     # Older chunks of keys and values, two places, as far ahead as the hands let it

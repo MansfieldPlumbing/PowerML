@@ -39,7 +39,7 @@ function Get-LineStream { $end = [LineCall]::Stream; foreach ($one in [LineCall]
 function Get-LineStacks([int]$Groups, [int]$n) { 8192 + $Groups * [LineCall]::XBytes + 8192 * $n }
 function Get-LineOutput([int]$Groups) { (Get-LineStacks $Groups 7) + 32768 + 4 * $Groups * (4352 + 640) }
 
-function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Clocks, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Clocks, [switch]$Stall, [switch]$Late, [switch]$Touch, [long]$VtcmBytes = 8388608) {
     $f = [LineCall]::Map($Groups, $Places, $Bytes, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [LineCall]::Jobs; $fours = 4 * $Groups; $items = [LineCall]::Batches * $fours; $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }
     $rooms = Get-LineStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $scales_ = $rooms + 32768; $worths_ = $scales_ + $fours * 4352; $standAt = Get-LineStacks $Groups 6; $longAt = Get-LineOutput $Groups
@@ -175,14 +175,14 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         $script:k.Leave()
     }
     # what stays in registers from job to job; whatever waits takes some of them
-    function Constants { if (!$Emulate) { Imm 11 31; Imm 13 896; Imm 28 0 } }
+    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 896; Imm 28 0 } }
     # The matrix unit's jobs, a tile at a time for all rows. r16 jobs done, r19 jobs that the feeder has cleared, as last seen. Nothing else is looked up or worked out here: the unit stands still meanwhile.
     # That a job's sums are there is told while the next job runs, because the unit would stand still until then; before the thread waits, it tells. Waits are timed by what was missing; with $Clocks also each job.
     Part 'matrix' 'Group' {
         $script:k.Enter(); Imm 16 0; Imm 19 0; Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }
         Label 'job'; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
         Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; IfMore 19 16 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants
-        Label 'cleared'; if ($Clocks) { Since; Constants }; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(14, 28)) { Get $one[0] 1 $one[1] }
+        Label 'cleared'; if ($Clocks) { Since; Constants }; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(8, 28)) { Get $one[0] 1 $one[1] }
         ByteTiles; Keep 9 23 $w_.Ends; Mov 16 16 1; if ($Clocks) { Spent ($w_.Ticks + 16) }; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
     # Copies, and the jobs that may begin: a job's tile must be bytes, its batch's place free, and its codes there. r24 batches asked for, r19 batches here, r17 jobs cleared, r22 the next one's word, r27 how often nothing moved
@@ -204,11 +204,12 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Label 'fed_up'; $script:k.Leave()
     }
     # Weights as far ahead as there are places: one is free once both tiles of the batch that was there are bytes. And which batches are here, for the hands; only this thread looks at the descriptors.
+    # A copy whose source goes over a boundary of 1 MiB: this thread reads a word behind it first, so that the page is known before the engine, which has no thread to find it for it, gets there
     Part 'pump' 'Group' {
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; IfMoreThan 24 ($jobs / 2 - 1) 'weighed'; Mov 5 24 (-$Ring); Imm 14 0; $script:k.R3('gt', 0, 14, 5); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_ask_batch' })
         Left 5 5 1; Put 4 26 $c_.Made; And 3 5 15; Left 3 3 2; Sum 3 3 4; Get 1 3 0; IfMore 1 5 'one_gone'; Goto 'weighed'; Label 'one_gone'; Get 1 3 4; Mov 5 5 1; IfMore 1 5 'ask_batch'; Goto 'weighed'
         Label 'ask_batch'; Left 5 24 3; Put 4 21 ([LineCall]::JobsAt); Sum 4 4 5; Get 4 4 0; Right 4 4 24; Imm 3 (2 * [LineCall]::JobBytes(0)); IfMoreThan 4 0 'ask_down'; Goto 'ask_known'; Label 'ask_down'; Times 3 4 (2 * [LineCall]::JobBytes(1)); Label 'ask_known'
-        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
+        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; Right 2 10 20; Mov 4 5 -1; Right 4 4 20; IfMore 4 2 'next_page'; Goto 'on_page'; Label 'next_page'; Left 4 4 20; Get 2 4 0; Label 'on_page'; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
     }
     Add-CodesParts ($f.Small + $s.Columns)
