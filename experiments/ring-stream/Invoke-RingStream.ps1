@@ -4,7 +4,10 @@
 Builds and runs the ring stream measurement: one Hexagon session streams 48 slots of 64 MiB through a ring of four registered slots; the PC checks every digest.
 
 .DESCRIPTION
-Experiment only. Everything it makes goes to build/ring-stream, which git ignores. The runner is tools/Invoke-GeneratorTailProbe.ps1 of the pinned commit of
+Experiment only. Everything it makes goes to build/ring-stream, which git ignores.
+
+With -Check and -Library it builds no phone library: it runs the one given, checked by SHA-256, on the ring stream library already in build/ring-stream/library and on the fixture folder of -Check, and stops if either
+is missing or has another digest. Builds do not belong to this runner: PSC compiles them first (AGENTS.md). The runner is tools/Invoke-GeneratorTailProbe.ps1 of the pinned commit of
 branch bonsai-phone-test, taken out with git archive and used unchanged. It borrows the installed Kokoro app and puts its files back. That runner's harness
 binds setenv natively, which PowerML's policy forbids in the canonical path; none of it is copied here.
 The ADB client is platform-tools' adb.ps1 with its own settings passed in; set PLATFORM_TOOLS_ADB_KEY before running.
@@ -71,7 +74,13 @@ param(
     [ValidateSet('First', 'Tight', 'Close')][string]$Which = 'First',
     # With -Whole: seconds of calls one after another at the end, to see what holds when the matrix unit, the vector threads and the weight reads work together
     [ValidateRange(0, 80)][int]$Steady = 0,
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    # With -Check: the phone library that is already built, libbg_<name>_skel.so, and its SHA-256. Nothing is built.
+    [string]$Library,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$LibrarySha256,
+    # With -Library, to hold the other files to a digest too: the ring stream library, and check-run.txt, in.bin, tables.bin and expected.bin in that order
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$EmissionSha256,
+    [string[]]$FixtureSha256
 )
 $ErrorActionPreference = 'Stop'; $culture = [Globalization.CultureInfo]::InvariantCulture
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path; $work = Join-Path $repo 'build/ring-stream'; $base = "$work/base"; $emission = "$work/library"
@@ -86,7 +95,26 @@ if (!(Test-Path -LiteralPath "$base/tools/Invoke-GeneratorTailProbe.ps1")) {
 $job = 'RingStream.Host.ps1'; $run = $Modes; $build = @{ Out = $emission; Base = $base; PscPath = $Psc }
 if ($Handles) { $job = 'RingStream.Handles.Host.ps1'; $run = @('count'); if ($Probe) { $build.Probe = $true; $build.Out = $emission = "$work/library-probe" } }
 if ($Read) { $job = 'RingStream.Read.Host.ps1'; $run = @('read'); $Handles = $true }
-& "$PSScriptRoot/New-RingStreamLibrary.ps1" @build
+function Assert-Built([string]$File, [string]$Sha256) {
+    if (!(Test-Path -LiteralPath $File -PathType Leaf)) { throw "Not built: $File. This runner builds nothing when -Library is given." }
+    [string]$found_ = (Get-FileHash -LiteralPath $File).Hash
+    if ($Sha256 -and $found_ -ine $Sha256) { throw "$File has SHA-256 $found_, not $Sha256." }
+    "built: $File SHA256=$found_"
+}
+if ($Library -or $LibrarySha256 -or $EmissionSha256 -or $FixtureSha256) {
+    if (!($Check -and $Library -and $LibrarySha256)) { throw '-Check, -Library and -LibrarySha256 go together.' }
+    foreach ($one in 'Handles', 'Read', 'Gate', 'Hmx', 'Mlp', 'Joined', 'Row', 'Handover', 'Whole', 'Serial', 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections', 'OutProj') {
+        if ($PSBoundParameters.ContainsKey($one)) { throw "-$one builds a library; it does not go with -Library." }
+    }
+    $Library = (Resolve-Path -LiteralPath $Library).Path
+    Assert-Built $Library $LibrarySha256
+    Assert-Built "$emission/libkokoro_generator_tail_skel.so" $EmissionSha256
+    # pwsh -File gives a list as one text
+    [string[]]$digests = @(foreach ($one in $FixtureSha256) { $one.Split(',') })
+    if ($digests.Length -and $digests.Length -ne 4) { throw '-FixtureSha256 takes four digests: check-run.txt, in.bin, tables.bin, expected.bin.' }
+    [int]$at_ = 0; foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { Assert-Built "$Check/check-$part" ($digests.Length ? $digests[$at_++] : '') }
+}
+else { & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build }
 $stage = @{}
 if ($Read) {
     # L2 bypass at the source on and off, under the wrapper's votes and with the highest core and bus votes added; then destination bypass off, and CPU-cached buffers
@@ -147,8 +175,14 @@ if ($Check) {
     $serially = @{}; if ($Serial) { if ($name -ne 'mlphalf') { throw '-Serial is for mlphalf only.' }; $serially.Serial = $true }
     if ($NearDescriptors) { throw '-NearDescriptors is not to be run: the phone restarted during its one run (README).' }
     foreach ($one_ in 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections', 'OutProj') { if ($PSBoundParameters[$one_]) { if ($name -ne 'mlphalf') { throw "-$one_ is for mlphalf only." }; $serially[$one_] = $true } }
-    & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially
-    $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
+    if ($Library) {
+        if ((Split-Path -Leaf $Library) -cne "libbg_${name}_skel.so") { throw "The fixture is for libbg_${name}_skel.so." }
+        $stage["kokoro/dsp/libbg_${name}_skel.so"] = $Library
+    }
+    else {
+        & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially
+        $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
+    }
     foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
 if ($Handover) {
