@@ -26,6 +26,7 @@
 /student/gestures/hesitations*.psd1 -text
 /student/heart-levels.f32 binary
 /assets/** binary
+/mage/phone-test/layer.br binary
 /student/heart-generator-sites.txt text eol=lf
 /student/context-types.* text eol=lf
 /student/melody/*.bin binary
@@ -39,3 +40,4 @@ student/question-endings.txt text eol=lf
 student/heard.tsv text eol=lf
 /student/energy-dips.txt text eol=lf
 /student/word-frames.txt text eol=lf
+/docs/results/bank-switch-phone-20261229/*.txt -text whitespace=cr-at-eol

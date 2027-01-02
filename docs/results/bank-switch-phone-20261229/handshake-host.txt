@@ -1,0 +1,36 @@
+PSC=5fbc75ed1c36df97d82cbd38c33d472a4b1ef828 ELF=ED8A5BF9D16EF8617BDAAF457591B9338EA86913CE5534A19A02A9AD76652CAC HandshakeWords=29
+Pc=77C Word=F218C600 Op=eq
+Pc=780 Word=5C00C006 Op=jump-p Target=78C
+Pc=784 Word=F200C000 Op=eq
+Pc=788 Word=5C00C00C Op=jump-p Target=7A0
+Pc=790 Word=A185C608 Op=store
+Pc=7A8 Word=9185C006 Op=load
+Pc=7B0 Word=F206C700 Op=eq
+Pc=7B4 Word=5C00C018 Op=jump-p Target=7E4
+Pc=7B8 Word=9185C206 Op=load
+Pc=7BC Word=F266C700 Op=gtu
+Pc=7C0 Word=5C00C012 Op=jump-p Target=7E4
+Pc=7CC Word=A185D810 Op=store
+SignalAfter=0 StartConditions=1 AckConditions=1 Remaining=16384
+SignalAfter=1 StartConditions=1 AckConditions=1 Remaining=16383
+SignalAfter=8640 StartConditions=1 AckConditions=1 Remaining=7744
+SignalAfter=16383 StartConditions=1 AckConditions=1 Remaining=1
+SignalAfter=16384 StartConditions=1 AckConditions=0 Remaining=0
+SignalAfter=-1 StartConditions=1 AckConditions=0 Remaining=0
+RejectedPredicateMutant=start
+RejectedPredicateMutant=ack
+PASS emitted V73 handshake words, branch targets and boundary conditions
+ElapsedSeconds=11.602
+Source revision based on ad91124dbb2f642ef12dc0470f3223730e366fe9
+PscSHA256=
+A017FEFEC1AE7BEBE16A7DA4AAFCEAA0E443F5956C4AB4A2F03EF20948C75894
+experiments/bank-switch/Build-BankSwitch.ps1 SHA256=10D5A0B9BBB4DC92ADED39798BFC6F12949BE3BA235E426EB1050EF6143EA129
+experiments/bank-switch/Test-BankSwitchHandshake.ps1 SHA256=6FA68B9258AB61AADD43716B20B067CB98045C9CBED4A0B8B1CEB7A427296647
+LocalVerify=PASS RequireShared=True Seconds=138.595
+Test-BankSwitchMapper=PASS Seconds=0.384
+Test-BankSwitchReference=PASS Seconds=6.994
+Test-BankSwitchScaleReference=PASS Seconds=28.378
+Test-BankSwitchWindowData=PASS Seconds=25.936
+Test-BankSwitchOverlapData=PASS Seconds=28.273
+Test-BankSwitchHandshake=PASS Seconds=18.226
+DeviceRun=NOT_PERFORMED
