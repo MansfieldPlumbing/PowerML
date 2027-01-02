@@ -42,6 +42,8 @@ All three live sessions matched the pinned or archived hashes on every call. Bot
 
 ## Speak on the phone from a fresh clone
 
+On Windows, `./Speak-OnPhone.ps1 -Text 'Yes, of course.'` does all of the steps below, builds the app with `./Build-PhoneApp.ps1` and installs it when the phone has none. `-Benchmark` times ten minutes of speech and plays nothing. Both commands came back on January 1, 2027 and have not run on a phone in this form. They use the default generator named below, not the live one.
+
 Everything this needs is in the repository. You need PowerShell 7.7 and the phone with the debug build of the `dev.mansfieldplumbing.kokoro` app installed, attached over USB and unlocked. Building that app is described in the sections below. The big files are kept under `assets/` in parts under 45 MiB, and joining them gives the same bytes, checked against `PowerML.psd1`.
 
 ```powershell
