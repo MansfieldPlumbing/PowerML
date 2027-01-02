@@ -2,7 +2,7 @@
 
 **Start here.** This is the one current page for running Ternary Bonsai 2.5 27B on the Hexagon chip of a OnePlus 11. If another file disagrees with it, this page is newer; fix whichever is wrong. Whoever changes the state updates this page in the same pull request.
 
-Last updated January 2, 2027, about 07:20 US Eastern.
+Last updated January 2, 2027, about 07:32 US Eastern.
 
 ## The goal
 
@@ -24,11 +24,13 @@ The model has 64 layers (48 recurrent, 16 with full attention). It is run **128 
 
 - `x` behind layer 63 was 0.97 to 1.41 % off the double-precision reference. Both prompts' next words match the PC: 128 tokens against the double-precision reference, 2,048 tokens against PowerML's 32-bit model.
 - This is **reading a prompt only**. Writing text has not been built or timed.
-- Loading took about 100 seconds before it, which the rate leaves out.
+- Loading took about 100 seconds before it, which the rate leaves out. The kept files (below) remove most of that.
 - The phone was not cold for the first pass: the short prompt ran before it. The chip peaked at 82 °C. All 53 files on the phone were restored.
 - Prism ML reports about 137 tokens a second on a Galaxy S26 Ultra. We have not measured that ourselves, and it is a different phone.
 
 Record: [the whole model on the phone](results/bonsai-whole-model-20270102/README.md).
+
+**A later run, with the layers' files kept on the phone (7.0 GB):** the model loaded in 3.8 s instead of 102 s, gave the same right words, and read the 2,048-token prompt at **300.5 tokens a second**. That was one pass, on a phone warm from the run before (skin 39.7 °C at most), so 300 in all three passes is not met yet. Its record is not in `main` yet.
 
 **The run used the `layers` library `AEEC9C86`. `main` now builds it at the highest core clock, which gives another SHA-256, and the whole model has not run with that one.**
 
@@ -56,7 +58,6 @@ The times come from separate runs of 11 calls, each on a cool phone. They are no
 
 | Job | Where it stands |
 | --- | --- |
-| The loader: keep the layers' files on the phone (about 7 GB) instead of making them at each start, which took about 100 s | [PSC 176](https://github.com/MansfieldPlumbing/PSC/pull/176) and [PowerML 155](https://github.com/MansfieldPlumbing/PowerML/pull/155), about to run on the phone |
 | Where about 60 ms of each block of 128 tokens goes | Being looked into |
 | Writing whole answers, not only reading a prompt | Being worked on |
 | Attention on long prompts | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174), needs its phone run |
@@ -64,9 +65,7 @@ The times come from separate runs of 11 calls, each on a cool phone. They are no
 
 ## The one next step
 
-**Run the loader on the phone.** [PowerML 155](https://github.com/MansfieldPlumbing/PowerML/pull/155) says how, and it goes with PSC 176 (merge that first). It is the whole-model run with the files kept: **right** still means token 369 first on the 128-token prompt, and a second start reads the files instead of making them. `Keep:0` turns keeping off.
-
-Then run the four libraries that test overlapping stages. They decide PSC 172 and PowerML 150. Check out `feat/bonsai-stage-joins-20270102` in both repositories (PSC `5a18b2a`, PowerML `cfd6f6a`).
+**Run the four libraries that test overlapping stages.** They decide PSC 172 and PowerML 150. Check out `feat/bonsai-stage-joins-20270102` in both repositories (PSC `5a18b2a`, PowerML `cfd6f6a`).
 
 ```powershell
 ./experiments/bonsai-recur-tables/New-TablesLibrary.ps1 -Out <folder> -PscPath <PSC.ps1> -RowGroups 2 <switches>
@@ -90,14 +89,13 @@ Make each call's files with `New-TablesFixture.ps1 ... -RowGroups 2 -Timed` and 
 
 ## Open pull requests, in merge order
 
-Several layers in one call (PSC 171, PowerML 149) and the host for all 64 layers (PSC 168, PowerML 144) are merged.
+Several layers in one call (PSC 171, PowerML 149), the host for all 64 layers (PSC 168, PowerML 144) and the kept files (PSC 176, PowerML 155) are merged.
 
 | Order | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
-| 1 | [PSC 176](https://github.com/MansfieldPlumbing/PSC/pull/176), then [PowerML 155](https://github.com/MansfieldPlumbing/PowerML/pull/155) | The loader | Its phone run |
-| 2 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
-| 3 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
-| 4 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 2, and a first whole run in QEMU |
+| 1 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
+| 2 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
+| 3 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 1, and a first whole run in QEMU |
 
 ## Folders on the development PC
 
