@@ -31,8 +31,8 @@ function Invoke-CallSteps([object]$made, [byte[]]$in, [byte[]]$given, [string]$F
     } finally { Remove-Item -LiteralPath $file -ErrorAction Ignore }
     $script:codeBytes = $code.Length; $script:ranSeconds = $clock.Elapsed.TotalSeconds; , $said.ToArray()
 }
-function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = 'whole', [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Everything) {
-    $made = New-AttentionCallSteps -Emulate -Which $Which -Stall:$Stall -Late:$Late; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, [AttentionCall]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }; $backAt = $Everything ? 0 : $cacheAt   # -Everything: all that was given comes back, not only this layer's cache
+function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = 'whole', [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Everything, [switch]$Runner) {
+    $made = New-AttentionCallSteps -Emulate -Which $Which -Stall:$Stall -Late:$Late -Runner:$Runner; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, [AttentionCall]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }; $backAt = $Everything ? 0 : $cacheAt   # -Everything: all that was given comes back, not only this layer's cache
     $all = Invoke-CallSteps $made $in $given $Folder $Qemu (Get-AttentionCallStacks 0) $backAt $Seconds $Noise; $codeBytes = $script:codeBytes
     $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $backAt) { throw "The program wrote $($all.Length) bytes." }
     $d = 512 * [AttentionCall]::Digests; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
