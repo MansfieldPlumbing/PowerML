@@ -116,7 +116,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     Part 'line_start' 'Group' {
         $script:k.Enter(); Label 'starting'; Bump $c_.First; Mov 25 1 -1; IfMoreThan 25 ($fours - 1) 'started'; Whose
         Imm 2 ([BitConverter]::SingleToInt32Bits([float][Math]::Pow(2, -20))); Worth 1 2; foreach ($i in 0..15) { Keep 2 1 (4 * $i) }
-        Rows 0 $f.X 20480; Put 1 18 ($f.Small + $s.Gains); Coded 2 $f.Codes ([LineCall]::CodeBytes); Worth 3 0; Worth 4 2; Number 5 'Gains'; Call 'codes_5120'; Worth 0 0; Number 1 'GateUnit'; Scales 2; Call 'units'
+        Rows 0 $f.X 20480; Put 1 18 ($f.Small + $s.Gains); Coded 2 $f.Codes ([LineCall]::CodeBytes); Worth 3 0; Worth 4 2; Number 5 'Gains'; Number 6 'Share'; Call 'codes_5120'; Worth 0 0; Number 1 'GateUnit'; Scales 2; Call 'units'
         Worth 1 0; Worth 2 1; Number 3 'InnerUnit'; foreach ($i in 0..15) { Get 4 1 (4 * $i); $script:k.R3('sfmpy', 4, 4, 4); $script:k.R3('sfmpy', 4, 4, 3); Keep 4 2 (4 * $i) }
         Tell; Bump $c_.Coded; Goto 'starting'; Label 'started'; $script:k.Leave()
     }
@@ -237,18 +237,18 @@ function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256
         Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
     }
-    # 16 rows of x to the matrix unit's codes, as in Feed.Program.ps1. r0 the first of them, int32   r1 gains   r2 where its rows stand in the first tile   r3 steps   r4 what 1 is worth in each row   r5 the gains' top
+    # 16 rows of x to the matrix unit's codes, each 128 in the order of ShortKernels::Column, as gate's and up's weights have them. r0 the first of them, int32   r1 gains   r2 where its rows stand in the first tile   r3 steps
+    # r4 what 1 is worth in each row   r5 the gains' top   r6 their mean size. A row's guess of its shifts starts from the row before.
     Part 'codes_5120' 'Plain' {
-        $script:k.Enter(); Mov 24 0; Mov 25 1; Mov 26 2; Mov 27 3; Mov 17 4; Put 2 19 $h_.Times; Imm 1 80; Keep 1 2 0; $script:k.Float(1, 1e-6); Keep 1 2 8; $script:k.Float(1, 1 / 5120); Keep 1 2 12; Keep 5 2 16; Imm 1 1; Keep 1 2 20
-        Put 3 19 $h_.Record; Imm 1 40; Keep 1 3 0; Mov 1 2 24; Keep 1 3 4; Imm 16 0
-        Label 'row'; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 4; Put 5 19 $h_.Record; Keep 27 5 8; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; Imm 4 3; $script:k.R3('and', 4, 16, 4); Times 4 4 5120; Near 6 $fast_.Codes; Sum 4 4 6; Call 'row_through'
-        Imm 1 3; $script:k.R3('and', 1, 16, 1); IfIs 1 3 'row_tile'; Goto 'row_on'; Label 'row_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 40; Imm 3 5120; Call 'tile_codes'; Mov 26 26 128
+        $script:k.Enter(); Mov 24 0; Mov 25 1; Mov 26 2; Mov 27 3; Mov 17 4; Put 2 19 $h_.Times; $script:k.Float(1, 1e-6); Keep 1 2 4; Keep 5 2 8; Keep 6 2 12; Imm 1 0; Keep 1 2 16; Keep 1 2 20; Imm 16 0
+        Label 'row'; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 0; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; And 4 16 3; Times 4 4 5120; Near 6 $fast_.Codes; Sum 4 4 6; Put 5 18 ($f.Small + $s.Columns); Mov 6 27; Call 'row_norm'
+        And 1 16 3; IfIs 1 3 'row_tile'; Goto 'row_on'; Label 'row_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 40; Imm 3 5120; Call 'tile_codes'; Mov 26 26 128
         Label 'row_on'; Put 24 24 20480; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'rows_done'; Goto 'row'; Label 'rows_done'; $script:k.Leave()
     }
     # 16 rows of 1,024 of gate times up, whose signs up's weights already have: the transform in 16 bits. The codes' order within 128 is ShortKernels::Column's, and down's weights have it too. r0 the first row   r2, r3, r4 as above
     Part 'codes_1024' 'Group' {
         $script:k.Enter(); Mov 24 0; Mov 26 2; Mov 27 3; Mov 17 4; Imm 16 0
-        Label 'halves'; Mov 0 24; Get 1 17 0; Mov 2 27; And 3 16 3; Left 3 3 10; Near 4 $fast_.Codes; Sum 3 3 4; Near 4 $fast_.Turned; Call 'row_short'; And 1 16 3; IfIs 1 3 'halves_tile'; Goto 'halves_on'
+        Label 'halves'; Mov 0 24; Get 1 17 0; Mov 2 27; And 3 16 3; Left 3 3 10; Near 4 $fast_.Codes; Sum 3 3 4; Near 4 $fast_.Turned; Put 5 18 ($f.Small + $s.Columns); Call 'row_short'; And 1 16 3; IfIs 1 3 'halves_tile'; Goto 'halves_on'
         Label 'halves_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 8; Imm 3 1024; Call 'tile_codes'; Mov 26 26 128; Label 'halves_on'; Put 24 24 4096; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'halves_done'; Goto 'halves'; Label 'halves_done'; $script:k.Leave()
     }
     Add-DigestParts
@@ -278,7 +278,7 @@ function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256
         }
     }
     $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + [UnpackKernels]::Unpack('make') })
-    foreach ($one in @('row_through', 'RowThrough', 'Head'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
+    foreach ($one in @('row_norm', 'RowNorm', 'Short'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     foreach ($one in @('add_four', 4), @('add_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HalfKernels]::Add($one[0], $one[1], 2, 20480) }) }
     $script:parts.Add(@{ Name = 'silu'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu' }) + [HalfKernels]::Silu('silu', 4096) })
     [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-LineOutput $Groups) + ($Emulate ? 16384 : 0); VtcmUsed = $f.End }

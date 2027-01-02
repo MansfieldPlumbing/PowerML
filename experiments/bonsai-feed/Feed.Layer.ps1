@@ -5,13 +5,13 @@ function New-FeedGains($file, [string]$layer, [byte[]]$given, [hashtable]$s, [ty
     $tops = @{}
     foreach ($one in @('Gains', "$layer.post_attention_layernorm.weight", 5120), @('Inner', '', 17408)) {
         $key, $name, $width = $one; $g = [double[]]::new($width); if ($name) { $g = [double[]]$P::Wide($file.Find($name).Floats(0, $width)) } else { [Array]::Fill($g, 1.0) }; $t = $file.Find("signs.$width").Bytes(0, $width); for ($i = 0; $i -lt $width; $i++) { if ($t[$i] -gt 127) { $g[$i] = -$g[$i] } }
-        $top = ($g.ForEach({ [Math]::Abs($_) }) | Measure-Object -Maximum).Maximum; $A::PutHalves($g, 32767 / $top, $given, $s[$key]); $tops[$key] = $top
+        $top = ($g.ForEach({ [Math]::Abs($_) }) | Measure-Object -Maximum).Maximum; $A::PutHalves($g, 32767 / $top, $given, $s[$key]); $tops[$key] = $top; if ($name) { $tops.Share = 100 * ($g.ForEach({ [Math]::Abs($_) }) | Measure-Object -Average).Average / $top }
     }
     $tops
 }
 # the layer's floats: what 1 is worth in the sums of gate, up and down goes in
 function Set-FeedNumbers([byte[]]$given, [hashtable]$s, [hashtable]$tops, [double]$gate, [double]$up, [double]$down, [switch]$Halves) {
-    $numbers = @{ Gains = $tops.Gains * 32768 / 32767 / 32; Inner = $tops.Inner * 32768 / 32767 / 32; GateUnit = $gate * ($Halves ? 1024 : 1); InnerUnit = $gate * $up * ($Halves ? 1 : 1073741824); DownUnit = $down * 1048576 }
+    $numbers = @{ Gains = $tops.Gains * 32768 / 32767 / 32; Inner = $tops.Inner * 32768 / 32767 / 32; GateUnit = $gate * ($Halves ? 1024 : 1); InnerUnit = $gate * $up * ($Halves ? 1 : 1073741824); DownUnit = $down * 1048576; Share = $tops.Share }
     $at = $s.Numbers; foreach ($name in [FeedCall]::Numbers) { [BitConverter]::GetBytes([BitConverter]::SingleToInt32Bits([float]$numbers[$name])).CopyTo($given, $at); $at += 4 }
 }
 function New-FeedRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]$threads, [int]$Interval = 128) {
@@ -42,21 +42,21 @@ function New-LineRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]
     foreach ($name in @($all.Keys)) {
         # A sum times its output's largest step is what 16 bits have to hold, and it isn't larger than the length of the codes times the length of the weights. What is larger than $far allows stays at the end of the range.
         # Codes have a root mean square of about 28. Down has sums that are nearly as large as both lengths allow, so there it's 45, and an output with shorter weights gets numbers that are 2, 4, ... times as fine: the hands add
-        # them with a shift for each output. Gate's and up's outputs share one unit for SiLU and the product; their sums used up to 8 of these 12. Half of the range is for the rest of a scale, 1/2 to 1, which the
+        # them with a shift for each output. Gate's and up's outputs share one unit for SiLU and the product; over four texts their sums used up to 10.4 of these 16, and up of layer 42 14.9. Half of the range is for the rest of a scale, 1/2 to 1, which the
         # hands multiply by.
-        $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $sets, $far = $name -eq 'mlp.down_proj' ? @(8, 45) : @(40, 12); $long = [double[]]::new($m.Outputs)
+        $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $sets, $far = $name -eq 'mlp.down_proj' ? @(8, 45) : @(40, ($number -eq 42 -and $name -eq 'mlp.up_proj' ? 24 : 16)); $long = [double[]]::new($m.Outputs)
         0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Lengths($m.T, $m.S, $m.Top, $m.Across, $using:sets, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads), $using:long) }
         $longest = [Linq.Enumerable]::Max([double[]]$long); $m.Worth = 16383 / ($far * [Math]::Sqrt(128 * $sets) * $longest); $m.One = 1 / (127 * $m.Worth); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
         for ($n = 0; $n -lt $m.Outputs; $n++) { $m.Words[$n] = [HalfKernels]::Word($m.Top[$n] * $m.Worth, $far * [Math]::Sqrt(128 * $sets) * $long[$n] / $m.Top[$n], ($sets -eq 8)); $m.Scales[$n] = [HalfKernels]::Scale($m.Words[$n]) }
     }
-    Set-FeedNumbers $given $s $tops $all['mlp.gate_proj'].One $all['mlp.up_proj'].One $all['mlp.down_proj'].One -Halves; [HalfKernels]::SiluTable().CopyTo($given, $s.Silu); [UnpackKernels]::Table().CopyTo($given, [LineCall]::Masks)
+    Set-FeedNumbers $given $s $tops $all['mlp.gate_proj'].One $all['mlp.up_proj'].One $all['mlp.down_proj'].One -Halves; [HalfKernels]::SiluTable().CopyTo($given, $s.Silu); [ShortKernels]::Table().CopyTo($given, $s.Columns); [UnpackKernels]::Table().CopyTo($given, [LineCall]::Masks)
     $jobs = [LineCall]::Jobs_(); [Buffer]::BlockCopy($jobs, 0, $given, [LineCall]::JobsAt, 4 * $jobs.Length); $n = 0; foreach ($one in [LineCall]::Batches_()) { [Buffer]::BlockCopy($one, 0, $given, [LineCall]::BatchesAt + 16 * $n++, 16) }
     $order = [FeedCall]::Order(); $at = [LineCall]::Stream; $i = 0; $work = [Collections.Generic.List[object]]::new()
     foreach ($job in $jobs) { $pieces = $job -shr 24; $one = $order[$i]; $sets = $pieces ? 8 * $pieces : 40; $i += $pieces ? $pieces : 1; $work.Add(@("mlp.$($one[0])_proj", $one[1], $one[2], $sets, ($pieces ? 8 : 40), $at, ($at + 1024 * $sets), ($at + 1056 * $sets))); $at += [LineCall]::JobBytes($pieces) }
     if ($i -ne $order.Length) { throw 'The jobs and the order differ.' }
     # the signs of down's inputs go into up's weights, and down's inputs stand in the order in which the 16-bit transform leaves them
     $all['mlp.up_proj'].Signs = $file.Find('signs.17408').Bytes(0, 17408); $all['mlp.gate_proj'].Signs = $all['mlp.down_proj'].Signs = [byte[]]::new(0)
-    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Scales, $m.Across, $one[1], $one[2], $one[3], $one[4], $given, $one[5], $one[6], $one[7], ($one[0] -eq 'mlp.down_proj'), [byte[]]$m.Signs) } }
+    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Scales, $m.Across, $one[1], $one[2], $one[3], $one[4], $given, $one[5], $one[6], $one[7], $true, [byte[]]$m.Signs) } }
     , $given
 }
 # The first 4,096 bytes of an arena that holds these layers one behind the other, as ../bonsai-weight-pack/BonsaiPack.ps1 writes them

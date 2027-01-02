@@ -23,7 +23,7 @@ class AttentionCallPlain {
     static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at, [bool]$turned, [bool]$minus) {
         [int]$all = 0
         for ([int]$i = 0; $i -lt 128; $i++) {
-            [int]$from = $i; if ($turned) { $from = 64 * ($i -band 1) + 32 * (($i -shr 1) -band 1) + ($i -shr 2) }; [int]$one = [int]$t[$w + $from]; if ($minus) { $one = -$one }; $all += $one
+            [int]$from = $i; if ($turned) { $from = 32 * ($i -band 1) + 64 * ($i -shr 6) + (($i -shr 1) -band 31) }; [int]$one = [int]$t[$w + $from]; if ($minus) { $one = -$one }; $all += $one
             [int]$place = 512 * ($i -shr 4) + 16 * $o + 4 * ($i -band 3) + (($i -band 15) -shr 2); [int]$b = $at + ($place -shr 2)
             $made[$b] = [byte]([int]$made[$b] -bor (($one -band 3) -shl (2 * ($place -band 3))))
         }

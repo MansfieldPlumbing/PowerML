@@ -8,7 +8,7 @@ class FeedCall {
     static [int] $Arena = 0x41534E42; static [int] $SmallBytes = 53248; static [int] $Passes = 53248; static [int] $Stream = 57344; static [int] $Tiles = 3808; static [int] $Rooms = 9
     # the small tables' parts
     static [hashtable] Small() { return @{ Numbers = 0; Silu = 1024; Columns = 4096; Gains = 8192; Inner = 18432 } }
-    static [string[]] $Numbers = @('Gains', 'Inner', 'GateUnit', 'InnerUnit', 'DownUnit')
+    static [string[]] $Numbers = @('Gains', 'Inner', 'GateUnit', 'InnerUnit', 'DownUnit', 'Share')
     # Fast memory. $groups of 64 rows, $places for a job's planes and $ring for a batch of weights, both powers of two. What the matrix unit touches comes first.
     # $interval: how many inputs the matrix unit adds up before it is read, 128, 1,024 or 5,120, a whole row of gate and up. 128 is the model as it is. The others need one step an output for so many inputs; down has 1,024 at most,
     # because its codes have a step for each 1,024. With them a job is four tiles, 128 columns, and a batch one job.
