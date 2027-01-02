@@ -6,7 +6,7 @@ function ConvertTo-CallSteps([object]$made, [object[]]$job) {
 }
 # Any program of that form: r18 fast memory, r20 the input, r21 what was given, from a page in, r23 the output. Returns the first $Kept bytes of the output and what was given from $BackAt on.
 function Invoke-CallSteps([object]$made, [byte[]]$in, [byte[]]$given, [string]$Folder, [string]$Qemu, [int]$Kept, [int]$BackAt, [int]$Seconds = 300, [uint32]$Noise = 2463534242) {
-    [long]$codeAt = 0x100000; [long]$fast = 0x10000000; [long]$inAt = 0x20000000; [long]$givenAt = 0x30000000; [long]$outAt = 0x40000000; $outBytes = $made.OutputBytes
+    [long]$codeAt = 0x100000; [long]$fast = 0x10000000; [long]$inAt = 0x20000000; [long]$givenAt = 0x30000000; [long]$outAt = $given.Length -lt 0x0FF00000 ? 0x40000000 : 0x80000000L; $outBytes = $made.OutputBytes   # three layers or more of given reach past 0x40000000
     $s = [StepList]::new('start'); foreach ($pair in @(29, ($outAt + $outBytes + 65536)), @(18, $fast), @(20, $inAt), @(21, $givenAt), @(23, $outAt)) { $s.Imm($pair[0], $pair[1]) }; $s.Steps.Add(@{ Op = 'call-direct'; Label = 'connected_job' })
     foreach ($pair in @($outAt, $Kept), @(($givenAt + 4096 + $backAt), ($given.Length - $backAt))) { $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $pair[0]); $s.Imm(2, $pair[1]); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }) }
     $s.Imm(6, 94); $s.Imm(0, 0); $s.Steps.Add(@{ Op = 'trap0'; i = 1 })
@@ -36,5 +36,6 @@ function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = '
     $all = Invoke-CallSteps $made $in $given $Folder $Qemu (Get-AttentionCallStacks 0) $backAt $Seconds $Noise; $codeBytes = $script:codeBytes
     $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $backAt) { throw "The program wrote $($all.Length) bytes." }
     $d = 512 * [AttentionCall]::Digests; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
-    [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $script:ranSeconds; CodeBytes = $codeBytes }
+    $back = [byte[]]::new($all.Length - $first); [Array]::Copy($all, $first, $back, 0, $back.Length)   # not by a range: with -Everything it is some 200 MB
+    [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = $back; Seconds = $script:ranSeconds; CodeBytes = $codeBytes }
 }

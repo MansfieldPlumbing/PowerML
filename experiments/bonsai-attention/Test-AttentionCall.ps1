@@ -10,7 +10,7 @@ QuRT's threads and locks (Linux threads). QEMU says nothing about time.
 
 Cases, each a whole run: half: x to x1 in both blocks, block 1 on the cache that block 0's run left. feed: the feed forward half alone, from the reference's x1 to x2, both blocks. whole: x to x2, likewise. phone: what the phone gets, with caches from the reference: both blocks, halves and the long one of layer 3, block 1 of any other. long: 320 positions before the block, so that older keys and values are streamed; the exact answer is worked out here.
 chain: five blocks in a row, each on nothing but the cache that the program itself left, so 320 positions over three chunks; the blocks after the second take the two inputs by turns, and every
-answer is held against the exact layer on exact keys and values for the same five. among: the layer lies behind another one, both with caches, and has to give the bytes that it gives alone. late: the copying thread pauses between
+answer is held against the exact layer on exact keys and values for the same five. run: -Layer's two or more layers in one call with the runner, against one call each; with late also while the copying thread pauses. among: the layer lies behind another one, both with caches, and has to give the bytes that it gives alone. late: the copying thread pauses between
 marking a copy done and looking for the next, which a descriptor used again too soon does not survive. stall: the copies stop early, and every thread has to leave.
 Limits are Test-Attention.ps1's for a run: 3 % relative RMS, no number off by more than 10 % of its row's largest.
 -Keep is the folder that Test-Attention.ps1 -Keep wrote: then layer 3 keeps its values as they do (12 bits behind the point), and x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
@@ -66,7 +66,11 @@ if ($cases -contains 'run') {
         [IO.File]::WriteAllBytes("$at/check-in.bin", $in); $together = Invoke-AttentionCall $at $qemu_ -Everything -Runner -Noise 987654321; if ($together.Done -ne 1) { throw "The runner gave up, wait $($together.Quit)." }
         Say "layers $($layers -join ', '), block ${block}: $($layers.Count) calls $($separate.ToString('0')) s in QEMU, one call $($together.Seconds.ToString('0')) s"
         Test-Same "x2 after layers $($layers -join ', '), block ${block}: one call and one each" $together.X $run.X
-        Test-Same 'the caches' $together.Cache[4096..($together.Cache.Length - 1)] $wanted[4096..($wanted.Length - 1)]
+        Test-Same 'the caches, and all else that was given' $together.Cache $wanted
+        if ($cases -contains 'late') {
+            $late = Invoke-AttentionCall $at $qemu_ -Everything -Runner -Late -Noise 362436069; if ($late.Done -ne 1) { throw "The runner with a copying thread that pauses gave up, wait $($late.Quit)." }
+            Test-Same "x2 of one call with a copying thread that pauses, block $block" $late.X $together.X; Test-Same 'its caches' $late.Cache $together.Cache
+        }
     }
 }
 if ($cases -contains 'feed') { foreach ($now in $layers) { foreach ($block in 0, 1) { Test-Run 'feed' $block (Invoke-AttentionCall (New-Fixture $block 0 $false -feed) $qemu_ -Which feed) (Read-Numbers "block$block/exact/x2") 'x1' } } }
