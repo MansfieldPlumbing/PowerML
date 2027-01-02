@@ -63,13 +63,15 @@ whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits
 
 | Positions before | `x1`, relative RMS | worst number over its row's largest | what the half adds |
 | --- | --- | --- | --- |
-| 0 and 64 | 0.145 %, 0.142 % | 0.15 %, 0.18 % | 0.41 %, 0.42 % |
-| 128 and 192 | 0.126 %, 0.139 % | 0.17 %, 0.21 % | 0.36 %, 0.41 % |
-| 256 and 320 | 0.123 %, 0.137 % | 0.16 %, 0.24 % | 0.35 %, 0.40 % |
+| 0 and 64 | 0.146 %, 0.140 % | 0.15 %, 0.17 % | 0.41 %, 0.41 % |
+| 128 and 192 | 0.126 %, 0.137 % | 0.16 %, 0.20 % | 0.36 %, 0.40 % |
+| 256 and 320 | 0.123 %, 0.136 % | 0.16 %, 0.22 % | 0.35 %, 0.40 % |
 
 The older program has 0.12 % there. What part of the scales' 8 bits that is, and what of the 16-bit sums, hasn't been taken apart. Packets of a head's numbers, by count: 34 instead of 98 for a query or key, 54 instead of 112 for a gate.
 
-The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % off exact, and what the half adds 0.8 to 1.7 %. With `-Deep` the unit takes two tiles a pass (../bonsai-feed/README.md), with the same digests for layer 3.
+What a head does for each 128 older positions grows with the prompt: 119 packets a row instead of 318, by count. The softmax takes 16 rows at once (32 instead of 176, or 43 in a block's own chunk, where a row sees only what came before it), and what the shares read goes straight into the reads so far (54 instead of 108). Joining the scores and turning shares into bytes, 33, are as before.
+
+The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % off exact, and what the half adds 0.8 to 1.8 %. They ran with `-Deep`. With `-Deep` the unit takes two tiles a pass (../bonsai-feed/README.md), with the same digests for layer 3.
 
 ```powershell
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case line, linephone, linelate, linestall
