@@ -1,0 +1,19 @@
+TestedCommit=5cfe5963e25a4e34cbe427209f92cddbb782b612
+Branch=bank-switch
+Base=bc9b9a4668e08f73897db8c274a624872384d73f
+PowerShell=7.7.0
+NativeBuild=PASS
+PowerMLVerify=PASS
+SecretPatternPreflight=PASS
+DiffCheck=PASS
+Test-BankSwitchMapper=PASS 1.0s
+Test-BankSwitchReference=PASS 8.9s
+Test-BankSwitchScaleReference=PASS 32.5s
+Test-BankSwitchWindowData=PASS 26.1s
+Test-BankSwitchOverlapData=PASS 26.6s
+DeviceRuns=1
+DeviceAcceptance=UNPROVEN; stopped at first unacknowledged map
+DeviceReceiptSHA256=
+40F0A3DAD566091AC05347C7FC7CDAAE45871BFA2ADD4F57379D1044ACEE14D6
+ManifestSHA256=
+1EBB8B3AC05DDA7D2C555E294B56F3497B715FD3CB0BBF18FC94D53DB42FFADC

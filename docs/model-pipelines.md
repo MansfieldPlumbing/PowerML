@@ -115,7 +115,7 @@ The question was whether mapping, changing the runspace and issuing handles are 
 - **Mapped is a state.** The cell holds a buffer: its file number, its size, its address for the processor, and its address for the chip, 0 while it isn't mapped. Asking to use it maps it. When nobody uses it, it may be unmapped to make room.
 - **The runspace owns the table.** When the runspace goes, so does everything it owns.
 
-What is missing is one class for the buffer and the rule for which one leaves when room is short. For a model the order is known ahead, so the plan can say it: map the next one while this one is read. That overlap is unproven. The one phone run that tried it stopped at its first swap (`bank-switch`, `evidence/overlap-device.txt`).
+What is missing is one class for the buffer and the rule for which one leaves when room is short. For a model the order is known ahead, so the plan can say it: map the next one while this one is read. That overlap is unproven. The one phone run that tried it stopped at its first swap ([its logs](results/bank-switch-phone-20261229/README.md)).
 
 What it would cost for Bonsai, from the phone's own numbers: with windows of 256 MB the median switch took 2.8 to 3.6 ms. 5.98 GB is 23 of those, so about 65 to 80 ms for each word if nothing overlaps. Reading those bytes takes about 120 ms at 50 GB/s. So overlap matters.
 
