@@ -84,6 +84,11 @@ try {
                 Say "table $p wrong=$many of=81920 $($some -join ' ')"
             }
         }
+        # the unpacking probe (New-UnpackedLibrary.ps1): what the unit's thread waited for weights, then each hand's ticks unpacking and waiting
+        if ($name -eq 'unpacked') {
+            [byte[]]$phases = [byte[]]::new(1792); $M::Copy($out, $phases, 0, 1792)
+            Say "ticks unit_waits=$([BitConverter]::ToInt32($phases, 1028)) hands=$((0..3).ForEach({ "$([BitConverter]::ToInt32($phases, 1296 + 128 * $_))+$([BitConverter]::ToInt32($phases, 1300 + 128 * $_))" }) -join ',')"
+        }
         if ($code) { break }
     }
     $null = $Phone.Close.DynamicInvoke([object[]]@($handle))
