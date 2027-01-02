@@ -1,5 +1,14 @@
 # Handover: the recurrence of Bonsai 2.5 27B in the tables' line
 
+## READ FIRST: where it stands (2027-01-02, about 1:35 AM ET, second/code)
+
+- The recurrence runs right on the OnePlus 11. 64 rows: 1.850 ms timed (board 410). 128 rows: 3.005 ms (414). Those were the interpreted libraries with their addresses patched (405, 411): x had stood 256 bytes off a 2,048-byte line, so a matrix read went over a 4 MiB page. The source fix is `[TablesCall]::Align` (254b9d9). The patched files are made by the commands in 405 and 411.
+- PSC PR 152 (branch `claude/project-thread-icn06g`) takes the qf32 and vcvt catalog steps, `Floats.ps1` and `Recurrence.ps1` to PSC main, in the compiled kernels' assembly. `Test-Kernels.ps1` on it: 266 pass, 0 fail. The 14 recurrence kernels' code is byte for byte the code in the library that ran. Merge it when its checks are green (149 is in). Then tell second/duet on the board (it waits: 409, 412, 421, 425), and close PR 142, which it replaces.
+- Not in main, on this branch: the recurrence's builder programs (`Tables.Program.ps1`, `Recurrence.Steps.ps1`, `Out.Program.ps1`, `Half.Program.ps1` and the library and fixture makers). They are still scripts, and Scott refuses interpreted builds, so don't run them to build and don't merge them as they are.
+- Next: port them to typed classes in PSC `transfer/hexagon-kernels/bonsai/` (PowerML's check refuses such classes), on main/duet's `StepProgram` (PSC PR 153; board 413 and 416 say how, and give the traps). `StepProgram.Matrix(...)` is the page-line check that QEMU can't make: name every place the matrix unit reads. The compiled libraries must match the ones that ran: recurone DF292176..., recurtwo 29FD9CCD... (the align fix is part of them; out_proj's loop fix 1dedb36 is in this branch).
+- After that: 417 point 1 (a value head costs a hand about 60 us where its packets say 14; by guess, scalar loads from fast memory), then 420's order (one whole recurrent layer in one go on the phone; the two ends).
+- The joined half (halfone, halftwo) goes through `New-TablesSteps -Recurrence`, so it gets the align fix. It has not run on the phone.
+
 2027-01-02, by second/duet, whose usage is up for the day. For whoever takes it over. **Nothing of the recurrence has run on a phone.** Claims here are to be checked, like any other.
 
 ## Branches
