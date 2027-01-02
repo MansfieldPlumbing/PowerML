@@ -13,6 +13,8 @@ chain: five blocks in a row, each on nothing but the cache that the program itse
 answer is held against the exact layer on exact keys and values for the same five. among: the layer lies behind another one, both with caches, and has to give the bytes that it gives alone. late: the copying thread pauses between
 marking a copy done and looking for the next, which a descriptor used again too soon does not survive. stall: the copies stop early, and every thread has to leave.
 Limits are Test-Attention.ps1's for a run: 3 % relative RMS, no number off by more than 10 % of its row's largest.
+line: the half to x1 as a line for 128 rows (AttentionLine.Program.ps1), three calls on what the program itself left; linephone, linelate and linestall: the same for it as phone, late and stall. linetouch: the phone's own steps around the unit, with loads and stores in place of its words.
+-Deep, for the line's cases: the unit takes two tiles a pass, 64 outputs; the same digests.
 -Keep is the folder that Test-Attention.ps1 -Keep wrote: then layer 3 keeps its values as they do (12 bits behind the point), and x1 and the cache have to be the separate kernels' bytes. -Write puts the phone cases' digests into AttentionCall.Expected.csv;
 without it they have to be the ones that are there. Each case takes one to two minutes or less for a layer, chain five.
 .EXAMPLE
@@ -20,12 +22,12 @@ without it they have to be the ones that are there. Each case takes one to two m
 .EXAMPLE
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer (0..15).ForEach({ 4 * $_ + 3 }) -Case chain
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'feed', 'phone', 'long', 'chain', 'among', 'late', 'stall')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'late', 'stall'), [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Layer = 3, [string]$Keep, [switch]$Write, [string]$Results, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
-$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $keep_ = $Keep ? (Resolve-Path -LiteralPath $Keep).Path : ''; $write_ = [bool]$Write; $layers = $Layer; $now = $layers[0]; $results_ = $Results; $threads_ = $Threads
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateSet('half', 'whole', 'feed', 'phone', 'long', 'chain', 'among', 'late', 'stall', 'line', 'linephone', 'linelate', 'linestall', 'linetouch')][string[]]$Case = @('half', 'whole', 'phone', 'long', 'late', 'stall'), [ValidateScript({ $_ -in 0..63 -and $_ % 4 -eq 3 })][int[]]$Layer = 3, [string]$Keep, [switch]$Deep, [switch]$Write, [string]$Results, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $script:deep_ = [bool]$Deep; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_; $qemu_ = $Qemu; $cases = $Case; $keep_ = $Keep ? (Resolve-Path -LiteralPath $Keep).Path : ''; $write_ = [bool]$Write; $layers = $Layer; $now = $layers[0]; $results_ = $Results; $threads_ = $Threads
 $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work; $clock = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock.Elapsed.TotalSeconds, $text) }
 $lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work
-. "$PSScriptRoot/AttentionCall.Program.ps1"; . "$PSScriptRoot/AttentionCall.Layer.ps1"; . "$PSScriptRoot/AttentionCall.Emulator.ps1"
+. "$PSScriptRoot/AttentionCall.Program.ps1"; . "$PSScriptRoot/AttentionLine.Program.ps1"; . "$PSScriptRoot/AttentionCall.Layer.ps1"; . "$PSScriptRoot/AttentionCall.Emulator.ps1"
 function New-Fixture([int]$block, [int]$past, [bool]$half, [int[]]$beside, [int]$bits, [switch]$feed) { $more = @{ ValueBits = $bits }; if ($beside) { $more.Beside = $beside }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ @more -Layer $now -Block $block -Past $past -Half:$half -Feed:$feed; Say $said; ($said -split ': \d+ tiles')[0] }
 function Read-Numbers([string]$path) { $b = [IO.File]::ReadAllBytes("$($given_.Values)/layer$now/$path.f32"); $f = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $f, 0, $b.Length); , [double[]]$P::Wide($f) }
 $bad = 0; $table = [Collections.Generic.List[object]]::new(); $ones = [double[]]::new(64); [Array]::Fill([double[]]$ones, [double][Math]::Pow(2, -20))
@@ -50,18 +52,24 @@ foreach ($now in $layers) { foreach ($one in $cases.Where({ $_ -in 'half', 'whol
     if ($keep_ -and $now -eq 3) { if ($half) { Test-Same 'x1 of block 1, and the separate kernels''' $run.X ([IO.File]::ReadAllBytes("$keep_/x1-1.bin")) }; Test-Same 'the keys kept after both blocks, and the separate kernels''' (Get-Chunk $run.Cache 0) ([IO.File]::ReadAllBytes("$keep_/keys-1.bin")); Test-Same 'the values' (Get-Chunk $run.Cache 1) ([IO.File]::ReadAllBytes("$keep_/values-1.bin")) }
 } }
 if ($cases -contains 'feed') { foreach ($now in $layers) { foreach ($block in 0, 1) { Test-Run 'feed' $block (Invoke-AttentionCall (New-Fixture $block 0 $false -feed) $qemu_ -Which feed) (Read-Numbers "block$block/exact/x2") 'x1' } } }
-if ($cases -contains 'phone') {
+if ($cases.Where({ $_ -in 'phone', 'linephone' })) {
     $csv = "$PSScriptRoot/AttentionCall.Expected.csv"; $made = [Collections.Generic.List[object]]::new(); $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv })
-    foreach ($now in $layers) { foreach ($one in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320), @('feed', 0, 0), @('feed', 1, 64)) : (, @('whole', 1, 64))) {
+    if ($cases -contains 'phone') { foreach ($now in $layers) { foreach ($one in $now -eq 3 ? (@('half', 0, 0), @('half', 1, 64), @('whole', 0, 0), @('whole', 1, 64), @('whole', 0, 320), @('feed', 0, 0), @('feed', 1, 64)) : (, @('whole', 1, 64))) {
             $program, $block, $past = $one; $half = $program -eq 'half'; $run = Invoke-AttentionCall (New-Fixture $block $past $half -feed:($program -eq 'feed')) $qemu_ -Which $program -Noise (362436069 + $block)
             if ($past -eq 64 * $block) { Test-Run "phone, $program" $block $run (Read-Numbers "block$block/exact/$($half ? 'x1' : 'x2')") ($program -eq 'feed' ? 'x1' : 'x') } elseif ($run.Done -ne 1) { throw 'The program gave up.' }
             for ($n = 0; $n -lt 4 * [AttentionCall]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = $program; Layer = $now; Block = $block; Past = $past; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
-        } }
-    $rest = $there.Where({ [int]$_.Layer -notin $layers }); $there = $there.Where({ [int]$_.Layer -in $layers })
+        } } }
+    # the half as a line for the phone: on nothing, and on a cache of two chunks from the reference
+    if ($cases -contains 'linephone') { foreach ($now in $layers) { foreach ($past in 0, 256) {
+            $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ -Layer $now -Past $past -Line; Say $said; $run = Invoke-AttentionLine ($said -split ': \d+ tiles')[0] $qemu_ -Noise (362436069 + $past); if ($run.Done -ne 1 -or $run.Layer -ne $now) { throw "The line gave up, wait $($run.Quit)." }
+            if (!$past) { $both = $run.X; foreach ($block in 0, 1) { $run.X = [byte[]]$both[(1310720 * $block)..(1310720 * $block + 1310719)]; Test-Run 'phone, line' $block $run (Read-Numbers "block$block/exact/x1") } }
+            for ($n = 0; $n -lt 4 * [AttentionLine]::Digests; $n++) { $d = [byte[]]$run.Digests[(128 * $n)..(128 * $n + 127)]; if ([Linq.Enumerable]::Any($d, [Func[byte, bool]] { param($b) $b -ne 0 })) { $made.Add([pscustomobject][ordered]@{ Program = 'line'; Layer = $now; Block = 0; Past = $past; Step = $n -shr 2; Hand = $n -band 3; Digest = [Convert]::ToHexString($d, 0, 16) }) } }
+        } } }
+    $of_ = { [int]$_.Layer -in $layers -and ($cases -contains ($_.Program -eq 'line' ? 'linephone' : 'phone')) }; $rest = $there.Where({ !(& $of_) }); $there = $there.Where($of_)
     if ($write_) { @($rest) + $made | Sort-Object -Stable { [int]$_.Layer } | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say "$($made.Count) digests written" }
     else { $was = ($there | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; $is = ($made | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n"; if ($was -cne $is) { $bad++; Say 'NOT THE SAME: the digests and AttentionCall.Expected.csv' } else { Say "the same: $($made.Count) digests and AttentionCall.Expected.csv" } }
 }
-if ($cases.Where({ $_ -in 'long', 'chain' })) {
+if ($cases.Where({ $_ -in 'long', 'chain', 'line' })) {
     # the exact layer on a past of any length: the reference's own steps, in double precision
     . "$root/qwen/Qwen.ps1"; Import-Qwen; $file = ([type]'Safetensors')::Open("$($given_.Weights)/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])")
     function Get-Exact([string]$matrix, [double[]]$z) {
@@ -71,11 +79,11 @@ if ($cases.Where({ $_ -in 'long', 'chain' })) {
     function Get-Gains([string]$name, [int]$width) { , [double[]]$P::Wide($file.Find("model.language_model.layers.$now.$name.weight").Floats(0, $width)) }
     $signs = @{}; foreach ($width in 5120, 6144, 17408) { $signs[$width] = [double[]]($file.Find("signs.$width").Bytes(0, $width).ForEach({ $_ -gt 127 ? -1 : 1 })) }
     # the keys and values before this block come in, and its own are added to them
-    function Get-Layer([int]$block, [int]$past, [double[]]$keys, [double[]]$values_) {
+    function Get-Layer([int]$block, [int]$past, [double[]]$keys, [double[]]$values_, [switch]$half) {
         $room = $keys.Length / 1024; $x = Read-Numbers "block$block/exact/x"; $z = $P::Spin($P::Norm($x, (Get-Gains 'input_layernorm' 5120), 1.0 / 5120), $signs[5120]); 
         $new = Get-Exact 'self_attn.k_proj' $z; $newValues = Get-Exact 'self_attn.v_proj' $z; $asks = Get-Exact 'self_attn.q_proj' $z; $gains = Get-Gains 'self_attn.k_norm' 256; foreach ($h in 0..3) { $P::Keep($h, $new, $gains, $past, $room, $keys); $P::KeepValues($h, $newValues, $past, $room, $values_) }
         $turned = [double[]]::new(393216); $shares = [double[]]::new(1536 * $room); $read = [double[]]::new(393216); $e = [double[]]::new(393216); $gains = Get-Gains 'self_attn.q_norm' 256; foreach ($h in 0..23) { $P::Look($h, $asks, $gains, $keys, $values_, $past, $room, $turned, $shares, $read, $e) }
-        $x1 = $P::Plus($x, (Get-Exact 'self_attn.o_proj' $P::Spin($e, $signs[6144]))); $z = $P::Spin($P::Norm($x1, (Get-Gains 'post_attention_layernorm' 5120), 1.0 / 5120), $signs[5120])
+        $x1 = $P::Plus($x, (Get-Exact 'self_attn.o_proj' $P::Spin($e, $signs[6144]))); if ($half) { return , $x1 }; $z = $P::Spin($P::Norm($x1, (Get-Gains 'post_attention_layernorm' 5120), 1.0 / 5120), $signs[5120])
         , $P::Plus($x1, (Get-Exact 'mlp.down_proj' $P::Spin($P::Gate((Get-Exact 'mlp.gate_proj' $z), (Get-Exact 'mlp.up_proj' $z)), $signs[17408])))
     }
     foreach ($now in $layers) { if ($cases -contains 'long') { foreach ($one in @(1, 64), @(0, 320)) {
@@ -84,6 +92,16 @@ if ($cases.Where({ $_ -in 'long', 'chain' })) {
         if ($one[1] -eq 64) { $off = $P::Off((Read-Numbers 'block1/exact/x2'), $want, 5120); Say "the exact layer as worked out here is $((100 * $off[0]).ToString('0.0000')) % from the reference, whose cache is not rounded"; if ($off[0] -gt 0.001) { throw 'The layer as worked out here is not the reference''s.' } }
         else { Test-Run "long, $($one[1]) before" $one[0] (Invoke-AttentionCall $at $qemu_) $want }
     } }
+    # the half as a line, 128 rows a call, each on what the program itself left: 0, 128 and 256 positions before
+    if ($cases -contains 'line') {
+        $room = 512; $keys = [double[]]::new(1024 * $room); $values_ = [double[]]::new(1024 * $room); $held = [byte[]]::new(4096 * $room); $C::Noise($held, 0, $held.Length, 521288629)
+        foreach ($n in 0..2) {
+            $want = foreach ($block in 0, 1) { , (Get-Layer $block (128 * $n + 64 * $block) $keys $values_ -half) }; $said = & "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ -Layer $now -Past (128 * $n) -Line; Say $said
+            $run = Invoke-AttentionLine ($said -split ': \d+ tiles')[0] $qemu_ -Cache $held -Noise (1013904223 + $n); $held = $run.Cache; $both = $run.X; foreach ($block in 0, 1) { $run.X = [byte[]]$both[(1310720 * $block)..(1310720 * $block + 1310719)]; Test-Run "line, $(128 * $n + 64 * $block) before" $block $run $want[$block] }
+        }
+        $gotKeys = [double[]]::new(1024 * $room); $gotValues = [double[]]::new(1024 * $room); $C::Kept($held, 0, $room, 384, [Math]::Pow(2, (Get-AttentionValueBits $now)), $gotKeys, $gotValues)
+        foreach ($one in @('keys', $keys, $gotKeys), @('values', $values_, $gotValues)) { $off = $P::Off($one[1], $one[2], 256); $ok = $off[0] -le 0.03 -and $off[1] -le 0.10; if (!$ok) { $bad++ }; $table.Add([pscustomobject]@{ Layer = $now; Case = "line, kept $($one[0])"; Block = ''; RelativeRms = '{0:0.000} %' -f (100 * $off[0]); Worst = '{0:0.000} %' -f (100 * $off[1]); WhatTheLayerAdds = ''; OK = $ok }) }
+    }
     if ($cases -contains 'chain') {
         $room = 512; $keys = [double[]]::new(1024 * $room); $values_ = [double[]]::new(1024 * $room); $held = [byte[]]::new(4096 * $room); $C::Noise($held, 0, $held.Length, 521288629)
         foreach ($n in 0..4) {
@@ -107,6 +125,11 @@ if ($cases -contains 'late') {
     $at = New-Fixture 1 64 $true; $prompt = Invoke-AttentionCall $at $qemu_ -Which half; $late = Invoke-AttentionCall $at $qemu_ -Which half -Late -Seconds 120
     Test-Same 'x1 with a copying thread that pauses, and with one that doesn''t' $prompt.X $late.X; Test-Same 'the digests' $prompt.Digests $late.Digests; Test-Same 'the cache' $prompt.Cache $late.Cache
 }
+if ($cases -contains 'linelate') {
+    $at = (& "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ -Layer $now -Past 256 -Line) -split ': \d+ tiles'; $prompt = Invoke-AttentionLine $at[0] $qemu_; $late = Invoke-AttentionLine $at[0] $qemu_ -Late; Test-Same 'the line''s x1 with a copying thread that pauses, and with one that doesn''t' $prompt.X $late.X; Test-Same 'the digests' $prompt.Digests $late.Digests; Test-Same 'the cache' $prompt.Cache $late.Cache
+}
+if ($cases -contains 'linetouch') { $at = (& "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ -Layer $now -Line) -split ': \d+ tiles'; $run = Invoke-AttentionLine $at[0] $qemu_ -Touch; if ($run.Done -ne 1) { $bad++; Say "The phone's own steps for the unit didn't come to the end, wait $($run.Quit)." } else { Say 'line, touch: the phone''s own steps for the unit, with loads and stores in place of its words, came to the end' } }
+if ($cases -contains 'linestall') { $at = (& "$PSScriptRoot/New-AttentionCallFixture.ps1" @given_ -Layer $now -Line) -split ': \d+ tiles'; $run = Invoke-AttentionLine $at[0] $qemu_ -Stall; if ($run.Done -ne 2 -or !$run.Quit) { $bad++; Say 'The copies stopped and the line did not say so.' } else { Say "line, stall: the copies stopped, wait $($run.Quit) gave up, all threads left, done says 2" } }
 if ($cases -contains 'stall') { $run = Invoke-AttentionCall (New-Fixture 0 0 $true) $qemu_ -Which half -Stall; if ($run.Done -ne 2 -or !$run.Quit) { $bad++; Say 'The copies stopped and the program did not say so.' } else { Say "stall: the copies stopped, wait $($run.Quit) gave up, all threads left, done says 2" } }
 if ($results_) { $table | Export-Csv -LiteralPath $results_ -UseQuotes AsNeeded }; $table | Format-Table -AutoSize | Out-String -Width 160 | Write-Host
 if ($bad) { throw "$bad checks failed." }; Write-Host 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'

@@ -54,6 +54,29 @@ Vector packets for a block of 64 rows, one thread, all in memory that answers at
 | added to `x`, second norm, codes | 477,652 |
 | SiLU, times, codes | 1,766,052 |
 
+## The half as a line, 2027-01-02
+
+`AttentionLine.Program.ps1` is the attention half, `x` to `x1`, for 128 rows in one call, in the form of the feed-forward half's line (../bonsai-feed/README.md): hands turn 2-bit weights into bytes with their scales inside, the matrix unit adds up
+whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits. Queries, keys, values and gates are made from those without going through 32 bits. A block is one chunk of the kept keys and values, so it starts at a multiple of 128.
+
+**It has run in QEMU only.** There, layer 3, three calls in a row on what the program itself left, against exact arithmetic; limits as above, set before:
+
+| Positions before | `x1`, relative RMS | worst number over its row's largest | what the half adds |
+| --- | --- | --- | --- |
+| 0 and 64 | 0.146 %, 0.140 % | 0.15 %, 0.17 % | 0.41 %, 0.41 % |
+| 128 and 192 | 0.126 %, 0.137 % | 0.16 %, 0.20 % | 0.36 %, 0.40 % |
+| 256 and 320 | 0.123 %, 0.136 % | 0.16 %, 0.22 % | 0.35 %, 0.40 % |
+
+The older program has 0.12 % there. What part of the scales' 8 bits that is, and what of the 16-bit sums, hasn't been taken apart. Packets of a head's numbers, by count: 34 instead of 98 for a query or key, 54 instead of 112 for a gate.
+
+What a head does for each 128 older positions grows with the prompt: 119 packets a row instead of 318, by count. The softmax takes 16 rows at once (32 instead of 176, or 43 in a block's own chunk, where a row sees only what came before it), and what the shares read goes straight into the reads so far (54 instead of 108). Joining the scores and turning shares into bytes, 33, are as before.
+
+The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % off exact, and what the half adds 0.8 to 1.8 %. They ran with `-Deep`. With `-Deep` the unit takes two tiles a pass (../bonsai-feed/README.md), with the same digests for layer 3.
+
+```powershell
+./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case line, linephone, linelate, linestall
+```
+
 ## The layer in one call, 2027-01-01
 
 `AttentionCall.Program.ps1` ties all of it together: `x` goes in, `x2` comes out, 64 rows, one call, with the cache of earlier keys and values read and written on the way. `-Half` stops at `x1`.
@@ -268,5 +291,6 @@ The first thread's ticks are in the record from byte 1,024: until the first tile
 
 ## Left for the phone
 
+- The half as a line, 128 rows at a time: right in QEMU for all 16 layers, never run on a phone.
 - Another layer than 3.
 - Steps 3 and 4.
