@@ -138,6 +138,15 @@ try {
     $pin = { param([byte[]]$Bytes) $g = [Runtime.InteropServices.GCHandle]::Alloc($Bytes, [Runtime.InteropServices.GCHandleType]::Pinned); $pins.Add($g); $g.AddrOfPinnedObject() }
     $cfg = $Marshal::AllocHGlobal(8); $allocations.Add($cfg)
     $Marshal::WriteInt32($cfg, 0, 3); $Marshal::WriteInt32($cfg, 4, 1)
+    try {
+        $capability = & $fn 'remote_handle_control' ([int]) ([Type[]]@([uint32], [IntPtr], [uint32]))
+        $dspCap = $Marshal::AllocHGlobal(12); $allocations.Add($dspCap)
+        foreach ($dspAttr in @(@(1,'UnsignedPd'),@(3,'Hvx128'),@(4,'VtcmPage'),@(5,'VtcmCount'),@(6,'ArchVer'),@(7,'HmxDepth'),@(8,'HmxSpatial'))) {
+            $Marshal::WriteInt32($dspCap, 0, 3); $Marshal::WriteInt32($dspCap, 4, $dspAttr[0]); $Marshal::WriteInt32($dspCap, 8, 0)
+            $dspRc = [int]$capability.DynamicInvoke([object[]]@([uint32]2, $dspCap, [uint32]12))
+            $lines.Add(('DspInfo {0}=0x{1:X} rc={2}' -f $dspAttr[1], $Marshal::ReadInt32($dspCap, 8), $dspRc))
+        }
+    } catch { $lines.Add('DspInfo failed: ' + $_.Exception.Message) }
     Write-KokoroProbeStage 'SessionControlBegin'
     $rc = [int]$control.DynamicInvoke([object[]]@([uint32]2, $cfg, [uint32]8))
     $lines.Add("UnsignedPdRc=$rc"); if ($rc -ne 0) { throw 'Unsigned PD configuration failed' }
