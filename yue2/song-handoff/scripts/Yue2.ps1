@@ -5,14 +5,21 @@ class Yue2Net {
     static [type]$Lib = ('Ggml' -as [type])
     [IntPtr]$Weights; [string]$Prefix = ''; [int]$Threads = [Math]::Min(4, [Environment]::ProcessorCount)
     [Collections.Generic.Dictionary[string, IntPtr]]$Found = [Collections.Generic.Dictionary[string, IntPtr]]::new()
-    static [IntPtr]$Pool = [IntPtr]::Zero; static [long]$PoolBytes = 9GB
+    static [IntPtr]$Pool = [IntPtr]::Zero; static [long]$PoolBytes = 9GB   # Windows sets all of it aside at once, so ask for less there when the song is short
+    static [long]$PoolUsed = 0   # the most any graph has needed
+    [scriptblock]$Tell   # told how far the work is: stage, done, of
     static [float]$Even = [float](1 / [MathF]::Sqrt(128))   # attention scale for heads 128 wide
 
     Yue2Net([string]$file, [string]$under) {
         $slot = [Runtime.InteropServices.Marshal]::AllocHGlobal(8); $how = ('GgufInit' -as [type])::new(); $how.Context = $slot
         if ([Yue2Net]::Lib::gguf_init_from_file(($text = [Runtime.InteropServices.Marshal]::StringToCoTaskMemUTF8($file)), $how) -eq [IntPtr]::Zero) { throw "Could not open $file" }
         [Runtime.InteropServices.Marshal]::FreeCoTaskMem($text); $this.Weights = [Runtime.InteropServices.Marshal]::ReadIntPtr($slot); $this.Prefix = $under; [Runtime.InteropServices.Marshal]::FreeHGlobal($slot)
-        if ([Yue2Net]::Pool -eq [IntPtr]::Zero) { $p = [Runtime.InteropServices.Marshal]::AllocHGlobal([IntPtr]([Yue2Net]::PoolBytes + 64)).ToInt64(); [Yue2Net]::Pool = [IntPtr]($p + 63 -band -64L) }
+        if ([Yue2Net]::Pool -eq [IntPtr]::Zero) { [Yue2Net]::Room([Yue2Net]::PoolBytes) }
+    }
+    static [IntPtr]$PoolStart = [IntPtr]::Zero
+    static [void] Room([long]$bytes) {
+        if ([Yue2Net]::PoolStart -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal([Yue2Net]::PoolStart); [Yue2Net]::PoolStart = [Yue2Net]::Pool = [IntPtr]::Zero }
+        [Yue2Net]::PoolStart = [Runtime.InteropServices.Marshal]::AllocHGlobal([IntPtr]($bytes + 64)); [Yue2Net]::PoolBytes = $bytes; [Yue2Net]::Pool = [IntPtr]([Yue2Net]::PoolStart.ToInt64() + 63 -band -64L)
     }
     [IntPtr] Find([string]$name) { $text = [Runtime.InteropServices.Marshal]::StringToCoTaskMemUTF8($this.Prefix + $name); $t = [Yue2Net]::Lib::ggml_get_tensor($this.Weights, $text); [Runtime.InteropServices.Marshal]::FreeCoTaskMem($text); return $t }
     [bool] Has([string]$name) { return $this.Find($name) -ne [IntPtr]::Zero }
@@ -24,7 +31,7 @@ class Yue2Net {
     # Room that is reused by every graph, and room that stays until it is freed.
     [IntPtr] Begin() { $i = ('GgmlInit' -as [type])::new(); $i.Size = [Yue2Net]::PoolBytes; $i.Buffer = [Yue2Net]::Pool; return [Yue2Net]::Lib::ggml_init($i) }
     [IntPtr] Keep([long]$bytes) { $i = ('GgmlInit' -as [type])::new(); $i.Size = $bytes + 1MB; $c = [Yue2Net]::Lib::ggml_init($i); if ($c -eq [IntPtr]::Zero) { throw "No room for $bytes bytes" }; return $c }
-    [void] Compute([IntPtr]$c, [IntPtr]$g) { if ([Yue2Net]::Lib::ggml_graph_compute_with_ctx($c, $g, $this.Threads) -ne 0) { throw 'ggml could not run the graph' } }
+    [void] Compute([IntPtr]$c, [IntPtr]$g) { if ([Yue2Net]::Lib::ggml_graph_compute_with_ctx($c, $g, $this.Threads) -ne 0) { throw 'ggml could not run the graph' }; [Yue2Net]::PoolUsed = [Math]::Max([Yue2Net]::PoolUsed, [Yue2Net]::Lib::ggml_used_mem($c)) }
     [float[]] End([IntPtr]$c, [IntPtr]$out) {
         $g = [Yue2Net]::Lib::ggml_new_graph_custom($c, 4096, 0); [Yue2Net]::Lib::ggml_build_forward_expand($g, $out); $this.Compute($c, $g)
         $r = $this.Read($out); [Yue2Net]::Lib::ggml_free($c); return $r
@@ -116,16 +123,38 @@ class Yue2Writer : Yue2Net {
         return [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_view_2d($c, $w, 2048, $this.Rows, $row, $row * $this.FirstRow), $this.Norm($c, $x, 'model.norm'))
     }
 
-    # Sampling: codes from the last 2 seconds cost more, then the best 100, then 95% of the odds. $cost is minus the score; place 0 is the end mark, never drawn.
+    # Several songs one token further with one read of the weights: the same sums as Token, one row for each song. No band.
+    [IntPtr] Tokens([IntPtr]$c, [IntPtr]$g, [object[]]$own, [int[]]$t, [int[]]$ids) {
+        $m = $ids.Length; $x = [Yue2Net]::Lib::ggml_get_rows($c, $this.T('model.embed_tokens.weight'), $this.Ints($c, $ids)); $at = $this.Ints($c, $t)
+        for ($l = 0; $l -lt [Yue2Writer]::Layers; $l++) {
+            $p = "model.layers.$l."; $a = "${p}self_attn."; $h = $this.Norm($c, $x, "${p}input_layernorm"); $all = [IntPtr]::Zero
+            $k = $this.Turn($c, $this.Norm($c, [Yue2Net]::Lib::ggml_reshape_4d($c, $this.Mul($c, "${a}k_proj", $h), 128, 8, $m, 1), "${a}k_norm"), $at); $v = $this.Mul($c, "${a}v_proj", $h)
+            $q = $this.Turn($c, $this.Norm($c, [Yue2Net]::Lib::ggml_reshape_4d($c, $this.Mul($c, "${a}q_proj", $h), 128, 16, $m, 1), "${a}q_norm"), $at)
+            for ($i = 0; $i -lt $m; $i++) {
+                $ck = $own[$i].K[$l]; $cv = $own[$i].V[$l]; $r2 = 512L * $own[$i].Room; $r3 = $r2 * 8; $here = 512L * $t[$i]; $seen = $t[$i] + 1
+                foreach ($pair in @(@($k, $ck), @($v, $cv))) { [Yue2Net]::Lib::ggml_build_forward_expand($g, [Yue2Net]::Lib::ggml_cpy($c, [Yue2Net]::Lib::ggml_view_4d($c, $pair[0], 128, 1, 8, 1, 512, 512, 4096, 4096L * $i), [Yue2Net]::Lib::ggml_view_4d($c, $pair[1], 128, 1, 8, 1, 512, $r2, $r3, $here))) }
+                $score = [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_view_4d($c, $ck, 128, $seen, 8, 1, 512, $r2, $r3, 0), [Yue2Net]::Lib::ggml_view_4d($c, $q, 128, 2, 8, 1, 512, 1024, 8192, 8192L * $i))
+                $share = [Yue2Net]::Lib::ggml_soft_max_ext($c, $score, [IntPtr]::Zero, [Yue2Net]::Even, 0)
+                $o = [Yue2Net]::Lib::ggml_reshape_2d($c, [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_cont($c, [Yue2Net]::Lib::ggml_permute($c, [Yue2Net]::Lib::ggml_view_4d($c, $cv, 128, $seen, 8, 1, 512, $r2, $r3, 0), 1, 0, 2, 3)), $share), 2048, 1)
+                $all = $i ? [Yue2Net]::Lib::ggml_concat($c, $all, $o, 1) : $o
+            }
+            $x = $this.Mlp($c, [Yue2Net]::Lib::ggml_add($c, $x, $this.Mul($c, "${a}o_proj", $all)), $p, 'post_attention_layernorm')
+        }
+        $w = $this.T('lm_head.weight'); $row = [Yue2Net]::Lib::ggml_nbytes($w) / [Yue2Net]::Lib::ggml_nrows($w)
+        return [Yue2Net]::Lib::ggml_mul_mat($c, [Yue2Net]::Lib::ggml_view_2d($c, $w, 2048, $this.Rows, $row, $row * $this.FirstRow), $this.Norm($c, $x, 'model.norm'))
+    }
+
+    # Sampling: codes from the last $Lately codes (2 seconds) cost more, then the best $TopCount, then $TopShare of the odds. $cost is minus the score; place 0 is the end mark, never drawn.
+    static [int]$Lately = 50; static [double]$Dearer = 1.2; static [int]$TopCount = 100; static [double]$TopShare = 0.95; static [double]$Warmth = 1
     static [int] Draw([float[]]$cost, [int[]]$codes, [int]$step, [Random]$luck) {
         $cost[0] = [float]::PositiveInfinity; $times = [Collections.Generic.Dictionary[int, int]]::new(); $k = 0
-        for ($i = [Math]::Max(0, $step - 50); $i -lt $step; $i++) { $k = 0; $null = $times.TryGetValue($codes[$i] + 1, [ref]$k); $times[$codes[$i] + 1] = $k + 1 }
-        foreach ($e in $times.GetEnumerator()) { $f = [float][Math]::Pow(1.2, $e.Value); $s = $cost[$e.Key]; $cost[$e.Key] = $s -gt 0 ? [float]($s * $f) : [float]($s / $f) }
+        for ($i = [Math]::Max(0, $step - [Yue2Writer]::Lately); $i -lt $step; $i++) { $k = 0; $null = $times.TryGetValue($codes[$i] + 1, [ref]$k); $times[$codes[$i] + 1] = $k + 1 }
+        foreach ($e in $times.GetEnumerator()) { $f = [float][Math]::Pow([Yue2Writer]::Dearer, $e.Value); $s = $cost[$e.Key]; $cost[$e.Key] = $s -gt 0 ? [float]($s * $f) : [float]($s / $f) }
         [int[]]$id = [Linq.Enumerable]::ToArray([Linq.Enumerable]::Range(0, $cost.Length)); [Array]::Sort($cost, $id)
-        $p = [double[]]::new(100); $sum = 0.0
-        for ($i = 0; $i -lt 100; $i++) { $p[$i] = [Math]::Exp([float]($cost[0] - $cost[$i])); $sum += $p[$i] }
-        $kept = 100; $run = 0.0; $left = 0.0
-        for ($i = 0; $i -lt 100; $i++) { $p[$i] /= $sum; if ($kept -eq 100) { if ($i -ge 1 -and $run -gt 0.95) { $kept = $i } else { $run += $p[$i]; $left += $p[$i] } } }
+        $most = [Yue2Writer]::TopCount; $p = [double[]]::new($most); $sum = 0.0
+        for ($i = 0; $i -lt $most; $i++) { $p[$i] = [Math]::Exp([float]($cost[0] - $cost[$i]) / [Yue2Writer]::Warmth); $sum += $p[$i] }
+        $kept = $most; $run = 0.0; $left = 0.0
+        for ($i = 0; $i -lt $most; $i++) { $p[$i] /= $sum; if ($kept -eq $most) { if ($i -ge 1 -and $run -gt [Yue2Writer]::TopShare) { $kept = $i } else { $run += $p[$i]; $left += $p[$i] } } }
         $u = $luck.NextDouble(); $run = 0.0; $i = 0
         for ($i = 0; $i -lt $kept - 1; $i++) { $run += $p[$i] / $left; if ($u -lt $run) { break } }
         return $id[$i] - 1
@@ -159,6 +188,23 @@ class Yue2Writer : Yue2Net {
         [Yue2Net]::Lib::ggml_free($room); $new = [int[]]::new($stop - $sung); [Array]::Copy($codes, $sung, $new, 0, $new.Length); return $new
     }
 
+    # Sings one song for each seed, all of them together, so that the weights are read once a code. Alone, each would give the same codes with SingP.
+    [int[][]] SingTakes([int[]]$prompt, [int[]]$bare, [int]$n, [float]$push, [int[]]$seeds) {
+        $takes = $seeds.Length; $heads = @(, $prompt); if ($push) { $heads += , $bare }; $bytes = 0L; foreach ($h in $heads) { $bytes += $takes * [Yue2Writer]::CacheBytes($h.Length + $n) }
+        $room = $this.Keep($bytes); $own = @(); $first = @()
+        foreach ($h in $heads) { $mine = @(for ($i = 0; $i -lt $takes; $i++) { $this.Cache($room, $h.Length + $n, 0, $h.Length - 1, 0) }); $this.Listen($h[0..($h.Length - 2)], $mine); $own += $mine; $first += @($h.Length) * $takes }
+        $codes = [int[][]]::new($takes); $luck = @(for ($i = 0; $i -lt $takes; $i++) { $codes[$i] = [int[]]::new($n); [Random]::new($seeds[$i]) }); $size = [Yue2Writer]::Choices; $cost = [float[]]::new($size); $m = $own.Count
+        for ($s = 0; $s -lt $n; $s++) {
+            [int[]]$t = for ($i = 0; $i -lt $m; $i++) { $first[$i] + $s - 1 }; [int[]]$ids = for ($i = 0; $i -lt $m; $i++) { $s ? $codes[$i % $takes][$s - 1] + 151853 : $heads[[Math]::Floor($i / $takes)][-1] }
+            $c = $this.Begin(); $g = [Yue2Net]::Lib::ggml_new_graph_custom($c, 32768, 0); $odds = $this.Tokens($c, $g, $own, $t, $ids); $with = [Yue2Net]::Lib::ggml_view_2d($c, $odds, $size, $takes, 4L * $size, 0)
+            if ($push) { $with = [Yue2Net]::Lib::ggml_add($c, $with, [Yue2Net]::Lib::ggml_scale($c, [Yue2Net]::Lib::ggml_sub($c, $with, [Yue2Net]::Lib::ggml_view_2d($c, $odds, $size, $takes, 4L * $size, 4L * $size * $takes)), $push)) }
+            $pick = [Yue2Net]::Lib::ggml_neg($c, $with); [Yue2Net]::Lib::ggml_build_forward_expand($g, $pick); $this.Compute($c, $g); $data = [Yue2Net]::Lib::ggml_get_data($pick).ToInt64()
+            for ($i = 0; $i -lt $takes; $i++) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]($data + 4L * $size * $i), $cost, 0, $size); $codes[$i][$s] = [Yue2Writer]::Draw($cost, $codes[$i], $s, $luck[$i]) }
+            [Yue2Net]::Lib::ggml_free($c); if ($this.Tell) { $null = $this.Tell.Invoke('singing', $s + 1, $n) }
+        }
+        [Yue2Net]::Lib::ggml_free($room); return $codes
+    }
+
     # Lets YuE2 write its own score. $prompt ends with the score mark 151847; the score ends with 151848. Best 30, then 90% of the odds, at temperature 0.7.
     [int[]] Compose([int[]]$prompt, [int]$most, [int]$seed) {
         $room = $this.Keep([Yue2Writer]::CacheBytes($prompt.Length + $most)); $own = $this.Cache($room, $prompt.Length + $most, 0, $prompt.Length - 1, 0); $this.Listen($prompt[0..($prompt.Length - 2)], @($own))
@@ -172,7 +218,7 @@ class Yue2Writer : Yue2Net {
             $p = [double[]]::new(30); $sum = 0.0; for ($i = 0; $i -lt 30; $i++) { $p[$i] = [Math]::Exp(($cost[0] - $cost[$i]) / 0.7); $sum += $p[$i] }
             $kept = 0; $left = 0.0; while ($kept -lt 30 -and ($kept -eq 0 -or $left / $sum -le 0.9)) { $left += $p[$kept]; $kept++ }
             $u = $luck.NextDouble() * $left; $run = 0.0; $i = 0; for (; $i -lt $kept - 1; $i++) { $run += $p[$i]; if ($u -lt $run) { break } }
-            $last = $id[$i]; if ($last -eq 151848) { break }; $score.Add($last)
+            $last = $id[$i]; if ($last -eq 151848) { break }; $score.Add($last); if ($this.Tell) { $null = $this.Tell.Invoke('writing the tune', $score.Count, $most) }
         }
         [Yue2Net]::Lib::ggml_free($room); $this.FirstRow = [Yue2Writer]::End; $this.Rows = [Yue2Writer]::Choices; return $score.ToArray()
     }
@@ -189,7 +235,7 @@ class Yue2Writer : Yue2Net {
         for ($k = 0; $k -lt $steps; $k++) {
             $t = 1 - $k * $dt; $v = $this.Flow($cache, $place, $s, $t); for ($i = 0; $i -lt $s.Length; $i++) { $mid[$i] = [float]($s[$i] - $v[$i] * $dt / 2) }
             $v = $this.Flow($cache, $place, $mid, $t - $dt / 2); for ($i = 0; $i -lt $s.Length; $i++) { $s[$i] = [float]($s[$i] - $v[$i] * $dt) }
-            Write-Host "step $($k + 1) of $steps"
+            if ($this.Tell) { $null = $this.Tell.Invoke('making the sound', $k + 1, $steps) } else { Write-Host "step $($k + 1) of $steps" }
         }
         [Yue2Net]::Lib::ggml_free($room); return $s
     }
@@ -240,7 +286,17 @@ class Yue2Sound : Yue2Net {
             }
             $o = $this.End($c, [Yue2Net]::Lib::ggml_cont($c, [Yue2Net]::Lib::ggml_transpose($c, $this.Conv($c, $this.Snake($c, $x, "${d}7"), "${d}8", 3, 1)))); $skip = ($a - $lo) * 3840
             [Array]::Copy($o, $skip, $pcm, $a * 3840, [Math]::Min([Math]::Min(32, $frames - $a) * 3840, $o.Length - $skip))
+            if ($this.Tell) { $null = $this.Tell.Invoke('finishing the sound', [Math]::Min($a + 32, $frames), $frames) }
         }
         return $pcm
+    }
+    # 48 kHz stereo, 32-bit float
+    static [void] Save([string]$file, [float[]]$pcm) {
+        $data = [byte[]]::new($pcm.Length * 4); [Buffer]::BlockCopy($pcm, 0, $data, 0, $data.Length); $out = [IO.BinaryWriter]::new([IO.File]::Create($file))
+        try {
+            $out.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $out.Write([int](36 + $data.Length)); $out.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $out.Write(16)
+            $out.Write([int16]3); $out.Write([int16]2); $out.Write(48000); $out.Write(384000); $out.Write([int16]8); $out.Write([int16]32)
+            $out.Write([Text.Encoding]::ASCII.GetBytes('data')); $out.Write([int]$data.Length); $out.Write($data)
+        } finally { $out.Dispose() }
     }
 }
