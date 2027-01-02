@@ -20,24 +20,8 @@ class Space { [long]$Top=0; [Collections.Generic.List[object]]$Parts=[Collection
     [long] Room([long]$n,[long]$al){ $a=[long]([Math]::Floor(($this.Top+$al-1)/$al))*$al; $this.Top=$a+$n; return $a }
     [long] Data([byte[]]$b){ $a=$this.Room($b.Length); $this.Parts.Add(@($a,$b)); return $a }
     [byte[]] Image(){ $z=[byte[]]::new([long]([Math]::Floor(($this.Top+4095)/4096))*4096); foreach($p in $this.Parts){ [Array]::Copy([byte[]]$p[1],0,$z,[long]$p[0],([byte[]]$p[1]).Length) }; return $z } }
-class Gguf { [string]$File; [hashtable]$Tensors=@{}
-    Gguf([string]$path){ $this.File=$path; $s=[IO.File]::OpenRead($path); $r=[IO.BinaryReader]::new($s)
-        if($r.ReadUInt32() -ne 0x46554747){ throw "$path is not a GGUF file" }; $null=$r.ReadUInt32(); [long]$nt=$r.ReadUInt64(); [long]$nk=$r.ReadUInt64(); [long]$align=32
-        for($i=0;$i -lt $nk;$i++){ $k=[Gguf]::Str($r); $v=[Gguf]::Value($r,$r.ReadUInt32()); if($k -eq 'general.alignment'){ $align=$v } }
-        $infos=[Collections.Generic.List[object]]::new()
-        for($i=0;$i -lt $nt;$i++){ $n=[Gguf]::Str($r); $d=$r.ReadUInt32(); $dims=[long[]]::new($d); for($j=0;$j -lt $d;$j++){ $dims[$j]=$r.ReadUInt64() }; $type=$r.ReadUInt32(); $off=$r.ReadUInt64(); $infos.Add(@($n,$dims,$type,$off)) }
-        [long]$start=[long]([Math]::Ceiling($s.Position/$align))*$align; $s.Dispose()
-        foreach($x in $infos){ $this.Tensors[([string]$x[0]).Replace('model_weights/','')]=@{ Dims=[long[]]$x[1]; Type=[int]$x[2]; At=$start+[long]$x[3] } } }
-    static [string] Str([IO.BinaryReader]$r){ $n=[int]$r.ReadUInt64(); return [Text.Encoding]::UTF8.GetString($r.ReadBytes($n)) }
-    static [object] Value([IO.BinaryReader]$r,[uint32]$t){
-        switch($t){ 0{ return $r.ReadByte() } 1{ return $r.ReadSByte() } 2{ return $r.ReadUInt16() } 3{ return $r.ReadInt16() } 4{ return $r.ReadUInt32() } 5{ return $r.ReadInt32() } 6{ return $r.ReadSingle() } 7{ return $r.ReadByte() } 8{ return [Gguf]::Str($r) }
-            9{ $it=$r.ReadUInt32(); [long]$n=$r.ReadUInt64(); for($i=0;$i -lt $n;$i++){ $null=[Gguf]::Value($r,$it) }; return $n } 10{ return $r.ReadUInt64() } 11{ return $r.ReadInt64() } 12{ return $r.ReadDouble() } }
-        throw "GGUF value type $t" }
-    [byte[]] Read([long]$at,[long]$n){ $s=[IO.File]::OpenRead($this.File); try{ $s.Position=$at; $b=[byte[]]::new($n); $k=0; while($k -lt $n){ $k+=$s.Read($b,$k,$n-$k) }; return $b } finally { $s.Dispose() } }
-    # Q4_0 rows (18 bytes a block of 32 inputs): [inputs, outputs, file offset of the first row]
-    [object[]] Raw([string]$name,[long]$first,[long]$rows){ $ti=$this.Tensors[$name]; if($ti.Type -ne 2){ throw "$name is not Q4_0" }; [long]$In=$ti.Dims[0]; if($rows -lt 0){ $rows=$ti.Dims[1] }; [long]$each=$In/32*18; $at=$ti.At+$first*$each; return @($In,$rows,$at,$this.Read($at,$rows*$each)) }
-    [double[]] Numbers([string]$name){ $ti=$this.Tensors[$name]; if($ti.Type -ne 30){ throw "$name is not BF16" }; [long]$n=1; foreach($d in $ti.Dims){ $n*=$d }; $b=$this.Read($ti.At,2*$n); $o=[double[]]::new($n)
-        for($i=0;$i -lt $n;$i++){ $o[$i]=[BitConverter]::Int32BitsToSingle(([int]$b[2*$i] -shl 16) -bor ([int]$b[2*$i+1] -shl 24)) }; return $o } }
+. "$PSScriptRoot/../native/Yue2Gguf.ps1"
+# GGUF reader shared with the CPU projection path.
 class Numbers {
     static [int] Lane([int]$i){ return 64*($i -shr 6)+2*($i -band 31)+(($i -shr 5) -band 1) }
     static [byte[]] Lanes([long[]]$x){ $z=[int16[]]::new($x.Length); for($i=0;$i -lt $x.Length;$i++){ $z[[Numbers]::Lane($i)]=[int16]$x[$i] }; $b=[byte[]]::new(2*$z.Length); [Buffer]::BlockCopy($z,0,$b,0,$b.Length); return $b }
@@ -46,7 +30,7 @@ class Numbers {
         $f=[double[]]::new(64); for($k=0;$k -lt 64;$k++){ $f[$k]=[Math]::Pow(1e6,-$k/64.0) }
         $all=[byte[]]::new($rowsN*256); for($r=0;$r -lt $rowsN;$r++){ foreach($s in 0,1){ for($k=0;$k -lt 64;$k++){ $a=$r*$f[$k]; $v=[Math]::Round(32768*($s ? [Math]::Sin($a) : [Math]::Cos($a))); $row[$k]=[long][Math]::Max(-32768,[Math]::Min(32767,$v)) }; [Array]::Copy([Numbers]::Lanes($row),0,$all,$r*256+128*$s,128) } }; return $all } }
 
-$ref=Import-PowerShellDataFile -LiteralPath $Reference; $q4=[Gguf]::new($Gguf)
+$ref=Import-PowerShellDataFile -LiteralPath $Reference; $q4=[Yue2Gguf]::new($Gguf)
 [int]$Dw=2048; [int]$Ln=28; [int]$KV=8; [int]$HD=128; [int]$FF=6144; [int]$EOS=151852; [int]$HeadRows=32769; [int]$Wt=4; [int]$ROOM=5888; [int]$KEPT=4992; [long]$FastBytes=7864320; $REV='d4cc8d8747278ddc5fc702d54ceb577c6a36e0cb'
 [int]$Gk=1; [int]$TS=2; [int]$FastK=3; [int]$RC=4; [int]$PG=5; [int]$Rm=$ROOM
 $given=[Space]::new(); $recs=[Space]::new(); $tens=[Space]::new(); $fast=[Space]::new(); $once=[Collections.Generic.List[object[]]]::new()
