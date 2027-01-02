@@ -15,6 +15,8 @@ Pass 0, medians, what the host saw less what the chip's ticks cover:
 
 The end is called once a prompt, so it does not count. What the 2.4 ms inside each driver call is made of (FastRPC, the clock vote, taking HMX and fast memory) has not been split.
 
+The host now also prints, for every call, the time from its arrival on the chip to its return (a fourth column, "the whole call on the chip", from words the libraries' wrapper already writes). Host less that is the way there and back, which sending the next process's call early could win; that less the program's ticks is the clock votes and taking and giving back fast memory, which it could not win whole. The four processes and their chip sessions are already opened once, before the timed part.
+
 ## On the chip
 
 | Layers, four calls added, ms | Pass 0 | Pass 1 | Pass 2 |
