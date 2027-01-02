@@ -493,3 +493,27 @@ Medians of the raw files' ticks lines, 19.2 MHz. For `recurtwo`, the words as th
 | File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `030809` | `recurtwo` `7E3E4143` | with the clock, timed | 1142 | 9073 | 0 | 0 | 0 | 211 | 4486 | 23972 | 704 | 8220 / 8745 / 13867 |
+
+## The model's two ends, the feed-forward transform on the matrix unit, cached factors, 04:16 to 04:43 on January 2 (board posts 485 to 499)
+
+Medians of the raw files' ticks lines, 19.2 MHz. The two crashed calls wrote only the first five words.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `041630` | `tokencall` `91DFA004` | 128 tokens | 503 | 3583 | 3470 | 3474 | 3423 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| `043955` | `tokencall` `91DFA004` | the same again | 514 | 3625 | 3517 | 3516 | 3529 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
+| `041833` | `endcall` `CC3E0E3C` | 1 row, digests | 329 | 91359 | 7657 | 0 | 315370 | 403 | 0 | 67103 | 737 | 0 / 0 / 0 |
+| `042042` | `endcall` `CC3E0E3C` | 1 row, timed | 207 | 87772 | 7602 | 0 | 314857 | 360 | 0 | 66828 | 708 | 0 / 0 / 0 |
+| `042240` | `endcall` `CC3E0E3C` | 4 rows, digests | 298 | 90022 | 17533 | 0 | 313805 | 782 | 0 | 66510 | 757 | 0 / 0 / 0 |
+| `042449` | `endcall` `CC3E0E3C` | 4 rows, timed | 201 | 89919 | 17341 | 0 | 313323 | 749 | 0 | 66856 | 722 | 0 / 0 / 0 |
+| `042652` | `endcall` `52CE3D2E` | pause 255, 4 rows, timed | 260 | 62193 | 15370 | 0 | 187230 | 744 | 0 | 57092 | 703 | 0 / 0 / 0 |
+| `042851` | `turnlinetwo` `9CC1F662` | digests | 1149 | 11241 | 1348 | 10 | 0 | 4432 | 0 | 49280 | 719 | 29938 / 19362 / 0 |
+| `044153` | `turnlinetwo` `9CC1F662` | the same again, with x2 | 1145 | 11530 | 800 | 10 | 0 | 4428 | 0 | 48750 | 677 | 29929 / 19005 / 0 |
+| `043006` | `deeplinetwo` `F026EEAD` | digests | 1176 | 15005 | 2521 | 559 | 0 | 4428 | 0 | 41749 | 701 | 29498 / 22764 / 0 |
+| `043114` | `deeplinetwo` `F026EEAD` | timed | 1139 | 15576 | 1754 | 545 | 0 | 1483 | 0 | 41444 | 670 | 29492 / 22478 / 0 |
+| `043237` | `deeplinetwo` `BD791A52` | timed, beside it | 1144 | 13444 | 9427 | 539 | 0 | 1734 | 0 | 41195 | 673 | 28670 / 29112 / 0 |
+| `043352` | `deepattnlayer` `14E95E6B` | 0 before, digests | 1163 | 8343 | 6871 | 0 | 0 | 3036 | 2515 | 16395 | 707 | 0 / 48 / 48 |
+| `043510` | `deepattnlayer` `14E95E6B` | 1,024 before, digests | 1202 | 6654 | 32359 | 0 | 0 | 3057 | 19856 | 17130 | 722 | 0 / 432 / 432 |
+| `043631` | `deepattnlayer` `14E95E6B` | 0 before, timed | 1150 | 8250 | 6927 | 0 | 0 | 495 | 2458 | 16648 | 689 | 0 / 48 / 48 |
+| `043755` | `deepattnlayer` `14E95E6B` | 1,024 before, timed | 1171 | 6363 | 31866 | 0 | 0 | 495 | 19813 | 17140 | 686 | 0 / 432 / 432 |
+| `044309` | `recurtwo` `03D415B6` | with the clock, timed | 1139 | 4584 | 0 | 0 | 0 | 221 | 5592 | 21846 | 687 | 8342 / 8550 / 8849 |

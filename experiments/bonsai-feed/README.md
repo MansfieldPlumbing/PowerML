@@ -116,7 +116,8 @@ state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.
 
 `-Turn` on `New-FeedLibrary.ps1`, `New-FeedFixture.ps1` and `Test-Feed.ps1`. On the phone the hands set the pace at 128 rows while the unit works some 60 % of the time, and turning the 1,024 products of a piece into down's codes is their largest step behind a tile. Here a hand only makes two planes of bytes of them (PSC's `TurnKernels`), 149 packets a row in place of about 305, and the unit does the transform between two tiles: 1,024 passes for each 64 rows and piece, 13 % more than it has to do anyway. What it writes is down's input as it stands.
 
-- **In QEMU only so far.** Off exact at 128 rows, the reference's first and second block: layer 0 0.124 and 0.092 % (today's form 0.100 and 0.074), layer 3 0.115 and 0.081 (0.105 and 0.075), layer 63 0.335 and 0.377 (0.313 and 0.348). `Turn.Expected.csv` has the digests.
+- **Wrong on the phone, so it stays off.** `turnlinetwo` 9CC1F662 ran twice on January 2, 11 calls each: up's and gate's codes right, down's codes and x2 wrong, the same way each time. Of the first four rows one was right, one 8 % off and two were something else. The cause isn't known. With its digests it took 3.487 ms, and the same line without it 3.441, so at 128 rows there is nothing to win and nobody looks for the cause.
+- **In QEMU** it is right. Off exact at 128 rows, the reference's first and second block: layer 0 0.124 and 0.092 % (today's form 0.100 and 0.074), layer 3 0.115 and 0.081 (0.105 and 0.075), layer 63 0.335 and 0.377 (0.313 and 0.348). `Turn.Expected.csv` has the digests.
 - **Weights and fixtures stay as they are.** The unit's tables, 16,896 bytes, are made on the chip by the first hand, in the order of sums that down's weights already have.
 - **Fast memory**: 8,222,720 of 8,388,608 bytes.
 - **Library** `turnlinetwo`, PSC.ps1 91546F4B: 768EA9B8, and DDD7B788 with `-Pause 255`. `deeplinetwo` is still 6D87E98F.
@@ -125,7 +126,7 @@ state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.
 
 `New-FeedLibrary.ps1 -Clock` timed each of the hands' steps by itself on the phone (OnePlus 11, January 2; four hands, the unit working): a tile to bytes 4.36 µs, SiLU 0.96, a piece's codes 13.1, adding five pieces 1.47. Over their packets, counted in QEMU, that is 2.9, 2.6, 2.7 and **6.9 ns a packet**. The adding step read its ten row factors as plain words out of fast memory, and such a word takes 47 ns there, whatever the unit does; through the cached stack a number comes back from the vector unit in 31 ns, through fast memory in 67. So the factors now stand in the output's record. The digests are the same.
 
-- **Libraries**, PSC.ps1 91546F4B, all with `-Pause 255`, which is the default now: `deeplinetwo` F026EEAD, `turnlinetwo` 9CC1F662, `deepattnline` 93A21935, `deepattnlayer` 14E95E6B. Not run on a phone yet.
+- **Libraries**, PSC.ps1 91546F4B, all with `-Pause 255`, which is the default now: `deeplinetwo` F026EEAD, `turnlinetwo` 9CC1F662, `deepattnline` 93A21935, `deepattnlayer` 14E95E6B. On the phone, January 2, 11 calls each: `deeplinetwo` exact, **3.260 ms (3.249 to 3.282), 2.00 µs a bite**, against 3.551 for the form before (BD791A52) in the same run. Adding a tile's sums took 22,478 ticks a hand, before 29,112. `deepattnlayer` exact, see ../bonsai-attention/README.md. `turnlinetwo` wrong, see above.
 - **A longer pause** of waiting threads, 255 cycles and not 8, was exact on the phone: 3.504 ms and not 3.604 for 128 rows, 2.15 µs a bite.
 
 ## The unit's thread in 15 packets

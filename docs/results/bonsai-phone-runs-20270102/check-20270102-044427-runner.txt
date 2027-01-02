@@ -1,0 +1,32 @@
+Job=kokoro-generator-tail
+Started=2027-01-02T09:45:22.1084634Z
+ProbeStage=BindingsBegin
+ProbeStage=BindingsReady
+ProbeStage=SearchPathBegin
+ProbeStage=SetenvBound
+ProbeStage=SearchPathReady
+ProbeStage=RpcLibraryReady
+ProbeStage=HostScriptBegin
+
+ReceiptPath=build\ring-stream\library\device-receipt-SM8550-8939847836a648cc874d0ef39916c11c.txt
+Job=kokoro-generator-tail
+Started=2027-01-02T09:45:22.1084634Z
+ProbeStage=BindingsBegin
+ProbeStage=BindingsReady
+ProbeStage=SearchPathBegin
+ProbeStage=SetenvBound
+ProbeStage=SearchPathReady
+ProbeStage=RpcLibraryReady
+ProbeStage=HostScriptBegin
+DiagnosticStarted=True
+NativeFatalSignal=6
+HostStage=GATE2A Admit returned
+HostStage=GATE2B begin
+HostStage=GATE2C CreateDefault2
+HostStage=GATE2C CreateRunspace
+HostStage=GATE2C Open
+HostStage=GATE2C DefaultRunspace set
+HostStage=GATE2D START_INVOKE_BEGIN
+StartupRestored=True
+BackupRemoved=True
+The runner stopped: Diagnostic did not complete; DSP execution remains unverified.
