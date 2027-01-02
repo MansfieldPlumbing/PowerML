@@ -1,5 +1,7 @@
 # Taking over the phone runs (written 2027-01-01, evening)
 
+> **Old record.** What has and hasn't run has changed since. For where Bonsai stands now, read [docs/bonsai-status.md](../../docs/bonsai-status.md).
+
 Exact local paths are not here (this repository is public). The session on the same PC finds them in Claude's project memory, `phone-handoff.md`.
 
 ## State

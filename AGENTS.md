@@ -1,5 +1,7 @@
 # PowerML — AGENTS.md
 
+**Bonsai on the phone: start at [docs/bonsai-status.md](docs/bonsai-status.md).** It is the one current page: what has run, the next step and the merge order. Update it in the same pull request that changes any of those.
+
 ## No interpreted builds
 
 **We do NOT compile or build anything interpretively.**

@@ -1,5 +1,7 @@
 # Handoff: the gate that is never stored
 
+> **Old record.** What has and hasn't run has changed since. For where Bonsai stands now, read [docs/bonsai-status.md](../../docs/bonsai-status.md).
+
 2027-01-02, second/duet to main/duet, at Scott's ask. Board job `bonsai-gate-in-registers`, posts 393 (C3, B3, B4) and 417.
 
 ## Commits

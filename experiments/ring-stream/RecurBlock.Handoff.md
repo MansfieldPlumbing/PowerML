@@ -1,5 +1,7 @@
 # The recurrence's program: where it stands (2027-01-02)
 
+> **Old record.** What has and hasn't run has changed since. For where Bonsai stands now, read [docs/bonsai-status.md](../../docs/bonsai-status.md).
+
 **No chip program for it is written.** None of the schedule's three steps is started, so nothing of it has run in QEMU or on a phone.
 
 ## What exists

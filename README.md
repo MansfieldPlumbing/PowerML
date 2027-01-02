@@ -29,7 +29,7 @@ Checked against the recorded results on January 1, 2027. "Runs" means there is a
 | **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](stable-diffusion/README.md) on a real card. Nothing for the phone is in this repository | Main branch, kept to compare with |
 | **YuE2**, music | OnePlus 11 | The token writer at 4 bits, every token as expected | [54 tokens a second](yue2/phone-test/README.md) in a 30 s song, 31.6 near the end of a long one. Playing as it writes needs 25 | The half that turns tokens into sound. [These scripts](yue2/song-handoff/HANDOFF.md) make whole songs on a computer's processor, and [a page with settings](yue2/knobs/README.md) makes short ones | Main branch |
 | **Ternary Bonsai 2.5 27B**, text | PC processor | A prompt in, text out, with [the same numbers as Apple's MLX](docs/results/bonsai-2.5-27b-text-20261230.md) | About 2 tokens a second on four cloud cores | Speed | Main branch, `qwen/Qwen.ps1` |
-| | OnePlus 11 | Parts on the Hexagon chip, each exact: one [full attention layer](experiments/bonsai-attention/README.md), the [feed-forward half](experiments/bonsai-feed/README.md) that all 64 layers share, and the pieces of a [recurrent layer](experiments/ring-stream/README.md) | 64 rows: 6.7 ms the attention layer, 3.6 ms the feed-forward half | The whole model on the chip. Work on it is under way | Main branch, `experiments` |
+| | OnePlus 11 | Parts on the Hexagon chip, each exact: one [full attention layer](experiments/bonsai-attention/README.md), the [feed-forward half](experiments/bonsai-feed/README.md) that all 64 layers share, and the pieces of a [recurrent layer](experiments/ring-stream/README.md) | 128 rows: four layers in one call, 21.8 ms | The whole model has not run on the chip. [Where it stands](docs/bonsai-status.md) | Main branch, `experiments` |
 | **Qwen3.5-4B**, text | PC processor | A prompt in, text out, [checked against the original](docs/results/qwen3.5-4b-first-text-20261228.md) | About 4.6 tokens a second on four cloud threads, one run | The phone | Main branch, `qwen/Qwen.ps1` |
 
 "Generator alone" is the part that turns prepared speech data into sound. It leaves out reading the text. Text to sound has been timed too, one run per build, and those runs are in the [speed history](docs/results/speed-history.md).
@@ -86,7 +86,7 @@ The [Kokoroku page](docs/Kokoro.md) covers the speech model in depth: its design
 
 ## Working on it
 
-Read [`AGENTS.md`](AGENTS.md) first. It names the current way to do each job. To run the repository checks, which need no phone:
+Read [`AGENTS.md`](AGENTS.md) first. It names the current way to do each job. For Bonsai on the phone, start at [where it stands](docs/bonsai-status.md). To run the repository checks, which need no phone:
 
 ```powershell
 ./Invoke-PowerMLDevelopment.ps1 Verify
