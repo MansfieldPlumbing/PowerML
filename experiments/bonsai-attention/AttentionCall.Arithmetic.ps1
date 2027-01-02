@@ -60,18 +60,20 @@ class AttentionCallPlain {
         for ([int]$n = $first; $n -lt $last; $n++) { [double]$most = 0.0; for ([int]$g = 0; $g -lt $across; $g++) { $most = [Math]::Max($most, $s[$n * $across + $g]) }; for ([int]$g = 0; $g -lt $across; $g++) { $made[$n * $across + $g] = [AttentionCallPlain]::Part($s[$n * $across + $g], $most) * $most / 127.0 } }
         return $made
     }
-    # The largest length of a row of byte weights, times its output's largest step, over pieces of $sets sets: by Cauchy and Schwarz no sum of its products is larger than that times the length of the codes
-    static [double] Length([sbyte[]]$t, [double[]]$s, [double[]]$top, [int]$across, [int]$sets, [int]$first, [int]$last) {
-        [double]$most = 0.0
-        for ([int]$n = $first; $n -lt $last; $n++) { for ([int]$from = 0; $from -lt $across; $from += $sets) {
+    # The length of each row of byte weights, times its output's largest step, the largest over pieces of $sets sets: by Cauchy and Schwarz no sum of its products is larger than that times the length of the codes
+    static [void] Lengths([sbyte[]]$t, [double[]]$s, [double[]]$top, [int]$across, [int]$sets, [int]$first, [int]$last, [double[]]$made) {
+        for ([int]$n = $first; $n -lt $last; $n++) {
+            [double]$most = 0.0
+            for ([int]$from = 0; $from -lt $across; $from += $sets) {
                 [double]$all = 0.0; for ([int]$g = $from; $g -lt $from + $sets -and $g -lt $across; $g++) { [int]$some = 0; for ([int]$i = 128 * ($n * $across + $g); $i -lt 128 * ($n * $across + $g + 1); $i++) { if ($t[$i] -ne 0) { $some++ } }; [double]$part = [AttentionCallPlain]::Part($s[$n * $across + $g], $top[$n]); $all += $some * $part * $part }
                 $most = [Math]::Max($most, [Math]::Sqrt($all) * $top[$n])
-            } }
-        return $most
+            }
+            $made[$n] = $most
+        }
     }
     # The same tile for weights that the chip turns into bytes: the 2 bits as they are, and a set's step as an odd number of parts of its output's largest, 127, $top, its top bit set (PSC's UnpackKernels); output o of set g at $parts + 128 (g / 4) + 4 o + g % 4. Then for each
     # $signs, if there are any, turns the outputs whose byte there is above 127, and $turned is Set's.
-    # $sets sets 256 bytes at $coefs, the matrix unit's output table for the low one of two planes: words $words[output], whose scale is $scales[output], and offsets that take off what the codes' 128 added and put the sum in the middle
+    # $sets sets 256 bytes at $coefs, the matrix unit's output table for the low one of two planes: words $words[output], whose table's scale is $scales[output], and offsets that take off what the codes' 128 added and put the sum in the middle
     # of 16 bits, with a half so that what is cut off is rounded
     static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [int[]]$words, [double[]]$scales, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs, [bool]$turned, [byte[]]$signs) {
         for ([int]$o = 0; $o -lt 32; $o++) {

@@ -14,7 +14,7 @@ class LineCall {
     static [hashtable] Map([int] $groups, [int] $places, [int] $bytes, [int] $ring) {
         [hashtable] $m = @{ Ring = 0; RingBytes = 87040; PlaceBytes = 40960 * $groups }; [int] $at = $ring * $m.RingBytes; $m.Bytes = $at; $at += $bytes * [LineCall]::TileBytes
         $m.Planes = $at; $at += $places * $m.PlaceBytes; $m.Codes = $at; $at += $groups * [LineCall]::CodeBytes; $m.Inner = $at; $at += [LineCall]::Rooms * $groups * [LineCall]::PieceBytes
-        $m.Small = $at; $at += [LineCall]::SmallBytes; $m.Tables = $at; $at += $bytes * [LineCall]::Tables; $m.Product = $at; $at += 2 * $groups * 262144; $m.X = $at; $at += $groups * [LineCall]::XBytes
+        $m.Small = $at; $at += [LineCall]::SmallBytes; $m.Tables = $at; $at += $bytes * [LineCall]::Tables; $m.Rests = $at; $at += 16384; $m.Product = $at; $at += 2 * $groups * 262144; $m.X = $at; $at += $groups * [LineCall]::XBytes
         # what down's sums are worth in each row, for 16 rows and two blocks; then a hand's own: rows on their way to codes
         $m.Into = $at; $at += 4 * $groups * 24576; $m.Work = $at; $m.WorkBytes = 40960; $at += 4 * $m.WorkBytes; $m.End = $at; return $m
     }
@@ -116,7 +116,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     Part 'line_start' 'Group' {
         $script:k.Enter(); Label 'starting'; Bump $c_.First; Mov 25 1 -1; IfMoreThan 25 ($fours - 1) 'started'; Whose
         Imm 2 ([BitConverter]::SingleToInt32Bits([float][Math]::Pow(2, -20))); Worth 1 2; foreach ($i in 0..15) { Keep 2 1 (4 * $i) }
-        Rows 0 $f.X 20480; Put 1 18 ($f.Small + $s.Gains); Coded 2 $f.Codes ([LineCall]::CodeBytes); Worth 3 0; Worth 4 2; Number 5 'Gains'; Call 'codes_5120'; Worth 0 0; Number 1 'GateUnit'; Scales 2; Imm 3 14; Imm 4 1; Imm 5 15; Mov 6 2 64; Call 'whole'
+        Rows 0 $f.X 20480; Put 1 18 ($f.Small + $s.Gains); Coded 2 $f.Codes ([LineCall]::CodeBytes); Worth 3 0; Worth 4 2; Number 5 'Gains'; Call 'codes_5120'; Worth 0 0; Number 1 'GateUnit'; Scales 2; Call 'units'
         Worth 1 0; Worth 2 1; Number 3 'InnerUnit'; foreach ($i in 0..15) { Get 4 1 (4 * $i); $script:k.R3('sfmpy', 4, 4, 4); $script:k.R3('sfmpy', 4, 4, 3); Keep 4 2 (4 * $i) }
         Tell; Bump $c_.Coded; Goto 'starting'; Label 'started'; $script:k.Leave()
     }
@@ -138,9 +138,12 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Label 'making'; Clock; Keep 12 19 $h_.Began; Left 1 16 2; Put 2 21 ([LineCall]::JobsAt); Sum 1 1 2; Get 22 1 0; Imm 25 5; Imm 27 1; Imm 20 ([LineCall]::JobBytes(0)); Right 1 22 24; IfMoreThan 1 0 'make_down'; Goto 'make_known'
         Label 'make_down'; Mov 25 1; Mov 27 1; Times 20 1 ([LineCall]::JobBytes(1)); Label 'make_known'; And 1 17 ($Ring - 1); Times 24 1 $f.RingBytes; Sum 24 24 18; And 1 16 1; $script:k.R3('mpyi', 1, 1, 20); Sum 24 24 1
         Mov 0 24; Times 1 25 ([LineCall]::Codes); Sum 1 1 24; And 3 16 ($Bytes - 1); Times 3 3 ([LineCall]::TileBytes); Put 4 18 $f.Bytes; Sum 3 3 4; Put 2 18 ($f.Small + [LineCall]::Masks); Mov 5 25; Call 'make'
-        # the unit's output tables, the low planes' as they come and the high planes' behind them, 8 places further down
-        Times 1 25 ([LineCall]::Codes + [LineCall]::Scales); Sum 1 1 24; And 2 16 ($Bytes - 1); Times 2 2 ([LineCall]::Tables); Put 3 18 $f.Tables; Sum 2 2 3; Imm 4 ([HalfKernels]::Above()); $script:k.R2('vsplat', 2, 4)
-        $script:k.Loop(0, 27, 'tables'); $script:k.Load('vload', 0, 1, 0); $script:k.Load('vload', 1, 1, 128); $script:k.Store('vstore', 0, 2, 0); $script:k.Store('vstore', 1, 2, 128); $script:k.R3('vsub-w', 0, 0, 2); $script:k.Store('vstore', 0, 2, 256); $script:k.Store('vstore', 1, 2, 384); Mov 1 1 256; Mov 2 2 512; $script:k.Op('endloop0')
+        # the unit's output tables, the low planes' as they come and the high planes' behind them, 8 places further down. The hands' part of the words goes where the answers will need it, because the tile's place is used again before:
+        # the rest of each output's scale, twice, and for down how much finer its numbers are
+        Times 1 25 ([LineCall]::Codes + [LineCall]::Scales); Sum 1 1 24; And 2 16 ($Bytes - 1); Times 2 2 ([LineCall]::Tables); Put 3 18 $f.Tables; Sum 2 2 3; Imm 4 ([HalfKernels]::Above()); $script:k.R2('vsplat', 2, 4); Imm 4 31744; $script:k.R2('vsplat', 3, 4)
+        $script:k.Load('vload', 0, 1, 0); $script:k.R3('vshuffo-h', 4, 0, 0); Imm 4 1023; $script:k.R2('vsplat', 5, 4); $script:k.R3('vand', 5, 0, 5); And 3 22 15; Left 3 3 10; Put 4 18 $f.Rests; Sum 3 3 4; Right 4 22 16; And 4 4 7; Left 4 4 7; Sum 3 3 4; $script:k.Store('vstore', 4, 3, 0)
+        IfIs 20 ([LineCall]::JobBytes(0)) 'no_finer'; $script:k.Store('vstore', 5, 3, 256); Label 'no_finer'
+        $script:k.Loop(0, 27, 'tables'); $script:k.Load('vload', 0, 1, 0); $script:k.R3('vand', 0, 0, 3); $script:k.Load('vload', 1, 1, 128); $script:k.Store('vstore', 0, 2, 0); $script:k.Store('vstore', 1, 2, 128); $script:k.R3('vsub-w', 0, 0, 2); $script:k.Store('vstore', 0, 2, 256); $script:k.Store('vstore', 1, 2, 384); Mov 1 1 256; Mov 2 2 512; $script:k.Op('endloop0')
         Tell; And 1 16 15; Left 1 1 2; Put 2 26 $c_.Made; Sum 1 1 2; Mov 2 16 1; Keep 2 1 0; Imm 1 1; $script:k.Leave()
     }
     # the oldest answer that nobody has, 16 rows of a batch, if the matrix unit is through with it: r1 = 1, otherwise 0
@@ -151,7 +154,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Label 'finishing'; Clock; Keep 12 19 $h_.Began; Times 1 17 $fours; $script:k.R3('sub', 25, 16, 1); Whose; And 1 17 ($Places - 1); Times 1 1 $f.PlaceBytes; Put 22 18 $f.Planes; Sum 22 22 1
         Left 1 20 9; Sum 22 22 1; Get 1 27 4; Get 27 27 8; IfMoreThan 1 4 'into_five'; IfMoreThan 1 3 'into_four'
         # a strip: 128 columns of gate and of up, and their product
-        Times 1 24 (8 * [LineCall]::Planes); Sum 0 22 1; Scales 1; Get 6 1 64; Put 2 18 ($f.Small + $s.Silu); Rows 3 $f.Product 4096; Right 4 27 8; Left 4 4 9; Sum 3 3 4; And 4 27 1; Times 4 4 ($Groups * 262144); Sum 3 3 4; Call 'silu'
+        Times 1 24 (8 * [LineCall]::Planes); Sum 0 22 1; Scales 1; Put 2 18 ($f.Small + $s.Silu); Rows 3 $f.Product 4096; Right 4 27 8; Left 4 4 9; Sum 3 3 4; And 4 27 1; Times 4 4 ($Groups * 262144); Sum 3 3 4; And 5 17 15; Left 5 5 10; Put 4 18 $f.Rests; Sum 5 5 4; Call 'silu'
         Tell; And 1 17 ($Places - 1); Left 1 1 2; Put 0 26 $c_.Places; Sum 0 0 1; Call 'bump'; And 16 27 255; Left 1 16 6; Put 0 26 $c_.Strips; Sum 0 0 1; Left 1 25 2; Sum 0 0 1; Call 'bump'; IfIs 1 8 'turn'; Goto 'finished'
         # the last strip of a piece: 16 rows of 1,024 to codes, piece r16 in place r17
         Label 'turn'; Mov 17 16; IfMoreThan 17 8 'past_eight'; Goto 'placed'; Label 'past_eight'; Mov 17 17 -9; Label 'placed'; Rows 0 $f.Product 4096; And 1 16 1; Times 1 1 ($Groups * 262144); Sum 0 0 1
@@ -159,12 +162,12 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         foreach ($b in 0..3) {
             $from, $many = [FeedCall]::Blocks()[$b]; if ($b -lt 3) { IfMoreThan 16 ($from + $many - 1) "behind$b" }
             Put 0 26 ($c_.InBlock + 64 * $b); Left 1 25 2; Sum 0 0 1; Call 'bump'; IfIs 1 $many "whole$b"; Goto 'finished'; Label "whole$b"
-            Pieces 0; Mov 0 0 (64 * ($from % 9)); Number 1 'DownUnit'; Put 2 18 ($f.Into + 12288 * [int]($from % 9 -ne 0)); Times 3 25 24576; Sum 2 2 3; Mov 6 2 512; Imm 3 12; Imm 4 $many; Imm 5 31; Call 'whole'; Tell; Bump ($c_.Blocks + 4 * $b); Goto 'finished'; if ($b -lt 3) { Label "behind$b" }
+            Pieces 0; Mov 0 0 (64 * ($from % 9)); Number 1 'DownUnit'; Put 2 18 ($f.Into + 12288 * [int]($from % 9 -ne 0)); Times 3 25 24576; Sum 2 2 3; Mov 6 2 512; Imm 3 12; Imm 4 $many; Imm 5 23; Imm 7 -15; Call 'whole'; Tell; Bump ($c_.Blocks + 4 * $b); Goto 'finished'; if ($b -lt 3) { Label "behind$b" }
         }
         # two tiles of down, into x. r27 the first of them, and 65,536 times its block's first place
         foreach ($one in @('five', 5), @('four', 4)) {
             Label "into_$($one[0])"; Times 1 24 (2 * $one[1] * [LineCall]::Planes); Sum 0 22 1; Rows 3 $f.X 20480; And 4 27 255; Left 4 4 7; Sum 3 3 4; Put 1 18 $f.Into; Times 4 25 24576; Sum 1 1 4; if ($one[1] -eq 4) { Right 4 27 16; IfMoreThan 4 0 'other_half'; Goto 'this_half'; Label 'other_half'; Put 1 1 12288; Label 'this_half' }
-            Get 6 1 512; Call "add_$($one[0])"; Tell; And 1 17 ($Places - 1); Left 1 1 2; Put 0 26 $c_.Places; Sum 0 0 1; Call 'bump'; Goto 'finished'
+            Get 6 1 512; And 2 17 15; Left 2 2 10; Put 4 18 $f.Rests; Sum 2 2 4; Mov 7 2 256; Call "add_$($one[0])"; Tell; And 1 17 ($Places - 1); Left 1 1 2; Put 0 26 $c_.Places; Sum 0 0 1; Call 'bump'; Goto 'finished'
         }
         Label 'finished'; Imm 1 1; $script:k.Leave()
     }
@@ -261,13 +264,13 @@ function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256
             Put 1 23 $standAt; $script:k.Store('vstore', 24, 1, 0); foreach ($r in 0..3) { Get 2 1 (32 * $r); foreach ($i in 1..7) { Get 6 1 (32 * $r + 4 * $i); Sum 2 2 6 }; Left 2 2 7; $script:k.R2('vsplat', 16, 2); $script:k.R3('vsub-w', (8 + $r), (8 + $r), 16); $script:k.Store('vstore', (8 + $r), 3, (128 * $r)) }
             Mov 3 3 512; Mov 5 5 128; $script:k.Op('endloop1'); $script:k.Op('return')
         }
-        # a readout by the table that comes next: (sum + offset) (1,024 + m) >> (34 - e), its low byte, or at most 255 and at least 0 for the second plane. These sums are eight times too large. v6 what m adds to, v7 the places less 11
+        # a readout by the table that comes next: (sum + offset) (1,024 + m) >> (34 - e), its low byte, or at most 255 and at least 0 for the second plane. v6 what m adds to, v7 the places less 11
         Part 'byte_out' 'Group' {
             $script:k.Enter(); Put 16 23 $longAt; Imm 17 0; Imm 10 1023; $script:k.R2('vsplat', 20, 10); Imm 10 1024; $script:k.R2('vsplat', 21, 10); Imm 10 23; $script:k.R2('vsplat', 22, 10); Imm 10 2047; $script:k.R2('vsplat', 23, 10); Imm 10 255; $script:k.R2('vsplat', 24, 10); $script:k.R3('vxor', 25, 25, 25)
             Label 'plane'; Get 1 16 28; Put 2 1 2048; Keep 2 16 28; Get 2 16 40; Mov 4 2 256; Keep 4 16 40; $script:k.Load('vload', 6, 2, 0); $script:k.Load('vload', 5, 2, 128); Imm 4 10; $script:k.R3('vlsr-uw', 7, 6, 4); $script:k.R3('vsub-w', 7, 22, 7); $script:k.R3('vand', 6, 6, 20); $script:k.R3('vor', 6, 6, 21)
-            Put 3 23 ($longAt + 128); Imm 4 3; Imm 5 11; Imm 6 8; Imm 8 16; Imm 9 16; $script:k.Loop(0, 9, 'plane_rows')
+            Put 3 23 ($longAt + 128); Imm 5 11; Imm 6 8; Imm 8 16; Imm 9 16; $script:k.Loop(0, 9, 'plane_rows')
             foreach ($r in 0..3) {
-                $script:k.Load('vload', 0, 3, (128 * $r)); $script:k.R3('vasr-w', 0, 0, 4); $script:k.R3('vadd-w', 0, 0, 5); $script:k.R3('vand', 1, 0, 23); $script:k.R3('vasr-w', 0, 0, 5); $script:k.R3('vmpyie-w-uh', 0, 0, 6); $script:k.R3('vmpyie-w-uh', 1, 1, 6); $script:k.R3('vlsr-uw', 1, 1, 5); $script:k.R3('vadd-w', 0, 0, 1); $script:k.R3('vasr-wv', 0, 0, 7)
+                $script:k.Load('vload', 0, 3, (128 * $r)); $script:k.R3('vadd-w', 0, 0, 5); $script:k.R3('vand', 1, 0, 23); $script:k.R3('vasr-w', 0, 0, 5); $script:k.R3('vmpyie-w-uh', 0, 0, 6); $script:k.R3('vmpyie-w-uh', 1, 1, 6); $script:k.R3('vlsr-uw', 1, 1, 5); $script:k.R3('vadd-w', 0, 0, 1); $script:k.R3('vasr-wv', 0, 0, 7)
                 $script:k.R3('vmax-w', 1, 0, 25); $script:k.R3('vmin-w', 1, 1, 24); $script:k.R3('vand', 0, 0, 24); IfMoreThan 17 0 "kept$r"; Goto "cut$r"; Label "kept$r"; $script:k.R3('vor', 0, 1, 1); Label "cut$r"
                 if ($r -eq 0) { $script:k.R3('vor', 2, 0, 0) } else { Imm 10 (8 * $r); $script:k.R3('vasl-w', 0, 0, 10); $script:k.R3('vor', 2, 2, 0) }
             }
@@ -275,7 +278,7 @@ function Table { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256
         }
     }
     $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + [UnpackKernels]::Unpack('make') })
-    foreach ($one in @('row_through', 'RowThrough', 'Head'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
+    foreach ($one in @('row_through', 'RowThrough', 'Head'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     foreach ($one in @('add_four', 4), @('add_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HalfKernels]::Add($one[0], $one[1], 2, 20480) }) }
     $script:parts.Add(@{ Name = 'silu'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu' }) + [HalfKernels]::Silu('silu', 4096) })
     [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-LineOutput $Groups) + ($Emulate ? 16384 : 0); VtcmUsed = $f.End }

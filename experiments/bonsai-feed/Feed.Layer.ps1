@@ -40,11 +40,14 @@ function New-FeedRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]
 function New-LineRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]$threads) {
     $given = [byte[]]::new((Get-LineStream)); $s = [FeedCall]::Small(); $layer = "model.language_model.layers.$number"; $all = Get-AttentionMatrices $file $number @('mlp.gate_proj', 'mlp.up_proj', 'mlp.down_proj') $P $threads -Weights; $tops = New-FeedGains $file $layer $given $s $P $A
     foreach ($name in @($all.Keys)) {
-        # A sum times its output's largest step is what 16 bits have to hold. They hold every sum of a row whose codes have a root mean square of up to 45; 127 is the largest code, and rows of a normed layer have about 28. Beyond that a sum stays at the end.
-        $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $sets = $name -eq 'mlp.down_proj' ? 8 : 40
-        $longest = [Linq.Enumerable]::Max([double[]](0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Length($m.T, $m.S, $m.Top, $m.Across, $using:sets, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads)) }))
-        $m.Worth = 32767 / (45 * [Math]::Sqrt(128 * $sets) * $longest); $m.One = 1 / (127 * $m.Worth); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
-        for ($n = 0; $n -lt $m.Outputs; $n++) { $m.Words[$n] = [HalfKernels]::Word($m.Top[$n] * $m.Worth); $m.Scales[$n] = [HalfKernels]::Scale($m.Words[$n]) }
+        # A sum times its output's largest step is what 16 bits have to hold, and it isn't larger than the length of the codes times the length of the weights. What is larger than $far allows stays at the end of the range.
+        # Codes have a root mean square of about 28. Down has sums that are nearly as large as both lengths allow, so there it's 45, and an output with shorter weights gets numbers that are 2, 4, ... times as fine: the hands add
+        # them with a shift for each output. Gate's and up's outputs share one unit for SiLU and the product; their sums used up to 8 of these 12. Half of the range is for the rest of a scale, 1/2 to 1, which the
+        # hands multiply by.
+        $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $sets, $far = $name -eq 'mlp.down_proj' ? @(8, 45) : @(40, 12); $long = [double[]]::new($m.Outputs)
+        0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Lengths($m.T, $m.S, $m.Top, $m.Across, $using:sets, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads), $using:long) }
+        $longest = [Linq.Enumerable]::Max([double[]]$long); $m.Worth = 16383 / ($far * [Math]::Sqrt(128 * $sets) * $longest); $m.One = 1 / (127 * $m.Worth); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
+        for ($n = 0; $n -lt $m.Outputs; $n++) { $m.Words[$n] = [HalfKernels]::Word($m.Top[$n] * $m.Worth, $far * [Math]::Sqrt(128 * $sets) * $long[$n] / $m.Top[$n], ($sets -eq 8)); $m.Scales[$n] = [HalfKernels]::Scale($m.Words[$n]) }
     }
     Set-FeedNumbers $given $s $tops $all['mlp.gate_proj'].One $all['mlp.up_proj'].One $all['mlp.down_proj'].One -Halves; [HalfKernels]::SiluTable().CopyTo($given, $s.Silu); [UnpackKernels]::Table().CopyTo($given, [LineCall]::Masks)
     $jobs = [LineCall]::Jobs_(); [Buffer]::BlockCopy($jobs, 0, $given, [LineCall]::JobsAt, 4 * $jobs.Length); $n = 0; foreach ($one in [LineCall]::Batches_()) { [Buffer]::BlockCopy($one, 0, $given, [LineCall]::BatchesAt + 16 * $n++, 16) }
