@@ -75,6 +75,10 @@ These results are for the speech generator. On phones, Demucs and Chatterbox hav
 3. **Compile it for the chip.** For Hexagon, PSC turns the kernels into machine code, packs the instructions and writes the library. Earlier graphics demonstrations used DirectML as a reference; native execution follows the PSC contract.
 4. **Check it on real hardware.** A simulator can miss faults. The first phone builds of Demucs and Chatterbox both had a memory fault that the simulator had passed.
 
+### The fast way to a phone build
+
+Build the library once and send the work as data. Chatterbox and YuE2 do that: their phone library walks lists of 32-byte steps, so a new sentence changes the data file and not the program. PSC has the general form, `ProgramPlan` and `StepRunner`. For the speech generator, `tools/Export-LiveGenerator.ps1 -KernelsOnly` rebuilds after a kernel change in 14 seconds, where the whole library takes 52. [`AGENTS.md`](AGENTS.md) opens with the table of what to use.
+
 The [Kokoroku page](docs/Kokoro.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.
 
 ## Working on it
