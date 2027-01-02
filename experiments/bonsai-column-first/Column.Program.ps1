@@ -10,10 +10,10 @@ class FeedCall {
     static [int] $Arena = 0x41534E42; static [int] $SmallBytes = 53248; static [int] $Passes = 53248; static [int] $Stream = 57344; static [int] $Jobs = 1632; static [int] $Tiles = 3808
     # sets of 128 columns in a strip of gate and up; 0 for the original's tiles of all 40. A job is then 4 tiles, 128 columns of outputs of gate or of up, so a piece's strip is 16 jobs. A hand's sums of a piece: 128 KB for each 64 rows and not 16.
     static [int] $Strip = 0; static [int] $SumBytes = 16384
-    static [void] Use([int]$strip) {
-        if ($strip -ne 0 -and $strip -ne 8) { throw 'A strip is 8 sets, 1,024 columns: the matrix unit''s first pass takes 8 sets and a job''s planes hold 40.' }
-        [FeedCall]::Strip = $strip; [FeedCall]::SumBytes = $strip ? 131072 : 16384; [int]$up = $strip ? 16 * (40 / $strip) : 64
-        [FeedCall]::Jobs = 17 * ($up + 32); [FeedCall]::Tiles = 17 * (($strip ? 4 * $up : 64) + 160)
+    static [void] Use([int]$inStrips) {
+        if ($inStrips -ne 0 -and $inStrips -ne 8) { throw 'A strip is 8 sets, 1,024 columns: the matrix unit''s first pass takes 8 sets and a job''s planes hold 40.' }
+        [FeedCall]::Strip = $inStrips; [FeedCall]::SumBytes = $inStrips ? 131072 : 16384; [int]$up = $inStrips ? 16 * (40 / $inStrips) : 64
+        [FeedCall]::Jobs = 17 * ($up + 32); [FeedCall]::Tiles = 17 * (($inStrips ? 4 * $up : 64) + 160)
     }
     # the small tables' parts
     static [hashtable] Small() { return @{ Numbers = 0; Silu = 1024; Columns = 4096; Gains = 8192; Inner = 18432 } }
@@ -60,7 +60,7 @@ function Get-FeedStacks([int]$Groups, [int]$n) { 4096 + 512 * [FeedCall]::Digest
 function Get-FeedOutput([int]$Groups) { (Get-FeedStacks $Groups 7) + 24576 + 16 * 4352 }
 
 function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(1, 2, 4, 8)][int]$Places = 4, [ValidateSet(2, 4, 8)][int]$Ring = 8, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
-    $f = [FeedCall]::Map($Groups, $Places, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places and $Ring batches take $($f.End) bytes of fast memory." }; $jobs = [FeedCall]::Jobs; $strip = [FeedCall]::Strip; $sumBytes = [FeedCall]::SumBytes; $up = $strip ? 16 * (40 / $strip) : 64
+    $f = [FeedCall]::Map($Groups, $Places, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places and $Ring batches take $($f.End) bytes of fast memory." }; $jobs = [FeedCall]::Jobs; $inStrips = [FeedCall]::Strip; $sumsApart = [FeedCall]::SumBytes; $up = $inStrips ? 16 * (40 / $inStrips) : 64
     $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }; $rooms = Get-FeedStacks $Groups 7; $steps_ = $rooms + 16384; $scales_ = $steps_ + 8192; $standAt = Get-FeedStacks $Groups 6
     # the record (r23), 64 bytes apart for words of different threads: 0 and 8 ticks, 44 done, 176 who gave up, 180 the layer, 1,024 on the first thread's ticks
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; AskPass = 428; AskLeft = 432; Left = 436; Ends = 440; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
@@ -119,11 +119,11 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     Stage 1; Digest 0 @(foreach ($g in 0..($Groups - 1)) { , @({ param($g) Mine 0 18 ($f.Codes + $g * [FeedCall]::CodeBytes) 32 }, 160, 4, 2048, $g) })
     Imm 16 0
     Label 'piece'; Put 2 19 $h_.Limit; Imm 1 0; Keep 1 2 0; Imm 17 0
-    if ($strip) {
+    if ($inStrips) {
         # Sums are complete only in the last strip, its 16 jobs: gate's 128 columns, then up's, eight times. After each up, their product.
         Label 'tile'; Call 'fold_wait'; IfMoreThan 17 ($up - 17) 'last_strip'; Goto 'next_tile'; Label 'last_strip'; Imm 1 1; $script:k.R3('and', 1, 17, 1); IfIs 1 1 'silu'; Goto 'next_tile'
         Label 'silu'; $script:k.I('lsr-i', 26, 17, 1); Imm 1 7; $script:k.R3('and', 26, 26, 1); Left 25 26 9; Left 26 26 14
-        foreach ($g in 0..($Groups - 1)) { Near 0 ($f.Sums + $sumBytes * $g); Sum 0 0 26; Imm 1 1024; Scales 2 $g; Mine 3 18 ($f.Product + 262144 * $g) 4096; Sum 3 3 25; Imm 4 4096; Put 5 18 ($f.Small + $s.Silu); Call 'silu_rows' }
+        foreach ($g in 0..($Groups - 1)) { Near 0 ($f.Sums + $sumsApart * $g); Sum 0 0 26; Imm 1 1024; Scales 2 $g; Mine 3 18 ($f.Product + 262144 * $g) 4096; Sum 3 3 25; Imm 4 4096; Put 5 18 ($f.Small + $s.Silu); Call 'silu_rows' }
         Label 'next_tile'; Mov 17 17 1; IfMoreThan 17 ($up - 1) 'made_piece'; Goto 'tile'
     } else {
     Label 'tile'; Call 'fold_wait'; Imm 1 7; $script:k.R3('and', 1, 17, 1); IfIs 1 7 'silu'; Goto 'next_tile'
@@ -160,7 +160,7 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         # r26 the job's weights, r9 its planes, r27 the first 64 rows' codes, r25 from there to the next 64's
         Since; Get 0 17 16; Get 1 17 8; $script:k.I('lsr-i', 1, 1, 1); Imm 3 1; $script:k.R3('and', 3, 16, 3); $script:k.R3('mpyi', 1, 1, 3); $script:k.I('lsr-i', 2, 16, 1); Imm 3 ($Ring - 1); $script:k.R3('and', 2, 2, 3); Times 26 2 ([FeedCall]::RingBytes); Sum 26 26 1; Sum 26 26 18
         Imm 3 ($Places - 1); $script:k.R3('and', 9, 16, 3); Times 9 9 ($Groups * [FeedCall]::JobBytes); Put 1 18 $f.Planes; Sum 9 9 1
-        $script:k.I('lsr-i', 2, 0, 24); IfMoreThan 2 0 'of_piece'; Put 27 18 $f.Codes; Imm 25 ([FeedCall]::CodeBytes); if ($strip) { Get 1 17 0; $script:k.R3('sub', 1, 1, 20); $script:k.I('lsr-i', 1, 1, 4); Times 1 1 (8192 * $strip); Sum 27 27 1 }; Goto 'codes_known'; Label 'of_piece'; Mov 2 2 -1; Times 27 2 ($Groups * [FeedCall]::PieceBytes); Put 1 18 $f.Inner; Sum 27 27 1; Imm 25 ([FeedCall]::PieceBytes); Label 'codes_known'
+        $script:k.I('lsr-i', 2, 0, 24); IfMoreThan 2 0 'of_piece'; Put 27 18 $f.Codes; Imm 25 ([FeedCall]::CodeBytes); if ($inStrips) { Get 1 17 0; $script:k.R3('sub', 1, 1, 20); $script:k.I('lsr-i', 1, 1, 4); Times 1 1 (8192 * $inStrips); Sum 27 27 1 }; Goto 'codes_known'; Label 'of_piece'; Mov 2 2 -1; Times 27 2 ($Groups * [FeedCall]::PieceBytes); Put 1 18 $f.Inner; Sum 27 27 1; Imm 25 ([FeedCall]::PieceBytes); Label 'codes_known'
         $script:k.I('lsr-i', 1, 0, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); $script:k.R3('and', 0, 0, 3)            # tiles of the job, sets of a tile
         if ($Emulate) {
             Call 'settle'; foreach ($g in 0..($Groups - 1)) { Get 1 17 16; $script:k.I('lsr-i', 1, 1, 8); Imm 3 255; $script:k.R3('and', 1, 1, 3); Mov 12 26; Label "small_tile$g"; Keep 1 23 $w_.Left; Mov 10 27; Get 7 17 16; Imm 3 255; $script:k.R3('and', 7, 7, 3); Label "set$g"; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 "set$g"; Get 1 23 $w_.Left; Mov 1 1 -1; IfMoreThan 1 0 "small_tile$g"; Sum 27 27 25 }
@@ -189,11 +189,11 @@ function New-FeedSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         $script:k.Enter(); Get 16 22 0; Put 2 19 $h_.Pass; Get 17 2 0; Get 27 2 8; Get 26 17 16; Imm 1 ($Places - 1); $script:k.R3('and', 24, 16, 1); Times 24 24 ($Groups * [FeedCall]::JobBytes); Put 1 18 $f.Planes; Sum 24 24 1; Left 1 20 9; Sum 24 24 1
         $script:k.I('lsr-i', 1, 16, 1); Imm 2 ($Ring - 1); $script:k.R3('and', 1, 1, 2); Times 25 1 ([FeedCall]::RingBytes); Sum 25 25 18; Get 2 17 8; Sum 25 25 2; Imm 2 1; $script:k.R3('and', 2, 16, 2); Get 3 17 12; $script:k.R3('mpyi', 2, 2, 3); Sum 25 25 2
         $script:k.I('lsr-i', 1, 26, 24); IfMoreThan 1 0 'into'
-        if ($strip) {
+        if ($inStrips) {
             # a job here has 4 tiles of 8 sets, so each 64 rows' planes are 131,072 bytes and not a job's 163,840
             foreach ($g in 0..($Groups - 1)) {
-                Put 0 24 ($g * 4 * $strip * 4096); Mov 1 25; Near 3 ($f.Sums + $sumBytes * $g); Imm 4 15; $script:k.R3('and', 4, 27, 4); $script:k.I('lsr-i', 5, 4, 1); Left 5 5 14; Sum 3 3 5; Imm 5 1; $script:k.R3('and', 4, 4, 5); Left 4 4 9; Sum 3 3 4
-                Imm 4 $strip; Imm 5 4; Imm 6 1024; IfMoreThan 27 15 "further$g"; Call 'fold'; Goto "summed$g"; Label "further$g"; Call 'fold_on'; Label "summed$g"
+                Put 0 24 ($g * 4 * $inStrips * 4096); Mov 1 25; Near 3 ($f.Sums + $sumsApart * $g); Imm 4 15; $script:k.R3('and', 4, 27, 4); $script:k.I('lsr-i', 5, 4, 1); Left 5 5 14; Sum 3 3 5; Imm 5 1; $script:k.R3('and', 4, 4, 5); Left 4 4 9; Sum 3 3 4
+                Imm 4 $inStrips; Imm 5 4; Imm 6 1024; IfMoreThan 27 15 "further$g"; Call 'fold'; Goto "summed$g"; Label "further$g"; Call 'fold_on'; Label "summed$g"
             }
             Goto 'folded'
         } else {

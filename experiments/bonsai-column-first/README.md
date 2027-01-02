@@ -19,6 +19,8 @@ Running sums are all that this order can cost here: x is whole before the call s
 
 ## Checks
 
+The column-first scripts and the numbers here belong to commit 9788f133. Later commits on this branch merged newer `bonsai-feed` and `bonsai-attention` files, which they were not written for: run them there.
+
 [Test-Column.ps1](Test-Column.ps1), QEMU with the same stand-ins as the original's test: layer 3, 64 and 128 rows, all 280 digests the same as [../bonsai-feed/Feed.Expected.csv](../bonsai-feed/Feed.Expected.csv).
 Qualcomm's assembler accepts the packets of both libraries (`Invoke-HexagonSimulator.ps1 -Mode Check`, 0 wrong). QEMU says nothing about time.
 
@@ -31,10 +33,13 @@ OnePlus 11, 2027-01-02, by the session that holds the phone; 9788f133 with PSC 2
 | 64 | 4.14 ms, 2.54 us a bite, unit busy 45 % | 3.61 ms, 2.21 us, 48 % |
 | 128 | 7.33 ms, 4.49 us a bite, unit busy 51 % | 6.16 ms, 3.77 us, 55 % |
 
-## The edge, not run on a phone yet
+## The edge: strips there left unbuilt
 
 [Edge.Program.ps1](Edge.Program.ps1) is a copy of the whole attention layer's program with two more timer words: words 11 and 12 from record byte 1,024 are the ticks the matrix unit's thread waits for codes before the feed forward's
 first gate (the edge behind `o_proj`) and before `o_proj`. The first is the most that strips behind that edge can win. In QEMU all 1,528 digests are as `AttentionCall.Expected.csv`.
+
+On the OnePlus 11, 2027-01-02, exact: the call 5.90 ms, unit busy 39 %, **0.20 ms behind `o_proj`** (word 11) and 0.16 ms before it (word 12); with digests 7.70, 0.30 and 0.24 ms. Less the strips' own cost (about 0.06 ms on paper in
+the scales-in-weights form), they could win about 0.14 ms of 5.9, some 2 %, and a program that doesn't stop can fill that wait with other ready work. So they are not built. Come back to this if the wait is still there in such a program.
 
 ```powershell
 ./experiments/bonsai-column-first/New-EdgeFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 [-Timed]
