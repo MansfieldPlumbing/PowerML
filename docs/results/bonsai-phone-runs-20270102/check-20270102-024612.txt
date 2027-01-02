@@ -1,0 +1,25 @@
+halftwo 0 rc=0 done=1 wrong=1052160 of=2621440 call=82377
+stages=59802,82377,0 last=2 quit=0
+off_by x1=0.474% joined=0.477% quit=0
+halftwo 1 rc=0 done=1 wrong=1052160 of=2621440 call=81812
+stages=59366,81812,0 last=2 quit=0
+halftwo 2 rc=0 done=1 wrong=1052160 of=2621440 call=81118
+stages=58709,81118,0 last=2 quit=0
+halftwo 3 rc=0 done=1 wrong=1052160 of=2621440 call=82263
+stages=59903,82263,0 last=2 quit=0
+halftwo 4 rc=0 done=1 wrong=1052160 of=2621440 call=81730
+stages=59352,81730,0 last=2 quit=0
+halftwo 5 rc=0 done=1 wrong=1052160 of=2621440 call=81531
+stages=59183,81531,0 last=2 quit=0
+halftwo 6 rc=0 done=1 wrong=1052160 of=2621440 call=82382
+stages=60098,82382,0 last=2 quit=0
+halftwo 7 rc=0 done=1 wrong=1052160 of=2621440 call=82286
+stages=59822,82286,0 last=2 quit=0
+halftwo 8 rc=0 done=1 wrong=1052160 of=2621440 call=82390
+stages=59845,82390,0 last=2 quit=0
+halftwo 9 rc=0 done=1 wrong=1052160 of=2621440 call=81762
+stages=59319,81762,0 last=2 quit=0
+halftwo 10 rc=0 done=1 wrong=1052160 of=2621440 call=82132
+stages=59728,82132,0 last=2 quit=0
+off_by x1=0.474% joined=0.477% quit=0
+finished=check

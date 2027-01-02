@@ -423,3 +423,65 @@ All ticks lines:
     ticks 1152 8718 14380 616 0 1564 0 41696 742 8 0 0 hands 30172,29891,0 29516,30654,0 29614,30477,0 29710,30531,0
     ticks 1167 9549 13781 587 0 1590 0 41533 737 8 0 0 hands 30684,29568,0 29072,30963,0 29773,30203,0 29536,30544,0
     ticks 1147 9629 13492 592 0 1608 0 42166 729 6 0 0 hands 29320,30779,0 28959,31323,0 29771,30263,0 31051,29170,0
+
+## Board 445: attnline, 02:08 to 02:13 on January 2
+
+Runs, hashes and times are in README.md. The raw files hold a `ticks` line a call, printed by a line added to `RingStream.Check.Host.ps1` for the runs and taken out afterwards. Medians of 11 calls; call in ms, the rest in ticks of 19.2 MHz. Words in the order of PSC's `AttentionLine.Program.ps1`. The `hands` numbers in the raw files are counts of older chunks there, not ticks. The `ms call=` lines name the words in another program's order: don't read those names here.
+
+| File | Before | Case | Call, ms | start | tile not bytes yet | no free place | codes missing | end | scores and reads | between timed waits | before first |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `020803` | 0 | with digests | 2.352 | 1233 | 5228 | 7248 | 0 | 4282 | 2505 | 23957 | 784 |
+| `020853` | 1,024 | with digests | 4.703 | 1260 | 3712 | 33752 | 0 | 4468 | 21427 | 24910 | 776 |
+| `020942` | 1,920 | with digests | 6.652 | 1254 | 3695 | 54501 | 0 | 4389 | 37680 | 25467 | 789 |
+| `021034` | 0 | timed | 2.199 | 1247 | 5118 | 6801 | 0 | 1711 | 2568 | 23948 | 752 |
+| `021141` | 1,024 | timed | 4.534 | 1290 | 3282 | 33465 | 0 | 1775 | 21441 | 24894 | 785 |
+| `021236` | 1,920 | timed | 6.507 | 1265 | 3357 | 54514 | 0 | 1734 | 37745 | 25428 | 793 |
+
+## The joined recurrent half, and longer pauses, 02:21 to 02:29 on January 2 (board posts 453, 451)
+
+Medians of the raw files' ticks lines, 19.2 MHz. For `deeplinetwo`: 0 start, 1 tile not bytes yet, 2 no free place, 3 codes missing, 5 end, 7 between timed waits, 8 before the first; a hand's words are making tiles, finishing answers, and 0.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `022319` | `deeplinetwo` | pause 8, timed, ahead 6 | 1226 | 9605 | 13797 | 610 | 0 | 1607 | 0 | 41938 | 757 | 29781 / 30507 / 0 |
+| `022421` | `deeplinetwo` | pause 96, with digests | 1138 | 12674 | 10686 | 561 | 0 | 4729 | 0 | 41704 | 725 | 29030 / 29745 / 0 |
+| `022525` | `deeplinetwo` | pause 96, timed, ahead 6 | 1187 | 9100 | 12890 | 566 | 0 | 1553 | 0 | 41852 | 716 | 28932 / 30058 / 0 |
+| `022631` | `deeplinetwo` | pause 255, with digests | 1141 | 13652 | 9835 | 551 | 0 | 4655 | 0 | 41271 | 700 | 28732 / 29505 / 0 |
+| `022734` | `deeplinetwo` | pause 255, timed, ahead 6 | 1150 | 9482 | 12423 | 543 | 0 | 1567 | 0 | 41394 | 703 | 28715 / 29648 / 0 |
+| `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | 1154 | 9101 | 14029 | 604 | 0 | 1594 | 0 | 41814 | 728 | 29752 / 30386 / 0 |
+
+## The attention line with 64 outputs a pass, and 256 rows, 02:30 to 02:38 on January 2 (board posts 452, 449)
+
+Medians of the raw files' ticks lines, 19.2 MHz. Columns as above; for `deepattnline` column 6 is scores and reads, and the hands' words are counts of chunks, not ticks.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `023025` | `deepattnline` | 0 before, with digests | 1228 | 7858 | 11626 | 0 | 0 | 4246 | 2563 | 16330 | 781 | 0 / 48 / 48 |
+| `023138` | `deepattnline` | 1,920 before, with digests | 1272 | 6230 | 58624 | 0 | 0 | 4290 | 37768 | 18009 | 782 | 0 / 768 / 768 |
+| `023237` | `deepattnline` | 0 before, timed | 1230 | 7625 | 11481 | 0 | 0 | 1712 | 2550 | 16475 | 778 | 0 / 48 / 48 |
+| `023335` | `deepattnline` | 1,920 before, timed | 1240 | 6044 | 58525 | 0 | 0 | 1703 | 37666 | 17977 | 806 | 0 / 768 / 768 |
+| `023520` | `slicesfour` | with digests | 2158 | 12030 | 20220 | 1175 | 0 | 32808 | 0 | 78747 | 769 | 30552 / 62296 / 0 |
+| `023636` | `slicesfour` | timed | 2155 | 11883 | 20149 | 1184 | 0 | 850 | 0 | 78595 | 622 | 30526 / 62104 / 0 |
+| `023739` | `slicesfour` | timed, tiles 6 ahead | 2154 | 7959 | 22314 | 1178 | 0 | 822 | 0 | 78746 | 637 | 30668 / 62498 / 0 |
+
+## A whole recurrent layer in one call, and the recurrence a third faster, 02:39 to 02:49 on January 2 (board posts 464, 458)
+
+Medians of the raw files' ticks lines, 19.2 MHz. For `recurtwo`, the words as that program has them.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `023935` | `recurtwo` `BEFE53C3` | cached, with digests | 1155 | 14299 | 0 | 0 | 0 | 549 | 4297 | 24664 | 714 | 7984 / 8798 / 19554 |
+| `024043` | `recurtwo` `29FD9CCD` | before, with digests | 1152 | 28683 | 0 | 0 | 0 | 528 | 4109 | 28686 | 718 | 7241 / 8344 / 37601 |
+| `024206` | `recurtwo` `BEFE53C3` | cached, timed | 1151 | 9019 | 0 | 0 | 0 | 208 | 4500 | 23656 | 701 | 8262 / 8795 / 13712 |
+| `024316` | `recurtwo` `29FD9CCD` | before, timed | 1149 | 24097 | 0 | 0 | 0 | 205 | 4125 | 27454 | 707 | 7272 / 8318 / 31764 |
+
+## A whole full-attention layer in one call, 02:49 to 02:54 on January 2 (board post 465)
+
+Medians of the raw files' ticks lines, 19.2 MHz. The attention half's words only; the feed-forward half's are in the raw files' `clock feed-forward ticks` lines. Column 6 is scores and reads, and the hands' words are counts of chunks, not ticks.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `025002` | `deepattnlayer` | 0 before, with digests | 1172 | 7804 | 11615 | 0 | 0 | 3223 | 2630 | 16403 | 768 | 0 / 48 / 48 |
+| `025111` | `deepattnlayer` | 1,024 before, with digests | 1164 | 6226 | 37316 | 0 | 0 | 3174 | 21238 | 17281 | 749 | 0 / 432 / 432 |
+| `025227` | `deepattnlayer` | 0 before, timed | 1150 | 7277 | 11520 | 0 | 0 | 642 | 2601 | 16390 | 778 | 0 / 48 / 48 |
+| `025333` | `deepattnlayer` | 1,024 before, timed | 1186 | 5794 | 37786 | 0 | 0 | 635 | 21394 | 17219 | 787 | 0 / 432 / 432 |
