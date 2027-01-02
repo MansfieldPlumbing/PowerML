@@ -149,9 +149,9 @@ $functionWords = [Collections.Generic.HashSet[string]]::new([string[]]('a an the
 $contrastWords = [Collections.Generic.HashSet[string]]::new([string[]]('not never no nothing nobody none only even still'.Split(' ')), [StringComparer]::OrdinalIgnoreCase)
 $vowels = 'AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'
 
-function Read-Field([string] $text, [string] $phones) {
+function Read-Field([string] $spoken, [string] $phones) {
     # Words of the text and words of the phones, in order. Marks are their own tokens in the phones.
-    $said = [regex]::Matches($text, "[A-Za-z0-9']+") | ForEach-Object Value
+    $said = [regex]::Matches($spoken, "[A-Za-z0-9']+") | ForEach-Object Value
     $tokens = [Collections.Generic.List[object]]::new(); $at = 0
     foreach ($piece in $phones.Split(' ')) {
         if ($piece.Length) { $tokens.Add([pscustomobject]@{ From = $at; To = $at + $piece.Length - 1; Phones = $piece; Mark = ($piece.Length -eq 1 -and '.,?!;:'.Contains($piece)) }) }
@@ -240,15 +240,15 @@ function Open-Instrument {
     [pscustomobject]@{ System = $sys; Front = (Open-KokoroPronunciation $sys 'Objects'); Decoder = (Open-KokoroDecoder $sys 'Streaming'); Generator = (Open-KokoroGenerator $sys); Styles = (Open-KokoroVoice $sys $Voice) }
 }
 
-function Get-Phones($instrument, [string] $text) { $read = $instrument.Front.Pronounce.Invoke($text); if (!$read.Complete) { throw 'Pronunciation incomplete' }; [string]$read.KokoroPhones }
+function Get-Phones($instrument, [string] $words) { $read = $instrument.Front.Pronounce.Invoke($words); if (!$read.Complete) { throw 'Pronunciation incomplete' }; [string]$read.KokoroPhones }
 
-function Write-Speech($instrument, [string] $phones, [int[]] $d, [float[]] $f0, [float[]] $n, [string] $out) {
-    if (Test-Path $out) { Remove-Item $out }
+function Write-Speech($instrument, [string] $phones, [int[]] $d, [float[]] $f0, [float[]] $n, [string] $file) {
+    if (Test-Path $file) { Remove-Item $file }
     $tokens = [int[]]::new($phones.Length + 2); for ($i = 0; $i -lt $phones.Length; $i++) { $tokens[$i + 1] = $instrument.Front.Vocab[[string]$phones[$i]] }
     $style = [float[]]::new(128); [Array]::Copy($instrument.Styles, 128 * 120, $style, 0, 128)
     $fieldOut = Invoke-StudentSmallDecoder $instrument.Decoder $tokens $d $f0 $n
     $audio = & $instrument.Generator { param($f, $s, $p) $profile.Clear(); $draw = New-OfflineDraws (300 * $p.Length); [float[]] $pcm = Invoke-OfflineGenerator $f $s $p $draw.Uniform $draw.Harmonic $draw.Extra; , $pcm } $fieldOut $style $f0
-    & $instrument.Generator { param($p, $a) Write-OfflineWave $p $a } $out $audio
+    & $instrument.Generator { param($p, $a) Write-OfflineWave $p $a } $file $audio
 }
 
 if ($Mode -ceq 'Render') {

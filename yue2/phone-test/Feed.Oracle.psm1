@@ -9,13 +9,13 @@ function Get-FeedColumnSums {
     if ($Tile.Length -ne 128*$bits) { throw 'A tile must contain exactly 32 by 32 packed weights.' }
     [int[]]$sums = [int[]]::new(32)
     for ($output=0; $output -lt 32; $output++) {
-        for ($input=0; $input -lt 32; $input++) {
+        for ($column=0; $column -lt 32; $column++) {
             # The ordering is the one measured in New-LowBitCheck.ps1.
             $position = switch ($bits) {
-                8 { 128*[int][Math]::Floor($input/4) + 4*$output + $input%4 }
-                4 { 256*[int][Math]::Floor($input/8) + 8*$output + 2*($input%4) + [int][Math]::Floor(($input%8)/4) }
-                2 { 512*[int][Math]::Floor($input/16) + 16*$output + 4*($input%4) + [int][Math]::Floor(($input%16)/4) }
-                1 { 32*$output + 8*($input%4) + [int][Math]::Floor($input/4) }
+                8 { 128*[int][Math]::Floor($column/4) + 4*$output + $column%4 }
+                4 { 256*[int][Math]::Floor($column/8) + 8*$output + 2*($column%4) + [int][Math]::Floor(($column%8)/4) }
+                2 { 512*[int][Math]::Floor($column/16) + 16*$output + 4*($column%4) + [int][Math]::Floor(($column%16)/4) }
+                1 { 32*$output + 8*($column%4) + [int][Math]::Floor($column/4) }
             }
             $bit = $position*$bits
             $code = ($Tile[[int][Math]::Floor($bit/8)] -shr ($bit%8)) -band ((1 -shl $bits)-1)
@@ -27,7 +27,7 @@ function Get-FeedColumnSums {
                 ubit { $code }
                 sbit { 1-2*$code }
             }
-            $sums[$output] += [int]$Activations[$input]*$value
+            $sums[$output] += [int]$Activations[$column]*$value
         }
     }
     ,$sums

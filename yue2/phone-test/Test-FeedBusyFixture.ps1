@@ -2,10 +2,10 @@
 # Offline arithmetic and gate checks using synthetic captures only.
 $ErrorActionPreference='Stop'
 Import-Module "$PSScriptRoot/Feed.BusyFixture.psm1" -Force
-function Get-PlainSum([int]$Size,[int]$Block){
+function Get-PlainSum([int]$Size,[int]$Piece){
     $ones=0
     for($q=0;$q -lt 4;$q++){
-        $word=[BitConverter]::ToUInt32($fixture.Weights,32768+16*($Size*64+$Block)+4*$q)
+        $word=[BitConverter]::ToUInt32($fixture.Weights,32768+16*($Size*64+$Piece)+4*$q)
         $positive=@(0x55555555L,0L)[$Size]
         if($word -eq $positive){$ones++}
         elseif($word -ne [uint32]::MaxValue){throw 'Unexpected fixture word.'}
@@ -30,33 +30,33 @@ try{
         [pscustomobject]@{Rounds=$rounds;Files=$hashes;SourceSha256=(Get-FileHash -LiteralPath "$PSScriptRoot/New-FeedBusyProgram.ps1").Hash} |
             Export-Clixml -LiteralPath (Join-Path $folder 'build-receipt.clixml')
         [byte[]]$result=[byte[]]::new($fixture.CaptureBytes)
-        function Put-Int([int]$At,[int]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$At)}
-        function Put-Long([int]$At,[long]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$At)}
-        function Put-Word([int]$At,[uint32]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$At)}
+        function Put-Int([int]$To,[int]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$To)}
+        function Put-Long([int]$To,[long]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$To)}
+        function Put-Word([int]$To,[uint32]$Value){[BitConverter]::GetBytes($Value).CopyTo($result,$To)}
         Put-Int 44 1
         $tallies=@{}; $planes=@{}
-        foreach($size in 0..1){
+        foreach($kind in 0..1){
             [long]$tally=0
             [long[]]$sums=foreach($source in 0..63){
-                [long]$want=Get-PlainSum $size $source
-                [long[]]$columns=Get-FeedBusyExpected -Fixture $fixture -Size $size -SourceBlock $source
+                [long]$want=Get-PlainSum $kind $source
+                [long[]]$columns=Get-FeedBusyExpected -Fixture $fixture -Size $kind -SourceBlock $source
                 if($columns.Length -ne 32 -or @($columns|Where-Object {$_ -ne $want}).Count -or
-                   [BitConverter]::ToInt32($fixture.Weights,49152+4*($size*64+$source)) -ne $want){
-                    throw "Independent sum failed for size $size block $source."
+                   [BitConverter]::ToInt32($fixture.Weights,49152+4*($kind*64+$source)) -ne $want){
+                    throw "Independent sum failed for size $kind block $source."
                 }
                 $want
             }
-            for($block=0;$block -lt 2048;$block++){
-                $tally=($tally*3+(($sums[$block%64] -shr 11) -band 255)*0x01010101L) -band 0xFFFFFFFFL
+            for($turn=0;$turn -lt 2048;$turn++){
+                $tally=($tally*3+(($sums[$turn%64] -shr 11) -band 255)*0x01010101L) -band 0xFFFFFFFFL
             }
-            $tallies[$size]=$tally
+            $tallies[$kind]=$tally
             [byte[]]$plane=[byte[]]::new(8192); [long]$sum=$sums[0]
             for($row=0;$row -lt 64;$row++){for($o=0;$o -lt 32;$o++){
                 $at=128*[int][Math]::Floor($row/4)+4*$o+$row%4
                 for($p=0;$p -lt 3;$p++){$plane[$at+2048*$p]=[byte](($sum -shr (8*$p)) -band 255)}
                 $plane[$at+6144]=[byte]((($sum -shr 24) -band 127) -shl 1)
             }}
-            $planes[$size]=$plane
+            $planes[$kind]=$plane
         }
         foreach($task in $fixture.Tasks){
             $n=$task.Index; $s=$fixture.StatusOffset+128*$n
