@@ -24,12 +24,12 @@ class SliceMap {
     }
     # The feed-forward half. $rooms for pieces of down's codes, $places for sums, $slices of x by columns. Down is done in rounds of $rooms - 1 pieces, the last one of $rooms; x goes through once a round.
     # Two rings of weights as bytes: a multiply names weights and codes at once, and no phone has shown yet that the two may lie in different pages.
-    static [SliceMap] Feed([int] $g, [int] $rooms_, [int] $places, [int] $slices, [int] $gate, [int] $down) {
-        [SliceMap] $m = [SliceMap]::new('feed-forward', $g); $m.Rounds = 1 + [int][Math]::Ceiling((17 - $rooms_) / [double]($rooms_ - 1)); $m.Numbers = [int[]]@($rooms_, $places, $slices, $gate, $down); $m.Form = "$rooms_ rooms, $places places, $slices slices, $gate + $down tiles"
+    static [SliceMap] Feed([int] $g, [int] $rooms_, [int] $places, [int] $slices, [int] $gate, [int] $down, [int] $bytes) {
+        [SliceMap] $m = [SliceMap]::new('feed-forward', $g); $m.Rounds = 1 + [int][Math]::Ceiling((17 - $rooms_) / [double]($rooms_ - 1)); $m.Numbers = [int[]]@($rooms_, $places, $slices, $gate, $down, $bytes); $m.Form = "$rooms_ rooms, $places places, $slices slices, $gate + $down tiles, products of $(8 * $bytes) bits"
         $m.Place([SliceRoom[]]@([SliceRoom]::new("gate and up as bytes, $gate tiles", 163840L * $gate, $true, $true, $true, 'until multiplied by all rows'), [SliceRoom]::new('codes of x', 327680L * $g, $true, $true, $true, 'from the norm until the last tile of gate and up')),
             [SliceRoom[]]@([SliceRoom]::new('weights, 2 bits, 4 batches', 348160, $true, $true, $false, 'from the copy until bytes'), [SliceRoom]::new('small tables', 53248, $true, $true, $false, 'the whole call'), [SliceRoom]::new('hands'' own rows', 163840, $true, $true, $false, 'the whole call'),
                 [SliceRoom]::new('output tables and rests', 36864, $true, $true, $false, 'with their tile'), [SliceRoom]::new('what down''s sums are worth', 5120L * $g, $true, $true, $false, 'a round')),
-            [SliceRoom[]]@([SliceRoom]::new("sums, $places places", 40960L * $places * $g, $false, $true, $true, 'until finished'), [SliceRoom]::new('SiLU(gate) up in 16 bits, 2 pieces', 262144L * $g, $false, $true, $false, 'until the piece is codes'),
+            [SliceRoom[]]@([SliceRoom]::new("sums, $places places", 40960L * $places * $g, $false, $true, $true, 'until finished'), [SliceRoom]::new("SiLU(gate) up in $(8 * $bytes) bits, 2 pieces", 131072L * $bytes * $g, $false, $true, $false, 'until the piece is codes'),
                 [SliceRoom]::new("x by 64 columns, $slices slices", 16384L * $slices * $g, $false, $true, $false, 'in, a round''s sums added, out')),
             [SliceRoom[]]@([SliceRoom]::new("down as bytes, $down tiles", 163840L * $down, $false, $true, $true, 'until multiplied by all rows'), [SliceRoom]::new("codes for down, $rooms_ pieces", 65536L * $rooms_ * $g, $false, $true, $true, 'until their round is multiplied')))
         return $m
@@ -69,7 +69,7 @@ class SliceMap {
     # The form for so many rows that fits and lets x through least often, then with the most room for queues; nothing if none fits
     static [SliceMap] BestFeed([int] $g) {
         # four tiles of down and four places first: with two of either the unit stands still more often than another way of x costs (Slices.Count.ps1)
-        foreach ($down in [int[]]@(4, 2)) { foreach ($places in [int[]]@(4, 2)) { foreach ($rooms_ in [int[]]@(9, 7, 6, 5, 4, 3)) { foreach ($gate in [int[]]@(6, 4)) { foreach ($slices in [int[]]@(8, 4)) { [SliceMap] $m = [SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down); if (!$m.Wrong().Length) { return $m } } } } } }; return $null
+        foreach ($down in [int[]]@(4, 2)) { foreach ($bytes in [int[]]@(4, 2)) { foreach ($places in [int[]]@(4, 2)) { foreach ($rooms_ in [int[]]@(9, 7, 6, 5)) { foreach ($gate in [int[]]@(6, 4)) { foreach ($slices in [int[]]@(8, 4)) { [SliceMap] $m = [SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down, $bytes); if (!$m.Wrong().Length) { return $m } } } } } } }; return $null
     }
     static [SliceMap] BestTables([int] $g, [int] $eighths) {
         foreach ($blocks in [int[]]@(4, 2)) { foreach ($places in [int[]]@(32, 16)) { [SliceMap] $m = [SliceMap]::Tables($g, $blocks, $places, $eighths); if (!$m.Wrong().Length) { return $m } } }; return $null

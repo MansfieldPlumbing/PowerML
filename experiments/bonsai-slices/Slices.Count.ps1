@@ -4,10 +4,10 @@ class SliceSpeed {
     [double] $Make = 2.4; [double] $Finish = 2.95; [double] $Unit = 930; [double] $UnitDeep = 700; [double] $Copy = 49; [double] $Ask = 0; [double] $Begin = 60000   # ns a packet of a hand; ns for 32 outputs by 5,120 inputs by 64 rows; bytes a ns; ns a copy; ns before and after
 }
 class SliceForm {
-    [int] $Groups = 2; [int[]] $Blocks = [int[]]@(5, 4, 4, 4); [int] $Ring = 4; [int] $Bytes = 8; [int] $Down = 0; [int] $Places = 4; [int] $Ahead = 6; [int] $Slices = 0; [int] $Slots = 0; [bool] $Deep = $true
+    [int] $Groups = 2; [int[]] $Blocks = [int[]]@(5, 4, 4, 4); [int] $Ring = 4; [int] $Bytes = 8; [int] $Down = 0; [int] $Places = 4; [int] $Ahead = 6; [int] $Slices = 0; [int] $Slots = 0; [int] $Wide = 4; [bool] $Deep = $true
     static [SliceForm] Of([SliceMap] $m) {
         [int] $rooms_ = $m.Numbers[0]
-        [SliceForm] $f = [SliceForm]::new(); $f.Groups = $m.Groups; $f.Bytes = $m.Numbers[3]; $f.Down = $m.Numbers[4]; $f.Places = $m.Numbers[1]; $f.Slices = $m.Numbers[2]; $f.Slots = $m.Slots
+        [SliceForm] $f = [SliceForm]::new(); $f.Groups = $m.Groups; $f.Bytes = $m.Numbers[3]; $f.Down = $m.Numbers[4]; $f.Places = $m.Numbers[1]; $f.Slices = $m.Numbers[2]; $f.Slots = $m.Slots; $f.Wide = $m.Numbers[5]
         [Collections.Generic.List[int]] $made = [Collections.Generic.List[int]]::new(); [int] $left = 17; while ($left -gt $rooms_) { $made.Add($rooms_ - 1); $left -= $rooms_ - 1 }; $made.Add($left); $f.Blocks = $made.ToArray(); return $f
     }
 }
@@ -76,7 +76,7 @@ class SliceRun {
                     [int] $p_ = $pieces[$batchOf[$make]]; [double] $long = $s.Make * (($p_ ? 8 * $p_ : 40) * $a + 145); $handFree[$h] = $now + $long; $handDoes[$h] = 1; $handAt[$h] = $make++; $r.Made += $long
                 } elseif ($canFinish) {
                     [int] $b = [Math]::Floor($finish / [double] $sets16); [int] $w = $finish % $sets16; [double] $n = 47.0 * $pieces[$b]
-                    if (!$pieces[$b]) { $n = $stream ? 434 : 386; [int] $q = 17 * $w + $of[$b]; $stripped[$q]++; if ($stripped[$q] -eq 8) { $stripped[$q] = 100; $n += 4044 } }
+                    if (!$pieces[$b]) { $n = $f.Wide -eq 2 ? 556 : 386; [int] $q = 17 * $w + $of[$b]; $stripped[$q]++; if ($stripped[$q] -eq 8) { $stripped[$q] = 100; $n += 4044 } }
                     [double] $long = $s.Finish * $n; $handFree[$h] = $now + $long; $handDoes[$h] = 2; $handAt[$h] = $finish++; $r.Finished += $long
                 }
             }
@@ -104,7 +104,7 @@ class SliceReport {
         for ([int] $i = 0; $i -lt $all.Length; $i++) { [SliceRun] $r = [SliceRun]::Feed($f, $all[$i]); $low = [Math]::Min($low, $r.Total); $high = [Math]::Max($high, $r.Total); if ($i -eq 0) { $one = $r } }
         $said.Add("  $($name.PadRight(62)) $([SliceReport]::N($low / 1e6, '0.00')) to $([SliceReport]::N($high / 1e6, '0.00')) ms; for 128 rows $([SliceReport]::N($low / 5e5 / $f.Groups, '0.00')) to $([SliceReport]::N($high / 5e5 / $f.Groups, '0.00')); copies $([SliceReport]::N(100 * $one.Copies / $one.Total, '0')) %, unit $([SliceReport]::N(100 * $one.Busy / $one.Total, '0')) %, hands $([SliceReport]::N(25 * ($one.Made + $one.Finished) / $one.Total, '0')) %")
     }
-    static [SliceForm] Streamed([int] $g, [int] $rooms_, [int] $places, [int] $slices, [int] $gate, [int] $down) { return [SliceForm]::Of([SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down)) }
+    static [SliceForm] Streamed([int] $g, [int] $rooms_, [int] $places, [int] $slices, [int] $gate, [int] $down, [int] $bytes) { return [SliceForm]::Of([SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down, $bytes)) }
     static [string[]] Times() {
         [Collections.Generic.List[string]] $said = [Collections.Generic.List[string]]::new()
         $said.Add('The line as it ran on the phone, 2.562, 3.928, 2.661 and 3.604 ms:')
@@ -112,9 +112,9 @@ class SliceReport {
         $said.Add('x in slices, 64 outputs a pass, the form that fits:')
         foreach ($g in [int[]]@(1, 2, 3, 4, 5, 6, 7)) { [SliceMap] $m = [SliceMap]::BestFeed($g); [SliceReport]::Time($said, "$(64 * $g) rows, $($m.Form), x $($m.Rounds) times", [SliceForm]::Of($m)) }
         $said.Add('256 rows with other queues, whether they fit or not:')
-        foreach ($rooms_ in [int[]]@(7, 5, 4, 3)) { [SliceReport]::Time($said, "$rooms_ rooms, 4 places, 8 slices, 6 + 4 tiles", [SliceReport]::Streamed(4, $rooms_, 4, 8, 6, 4)) }
-        [SliceReport]::Time($said, '9 rooms, 2 places, 8 slices, 6 + 4 tiles', [SliceReport]::Streamed(4, 9, 2, 8, 6, 4)); [SliceReport]::Time($said, '9 rooms, 4 places, 4 slices, 6 + 4 tiles', [SliceReport]::Streamed(4, 9, 4, 4, 6, 4)); [SliceReport]::Time($said, '9 rooms, 4 places, 8 slices, 4 + 4 tiles', [SliceReport]::Streamed(4, 9, 4, 8, 4, 4)); [SliceReport]::Time($said, '9 rooms, 4 places, 8 slices, 4 + 2 tiles', [SliceReport]::Streamed(4, 9, 4, 8, 4, 2))
-        [SliceForm] $one = [SliceReport]::Streamed(4, 9, 4, 8, 4, 4); $one.Bytes = 8; $one.Down = 0; [SliceReport]::Time($said, '9 rooms, 4 places, 8 slices, one ring of 8 tiles', $one)
+        foreach ($one in [int[][]]@([int[]]@(5, 4, 8, 6, 4, 4), [int[]]@(5, 4, 4, 6, 4, 4), [int[]]@(5, 4, 8, 4, 4, 4), [int[]]@(6, 4, 8, 4, 4, 4), [int[]]@(4, 4, 8, 6, 4, 4), [int[]]@(5, 2, 8, 6, 4, 4), [int[]]@(5, 4, 8, 6, 2, 4), [int[]]@(9, 4, 8, 6, 4, 2), [int[]]@(5, 4, 8, 6, 4, 2), [int[]]@(9, 4, 8, 6, 4, 4))) {
+            [SliceMap] $m = [SliceMap]::Feed(4, $one[0], $one[1], $one[2], $one[3], $one[4], $one[5]); [SliceReport]::Time($said, "$($m.Form)$($m.Wrong().Length ? ', does not fit' : '')", [SliceForm]::Of($m))
+        }
         # the recurrent half by a straight line through its timed runs: nothing of it was acted out
         $said.Add('The recurrent half by a straight line (tables 0.944 and 1.348 ms, out_proj 0.609 and 1.007, the recurrence 0.906 and 1.657 beside the tables):')
         foreach ($g in [int[]]@(1, 2, 3, 4, 5, 6, 7, 8)) { [double] $tables = 0.54 + 0.404 * $g; [double] $out = 0.211 + 0.398 * $g; [double] $recur = 0.155 + 0.751 * $g; $said.Add("  $(64 * $g) rows: $([SliceReport]::N($tables + $recur, '0.00')) + $([SliceReport]::N($out, '0.00')) ms; for 128 rows $([SliceReport]::N(2 * ($tables + $recur + $out) / $g, '0.00'))") }
