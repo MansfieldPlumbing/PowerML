@@ -31,4 +31,4 @@ reference's 128 tokens, behind which token 369 is the likeliest by 1.61, and `bo
 - **The host** (`Arena.ps1`, `Bonsai.Host.ps1`) has all memory and every decision, and is one assembly, compiled by PSC. `Bonsai.Chip.Host.ps1`, which the runner starts, loads it and binds seven C functions.
 - **x isn't copied.** A stretch leaves x at byte 16,384 of its output with the block's words and angles behind it, which is the form of the next one's input; both children have mapped it.
 
-`New-BonsaiHost.ps1` makes the host, `New-BonsaiStage.ps1` everything that goes to the phone.
+The classes stand beside the programs they start, in PSC's `transfer/hexagon-kernels/bonsai`. `New-BonsaiHost.ps1` makes the host, `New-BonsaiStage.ps1` everything that goes to the phone.
