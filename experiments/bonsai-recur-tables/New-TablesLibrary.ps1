@@ -8,8 +8,9 @@ RecurrentLayer.Program.ps1), whose heads say what stands in the buffers and the 
 ../ring-stream/Invoke-RingStream.ps1 -Check builds and runs it on New-TablesFixture.ps1's folder by way of New-TablesoneLibrary.ps1, New-LayertwoLibrary.ps1 and the others.
 
 Without a switch: the matrices before the recurrence. -Recurrence goes on through the recurrence, -Half through out_proj, -Layer through the feed-forward half. -OutProj is out_proj alone.
+-Laps, from -Recurrence on: also counts the ticks that each vector thread spends in each part of a head; the host prints them as laps=. -Pause: how many cycles a thread that waits stands still between two looks.
 #>
-param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 2)][int]$RowGroups = 1, [switch]$Recurrence, [switch]$OutProj, [switch]$Half, [switch]$Layer, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 2)][int]$RowGroups = 1, [switch]$Recurrence, [switch]$OutProj, [switch]$Half, [switch]$Layer, [switch]$Laps, [ValidateRange(1, 255)][int]$Pause = 8, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'; $part = $Layer ? 'layer' : $Half ? 'half' : $OutProj ? 'out' : $Recurrence ? 'recur' : 'tables'; $programs = "$(Split-Path (Resolve-Path -LiteralPath $PscPath).Path)/transfer/hexagon-kernels/bonsai"; $Out = (New-Item -ItemType Directory -Force -Path $Out).FullName
 $null = & "$programs/New-ProgramAssembly.ps1" -Psc $PscPath -Name BonsaiRecurrent -Source ('RecurLine.Program', 'OutLine.Program', 'RecurrentLayer.Program' | ForEach-Object { "$programs/$_.ps1" }) -OutputDirectory "$PSScriptRoot/../../build/bonsai-programs"; $clock = [Diagnostics.Stopwatch]::StartNew()
 $tables = [TablesCall]; $outs = [OutCall]; $all = [RecurrentLayer]; $given = $tables::Given(); $in = $RowGroups * $tables::XBytes + 128 + $tables::KeptBytes; $called = "$part$(@('one', 'two')[$RowGroups - 1])"
@@ -17,5 +18,5 @@ if ($part -eq 'out') { $program = [OutLineProgram]::new($RowGroups, 4, 8, 4, $Vt
 elseif ($part -in 'half', 'layer') { $program = [RecurrentLayerProgram]::new($RowGroups, [bool]$Layer, $true, $VtcmBytes, $false, $false); $given = $Layer ? $all::GivenFeed() + 4096 + [LineCall]::Record() : $all::Given() + $outs::Given(); $in = $all::InputBytes($RowGroups) }
 else { $program = [RecurLineProgram]::new($RowGroups, 32, 8, 4, 4, $VtcmBytes, [bool]$Recurrence, $false, $false, $false, $false); if ($Recurrence) { $in += [RecurCall]::TableBytes } }
 # 31: the packer's rules of the libraries that ran on the phone
-$program.Build(); $library = [ProgramLibrary]::Make($program, $called, $in, 4096 + $given, $program.OutputBytes(), $VtcmBytes, 0xF1, 31); [IO.File]::WriteAllBytes("$Out/libbg_${called}_skel.so", $library.Bytes)
+$program.Pause = $Pause; if ($part -notin 'tables', 'out') { $program.Laps = [bool]$Laps }; $program.Build(); $library = [ProgramLibrary]::Make($program, $called, $in, 4096 + $given, $program.OutputBytes(), $VtcmBytes, 0xF1, 31); [IO.File]::WriteAllBytes("$Out/libbg_${called}_skel.so", $library.Bytes)
 "$called Library SHA256=$((Get-FileHash "$Out/libbg_${called}_skel.so").Hash) Bytes=$($library.Bytes.Length) GivenBytes=$(4096 + $given) ThreadDeltas=$($library.Deltas -join ',') PscSHA256=$((Get-FileHash -LiteralPath $PscPath).Hash) Seconds=$($clock.Elapsed.TotalSeconds.ToString('0.00'))"

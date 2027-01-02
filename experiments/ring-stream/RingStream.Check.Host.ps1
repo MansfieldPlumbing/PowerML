@@ -80,6 +80,7 @@ try {
             }
         }
         # a recurrent layer's attention half in one call, or the whole layer (../bonsai-recur-tables): at how many ticks each stage ended and which stage was the last; then x1 or x2, int32, held against exact arithmetic as how far off it is, and what was added to x likewise
+        if ($name -in 'recurone', 'recurtwo', 'halfone', 'halftwo', 'layerone', 'layertwo') { $laps = [int[]]::new(128); $M::Copy([IntPtr]::Add($out, 1280), $laps, 0, 128); if ($laps[8]) { Say "laps=$((0..3).ForEach({ $laps[(9 + 32 * $_)..(18 + 32 * $_)] -join ',' }) -join ' ')" } }
         if ($name -in 'halfone', 'halftwo', 'layerone', 'layertwo') { Say "stages=$((52, 56, 60).ForEach({ [BitConverter]::ToInt32($record, $_) }) -join ',') last=$([BitConverter]::ToInt32($record, 48)) quit=$([BitConverter]::ToInt32($record, 176))" }
         if ($name -in 'halfone', 'halftwo', 'layerone', 'layertwo' -and ($pass -eq 0 -or $pass -eq [int]$want.Warm)) {
             [int]$count = $got.Length / 4; $is = [int[]]::new($count); $was = [int[]]::new($count); $x = [int[]]::new($count); [Buffer]::BlockCopy($got, 0, $is, 0, 4 * $count); [Buffer]::BlockCopy($expected, 0, $was, 0, 4 * $count); [Buffer]::BlockCopy($rows, 0, $x, 0, 4 * $count)
