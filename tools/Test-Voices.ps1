@@ -3,7 +3,7 @@
 # ear and has levels. -Tables is the generator's tables.bin. It says nothing about how a voice sounds.
 param([Parameter(Mandatory)][string] $Tables, [string] $Assets)
 $ErrorActionPreference = 'Stop'; $script:failed = 0
-function Assert-Case([string] $Name, [bool] $Pass) { if (!$Pass) { $script:failed++ }; "$($Pass ? 'PASS' : 'FAIL') $Name" }
+function Assert-Case([string] $Case, [bool] $Pass) { if (!$Pass) { $script:failed++ }; "$($Pass ? 'PASS' : 'FAIL') $Case" }
 $source = (Resolve-Path "$PSScriptRoot/../PowerML.ps1").Path; . $source; $system = Open-Kokoro $source $Assets 'Preferred'
 $style = Open-KokoroGeneratorStyle $system ([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Tables).Path)); $packs = $system.Manifest.VoicePacks
 $same = { param($a, $b) [Linq.Enumerable]::SequenceEqual([byte[]]$a, [byte[]]$b) }
