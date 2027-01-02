@@ -11,7 +11,9 @@ foreach($name in 'NativeEncoding','ElfEncoding','Hexagon','HexagonExecution'){
 }
 $native=[Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $NativeAssembly).Path).GetType('BonsaiGateNative',$true)
 # PowerML's checked resource wrapper, compiled by PSC as well.
-$file=& (Join-Path $root 'src/hexagon/New-PhoneWrapperAssembly.ps1') -Psc $Psc -FacultyDirectory $FacultyDirectory -OutputDirectory (Join-Path (Split-Path (Resolve-Path -LiteralPath $NativeAssembly).Path) 'phone-wrapper')
+$kernels=Join-Path (Split-Path $Psc) 'transfer/hexagon-kernels'
+$file=& (Join-Path $kernels 'New-TypedAssembly.ps1') -Psc $Psc -Name PhoneWrapper -Source (Join-Path $kernels 'PhoneWrapper.ps1') -OutputDirectory (Join-Path (Split-Path (Resolve-Path -LiteralPath $NativeAssembly).Path) 'phone-wrapper') `
+    -Reference @(foreach($name in 'NativeEncoding','ElfEncoding','Hexagon','HexagonExecution'){Join-Path $FacultyDirectory "$name.dll"})
 $phone=[Reflection.Assembly]::LoadFrom($file).GetType('PhoneWrapper',$true)
 $hexagon=[HexagonCatalog]::V73();$front=$phone::Steps($hexagon,64,11)
 $commit=if(Get-Command git -ErrorAction Ignore){git -C (Split-Path $Psc) log -1 --format=%H -- PSC.ps1 2>$null}
