@@ -2,6 +2,8 @@
 
 ## No interpreted builds
 
+**We do NOT compile or build anything interpretively.**
+
 **Scott refuses interpreted builds. Nothing of ours builds or runs through the PowerShell interpreter: not a builder, not a kernel script, not an on-chip program, not a fixture maker. PSC compiles it first.**
 
 - Compile each one once, keep the result by the SHA-256 of its source and of `PSC.ps1`, and compile again only what changed.
@@ -14,6 +16,7 @@
 - PSC's kernel classes are compiled: `StepList`, `Weave`, `ProgramPlan`, `StepRunner` and `TernaryKernels` are in the `HexagonExecution` faculty. `experiments/ring-stream/Use-BuiltFaculties.ps1` builds the faculties once for each `PSC.ps1`.
 - A builder of ours is compiled as `experiments/bonsai-resident` does it: its types and functions live in `PowerML.ps1`, `New-BonsaiGateNativeAssembly.ps1` compiles them with `PSC.ps1 -Mode Compile`, and `New-BonsaiGateResidentEmission.ps1` calls the result.
 - The ring-stream, feed-forward and attention builders went around this: they dot-source kernel and program scripts. Move them onto the path, library bytes unchanged. Do not copy them.
+- The path is not yet free of scripts: `New-BonsaiGateResidentEmission.ps1` still dot-sources `Invoke-HexagonDevelopment.ps1` and `src/jobs/PowerML.ResBlockRun.ps1`. Those are to be compiled too. Remove this line when they are.
 
 ## Before you write a Hexagon builder, look here
 
