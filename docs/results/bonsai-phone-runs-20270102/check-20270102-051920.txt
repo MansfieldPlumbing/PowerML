@@ -1,0 +1,24 @@
+endcall 0 rc=0 done=1 wrong=0 of=42112 call=379174
+ticks 253 181967 15396 0 123923 737 0 56189 706 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+words byte16=0 byte64=129608391
+endcall 1 rc=0 done=1 wrong=0 of=42112 call=372575
+ticks 255 174930 15417 0 124403 750 0 56085 733 2 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 2 rc=0 done=1 wrong=0 of=42112 call=371884
+ticks 238 174186 15443 0 124299 738 0 56273 704 2 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 3 rc=0 done=1 wrong=0 of=42112 call=371917
+ticks 263 174206 15497 0 124400 748 0 56026 774 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 4 rc=0 done=1 wrong=0 of=42112 call=372728
+ticks 222 175292 15530 0 124323 744 0 55916 698 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 5 rc=0 done=1 wrong=0 of=42112 call=371607
+ticks 229 173894 15603 0 124389 752 0 55983 754 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 6 rc=0 done=1 wrong=0 of=42112 call=372367
+ticks 241 174696 15370 0 124214 747 0 56407 689 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 7 rc=0 done=1 wrong=0 of=42112 call=372112
+ticks 233 174470 15563 0 124211 750 0 56114 768 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 8 rc=0 done=1 wrong=0 of=42112 call=372471
+ticks 238 174869 15445 0 124322 775 0 56154 666 2 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 9 rc=0 done=1 wrong=0 of=42112 call=371827
+ticks 229 174444 15393 0 124165 745 0 56117 732 2 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+endcall 10 rc=0 done=1 wrong=0 of=42112 call=371857
+ticks 227 174273 15498 0 124305 755 0 56129 667 3 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+finished=check
