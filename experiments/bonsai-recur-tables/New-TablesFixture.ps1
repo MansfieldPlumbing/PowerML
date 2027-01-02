@@ -5,7 +5,7 @@ What the tables' call is given for one of Bonsai 2.5 27B's recurrent layers and 
 .DESCRIPTION
 Writes check-in.bin, check-tables.bin and check-run.txt, and check-expected.bin from the committed digests (Tables.Expected.csv), as ../ring-stream/RingStream.Check.Host.ps1 reads them. The rows are the reference's two blocks by turns
 (../bonsai-layer-reference), from the text's beginning. -Timed asks for no digests, so that the call's ticks are the work's own: it is then held against zeros, which says nothing about the answer.
--Recurrence: for the call that goes on through the recurrence (Recurrence.Steps.ps1); behind the kept rows then stand the 48 tables, empty here, 32,768 bytes each.
+-Recurrence: for the call that goes on through the recurrence (Recurrence.Steps.ps1); behind the kept rows then stand the 48 tables, empty here, 32,768 bytes each. check-expected.bin is then the exact answer, and the host says how far off the phone's is.
 -OutProj: the same for the matrix behind the recurrence, out_proj (Out.Program.ps1): x, and the reference's numbers of the heads in the order in which the recurrence makes them, 1,024 columns of all rows after another.
 .EXAMPLE
 ./experiments/bonsai-recur-tables/New-TablesFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -RowGroups 2
@@ -24,7 +24,7 @@ $A, $C, $T = $types
 $lines = [IO.File]::ReadAllLines("$(Split-Path $psc_)/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
 . ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$(Split-Path $psc_)/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime "$root/build/bonsai-attention"; . "$PSScriptRoot/Tables.Program.ps1"; . "$PSScriptRoot/Out.Program.ps1"; . "$PSScriptRoot/Recurrence.Steps.ps1"; . "$there/AttentionCall.Layer.ps1"; . "$PSScriptRoot/Tables.Layer.ps1"
 # the record is the same for any number of rows
-$file = ([type]'Safetensors')::Open("$with/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); $record = $OutProj ? (New-OutRecord $file $number $P $C $Threads) : (New-TablesRecord $file $number $P $A $C $T $Threads); $turn = $OutProj ? $file.Find('signs.6144').Bytes(0, 6144) : $null; $file.Close()
+$file = ([type]'Safetensors')::Open("$with/$($script:QwenModels['bonsai-2.5-27b-gguf'].Opens[0])"); $record = $OutProj ? (New-OutRecord $file $number $P $C $Threads) : (New-TablesRecord $file $number $P $A $C $T $Threads); $turn = $OutProj -or $Recurrence ? $file.Find('signs.6144').Bytes(0, 6144) : $null; $file.Close()
 $x = [TablesCall]::XBytes; $e = [OutCall]::EBytes; $in = [byte[]]::new($OutProj ? $count * ($x + $e) + 128 : $count * $x + 128 + [TablesCall]::KeptBytes + ($Recurrence ? [RecurCall]::TableBytes : 0)); $words = $OutProj ? $count * ($x + $e) : $count * $x
 $read = { param($name, $g) $b = [IO.File]::ReadAllBytes("$from/layer$number/block$($g -band 1)/exact/$name.f32"); $v = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $v, 0, $b.Length); , [double[]]$P::Wide($v) }
 for ($g = 0; $g -lt $count; $g++) { $null = $A::PutNumbers((& $read 'x' $g), 1048576, $in, $g * $x) }
@@ -35,8 +35,11 @@ if ($OutProj) {
     for ($g = 0; $g -lt $count; $g++) { for ($p_ = 0; $p_ -lt 6; $p_++) { $some = [double[]]::new(65536); for ($r = 0; $r -lt 64; $r++) { for ($c_ = 0; $c_ -lt 1024; $c_++) { $v = $heads[$g][6144 * $r + 1024 * $p_ + $c_]; $some[1024 * $r + $c_] = $turn[1024 * $p_ + $c_] -gt 127 ? -$v : $v } }; $null = $A::PutNumbers($some, [Math]::ScaleB(1, $places), $in, $count * $x + 262144 * ($count * $p_ + $g)) } }
 }
 $output = $OutProj ? (Get-OutOutput $count) : (Get-TablesOutput) + ($Recurrence ? 6 * [RecurCall]::HeadBytes * $count + [RecurCall]::TableBytes : [TablesCall]::Blocks * [TablesCall]::BlockBytes * $count); $called = "$($OutProj ? 'out' : $Recurrence ? 'recur' : 'tables')$(@('one', 'two', 'three')[$count - 1])"
-[IO.File]::WriteAllBytes("$Out/check-in.bin", $in); [IO.File]::WriteAllBytes("$Out/check-tables.bin", $record); [IO.File]::WriteAllText("$Out/check-run.txt", "$called $($in.Length) $($record.Length) $output")
+[IO.File]::WriteAllBytes("$Out/check-in.bin", $in); [IO.File]::WriteAllBytes("$Out/check-tables.bin", $record); [IO.File]::WriteAllText("$Out/check-run.txt", "$called $($in.Length) $($record.Length) $output$($Recurrence ? " $(Get-TablesOutput)" : '')")
 # what the phone has to give: 128 bytes for every block of finished rows, 16 of them eight times; the eighteenth is the three rows for the next block. With -OutProj four for the codes, four for x
 $lines = @(Get-Item "$PSScriptRoot/$($OutProj ? 'Out' : 'Tables').Expected.csv" -ErrorAction Ignore | Import-Csv | Where-Object { $_.Layer -eq $number -and $_.Groups -eq $count }); if ($Timed) { $lines = @() }
-if ($lines -or $Timed) { $expected = [byte[]]::new(512 * ($OutProj ? [OutCall]::Digests : [TablesCall]::Digests)); foreach ($one in $lines) { $d = [Convert]::FromHexString($one.Digest); foreach ($n in 0..7) { $d.CopyTo($expected, 128 * [int]$one.Block + 16 * $n) } }; [IO.File]::WriteAllBytes("$Out/check-expected.bin", $expected) }
+if ($Recurrence) {
+    # floats: the host says how far they are from exact arithmetic
+    $expected = [byte[]]::new($output - (Get-TablesOutput)); for ($g = 0; $g -lt $count; $g++) { $T::PutHeads((& $read 'e' $g), $turn, $expected, 0, $g, $count) }; $T::PutTables((& $read 'state' ($count - 1)), $expected, 6 * $count * [RecurCall]::HeadBytes); [IO.File]::WriteAllBytes("$Out/check-expected.bin", $expected)
+} elseif ($lines -or $Timed) { $expected = [byte[]]::new(512 * ($OutProj ? [OutCall]::Digests : [TablesCall]::Digests)); foreach ($one in $lines) { $d = [Convert]::FromHexString($one.Digest); foreach ($n in 0..7) { $d.CopyTo($expected, 128 * [int]$one.Block + 16 * $n) } }; [IO.File]::WriteAllBytes("$Out/check-expected.bin", $expected) }
 "${Out}: $($OutProj ? [OutCall]::Jobs : [TablesCall]::Tiles) tiles for $(64 * $count) rows; input SHA-256 $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($in))), given $([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($record)))"

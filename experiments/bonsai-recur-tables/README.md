@@ -4,6 +4,8 @@
 over four rows of each channel and SiLU), a gate (6,144 outputs, then SiLU), and two small matrices of 48 outputs each for how fast the 48 tables fade and learn. Here they are one call for any of those layers and for 64, 128 or
 192 rows. **It is right in QEMU for layer 0. It has not run on a phone.**
 
+With `-Recurrence` the call goes on through the recurrence itself ([Recurrence.Steps.ps1](Recurrence.Steps.ps1)): right in QEMU for layer 0, not finished for a phone. [HANDOFF.md](HANDOFF.md) says where it stands and what comes next.
+
 The form is the feed-forward half's line ([../bonsai-feed](../bonsai-feed), "One line of work, with the scales inside the weights"): one thread has the matrix unit and only the matrix unit, one asks for copies, four hands take
 whatever is ready, and nobody owns rows.
 

@@ -39,6 +39,13 @@ class TablesPlain {
         for ([int]$r = 0; $r -lt $rows; $r++) { for ([int]$c = 0; $c -lt 6144; $c++) { [double]$v = [Math]::ScaleB([BitConverter]::ToInt32($made, $at + 4096 * ($rows * ($c -shr 10) + $r) + 4 * ($c -band 1023)), -23); if ($signs[$c] -gt 127) { $v = -$v }; $y[6144 * $r + $c] = $v } }
         return $y
     }
+    # the same the other way: 64 rows, which are the $g-th of $groups times 64
+    static [void] PutHeads([double[]]$y, [byte[]]$signs, [byte[]]$made, [int]$at, [int]$g, [int]$groups) {
+        for ([int]$r = 0; $r -lt 64; $r++) { for ([int]$c = 0; $c -lt 6144; $c++) { [double]$v = [Math]::Round([Math]::ScaleB($y[6144 * $r + $c], 23)); if ($signs[$c] -gt 127) { $v = -$v }; [TablesPlain]::PutWord($made, $at + 4096 * (64 * ($groups * ($c -shr 10) + $g) + $r) + 4 * ($c -band 1023), [int]$v) } }
+    }
+    static [void] PutTables([double[]]$y, [byte[]]$made, [int]$at) {
+        for ([int]$n = 0; $n -lt 786432; $n++) { [int]$r = ($n -shr 7) -band 127; [int]$c = $n -band 127; [double]$v = [Math]::Abs(256.0 * $y[$n]); [int]$h = 0; if ($v -lt 0.00006103515625) { $h = [int][Math]::Round([Math]::ScaleB($v, 24)) } else { [int]$e = [Math]::ILogB($v); $h = 1024 * ($e + 14) + [int][Math]::Round([Math]::ScaleB($v, 10 - $e)) }; if ($y[$n] -lt 0) { $h += 32768 }; [int]$to = $at + 32768 * ($n -shr 14) + 8192 * ($r -shr 5) + 2048 * ($c -shr 5) + 128 * (($r -band 31) -shr 1) + 4 * ($c -band 31) + 2 * ($r -band 1); $made[$to] = [byte]($h -band 255); $made[$to + 1] = [byte]($h -shr 8) }
+    }
     # 48 tables of 128 keys by 128 values from tiles of 32 by 32 half floats, which hold them at 256 times their size
     static [double[]] Tables([byte[]]$made, [int]$at) {
         [double[]]$y = [double[]]::new(786432)
