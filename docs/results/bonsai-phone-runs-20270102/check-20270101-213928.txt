@@ -1,0 +1,12 @@
+deep 0 rc=0 done=1 wrong=0 of=98304 call=34636
+deep 1 rc=0 done=1 wrong=0 of=98304 call=34630
+deep 2 rc=0 done=1 wrong=0 of=98304 call=34630
+deep 3 rc=0 done=1 wrong=0 of=98304 call=34664
+deep 4 rc=0 done=1 wrong=0 of=98304 call=34633
+deep 5 rc=0 done=1 wrong=0 of=98304 call=34641
+deep 6 rc=0 done=1 wrong=0 of=98304 call=34628
+deep 7 rc=0 done=1 wrong=0 of=98304 call=34643
+deep 8 rc=0 done=1 wrong=0 of=98304 call=34633
+deep 9 rc=0 done=1 wrong=0 of=98304 call=34628
+deep 10 rc=0 done=1 wrong=0 of=98304 call=34617
+finished=check

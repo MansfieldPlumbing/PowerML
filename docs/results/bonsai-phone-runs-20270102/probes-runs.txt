@@ -1,0 +1,749 @@
+=== deep-today try 1 at 21:33:44 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-today -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 309; Capacity level: 3; cpu0 2016000; cpu3 614400; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11420 MiB, cached 11123 MiB, thermal status 0, battery 30.9 C, nsp0 38.2 C, user idle 602 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11519 MiB, cached 11121 MiB, thermal status 0, battery 31 C, nsp0 37.4 C, user idle 631 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11493 MiB, cached 11121 MiB, thermal status 0, battery 30.9 C, nsp0 41.4 C, user idle 641 s, awake True
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=45782
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=45831
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=45865
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=45843
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=45841
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=45827
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=45899
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=45842
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=45859
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=45803
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=45812
+  finished=check
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=45782
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=45831
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=45865
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=45843
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=45841
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=45827
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=45899
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=45842
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=45859
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=45803
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=45812
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_deep_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11493 MiB, cached 11122 MiB, thermal status 0, battery 31 C, nsp0 44.6 C, user idle 650 s, awake True
+deep 0 rc=0 done=1 wrong=0 of=98304 call=45782
+deep 1 rc=0 done=1 wrong=0 of=98304 call=45831
+deep 2 rc=0 done=1 wrong=0 of=98304 call=45865
+deep 3 rc=0 done=1 wrong=0 of=98304 call=45843
+deep 4 rc=0 done=1 wrong=0 of=98304 call=45841
+deep 5 rc=0 done=1 wrong=0 of=98304 call=45827
+deep 6 rc=0 done=1 wrong=0 of=98304 call=45899
+deep 7 rc=0 done=1 wrong=0 of=98304 call=45842
+deep 8 rc=0 done=1 wrong=0 of=98304 call=45859
+deep 9 rc=0 done=1 wrong=0 of=98304 call=45803
+deep 10 rc=0 done=1 wrong=0 of=98304 call=45812
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 310; Capacity level: 3; cpu0 2016000; cpu3 729600; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:34:35
+=== deep-single try 1 at 21:34:36 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-single -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 310; Capacity level: 3; cpu0 1785600; cpu3 614400; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11484 MiB, cached 11122 MiB, thermal status 0, battery 31 C, nsp0 39.8 C, user idle 654 s, awake True
+inventory: 53 files, 31 copied to the PC
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11458 MiB, cached 11122 MiB, thermal status 0, battery 31.2 C, nsp0 46.1 C, user idle 11 s, awake True
+FAILED: The phone may be in use or asleep: awake True, idle 2 s.
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 312; Capacity level: 3; cpu0 2016000; cpu3 614400; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:35:32
+STOP after deep-single
+=== deep-single try 1 at 21:36:08 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-single -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 312; Capacity level: 3; cpu0 1459200; cpu3 2803200; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+FAILED: The phone may be in use or asleep: awake True, idle 50 s.
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 312; Capacity level: 3; cpu0 1113600; cpu3 729600; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:36:11
+=== deep-single try 2 at 21:38:21 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-single -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 315; Capacity level: 3; cpu0 1228800; cpu3 1171200; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11457 MiB, cached 11116 MiB, thermal status 0, battery 31.5 C, nsp0 41.4 C, user idle 183 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11365 MiB, cached 11176 MiB, thermal status 0, battery 31.7 C, nsp0 42.2 C, user idle 211 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11330 MiB, cached 11095 MiB, thermal status 0, battery 31.7 C, nsp0 44.6 C, user idle 223 s, awake True
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=34652
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=34641
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=34652
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=34632
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=34651
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=34650
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=34629
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=34643
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=34621
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=34625
+  finished=check
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=34652
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=34641
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=34652
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=34632
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=34651
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=34650
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=34629
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=34643
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=34621
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=34625
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_deep_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11325 MiB, cached 11150 MiB, thermal status 0, battery 31.7 C, nsp0 46.1 C, user idle 236 s, awake True
+deep 0 rc=0 done=1 wrong=0 of=98304 call=34652
+deep 1 rc=0 done=1 wrong=0 of=98304 call=34641
+deep 2 rc=0 done=1 wrong=0 of=98304 call=34633
+deep 3 rc=0 done=1 wrong=0 of=98304 call=34652
+deep 4 rc=0 done=1 wrong=0 of=98304 call=34632
+deep 5 rc=0 done=1 wrong=0 of=98304 call=34651
+deep 6 rc=0 done=1 wrong=0 of=98304 call=34650
+deep 7 rc=0 done=1 wrong=0 of=98304 call=34629
+deep 8 rc=0 done=1 wrong=0 of=98304 call=34643
+deep 9 rc=0 done=1 wrong=0 of=98304 call=34621
+deep 10 rc=0 done=1 wrong=0 of=98304 call=34625
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 318; Capacity level: 3; cpu0 1017600; cpu3 614400; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:39:18
+=== deep-cm try 1 at 21:39:19 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-cm -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 318; Capacity level: 3; cpu0 1017600; cpu3 614400; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11378 MiB, cached 11125 MiB, thermal status 0, battery 31.8 C, nsp0 43.8 C, user idle 241 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11350 MiB, cached 11135 MiB, thermal status 0, battery 31.9 C, nsp0 43.0 C, user idle 275 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11365 MiB, cached 11077 MiB, thermal status 0, battery 32 C, nsp0 43.4 C, user idle 288 s, awake True
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=34636
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=34630
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=34630
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=34664
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=34641
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=34628
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=34643
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=34628
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=34617
+  finished=check
+  deep 0 rc=0 done=1 wrong=0 of=98304 call=34636
+  deep 1 rc=0 done=1 wrong=0 of=98304 call=34630
+  deep 2 rc=0 done=1 wrong=0 of=98304 call=34630
+  deep 3 rc=0 done=1 wrong=0 of=98304 call=34664
+  deep 4 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 5 rc=0 done=1 wrong=0 of=98304 call=34641
+  deep 6 rc=0 done=1 wrong=0 of=98304 call=34628
+  deep 7 rc=0 done=1 wrong=0 of=98304 call=34643
+  deep 8 rc=0 done=1 wrong=0 of=98304 call=34633
+  deep 9 rc=0 done=1 wrong=0 of=98304 call=34628
+  deep 10 rc=0 done=1 wrong=0 of=98304 call=34617
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_deep_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11352 MiB, cached 11086 MiB, thermal status 0, battery 32 C, nsp0 46.1 C, user idle 301 s, awake True
+deep 0 rc=0 done=1 wrong=0 of=98304 call=34636
+deep 1 rc=0 done=1 wrong=0 of=98304 call=34630
+deep 2 rc=0 done=1 wrong=0 of=98304 call=34630
+deep 3 rc=0 done=1 wrong=0 of=98304 call=34664
+deep 4 rc=0 done=1 wrong=0 of=98304 call=34633
+deep 5 rc=0 done=1 wrong=0 of=98304 call=34641
+deep 6 rc=0 done=1 wrong=0 of=98304 call=34628
+deep 7 rc=0 done=1 wrong=0 of=98304 call=34643
+deep 8 rc=0 done=1 wrong=0 of=98304 call=34633
+deep 9 rc=0 done=1 wrong=0 of=98304 call=34628
+deep 10 rc=0 done=1 wrong=0 of=98304 call=34617
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 320; Capacity level: 3; cpu0 1900800; cpu3 2457600; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:40:23
+=== halfproduct-4 try 1 at 21:40:23 library 576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/halfproduct-4 -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 320; Capacity level: 3; cpu0 672000; cpu3 2054400; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7 Bytes=8428 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11422 MiB, cached 11086 MiB, thermal status 0, battery 32.1 C, nsp0 43.4 C, user idle 305 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11373 MiB, cached 11108 MiB, thermal status 0, battery 32.2 C, nsp0 41.8 C, user idle 334 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11342 MiB, cached 11102 MiB, thermal status 0, battery 32.2 C, nsp0 43.8 C, user idle 347 s, awake True
+  halfproduct 0 rc=0 done=1 wrong=2219 of=32768 call=36336
+  set 0 off_by_1=0 by_2=0 more=0 of=1024 
+  set 1 off_by_1=0 by_2=0 more=0 of=1024 
+  set 2 off_by_1=0 by_2=0 more=0 of=1024 
+  set 3 off_by_1=0 by_2=0 more=0 of=1024 
+  set 4 off_by_1=0 by_2=0 more=0 of=1024 
+  set 5 off_by_1=0 by_2=0 more=0 of=1024 
+  set 6 off_by_1=77 by_2=5 more=2 of=1024 0,10:83C7/83C6 3,18:8739/873B 11,19:88EC/88EA 10,22:89EB/89ED 15,7:06CE/06CC 15,17:0C8F/0C90 21,1:02C2/02C6 21,19:8075/8072 22,12:026D/026B
+  set 7 off_by_1=85 by_2=3 more=0 of=1024 1,1:0D0F/0D10 10,28:81F4/81F6 12,9:0562/0560 14,10:8F12/8F11 17,29:00F0/00EE 30,11:8688/8687
+  set 8 off_by_1=0 by_2=0 more=0 of=1024 
+  set 9 off_by_1=0 by_2=0 more=1022 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+  set 10 off_by_1=0 by_2=0 more=0 of=1024 
+  set 11 off_by_1=0 by_2=0 more=0 of=1024 
+  set 12 off_by_1=1 by_2=0 more=0 of=1024 6,6:DBF0/DBEF
+  set 13 off_by_1=0 by_2=0 more=0 of=1024 
+  set 14 off_by_1=0 by_2=0 more=0 of=1024 
+  set 15 off_by_1=0 by_2=0 more=0 of=1024 
+  halfproduct 1 rc=0 done=1 wrong=2219 of=32768 call=36226
+  halfproduct 2 rc=0 done=1 wrong=2219 of=32768 call=36336
+  halfproduct 3 rc=0 done=1 wrong=2219 of=32768 call=36335
+  halfproduct 4 rc=0 done=1 wrong=2219 of=32768 call=36336
+  halfproduct 5 rc=0 done=1 wrong=2219 of=32768 call=36335
+  halfproduct 6 rc=0 done=1 wrong=2219 of=32768 call=36246
+  halfproduct 7 rc=0 done=1 wrong=2219 of=32768 call=36226
+  halfproduct 8 rc=0 done=1 wrong=2219 of=32768 call=36309
+  halfproduct 9 rc=0 done=1 wrong=2219 of=32768 call=36240
+  halfproduct 10 rc=0 done=1 wrong=2219 of=32768 call=36226
+  finished=check
+  halfproduct 0 rc=0 done=1 wrong=2219 of=32768 call=36336
+  set 0 off_by_1=0 by_2=0 more=0 of=1024 
+  set 1 off_by_1=0 by_2=0 more=0 of=1024 
+  set 2 off_by_1=0 by_2=0 more=0 of=1024 
+  set 3 off_by_1=0 by_2=0 more=0 of=1024 
+  set 4 off_by_1=0 by_2=0 more=0 of=1024 
+  set 5 off_by_1=0 by_2=0 more=0 of=1024 
+  set 6 off_by_1=77 by_2=5 more=2 of=1024 0,10:83C7/83C6 3,18:8739/873B 11,19:88EC/88EA 10,22:89EB/89ED 15,7:06CE/06CC 15,17:0C8F/0C90 21,1:02C2/02C6 21,19:8075/8072 22,12:026D/026B
+  set 7 off_by_1=85 by_2=3 more=0 of=1024 1,1:0D0F/0D10 10,28:81F4/81F6 12,9:0562/0560 14,10:8F12/8F11 17,29:00F0/00EE 30,11:8688/8687
+  set 8 off_by_1=0 by_2=0 more=0 of=1024 
+  set 9 off_by_1=0 by_2=0 more=1022 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+  set 10 off_by_1=0 by_2=0 more=0 of=1024 
+  set 11 off_by_1=0 by_2=0 more=0 of=1024 
+  set 12 off_by_1=1 by_2=0 more=0 of=1024 6,6:DBF0/DBEF
+  set 13 off_by_1=0 by_2=0 more=0 of=1024 
+  set 14 off_by_1=0 by_2=0 more=0 of=1024 
+  set 15 off_by_1=0 by_2=0 more=0 of=1024 
+  halfproduct 1 rc=0 done=1 wrong=2219 of=32768 call=36226
+  halfproduct 2 rc=0 done=1 wrong=2219 of=32768 call=36336
+  halfproduct 3 rc=0 done=1 wrong=2219 of=32768 call=36335
+  halfproduct 4 rc=0 done=1 wrong=2219 of=32768 call=36336
+  halfproduct 5 rc=0 done=1 wrong=2219 of=32768 call=36335
+  halfproduct 6 rc=0 done=1 wrong=2219 of=32768 call=36246
+  halfproduct 7 rc=0 done=1 wrong=2219 of=32768 call=36226
+  halfproduct 8 rc=0 done=1 wrong=2219 of=32768 call=36309
+  halfproduct 9 rc=0 done=1 wrong=2219 of=32768 call=36240
+  halfproduct 10 rc=0 done=1 wrong=2219 of=32768 call=36226
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_halfproduct_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11394 MiB, cached 11073 MiB, thermal status 0, battery 32.3 C, nsp0 44.6 C, user idle 361 s, awake True
+halfproduct 0 rc=0 done=1 wrong=2219 of=32768 call=36336
+set 0 off_by_1=0 by_2=0 more=0 of=1024 
+set 1 off_by_1=0 by_2=0 more=0 of=1024 
+set 2 off_by_1=0 by_2=0 more=0 of=1024 
+set 3 off_by_1=0 by_2=0 more=0 of=1024 
+set 4 off_by_1=0 by_2=0 more=0 of=1024 
+set 5 off_by_1=0 by_2=0 more=0 of=1024 
+set 6 off_by_1=77 by_2=5 more=2 of=1024 0,10:83C7/83C6 3,18:8739/873B 11,19:88EC/88EA 10,22:89EB/89ED 15,7:06CE/06CC 15,17:0C8F/0C90 21,1:02C2/02C6 21,19:8075/8072 22,12:026D/026B
+set 7 off_by_1=85 by_2=3 more=0 of=1024 1,1:0D0F/0D10 10,28:81F4/81F6 12,9:0562/0560 14,10:8F12/8F11 17,29:00F0/00EE 30,11:8688/8687
+set 8 off_by_1=0 by_2=0 more=0 of=1024 
+set 9 off_by_1=0 by_2=0 more=1022 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+set 10 off_by_1=0 by_2=0 more=0 of=1024 
+set 11 off_by_1=0 by_2=0 more=0 of=1024 
+set 12 off_by_1=1 by_2=0 more=0 of=1024 6,6:DBF0/DBEF
+set 13 off_by_1=0 by_2=0 more=0 of=1024 
+set 14 off_by_1=0 by_2=0 more=0 of=1024 
+set 15 off_by_1=0 by_2=0 more=0 of=1024 
+halfproduct 1 rc=0 done=1 wrong=2219 of=32768 call=36226
+halfproduct 2 rc=0 done=1 wrong=2219 of=32768 call=36336
+halfproduct 3 rc=0 done=1 wrong=2219 of=32768 call=36335
+halfproduct 4 rc=0 done=1 wrong=2219 of=32768 call=36336
+halfproduct 5 rc=0 done=1 wrong=2219 of=32768 call=36335
+halfproduct 6 rc=0 done=1 wrong=2219 of=32768 call=36246
+halfproduct 7 rc=0 done=1 wrong=2219 of=32768 call=36226
+halfproduct 8 rc=0 done=1 wrong=2219 of=32768 call=36309
+halfproduct 9 rc=0 done=1 wrong=2219 of=32768 call=36240
+halfproduct 10 rc=0 done=1 wrong=2219 of=32768 call=36226
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 323; Capacity level: 3; cpu0 556800; cpu3 2457600; cpu7 864000
+library after run 576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7 at 21:41:22
+=== halfproduct-64 try 1 at 21:41:23 library 576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/halfproduct-64 -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 323; Capacity level: 3; cpu0 1900800; cpu3 729600; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7 Bytes=8428 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11378 MiB, cached 11073 MiB, thermal status 0, battery 32.3 C, nsp0 42.2 C, user idle 365 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11439 MiB, cached 11073 MiB, thermal status 0, battery 32.4 C, nsp0 41.8 C, user idle 400 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11379 MiB, cached 11092 MiB, thermal status 0, battery 32.4 C, nsp0 44.2 C, user idle 413 s, awake True
+  halfproduct 0 rc=0 done=1 wrong=2586 of=32768 call=35503
+  set 0 off_by_1=2 by_2=0 more=0 of=1024 1,0:C5E3/C5E2
+  set 1 off_by_1=1 by_2=0 more=0 of=1024 27,30:37BB/37BC
+  set 2 off_by_1=1 by_2=0 more=0 of=1024 23,31:3C0A/3C09
+  set 3 off_by_1=0 by_2=0 more=0 of=1024 
+  set 4 off_by_1=0 by_2=0 more=0 of=1024 
+  set 5 off_by_1=1 by_2=0 more=0 of=1024 3,2:ABED/ABEE
+  set 6 off_by_1=185 by_2=22 more=26 of=1024 0,0:9976/9977 1,2:910A/9107 1,21:9201/91FF 1,29:8A15/8A0F 2,0:1AF0/1AF2 2,1:1490/1494 3,6:96EB/96EF 2,8:957C/957E 2,14:956D/9570 4,2:8BAD/8BAF 4,13:9309/9305 5,26:1230/1232
+  set 7 off_by_1=184 by_2=19 more=43 of=1024 1,2:9D6F/9D70 0,16:0236/0265 0,23:0A6F/0A66 3,0:8DFC/8DFE 2,13:16E7/16EA 3,15:172C/172A 2,21:96AC/96AA 2,23:196D/196F 3,26:8BF7/8BF4 5,5:2018/2019 5,21:1071/1077 6,31:974E/9751
+  set 8 off_by_1=0 by_2=0 more=0 of=1024 
+  set 9 off_by_1=0 by_2=0 more=1024 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+  set 10 off_by_1=0 by_2=0 more=0 of=1024 
+  set 11 off_by_1=0 by_2=0 more=0 of=1024 
+  set 12 off_by_1=1 by_2=0 more=10 of=1024 5,28:FC78/FC00 5,31:FCE4/FC00 8,4:7D9B/7C00 8,10:FC89/FC00 10,17:7CCF/7C00 12,17:7C0E/7C00 15,8:7D0C/7C00 16,26:FC01/FC00 22,10:FC53/FC00 24,22:7CBD/7C00 27,4:FC41/FC00
+  set 13 off_by_1=0 by_2=0 more=9 of=1024 0,24:7C06/7C00 2,20:7C96/7C00 5,23:7C3E/7C00 6,13:7CFC/7C00 16,30:FC35/FC00 18,24:FCB9/FC00 28,6:7D6F/7C00 29,9:7C39/7C00 30,14:7C82/7C00
+  set 14 off_by_1=0 by_2=0 more=11 of=1024 2,8:FC04/FC00 2,30:7CA2/7C00 3,30:7C30/7C00 6,12:7C04/7C00 10,12:7D31/7C00 14,27:FC77/FC00 15,28:7C31/7C00 18,3:7CD3/7C00 19,8:7C27/7C00 20,3:7C0C/7C00 29,12:7C7A/7C00
+  set 15 off_by_1=0 by_2=1 more=12 of=1024 2,18:FEC4/FC00 9,30:FC6B/FC00 11,7:FC34/FC00 12,5:7C87/7C00 12,18:FC07/FC00 16,6:7C8B/7C00 20,10:7C3F/7C00 21,13:FC33/FC00 25,6:7C83/7C00 26,4:7C2A/7C00 26,15:FC02/FC00 26,27:7C96/7C00
+  halfproduct 1 rc=0 done=1 wrong=2586 of=32768 call=35503
+  halfproduct 2 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 3 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 4 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 5 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 6 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 7 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 8 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 9 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 10 rc=0 done=1 wrong=2586 of=32768 call=35504
+  finished=check
+  halfproduct 0 rc=0 done=1 wrong=2586 of=32768 call=35503
+  set 0 off_by_1=2 by_2=0 more=0 of=1024 1,0:C5E3/C5E2
+  set 1 off_by_1=1 by_2=0 more=0 of=1024 27,30:37BB/37BC
+  set 2 off_by_1=1 by_2=0 more=0 of=1024 23,31:3C0A/3C09
+  set 3 off_by_1=0 by_2=0 more=0 of=1024 
+  set 4 off_by_1=0 by_2=0 more=0 of=1024 
+  set 5 off_by_1=1 by_2=0 more=0 of=1024 3,2:ABED/ABEE
+  set 6 off_by_1=185 by_2=22 more=26 of=1024 0,0:9976/9977 1,2:910A/9107 1,21:9201/91FF 1,29:8A15/8A0F 2,0:1AF0/1AF2 2,1:1490/1494 3,6:96EB/96EF 2,8:957C/957E 2,14:956D/9570 4,2:8BAD/8BAF 4,13:9309/9305 5,26:1230/1232
+  set 7 off_by_1=184 by_2=19 more=43 of=1024 1,2:9D6F/9D70 0,16:0236/0265 0,23:0A6F/0A66 3,0:8DFC/8DFE 2,13:16E7/16EA 3,15:172C/172A 2,21:96AC/96AA 2,23:196D/196F 3,26:8BF7/8BF4 5,5:2018/2019 5,21:1071/1077 6,31:974E/9751
+  set 8 off_by_1=0 by_2=0 more=0 of=1024 
+  set 9 off_by_1=0 by_2=0 more=1024 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+  set 10 off_by_1=0 by_2=0 more=0 of=1024 
+  set 11 off_by_1=0 by_2=0 more=0 of=1024 
+  set 12 off_by_1=1 by_2=0 more=10 of=1024 5,28:FC78/FC00 5,31:FCE4/FC00 8,4:7D9B/7C00 8,10:FC89/FC00 10,17:7CCF/7C00 12,17:7C0E/7C00 15,8:7D0C/7C00 16,26:FC01/FC00 22,10:FC53/FC00 24,22:7CBD/7C00 27,4:FC41/FC00
+  set 13 off_by_1=0 by_2=0 more=9 of=1024 0,24:7C06/7C00 2,20:7C96/7C00 5,23:7C3E/7C00 6,13:7CFC/7C00 16,30:FC35/FC00 18,24:FCB9/FC00 28,6:7D6F/7C00 29,9:7C39/7C00 30,14:7C82/7C00
+  set 14 off_by_1=0 by_2=0 more=11 of=1024 2,8:FC04/FC00 2,30:7CA2/7C00 3,30:7C30/7C00 6,12:7C04/7C00 10,12:7D31/7C00 14,27:FC77/FC00 15,28:7C31/7C00 18,3:7CD3/7C00 19,8:7C27/7C00 20,3:7C0C/7C00 29,12:7C7A/7C00
+  set 15 off_by_1=0 by_2=1 more=12 of=1024 2,18:FEC4/FC00 9,30:FC6B/FC00 11,7:FC34/FC00 12,5:7C87/7C00 12,18:FC07/FC00 16,6:7C8B/7C00 20,10:7C3F/7C00 21,13:FC33/FC00 25,6:7C83/7C00 26,4:7C2A/7C00 26,15:FC02/FC00 26,27:7C96/7C00
+  halfproduct 1 rc=0 done=1 wrong=2586 of=32768 call=35503
+  halfproduct 2 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 3 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 4 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 5 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 6 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 7 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 8 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 9 rc=0 done=1 wrong=2586 of=32768 call=35504
+  halfproduct 10 rc=0 done=1 wrong=2586 of=32768 call=35504
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_halfproduct_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11397 MiB, cached 11083 MiB, thermal status 0, battery 32.4 C, nsp0 45.3 C, user idle 426 s, awake True
+halfproduct 0 rc=0 done=1 wrong=2586 of=32768 call=35503
+set 0 off_by_1=2 by_2=0 more=0 of=1024 1,0:C5E3/C5E2
+set 1 off_by_1=1 by_2=0 more=0 of=1024 27,30:37BB/37BC
+set 2 off_by_1=1 by_2=0 more=0 of=1024 23,31:3C0A/3C09
+set 3 off_by_1=0 by_2=0 more=0 of=1024 
+set 4 off_by_1=0 by_2=0 more=0 of=1024 
+set 5 off_by_1=1 by_2=0 more=0 of=1024 3,2:ABED/ABEE
+set 6 off_by_1=185 by_2=22 more=26 of=1024 0,0:9976/9977 1,2:910A/9107 1,21:9201/91FF 1,29:8A15/8A0F 2,0:1AF0/1AF2 2,1:1490/1494 3,6:96EB/96EF 2,8:957C/957E 2,14:956D/9570 4,2:8BAD/8BAF 4,13:9309/9305 5,26:1230/1232
+set 7 off_by_1=184 by_2=19 more=43 of=1024 1,2:9D6F/9D70 0,16:0236/0265 0,23:0A6F/0A66 3,0:8DFC/8DFE 2,13:16E7/16EA 3,15:172C/172A 2,21:96AC/96AA 2,23:196D/196F 3,26:8BF7/8BF4 5,5:2018/2019 5,21:1071/1077 6,31:974E/9751
+set 8 off_by_1=0 by_2=0 more=0 of=1024 
+set 9 off_by_1=0 by_2=0 more=1024 of=1024 0,0:7FFF/7C00 1,0:7FFF/7C00 0,1:7FFF/7C00 1,1:7FFF/7C00 0,2:7FFF/7C00 1,2:7FFF/7C00 0,3:7FFF/7C00 1,3:7FFF/7C00 0,4:7FFF/7C00 1,4:7FFF/7C00 0,5:7FFF/7C00 1,5:7FFF/7C00
+set 10 off_by_1=0 by_2=0 more=0 of=1024 
+set 11 off_by_1=0 by_2=0 more=0 of=1024 
+set 12 off_by_1=1 by_2=0 more=10 of=1024 5,28:FC78/FC00 5,31:FCE4/FC00 8,4:7D9B/7C00 8,10:FC89/FC00 10,17:7CCF/7C00 12,17:7C0E/7C00 15,8:7D0C/7C00 16,26:FC01/FC00 22,10:FC53/FC00 24,22:7CBD/7C00 27,4:FC41/FC00
+set 13 off_by_1=0 by_2=0 more=9 of=1024 0,24:7C06/7C00 2,20:7C96/7C00 5,23:7C3E/7C00 6,13:7CFC/7C00 16,30:FC35/FC00 18,24:FCB9/FC00 28,6:7D6F/7C00 29,9:7C39/7C00 30,14:7C82/7C00
+set 14 off_by_1=0 by_2=0 more=11 of=1024 2,8:FC04/FC00 2,30:7CA2/7C00 3,30:7C30/7C00 6,12:7C04/7C00 10,12:7D31/7C00 14,27:FC77/FC00 15,28:7C31/7C00 18,3:7CD3/7C00 19,8:7C27/7C00 20,3:7C0C/7C00 29,12:7C7A/7C00
+set 15 off_by_1=0 by_2=1 more=12 of=1024 2,18:FEC4/FC00 9,30:FC6B/FC00 11,7:FC34/FC00 12,5:7C87/7C00 12,18:FC07/FC00 16,6:7C8B/7C00 20,10:7C3F/7C00 21,13:FC33/FC00 25,6:7C83/7C00 26,4:7C2A/7C00 26,15:FC02/FC00 26,27:7C96/7C00
+halfproduct 1 rc=0 done=1 wrong=2586 of=32768 call=35503
+halfproduct 2 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 3 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 4 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 5 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 6 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 7 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 8 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 9 rc=0 done=1 wrong=2586 of=32768 call=35504
+halfproduct 10 rc=0 done=1 wrong=2586 of=32768 call=35504
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 324; Capacity level: 3; cpu0 672000; cpu3 614400; cpu7 864000
+library after run 576A8ACED0CDD894A6DCD8C384C5F295CC7B4B747809FCEA5F493105D347EBC7 at 21:42:27
+=== vectorfloat try 1 at 21:42:29 library C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/vectorfloat -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 324; Capacity level: 3; cpu0 1900800; cpu3 614400; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE Bytes=8428 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11381 MiB, cached 11083 MiB, thermal status 0, battery 32.4 C, nsp0 42.2 C, user idle 431 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11343 MiB, cached 11099 MiB, thermal status 0, battery 32.5 C, nsp0 41.8 C, user idle 459 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11312 MiB, cached 11091 MiB, thermal status 0, battery 32.6 C, nsp0 44.9 C, user idle 470 s, awake True
+  vectorfloat 0 rc=0 done=1 wrong=137767 of=180224 call=22242
+  step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=2048 2048:FFFFFFFFA777DCA1/00000000 2071:FFFFFFFFCFC97CA5/00000000 2094:FFFFFFFFE53A7B9F/00000000 2117:6170FA32/00000000 2140:750AF4BD/00000000 2163:361F5D40/00000000 2186:FFFFFFFFB7278C9B/00000000 2209:FFFFFFFFB6A83DD9/00000000 2232:FFFFFFFFCF8C6C36/00000000 2255:FFFFFFFFEEBEFE29/00000000 2278:6FFAFA69/00000000 2301:FFFFFFFFD7A2E9D9/00000000 2324:FFFFFFFFBFD8DEF7/00000000 2347:617C4CEB/00000000 2370:FFFFFFFFF191DE2C/00000000 2393:3B32BB6B/00000000
+  step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAAA785C/00000000 2071:35E238A0/00000000 2094:FFFFFFFF960C409C/00000000 2117:1A44829E/00000000 2140:FFFFFFFFA403CF87/00000000 2163:1C50170F/00000000 2186:FFFFFFFFC90ADEC5/00000000 2209:66FE931E/00000000 2232:0022BA29/00000000 2255:28502A48/00000000 2278:FFFFFFFFA9085449/00000000 2301:FFFFFFFF97E17E51/00000000 2324:478BC9D4/00000000 2347:FFFFFFFFA52690E2/00000000 2370:FFFFFFFF9BC910AB/00000000 2393:FFFFFFFFDFF3B1A9/00000000
+  step 9 off_by_1=1 more=4094 4096:FFFFFFFFFFFF838A/0000 4119:6082/0000 4142:590B/0000 4165:1655/0000 4188:669C/0000 4211:FFFFFFFFFFFF91DA/0000 4234:2482/0000 4257:7085/0000 4280:FFFFFFFFFFFFBC10/0000 4303:2052/0000 4326:13AD/0000 4349:01EC/0000 4372:FFFFFFFFFFFF91F8/0000 4395:20EF/0000 4418:FFFFFFFFFFFFDDE6/0000 4441:2120/0000
+  step 10 off_by_1=2 more=4094 4096:0043/0000 4119:FFFFFFFFFFFFCEE4/0000 4142:4CCC/0000 4165:7B15/0000 4188:13D9/0000 4211:FFFFFFFFFFFFBBFD/0000 4234:FFFFFFFFFFFFEACF/0000 4257:27D7/0000 4280:FFFFFFFFFFFFD8BB/0000 4303:FFFFFFFFFFFFECEC/0000 4326:FFFFFFFFFFFF8F6E/0000 4349:2888/0000 4372:FFFFFFFFFFFFFC43/0000 4395:3D89/0000 4418:FFFFFFFFFFFF9B8B/0000 4441:FFFFFFFFFFFFFD7E/0000
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22186
+  loops_ticks 5480 5480 5499 5480
+  vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22165
+  loops_ticks 5480 5480 5486 5479
+  vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22152
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22162
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22151
+  loops_ticks 5479 5479 5495 5480
+  vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22150
+  loops_ticks 5480 5480 5485 5479
+  vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22148
+  loops_ticks 5480 5479 5488 5479
+  vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22158
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22158
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22164
+  loops_ticks 5479 5479 5487 5479
+  error=Cannot convert the "@{Pointer=506755051520; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+  vectorfloat 0 rc=0 done=1 wrong=137767 of=180224 call=22242
+  step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=2048 2048:FFFFFFFFA777DCA1/00000000 2071:FFFFFFFFCFC97CA5/00000000 2094:FFFFFFFFE53A7B9F/00000000 2117:6170FA32/00000000 2140:750AF4BD/00000000 2163:361F5D40/00000000 2186:FFFFFFFFB7278C9B/00000000 2209:FFFFFFFFB6A83DD9/00000000 2232:FFFFFFFFCF8C6C36/00000000 2255:FFFFFFFFEEBEFE29/00000000 2278:6FFAFA69/00000000 2301:FFFFFFFFD7A2E9D9/00000000 2324:FFFFFFFFBFD8DEF7/00000000 2347:617C4CEB/00000000 2370:FFFFFFFFF191DE2C/00000000 2393:3B32BB6B/00000000
+  step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAAA785C/00000000 2071:35E238A0/00000000 2094:FFFFFFFF960C409C/00000000 2117:1A44829E/00000000 2140:FFFFFFFFA403CF87/00000000 2163:1C50170F/00000000 2186:FFFFFFFFC90ADEC5/00000000 2209:66FE931E/00000000 2232:0022BA29/00000000 2255:28502A48/00000000 2278:FFFFFFFFA9085449/00000000 2301:FFFFFFFF97E17E51/00000000 2324:478BC9D4/00000000 2347:FFFFFFFFA52690E2/00000000 2370:FFFFFFFF9BC910AB/00000000 2393:FFFFFFFFDFF3B1A9/00000000
+  step 9 off_by_1=1 more=4094 4096:FFFFFFFFFFFF838A/0000 4119:6082/0000 4142:590B/0000 4165:1655/0000 4188:669C/0000 4211:FFFFFFFFFFFF91DA/0000 4234:2482/0000 4257:7085/0000 4280:FFFFFFFFFFFFBC10/0000 4303:2052/0000 4326:13AD/0000 4349:01EC/0000 4372:FFFFFFFFFFFF91F8/0000 4395:20EF/0000 4418:FFFFFFFFFFFFDDE6/0000 4441:2120/0000
+  step 10 off_by_1=2 more=4094 4096:0043/0000 4119:FFFFFFFFFFFFCEE4/0000 4142:4CCC/0000 4165:7B15/0000 4188:13D9/0000 4211:FFFFFFFFFFFFBBFD/0000 4234:FFFFFFFFFFFFEACF/0000 4257:27D7/0000 4280:FFFFFFFFFFFFD8BB/0000 4303:FFFFFFFFFFFFECEC/0000 4326:FFFFFFFFFFFF8F6E/0000 4349:2888/0000 4372:FFFFFFFFFFFFFC43/0000 4395:3D89/0000 4418:FFFFFFFFFFFF9B8B/0000 4441:FFFFFFFFFFFFFD7E/0000
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22186
+  loops_ticks 5480 5480 5499 5480
+  vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22165
+  loops_ticks 5480 5480 5486 5479
+  vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22152
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22162
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22151
+  loops_ticks 5479 5479 5495 5480
+  vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22150
+  loops_ticks 5480 5480 5485 5479
+  vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22148
+  loops_ticks 5480 5479 5488 5479
+  vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22158
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22158
+  loops_ticks 5480 5480 5487 5479
+  vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22164
+  loops_ticks 5479 5479 5487 5479
+  error=Cannot convert the "@{Pointer=506755051520; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_vectorfloat_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11410 MiB, cached 11080 MiB, thermal status 0, battery 32.6 C, nsp0 45.3 C, user idle 483 s, awake True
+vectorfloat 0 rc=0 done=1 wrong=137767 of=180224 call=22242
+step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+step 7 off_by_1=0 more=2048 2048:FFFFFFFFA777DCA1/00000000 2071:FFFFFFFFCFC97CA5/00000000 2094:FFFFFFFFE53A7B9F/00000000 2117:6170FA32/00000000 2140:750AF4BD/00000000 2163:361F5D40/00000000 2186:FFFFFFFFB7278C9B/00000000 2209:FFFFFFFFB6A83DD9/00000000 2232:FFFFFFFFCF8C6C36/00000000 2255:FFFFFFFFEEBEFE29/00000000 2278:6FFAFA69/00000000 2301:FFFFFFFFD7A2E9D9/00000000 2324:FFFFFFFFBFD8DEF7/00000000 2347:617C4CEB/00000000 2370:FFFFFFFFF191DE2C/00000000 2393:3B32BB6B/00000000
+step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAAA785C/00000000 2071:35E238A0/00000000 2094:FFFFFFFF960C409C/00000000 2117:1A44829E/00000000 2140:FFFFFFFFA403CF87/00000000 2163:1C50170F/00000000 2186:FFFFFFFFC90ADEC5/00000000 2209:66FE931E/00000000 2232:0022BA29/00000000 2255:28502A48/00000000 2278:FFFFFFFFA9085449/00000000 2301:FFFFFFFF97E17E51/00000000 2324:478BC9D4/00000000 2347:FFFFFFFFA52690E2/00000000 2370:FFFFFFFF9BC910AB/00000000 2393:FFFFFFFFDFF3B1A9/00000000
+step 9 off_by_1=1 more=4094 4096:FFFFFFFFFFFF838A/0000 4119:6082/0000 4142:590B/0000 4165:1655/0000 4188:669C/0000 4211:FFFFFFFFFFFF91DA/0000 4234:2482/0000 4257:7085/0000 4280:FFFFFFFFFFFFBC10/0000 4303:2052/0000 4326:13AD/0000 4349:01EC/0000 4372:FFFFFFFFFFFF91F8/0000 4395:20EF/0000 4418:FFFFFFFFFFFFDDE6/0000 4441:2120/0000
+step 10 off_by_1=2 more=4094 4096:0043/0000 4119:FFFFFFFFFFFFCEE4/0000 4142:4CCC/0000 4165:7B15/0000 4188:13D9/0000 4211:FFFFFFFFFFFFBBFD/0000 4234:FFFFFFFFFFFFEACF/0000 4257:27D7/0000 4280:FFFFFFFFFFFFD8BB/0000 4303:FFFFFFFFFFFFECEC/0000 4326:FFFFFFFFFFFF8F6E/0000 4349:2888/0000 4372:FFFFFFFFFFFFFC43/0000 4395:3D89/0000 4418:FFFFFFFFFFFF9B8B/0000 4441:FFFFFFFFFFFFFD7E/0000
+loops_ticks 5479 5479 5487 5479
+vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22186
+loops_ticks 5480 5480 5499 5480
+vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22165
+loops_ticks 5480 5480 5486 5479
+vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22152
+loops_ticks 5480 5480 5487 5479
+vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22162
+loops_ticks 5480 5480 5487 5479
+vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22151
+loops_ticks 5479 5479 5495 5480
+vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22150
+loops_ticks 5480 5480 5485 5479
+vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22148
+loops_ticks 5480 5479 5488 5479
+vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22158
+loops_ticks 5480 5480 5487 5479
+vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22158
+loops_ticks 5480 5480 5487 5479
+vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22164
+loops_ticks 5479 5479 5487 5479
+error=Cannot convert the "@{Pointer=506755051520; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 326; Capacity level: 3; cpu0 1900800; cpu3 614400; cpu7 864000
+library after run C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE at 21:43:24
+ALL DONE: deep-single deep-cm halfproduct-4 halfproduct-64 vectorfloat
+=== deep-sm try 1 at 21:43:54 library B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/deep-sm -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 326; Capacity level: 3; cpu0 1900800; cpu3 2457600; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A Bytes=12524 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11369 MiB, cached 11080 MiB, thermal status 0, battery 32.6 C, nsp0 41.8 C, user idle 518 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11358 MiB, cached 11078 MiB, thermal status 0, battery 32.7 C, nsp0 41.4 C, user idle 559 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11392 MiB, cached 11074 MiB, thermal status 0, battery 32.7 C, nsp0 43.4 C, user idle 571 s, awake True
+  deep 0 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 1 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 2 rc=0 done=1 wrong=84820 of=98304 call=63852
+  deep 3 rc=0 done=1 wrong=84820 of=98304 call=63868
+  deep 4 rc=0 done=1 wrong=84820 of=98304 call=63844
+  deep 5 rc=0 done=1 wrong=84820 of=98304 call=63845
+  deep 6 rc=0 done=1 wrong=84820 of=98304 call=63845
+  deep 7 rc=0 done=1 wrong=84820 of=98304 call=63843
+  deep 8 rc=0 done=1 wrong=84820 of=98304 call=63853
+  deep 9 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 10 rc=0 done=1 wrong=84820 of=98304 call=63844
+  finished=check
+  deep 0 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 1 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 2 rc=0 done=1 wrong=84820 of=98304 call=63852
+  deep 3 rc=0 done=1 wrong=84820 of=98304 call=63868
+  deep 4 rc=0 done=1 wrong=84820 of=98304 call=63844
+  deep 5 rc=0 done=1 wrong=84820 of=98304 call=63845
+  deep 6 rc=0 done=1 wrong=84820 of=98304 call=63845
+  deep 7 rc=0 done=1 wrong=84820 of=98304 call=63843
+  deep 8 rc=0 done=1 wrong=84820 of=98304 call=63853
+  deep 9 rc=0 done=1 wrong=84820 of=98304 call=63854
+  deep 10 rc=0 done=1 wrong=84820 of=98304 call=63844
+  finished=check
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_deep_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11312 MiB, cached 11116 MiB, thermal status 0, battery 32.7 C, nsp0 44.9 C, user idle 585 s, awake True
+deep 0 rc=0 done=1 wrong=84820 of=98304 call=63854
+deep 1 rc=0 done=1 wrong=84820 of=98304 call=63854
+deep 2 rc=0 done=1 wrong=84820 of=98304 call=63852
+deep 3 rc=0 done=1 wrong=84820 of=98304 call=63868
+deep 4 rc=0 done=1 wrong=84820 of=98304 call=63844
+deep 5 rc=0 done=1 wrong=84820 of=98304 call=63845
+deep 6 rc=0 done=1 wrong=84820 of=98304 call=63845
+deep 7 rc=0 done=1 wrong=84820 of=98304 call=63843
+deep 8 rc=0 done=1 wrong=84820 of=98304 call=63853
+deep 9 rc=0 done=1 wrong=84820 of=98304 call=63854
+deep 10 rc=0 done=1 wrong=84820 of=98304 call=63844
+finished=check
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 327; Capacity level: 3; cpu0 556800; cpu3 729600; cpu7 864000
+library after run B5E0C8E87AA37693D63A99AB2540167D51D5F8621F35B5C7ED25EA02D443668A at 21:45:06
+ALL DONE: deep-sm
+=== vectorfloat try 1 at 21:45:42 library C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE
+command: ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/ring-stream/vectorfloat -Adb <adb client> (native artifact, registry root, -Psc as above)
+phone before: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 328; Capacity level: 3; cpu0 1459200; cpu3 1056000; cpu7 864000
+Library SHA256=1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02 Bytes=8424 Steps=828 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2 Imports=HAP_power_set,compute_resource_attr_init,compute_resource_attr_set_vtcm_param_v2,compute_resource_attr_set_hmx_param,compute_resource_acquire,compute_resource_attr_get_vtcm_ptr_v2,qurt_hvx_lock,compute_resource_hmx_lock,compute_resource_hmx_unlock,qurt_hvx_unlock,compute_resource_release
+Library SHA256=C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE Bytes=8428 PscCommit=ff481fc5275e98bb1e59bc7812502199a722ea39 PscSHA256=289A113E7F3E7864A682F4EB835F6060DD153114A310433E040A4955259132E2
+state before all runs: available 11426 MiB, cached 11132 MiB, thermal status 0, battery 32.8 C, nsp0 41.4 C, user idle 626 s, awake True
+inventory: 53 files, 31 copied to the PC
+== check
+state before check: available 11453 MiB, cached 11105 MiB, thermal status 0, battery 32.8 C, nsp0 42.6 C, user idle 659 s, awake True
+  runner: StartupRestored=True
+  runner: BackupRemoved=True
+state after check: available 11342 MiB, cached 11106 MiB, thermal status 0, battery 32.8 C, nsp0 44.6 C, user idle 670 s, awake True
+  vectorfloat 0 rc=0 done=1 wrong=137800 of=180224 call=22287
+  step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=2048 2048:FFFFFFFFF77F54A1/00000000 2071:FFFFFFFFCDCB7D8D/00000000 2094:65B1FB9F/00000000 2117:6571FA32/00000000 2140:7D0A7481/00000000 2163:1E4F15A0/00000000 2186:FFFFFFFF97078C93/00000000 2209:FFFFFFFFA2BA3DD9/00000000 2232:FFFFFFFFCFA86C36/00000000 2255:FFFFFFFFDE3E5E39/00000000 2278:7FBAFB09/00000000 2301:FFFFFFFFD7A2F998/00000000 2324:FFFFFFFFBFD8DFF7/00000000 2347:616CCC4F/00000000 2370:FFFFFFFFB191D674/00000000 2393:FFFFFFFFB372996B/00000000
+  step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAA27E5C/00000000 2071:3DE228A2/00000000 2094:FFFFFFFF960E50DC/00000000 2117:1A040A1A/00000000 2140:FFFFFFFFA417CF8F/00000000 2163:1D5447CB/00000000 2186:FFFFFFFFCC0BE4C5/00000000 2209:46FED71F/00000000 2232:1022BA29/00000000 2255:2818AA48/00000000 2278:FFFFFFFFA9004451/00000000 2301:FFFFFFFFD5E17C91/00000000 2324:47CE4DD4/00000000 2347:440EB3E2/00000000 2370:3B8191A9/00000000 2393:FFFFFFFFCFB33189/00000000
+  step 9 off_by_1=0 more=4094 4096:FFFFFFFFFFFF818A/0000 4119:60B2/0000 4142:504B/0000 4165:3675/0000 4188:6694/0000 4211:FFFFFFFFFFFF929B/0000 4234:34E8/0000 4257:7CE5/0000 4280:FFFFFFFFFFFFAC80/0000 4303:200E/0000 4326:138D/0000 4349:00E8/0000 4372:1DF8/0000 4395:01FA/0000 4418:FFFFFFFFFFFF9DB7/0000 4441:3021/0000
+  step 10 off_by_1=0 more=4096 4096:0143/0000 4119:FFFFFFFFFFFFCAE4/0000 4142:48CC/0000 4165:3213/0000 4188:FFFFFFFFFFFFF1B9/0000 4211:FFFFFFFFFFFFAFFD/0000 4234:FFFFFFFFFFFFEACD/0000 4257:25D7/0000 4280:FFFFFFFFFFFFC82B/0000 4303:FFFFFFFFFFFFE5CC/0000 4326:FFFFFFFFFFFFDF6A/0000 4349:FFFFFFFFFFFFA880/0000 4372:FFFFFFFFFFFFBC43/0000 4395:FFFFFFFFFFFFBE89/0000 4418:FFFFFFFFFFFFF319/0000 4441:796A/0000
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22178
+  step 0 off_by_1=0 more=2048 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=1934 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=2048 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=4090 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=0 
+  step 8 off_by_1=0 more=0 
+  step 9 off_by_1=0 more=0 
+  step 10 off_by_1=0 more=0 
+  loops_ticks 5480 5480 5490 5480
+  vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22175
+  loops_ticks 5479 5479 5488 5479
+  vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22156
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22171
+  loops_ticks 5480 5480 5488 5479
+  vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22171
+  loops_ticks 5480 5479 5487 5479
+  vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22154
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22151
+  loops_ticks 5479 5479 5488 5479
+  vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22169
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22167
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22175
+  loops_ticks 5479 5479 5486 5479
+  error=Cannot convert the "@{Pointer=506753507328; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+  vectorfloat 0 rc=0 done=1 wrong=137800 of=180224 call=22287
+  step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=2048 2048:FFFFFFFFF77F54A1/00000000 2071:FFFFFFFFCDCB7D8D/00000000 2094:65B1FB9F/00000000 2117:6571FA32/00000000 2140:7D0A7481/00000000 2163:1E4F15A0/00000000 2186:FFFFFFFF97078C93/00000000 2209:FFFFFFFFA2BA3DD9/00000000 2232:FFFFFFFFCFA86C36/00000000 2255:FFFFFFFFDE3E5E39/00000000 2278:7FBAFB09/00000000 2301:FFFFFFFFD7A2F998/00000000 2324:FFFFFFFFBFD8DFF7/00000000 2347:616CCC4F/00000000 2370:FFFFFFFFB191D674/00000000 2393:FFFFFFFFB372996B/00000000
+  step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAA27E5C/00000000 2071:3DE228A2/00000000 2094:FFFFFFFF960E50DC/00000000 2117:1A040A1A/00000000 2140:FFFFFFFFA417CF8F/00000000 2163:1D5447CB/00000000 2186:FFFFFFFFCC0BE4C5/00000000 2209:46FED71F/00000000 2232:1022BA29/00000000 2255:2818AA48/00000000 2278:FFFFFFFFA9004451/00000000 2301:FFFFFFFFD5E17C91/00000000 2324:47CE4DD4/00000000 2347:440EB3E2/00000000 2370:3B8191A9/00000000 2393:FFFFFFFFCFB33189/00000000
+  step 9 off_by_1=0 more=4094 4096:FFFFFFFFFFFF818A/0000 4119:60B2/0000 4142:504B/0000 4165:3675/0000 4188:6694/0000 4211:FFFFFFFFFFFF929B/0000 4234:34E8/0000 4257:7CE5/0000 4280:FFFFFFFFFFFFAC80/0000 4303:200E/0000 4326:138D/0000 4349:00E8/0000 4372:1DF8/0000 4395:01FA/0000 4418:FFFFFFFFFFFF9DB7/0000 4441:3021/0000
+  step 10 off_by_1=0 more=4096 4096:0143/0000 4119:FFFFFFFFFFFFCAE4/0000 4142:48CC/0000 4165:3213/0000 4188:FFFFFFFFFFFFF1B9/0000 4211:FFFFFFFFFFFFAFFD/0000 4234:FFFFFFFFFFFFEACD/0000 4257:25D7/0000 4280:FFFFFFFFFFFFC82B/0000 4303:FFFFFFFFFFFFE5CC/0000 4326:FFFFFFFFFFFFDF6A/0000 4349:FFFFFFFFFFFFA880/0000 4372:FFFFFFFFFFFFBC43/0000 4395:FFFFFFFFFFFFBE89/0000 4418:FFFFFFFFFFFFF319/0000 4441:796A/0000
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22178
+  step 0 off_by_1=0 more=2048 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+  step 1 off_by_1=0 more=1934 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+  step 2 off_by_1=0 more=2048 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+  step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+  step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+  step 5 off_by_1=5 more=4090 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+  step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+  step 7 off_by_1=0 more=0 
+  step 8 off_by_1=0 more=0 
+  step 9 off_by_1=0 more=0 
+  step 10 off_by_1=0 more=0 
+  loops_ticks 5480 5480 5490 5480
+  vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22175
+  loops_ticks 5479 5479 5488 5479
+  vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22156
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22171
+  loops_ticks 5480 5480 5488 5479
+  vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22171
+  loops_ticks 5480 5479 5487 5479
+  vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22154
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22151
+  loops_ticks 5479 5479 5488 5479
+  vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22169
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22167
+  loops_ticks 5479 5479 5487 5479
+  vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22175
+  loops_ticks 5479 5479 5486 5479
+  error=Cannot convert the "@{Pointer=506753507328; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+restored from the PC copy: files/kokoro/generator-tail/tail-pcm.bin
+restored from the PC copy: files/kokoro/generator-tail/ring-stream-progress.txt
+restored from the PC copy: files/kokoro/generator-tail/receipt.txt
+removed: files/kokoro/generator-tail/check-run.txt
+removed: files/kokoro/generator-tail/check-tables.bin
+removed: files/kokoro/dsp/libbg_vectorfloat_skel.so
+restore: 53 files before, 53 after; changed or missing: 0; new: 0
+state at the end: available 11397 MiB, cached 11085 MiB, thermal status 0, battery 32.8 C, nsp0 45.3 C, user idle 684 s, awake True
+vectorfloat 0 rc=0 done=1 wrong=137800 of=180224 call=22287
+step 0 off_by_1=0 more=4096 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+step 1 off_by_1=0 more=3982 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+step 2 off_by_1=0 more=4096 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+step 5 off_by_1=5 more=8185 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+step 7 off_by_1=0 more=2048 2048:FFFFFFFFF77F54A1/00000000 2071:FFFFFFFFCDCB7D8D/00000000 2094:65B1FB9F/00000000 2117:6571FA32/00000000 2140:7D0A7481/00000000 2163:1E4F15A0/00000000 2186:FFFFFFFF97078C93/00000000 2209:FFFFFFFFA2BA3DD9/00000000 2232:FFFFFFFFCFA86C36/00000000 2255:FFFFFFFFDE3E5E39/00000000 2278:7FBAFB09/00000000 2301:FFFFFFFFD7A2F998/00000000 2324:FFFFFFFFBFD8DFF7/00000000 2347:616CCC4F/00000000 2370:FFFFFFFFB191D674/00000000 2393:FFFFFFFFB372996B/00000000
+step 8 off_by_1=0 more=2048 2048:FFFFFFFFAAA27E5C/00000000 2071:3DE228A2/00000000 2094:FFFFFFFF960E50DC/00000000 2117:1A040A1A/00000000 2140:FFFFFFFFA417CF8F/00000000 2163:1D5447CB/00000000 2186:FFFFFFFFCC0BE4C5/00000000 2209:46FED71F/00000000 2232:1022BA29/00000000 2255:2818AA48/00000000 2278:FFFFFFFFA9004451/00000000 2301:FFFFFFFFD5E17C91/00000000 2324:47CE4DD4/00000000 2347:440EB3E2/00000000 2370:3B8191A9/00000000 2393:FFFFFFFFCFB33189/00000000
+step 9 off_by_1=0 more=4094 4096:FFFFFFFFFFFF818A/0000 4119:60B2/0000 4142:504B/0000 4165:3675/0000 4188:6694/0000 4211:FFFFFFFFFFFF929B/0000 4234:34E8/0000 4257:7CE5/0000 4280:FFFFFFFFFFFFAC80/0000 4303:200E/0000 4326:138D/0000 4349:00E8/0000 4372:1DF8/0000 4395:01FA/0000 4418:FFFFFFFFFFFF9DB7/0000 4441:3021/0000
+step 10 off_by_1=0 more=4096 4096:0143/0000 4119:FFFFFFFFFFFFCAE4/0000 4142:48CC/0000 4165:3213/0000 4188:FFFFFFFFFFFFF1B9/0000 4211:FFFFFFFFFFFFAFFD/0000 4234:FFFFFFFFFFFFEACD/0000 4257:25D7/0000 4280:FFFFFFFFFFFFC82B/0000 4303:FFFFFFFFFFFFE5CC/0000 4326:FFFFFFFFFFFFDF6A/0000 4349:FFFFFFFFFFFFA880/0000 4372:FFFFFFFFFFFFBC43/0000 4395:FFFFFFFFFFFFBE89/0000 4418:FFFFFFFFFFFFF319/0000 4441:796A/0000
+loops_ticks 5479 5479 5487 5479
+vectorfloat 1 rc=0 done=1 wrong=72696 of=180224 call=22178
+step 0 off_by_1=0 more=2048 0:00000000/FFFFFFFFBE1BE091 23:00000000/3D2F4E88 46:00000000/3FDE7DC0 69:00000000/414F85F9 92:00000000/FFFFFFFFC0E8BB02 115:00000000/3E99D4D5 138:00000000/FFFFFFFFBEDD4E38 161:00000000/402AED98 184:00000000/FFFFFFFFC1432EA3 207:00000000/FFFFFFFF8161CFC7 230:00000000/5B6486E8 253:00000000/FFFFFFFFDBFEDA8C 276:00000000/3E9E9210 299:00000000/3D23FE13 322:00000000/3F5FA830 345:00000000/FFFFFFFFBD80FB8C
+step 1 off_by_1=0 more=1934 0:00000000/FFFFFFFFBB2900E5 23:00000000/FFFFFFFFBDA6D817 46:00000000/FFFFFFFFBFB4CAF0 69:00000000/FFFFFFFFBDD63DD7 92:00000000/FFFFFFFFBEE752F9 115:00000000/405E1A01 138:00000000/FFFFFFFFC01F3D12 161:00000000/3DD79D8C 184:00000000/FFFFFFFFC00837FF 216:00000000/FFFFFFFF80000000 243:00000000/795006F6 266:00000000/3C87A9D0 289:00000000/FFFFFFFFBDDE25E6 312:00000000/40971576 335:00000000/FFFFFFFFBC190370 358:00000000/3EBD9141
+step 2 off_by_1=0 more=2048 0:00000000/3FBB7A5A 23:00000000/3E8ED901 46:00000000/3E5B1111 69:00000000/3D587FB7 92:00000000/3E8A1C95 115:00000000/FFFFFFFFBEA95473 138:00000000/3EFAF619 161:00000000/407302F2 184:00000000/FFFFFFFFC1562C3A 207:00000000/FFFFFFFFAAFC0000 230:00000000/FFFFFFFFDAE8AF61 253:00000000/FFFFFFFFDA964851 276:00000000/3F03856A 299:00000000/FFFFFFFFBBCF6132 322:00000000/FFFFFFFFC210086B 345:00000000/3D36A164
+step 3 off_by_1=0 more=4039 0:00000000/3E3B86C0 23:00000000/FFFFFFFFC11D6E90 46:00000000/41065140 69:00000000/3CC0EB30 92:00000000/FFFFFFFFBA9F5C80 115:00000000/FFFFFFFFBC406B38 138:00000000/3BC6EA00 161:00000000/FFFFFFFFBEAAC290 184:00000000/FFFFFFFFBE1D0848 209:00000000/2C6A0000 234:00000000/499E4C48 257:00000000/3E248E54 280:00000000/3CB0D2E0 303:00000000/FFFFFFFFBF16E28C 326:00000000/FFFFFFFFC00C8880 349:00000000/3B72EA20
+step 4 off_by_1=0 more=4096 0:00000000/3DC7956E 23:00000000/414B6875 46:00000000/FFFFFFFFBDD76AA6 69:00000000/411600B7 92:00000000/FFFFFFFFBF310E39 115:00000000/3D08CF0C 138:00000000/410336EE 161:00000000/FFFFFFFFBF4B6925 184:00000000/40C9BF79 207:00000000/FFFFFFFFAABA0000 230:00000000/FFFFFFFFDEB50076 253:00000000/5BADBAD7 276:00000000/3DC5C0C6 299:00000000/FFFFFFFFBEBAEA13 322:00000000/3EC3EBE2 345:00000000/FFFFFFFFC15C5345
+step 5 off_by_1=5 more=4090 0:0000/FFFFFFFFFFFFB4C2 23:0000/FFFFFFFFFFFFB360 46:0000/4B15 69:0000/30ED 92:0000/FFFFFFFFFFFFBBF8 115:0000/26A4 138:0000/FFFFFFFFFFFFAE73 161:0000/3B33 184:0000/FFFFFFFFFFFFA885 207:0000/FFFFFFFFFFFFBB5E 230:0000/3F11 253:0000/45F1 276:0000/FFFFFFFFFFFFB0D7 299:0000/446F 322:0000/42AA 345:0000/FFFFFFFFFFFFAF15
+step 6 off_by_1=0 more=4065 0:00000000/3DDEA000 23:00000000/40764000 46:00000000/3E9D8000 69:00000000/3C67E000 92:00000000/FFFFFFFFC109C000 115:00000000/3ED2C000 138:00000000/FFFFFFFFBF730000 161:00000000/FFFFFFFFBD426000 184:00000000/FFFFFFFFC172A000 208:00000000/34000000 231:00000000/40EB4000 254:00000000/4672C000 277:00000000/FFFFFFFFBDDFA000 300:00000000/FFFFFFFFBCBB4000 323:00000000/FFFFFFFFC0266000 346:00000000/4126E000
+step 7 off_by_1=0 more=0 
+step 8 off_by_1=0 more=0 
+step 9 off_by_1=0 more=0 
+step 10 off_by_1=0 more=0 
+loops_ticks 5480 5480 5490 5480
+vectorfloat 2 rc=0 done=1 wrong=72696 of=180224 call=22175
+loops_ticks 5479 5479 5488 5479
+vectorfloat 3 rc=0 done=1 wrong=72696 of=180224 call=22156
+loops_ticks 5479 5479 5487 5479
+vectorfloat 4 rc=0 done=1 wrong=72696 of=180224 call=22171
+loops_ticks 5480 5480 5488 5479
+vectorfloat 5 rc=0 done=1 wrong=72696 of=180224 call=22171
+loops_ticks 5480 5479 5487 5479
+vectorfloat 6 rc=0 done=1 wrong=72696 of=180224 call=22154
+loops_ticks 5479 5479 5487 5479
+vectorfloat 7 rc=0 done=1 wrong=72696 of=180224 call=22151
+loops_ticks 5479 5479 5488 5479
+vectorfloat 8 rc=0 done=1 wrong=72696 of=180224 call=22169
+loops_ticks 5479 5479 5487 5479
+vectorfloat 9 rc=0 done=1 wrong=72696 of=180224 call=22167
+loops_ticks 5479 5479 5487 5479
+vectorfloat 10 rc=0 done=1 wrong=72696 of=180224 call=22175
+loops_ticks 5479 5479 5486 5479
+error=Cannot convert the "@{Pointer=506753507328; Bytes=8192; At=4261396480}" value of type "System.Management.Automation.PSCustomObject" to type "System.Int32". at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/kokoro/generator-tail/RingStream.Check.Host.ps1: line 82 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 35 at <ScriptBlock>, /data/user/0/dev.mansfieldplumbing.kokoro/files/PROFILE.PS1: line 143
+phone after: mWakefulness=Awake; AC powered: true; USB powered: false; level: 100; temperature: 328; Capacity level: 3; cpu0 1555200; cpu3 2457600; cpu7 864000
+library after run C41F0709BF7B7969746F46BC7B2640A611C62742BDAD0AE2D5A736D28A6915AE at 21:46:45
+ALL DONE: vectorfloat

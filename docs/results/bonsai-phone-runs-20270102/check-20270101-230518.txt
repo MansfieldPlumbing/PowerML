@@ -1,0 +1,34 @@
+lineone 0 rc=0 done=2 wrong=1536 of=1536 call=87844919
+ticks 694 3200 0 0 0 393 0 175671897 701 3 0 0 hands 6721,2538,0 6343,2722,0 7145,2122,0 6275,2620,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 1 rc=0 done=2 wrong=1536 of=1536 call=88191320
+ticks 644 3400 0 0 0 432 0 176364455 624 3 0 0 hands 7060,2317,0 6562,2680,0 6343,2786,0 6889,2502,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 2 rc=0 done=2 wrong=1536 of=1536 call=87422210
+ticks 685 3568 0 0 0 429 0 174825689 663 2 0 0 hands 7033,2358,0 6525,2864,0 6836,2659,0 6516,2815,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 3 rc=0 done=2 wrong=1536 of=1536 call=88096564
+ticks 689 3598 0 0 0 435 0 176174301 638 3 0 0 hands 6840,2530,0 6583,2742,0 6081,3077,0 7055,2318,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 4 rc=0 done=2 wrong=1536 of=1536 call=88408377
+ticks 1244 3643 0 0 0 473 0 176796849 659 3 0 0 hands 7212,2227,0 6029,3155,0 7099,2206,0 6320,2968,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 5 rc=0 done=2 wrong=1536 of=1536 call=88090388
+ticks 833 3625 0 0 0 417 0 176162200 654 3 0 0 hands 6876,2437,0 6917,2419,0 6713,2635,0 6031,3167,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 6 rc=0 done=2 wrong=1536 of=1536 call=88349523
+ticks 770 3574 0 0 0 436 0 176680444 666 4 0 0 hands 6276,2926,0 7011,2413,0 6740,2677,0 6573,2764,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 7 rc=0 done=2 wrong=1536 of=1536 call=88005330
+ticks 674 3623 0 0 0 438 0 175991762 653 3 0 0 hands 6367,2860,0 6981,2284,0 6587,2729,0 6833,2716,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 8 rc=0 done=2 wrong=1536 of=1536 call=88391174
+ticks 939 3481 0 0 0 395 0 176763221 657 2 0 0 hands 6544,2757,0 6657,2709,0 7071,2327,0 6363,2930,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 9 rc=0 done=2 wrong=1536 of=1536 call=88392836
+ticks 669 3420 0 0 0 446 0 176767117 647 4 0 0 hands 6694,2484,0 6414,2787,0 6885,2587,0 6671,2796,0
+diag quit=99 why=4 multiplied=392 cleared=392
+lineone 10 rc=0 done=2 wrong=1536 of=1536 call=87565048
+ticks 1079 3446 0 0 0 504 0 175110674 670 4 0 0 hands 6279,3119,0 6557,2631,0 7405,2035,0 6437,2916,0
+diag quit=99 why=4 multiplied=392 cleared=392
+finished=check

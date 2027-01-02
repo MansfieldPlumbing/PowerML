@@ -1,0 +1,118 @@
+# Forensics: Bonsai feed line failures on builds 265 (c9aa8b30/ae659304) and 293 (132c1b6d/bde0a8ec), OnePlus 11, 2027-01-01. Raw DSP/FastRPC lines (logcat, serials and user paths not present/removed).
+
+## 293 linetwo (128 rows), 22:22:37
+01-01 22:22:37.247  1957  2142 I cdsprpcd: apps_std_imp.c:984: Successfully opened file /vendor/dsp/cdsp/fastrpc_shell_unsigned_3
+01-01 22:22:37.271 21981 21981 I dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+01-01 22:22:37.283 21981 21981 I dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb4000074d27f6590 (remote handle 0xeb71f0) for file:///libbg_linetwo_skel.so?bg_linetwo_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: ############################### Process on cDSP0 CRASHED!!!!!!! ########################################
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: --------------------- Crash Details are furnished below ------------------------------------
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Process "/frpc/f041f0a0 plumbing.kokoro" crashed in thread "fr/7/21981" due to TLBMISS RW occurrence
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Crashed Shared Object "./libbg_linetwo_skel.so" load address : 0x20000000 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: fastrpc_shell_unsigned_3 load address : D00000  and size : 130CE4 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Fault PC   :    0x2000397C 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: LR         :    0x2000362C 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: SP         :    0xF3D2A8 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Bad VA     :    0x0 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: FP         :    0xF3D2D8 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: SSR        :    0x1970370 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Error code :    0x7003 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: Call trace : 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<2000397C>] bg_linetwo_skel_handle_invoke+0x297C:     (./libbg_linetwo_skel.so) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<2000362C>] bg_linetwo_skel_handle_invoke+0x262C:     (./libbg_linetwo_skel.so) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<20001D6C>] bg_linetwo_skel_handle_invoke+0xD6C:     (./libbg_linetwo_skel.so) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<200016FC>] bg_linetwo_skel_handle_invoke+0x6FC:     (./libbg_linetwo_skel.so) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<200010CC>] bg_linetwo_skel_handle_invoke+0xCC:     (./libbg_linetwo_skel.so) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<00D63614>] remote_handle_close+0x3674:     (fastrpc_shell_unsigned_3) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<00D50AA0>] err_Fatal_internal0+0x91C4:     (fastrpc_shell_unsigned_3) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: [<00D58F48>] err_Fatal_internal0+0x1166C:     (fastrpc_shell_unsigned_3) 
+01-01 22:22:37.416  1957  2166 V adsprpc : 3b80:01: CDSP0: ----------------------------- End of Crash Report --------------------------------------------------
+01-01 22:22:37.417  1957  2166 V adsprpc : 3b80:01: CDSP0: Please refer to Hexagon SDK documentation "<HEXAGON_SDK_ROOT>/docs/tools/debug.html" for debugging the user PD exceptions.
+01-01 22:22:37.448 21981 21981 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f6590, method 3 on domain 3 (sc 0x3020100) (errno Success)
+01-01 22:22:37.458 21981 22023 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x8000040d: remote_handle_invoke failed for handle 0x3, method 4 on domain 3 (sc 0x4020200) (errno Success)
+01-01 22:22:37.468 21981 22023 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x8000040d: remote_handle_invoke failed for handle 0x3, method 4 on domain 3 (sc 0x4020200) (errno Success)
+01-01 22:22:37.468 21981 22023 E dev.mansfieldplumbing.kokoro: listener_android.c:237:Error 0x8000040d: listener response with result 0x0 for ctx 0x337870f, handle 0xa5ff6178, sc 0xffffffff failed : listener thread exited (errno Success)
+01-01 22:22:37.478 21981 22023 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f6610, method 3 on domain 3 (sc 0x3000000) (errno Success)
+01-01 22:22:37.478 21981 22023 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb4000074d27f6610
+01-01 22:22:37.534 21981 21981 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x27: remote_handle_invoke failed for handle 0x0, method 1 on domain 3 (sc 0x1010200) (errno Success)
+01-01 22:22:37.534 21981 21981 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1625: Error 0x27: remote_handle_close failed for handle 0xeb71f0 (dlerr �7
+01-01 22:22:37.539 21981 21981 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1668: Error 0x27: remote_handle64_close failed for handle 0xb4000074d27f6590 remote handle 0xeb71f0 (errno Success), num of open handles: 0
+
+## 265 linetwo (128 rows) rerun, 22:26:11
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: ############################### Process on cDSP0 CRASHED!!!!!!! ########################################
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: --------------------- Crash Details are furnished below ------------------------------------
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Process "/frpc/f03fe720 plumbing.kokoro" crashed in thread "fr/7/23404" due to TLBMISS RW occurrence
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Crashed Shared Object "./libbg_linetwo_skel.so" load address : 0x20000000 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: fastrpc_shell_unsigned_3 load address : D00000  and size : 130CE4 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Fault PC   :    0x2000396C 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: LR         :    0x2000361C 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: SP         :    0xF3D2A8 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Bad VA     :    0x0 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: FP         :    0xF3D2D8 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: SSR        :    0x1970370 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Error code :    0x7003 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Call trace : 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<2000396C>] bg_linetwo_skel_handle_invoke+0x296C:     (./libbg_linetwo_skel.so) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<2000361C>] bg_linetwo_skel_handle_invoke+0x261C:     (./libbg_linetwo_skel.so) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<20001D6C>] bg_linetwo_skel_handle_invoke+0xD6C:     (./libbg_linetwo_skel.so) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<200016FC>] bg_linetwo_skel_handle_invoke+0x6FC:     (./libbg_linetwo_skel.so) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<200010CC>] bg_linetwo_skel_handle_invoke+0xCC:     (./libbg_linetwo_skel.so) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<00D63614>] remote_handle_close+0x3674:     (fastrpc_shell_unsigned_3) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<00D50AA0>] err_Fatal_internal0+0x91C4:     (fastrpc_shell_unsigned_3) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: [<00D58F48>] err_Fatal_internal0+0x1166C:     (fastrpc_shell_unsigned_3) 
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: ----------------------------- End of Crash Report --------------------------------------------------
+01-01 22:26:11.030  1957  2166 V adsprpc : c793:01: CDSP0: Please refer to Hexagon SDK documentation "<HEXAGON_SDK_ROOT>/docs/tools/debug.html" for debugging the user PD exceptions.
+01-01 22:26:11.061 23404 23404 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f67d0, method 3 on domain 3 (sc 0x3020100) (errno Success)
+01-01 22:26:11.071 23404 23492 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x8000040d: remote_handle_invoke failed for handle 0x3, method 4 on domain 3 (sc 0x4020200) (errno Success)
+01-01 22:26:11.081 23404 23492 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x8000040d: remote_handle_invoke failed for handle 0x3, method 4 on domain 3 (sc 0x4020200) (errno Success)
+01-01 22:26:11.081 23404 23492 E dev.mansfieldplumbing.kokoro: listener_android.c:237:Error 0x8000040d: listener response with result 0x0 for ctx 0xb938c0f, handle 0x809f6178, sc 0xffffffff failed : listener thread exited (errno Success)
+01-01 22:26:11.091 23404 23492 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f6a10, method 3 on domain 3 (sc 0x3000000) (errno Success)
+01-01 22:26:11.115 23404 23404 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1386: Error 0x27: remote_handle_invoke failed for handle 0x0, method 1 on domain 3 (sc 0x1010200) (errno Success)
+01-01 22:26:11.115 23404 23404 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1625: Error 0x27: remote_handle_close failed for handle 0xeb7210 (dlerr ��
+01-01 22:26:11.119 23404 23404 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1668: Error 0x27: remote_handle64_close failed for handle 0xb4000074d27f67d0 remote handle 0xeb7210 (errno Success), num of open handles: 0
+
+## 265 lineone (64 rows) rerun, 22:28 (no DSP exception; normal teardown lines)
+01-01 22:28:03.289  1957  2142 I cdsprpcd: apps_std_imp.c:984: Successfully opened file /vendor/dsp/cdsp/fastrpc_shell_unsigned_3
+01-01 22:28:03.312 24139 24139 I dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+01-01 22:28:03.325 24139 24139 I dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb4000074d27f7650 (remote handle 0xeb71f0) for file:///libbg_lineone_skel.so?bg_lineone_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+01-01 22:28:54.136 24139 24139 I dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:1628: remote_handle_close: closed handle 0xeb71f0
+01-01 22:28:54.137 24139 24363 E dev.mansfieldplumbing.kokoro: fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb4000074d27f76d0
+
+## State listings (adb root, 22:24)
+-rw-rw-r-- 1 tombstoned system 650893 2026-12-31 14:11 tombstone_23
+-rw-rw-r-- 1 tombstoned system 342007 2026-12-31 14:11 tombstone_23.pb
+-rw------- 1 system system 14694 2026-12-31 14:11 SYSTEM_TOMBSTONE_PROTO_WITH_HEADERS@1798744294334.dat.gz
+/data/vendor/tombstones/rfs/cdsp:
+/sys/class/remoteproc/remoteproc0 188101c.remoteproc-spss state=offline recovery=disabled coredump=disabled
+/sys/class/remoteproc/remoteproc1 3000000.remoteproc-adsp state=running recovery=disabled coredump=disabled
+/sys/class/remoteproc/remoteproc2 32300000.remoteproc-cdsp state=running recovery=disabled coredump=disabled
+/sys/class/remoteproc/remoteproc3 4080000.remoteproc-mss state=running recovery=disabled coredump=disabled
+disabled
+dmesg (from 21:59): no adsprpc/fastrpc/cdsp/smmu messages. No new tombstones, no ramdump or devcoredump for the CDSP.
+
+## Mapping 265 linetwo (library rebuilt on the PC, same SHA-256; text offset = fault address - 0x20000000 - 0x1000)
+02950 2661 Name=call_byte_done Op=155
+02950 2662 d=27 Op=11 Pack=1 s=27 t=25
+02954 2663 d=3 Op=11 Pack=1 s=3 t=5
+02958 2664 d=12 Op=12 Pack=1 s=4
+0295C 2665 d=7 Op=12 s=14
+02960 2666 d=10 Op=12 Pack=1 s=27
+02964 2667 d=9 Op=12 s=3
+02968 2668 Label=call_byte_span1 Op=8 s=2
+0296C 2669 Name=call_byte_span1 Op=155
+0296C 2670 Op=121 s=7
+02970 2671 d=7 i=256 Op=12 Pack=1 s=7
+02974 2672 Label=call_byte_adds1 Op=7 s=6
+
+## Mapping 293 linetwo (library rebuilt on the PC, same SHA-256; text offset = fault address - 0x20000000 - 0x1000)
+02960 2665 Name=call_byte_done Op=155
+02960 2666 d=27 Op=11 Pack=1 s=27 t=25
+02964 2667 d=3 Op=11 Pack=1 s=3 t=5
+02968 2668 d=12 Op=12 Pack=1 s=4
+0296C 2669 d=7 Op=12 s=14
+02970 2670 d=10 Op=12 Pack=1 s=27
+02974 2671 d=9 Op=12 s=3
+02978 2672 Label=call_byte_span1 Op=8 s=2
+0297C 2673 Name=call_byte_span1 Op=155
+0297C 2674 Op=121 s=7
+02980 2675 d=7 i=256 Op=12 Pack=1 s=7
+02984 2676 Label=call_byte_adds1 Op=7 s=6
