@@ -3,8 +3,8 @@
 .SYNOPSIS
 Writes the one file that a stretch of Bonsai 2.5 27B's layers is given on the phone: layers -First to -First + -Many - 1, from the checkpoint, with room for -Positions positions.
 .DESCRIPTION
-The table of PSC's transfer/hexagon-kernels/bonsai/Layers.Program.ps1, each layer's weights in its own program's order, and behind them room for its state, which a call at the beginning of a text fills itself. About 102 MB a layer. Three stretches hold
-the whole model on the phone: 0 to 19, 20 to 43 and 44 to 63, because one process on its chip sees less than 4 GB. The file is mapped as it is, 4,096 bytes behind the mapping's beginning. Compiled by PSC (Use-LayersFixtures.ps1); about 3 s a layer.
+The table of PSC's transfer/hexagon-kernels/bonsai/Layers.Program.ps1, each layer's weights in its own program's order, and behind them room for its state, which a call at the beginning of a text fills itself. About 102 MB a layer. Four stretches hold
+the whole model on the phone, 16 layers each, because one process on its chip has about 2.4 GB for them in one piece. The file is mapped as it is, 4,096 bytes behind the mapping's beginning. Compiled by PSC (Use-LayersFixtures.ps1); about 3 s a layer.
 -InputOut also writes the call's input without its x: 2,621,440 bytes of zeros, the words, and the angles of 128 positions from -Past on.
 .EXAMPLE
 ./experiments/bonsai-layers/New-LayersFile.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1 -Out build/bonsai-layers/stretch-20-43.bin -First 20 -Many 24 -Positions 2048
