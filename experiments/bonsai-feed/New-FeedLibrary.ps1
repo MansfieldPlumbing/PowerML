@@ -3,7 +3,7 @@
 .SYNOPSIS
 Emits the Hexagon V73 library of the feed-forward half of a layer of Bonsai 2.5 27B in one call, the same library for all 64 layers, for 64, 128 or 192 rows: x1 in, x2 out. Exact on the OnePlus 11 for layer 3.
 .DESCRIPTION
-Experiment only; not part of PowerML.ps1. PSC emits everything, and everything that says what to emit is compiled by PSC first. The steps are Line.Program.ps1's, as the typed classes in PSC's transfer/hexagon-kernels/bonsai; Test-Feed.ps1 runs the same steps in QEMU with stand-ins for the matrix unit, the DMA and QuRT.
+Experiment only; not part of PowerML.ps1. PSC emits everything, and everything that says what to emit is compiled by PSC first. The steps are FeedLine.Program.ps1's in PSC's transfer/hexagon-kernels/bonsai; Test-Feed.ps1 runs the same steps in QEMU with stand-ins for the matrix unit, the DMA and QuRT.
 ../ring-stream/Invoke-RingStream.ps1 -Check builds and runs it on New-FeedFixture.ps1's folder by way of New-LineoneLibrary.ps1, New-LinetwoLibrary.ps1 and the Deep ones.
 
 Buffers: 1: x1 in 2^-20 (5,120 int32 a row), then 1 for digests and the layer's number in the second and third word. 2, from 4,096: an arena as ../bonsai-weight-pack makes them, each layer's part with this program's order.
