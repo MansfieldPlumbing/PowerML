@@ -1,6 +1,7 @@
 # The feed-forward half as one line of work: copies bring 2-bit weights, hands turn them into bytes with each group's scale inside, the matrix unit adds up whole rows, hands finish the answers. README.md.
 # Dot-source it after Feed.Program.ps1, where PSC's HexagonExecution faculty and its kernels (Rows, Folds, Heads, Pairs, Sums, Unpack) are loaded.
 #
+# Six threads, as in yue2/phone-test's memory probe: the first has the matrix unit and nothing else, a feeder asks for copies and says what the unit may begin, four hands have the vector units.
 # x1 comes in and x2 goes out, whole numbers of 2^-20. No hand owns rows or tiles. There are two counters, the next tile to make and the next answer to finish, and a hand that is free takes what the matrix unit needs soonest.
 # A tile is 32 outputs by 40 sets of 128 inputs for gate and up, and by four or five pieces of eight sets for down, whose codes have a step for each piece. Every sum leaves the unit once a tile, or once a piece for down.
 class LineCall {
@@ -37,13 +38,13 @@ function Get-LineStream { $end = [LineCall]::Stream; foreach ($one in [LineCall]
 function Get-LineStacks([int]$Groups, [int]$n) { 8192 + $Groups * [LineCall]::XBytes + 8192 * $n }
 function Get-LineOutput([int]$Groups) { (Get-LineStacks $Groups 7) + 32768 + 4 * $Groups * (4352 + 640) }
 
-function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Clocks, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
     $f = [LineCall]::Map($Groups, $Places, $Bytes, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [LineCall]::Jobs; $fours = 4 * $Groups; $items = [LineCall]::Batches * $fours; $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }
     $rooms = Get-LineStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $scales_ = $rooms + 32768; $worths_ = $scales_ + $fours * 4352; $standAt = Get-LineStacks $Groups 6; $longAt = Get-LineOutput $Groups
-    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Descriptors = 2048 }
-    # counters that several threads raise, $share bytes into the output: tickets for the first codes, tiles to make and answers to finish; batches that are here; sets of 16 rows with first codes; and for each place, piece or block
-    $c_ = @{ First = 0; Make = 128; Finish = 256; Arrived = 512; Coded = 640; Made = 768; Places = 896; Turned = 1024; Blocks = 1152; Strips = 1280; InBlock = 2432 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Cleared = 704; Descriptors = 2048 }
+    # counters that several threads raise, and from Next on what the unit needs for 16 jobs, 32 bytes each, $share bytes into the output: tickets for the first codes, tiles to make and answers to finish; batches that are here; sets of 16 rows with first codes; and for each place, piece or block
+    $c_ = @{ First = 0; Make = 128; Finish = 256; Arrived = 512; Coded = 640; Made = 768; Places = 896; Turned = 1024; Blocks = 1152; Strips = 1280; InBlock = 2432; Next = 3072 }
     $d_ = @{ Tiles = 2 * $Ring; X = 2 * $Ring; Small = 2 * $Ring + $Groups }
     $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Base = 2056; Began = 2060; Look = 2068 }; $fast_ = @{ Turned = 0; Codes = 20480 }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
@@ -54,30 +55,36 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
 
     # ======== the first thread. r18 fast memory, r20 input, r21 the layer's record, r23 record, r24 next batch to ask for, r26 the counters
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0); Put 26 23 $share
-    Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given; 0..3 | ForEach-Object { foreach ($o in 12, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
-    Mov 1 26; Imm 2 1024; $script:k.Loop(0, 2, 'clear'); Keep 0 1 0; Mov 1 1 4; $script:k.Op('endloop0')
+    Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Fed, $w_.Why, $w_.Cleared; 0..3 | ForEach-Object { foreach ($o in 12, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
+    Mov 1 26; Imm 2 1024; $script:k.Loop(0, 2, 'wipe'); Keep 0 1 0; Mov 1 1 4; $script:k.Op('endloop0')
     Put 1 20 ($Groups * [LineCall]::XBytes); Get 3 1 4; Keep 3 23 $w_.Wants; Get 4 1 8; Keep 4 23 $w_.Layer; Put 21 21 4096; Get 5 21 0; IfIs 5 ([FeedCall]::Arena) 'arena'; Goto 'other'
     Label 'arena'; Get 6 21 12; Mov 7 21 128; Label 'seek'; IfMoreThan 6 0 'entry'; Goto 'other'; Label 'entry'; Get 5 7 0; $script:k.R3('eq', 0, 5, 4); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_found' }); Mov 7 7 32; Mov 6 6 -1; Goto 'seek'
     Label 'other'; Imm 0 3; Keep 0 23 44; $script:k.Leave()
     Label 'found'; Get 5 7 20; IfIs 5 ([LineCall]::Stream) 'known'; Goto 'other'; Label 'known'; Get 5 7 8; Sum 21 21 5
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-LineStacks $Groups 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
-    foreach ($g in 0..($Groups - 1)) { Send ($d_.X + $g) { Put 10 20 ($g * [LineCall]::XBytes) } { Put 11 18 ($f.X + $g * [LineCall]::XBytes) } ([LineCall]::XBytes) }
-    Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } ([LineCall]::SmallBytes)
-    Imm 24 0; Imm 19 0; Put 1 21 ([LineCall]::Stream); Keep 1 23 $w_.AskAt; Call 'pump'; Lock $false
-    foreach ($w in 0..3) {
-        Put 7 23 ($w_.Mine + 32 * $w); Keep 18 7 0; Keep 21 7 4; Keep 23 7 8; Imm 1 $w; Keep 1 7 12
-        if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-LineStacks $Groups ($w + 1)); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; Tell; System 1; Mov 1 0; IfMoreThan 1 0 "made$w"; Put 0 23 ($w_.Mine + 32 * $w); Goto 'hand'; Label "made$w" }
+    Lock $false
+    # the four hands, and as the fifth the feeder
+    foreach ($w in 0..4) {
+        $top = $w -eq 4 ? 6 : $w + 1; $begin = $w -eq 4 ? 'feeder_' : 'hand'; Put 7 23 ($w_.Mine + 32 * $w); Keep 18 7 0; Keep 21 7 4; Keep 23 7 8; if ($w -eq 4) { Keep 20 7 12 } else { Imm 1 $w; Keep 1 7 12 }
+        if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-LineStacks $Groups $top); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; Tell; System 1; Mov 1 0; IfMoreThan 1 0 "made$w"; Put 0 23 ($w_.Mine + 32 * $w); Goto $begin; Label "made$w" }
         else {
-            Put 1 23 ($w_.About + 32 * $w); Imm 5 0; foreach ($o in 0, 4, 8, 12) { Keep 5 1 $o }; Imm 5 0x007F0000L; Keep 5 1 16; Imm 5 0xFFFEFF00L; Keep 5 1 20; Imm 5 8192; Keep 5 1 24; Put 5 23 ((Get-LineStacks $Groups ($w + 1)) - 8192); Keep 5 1 28; Tell
-            Put 0 23 ($w_.Threads + 4 * $w); Mov 3 7; Far 2 'hand'; Import 'qurt_thread_create'
+            Put 1 23 ($w_.About + 32 * $w); Imm 5 0; foreach ($o in 0, 4, 8, 12) { Keep 5 1 $o }; Imm 5 0x007F0000L; Keep 5 1 16; Imm 5 0xFFFEFF00L; Keep 5 1 20; Imm 5 8192; Keep 5 1 24; Put 5 23 ((Get-LineStacks $Groups $top) - 8192); Keep 5 1 28; Tell
+            Put 0 23 ($w_.Threads + 4 * $w); Mov 3 7; Far 2 $begin; Import 'qurt_thread_create'
         }
     }
-    Opened; Since; Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'pump' }; Spent ($w_.Ticks + 0); Tell; Imm 1 1; Keep 1 23 $w_.Given
+    Opened; Since; Wait { param($to) Get 2 23 $w_.Given; IfMoreThan 2 0 $to } 'over'; Spent ($w_.Ticks + 0)
     Call 'matrix'; Since; Label 'over'
-    if ($Emulate) { foreach ($w in 0..3) { Label "stay$w"; Breathe; Get 2 23 ($w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
-    else { foreach ($w in 0..3) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' }; $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }
+    if ($Emulate) { foreach ($w in 0..4) { Label "stay$w"; Breathe; Get 2 23 ($w -eq 4 ? $w_.Fed : $w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
+    else { foreach ($w in 0..4) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' } }
     if (!$Stall) { Spent ($w_.Ticks + 20) }; Lock $true; Closing
     $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
+
+    # ======== the feeder. r18 fast memory, r20 input, r21 given, r23 record, r26 the counters
+    Label 'feeder_'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12; Put 26 23 $share
+    foreach ($g in 0..($Groups - 1)) { Send ($d_.X + $g) { Put 10 20 ($g * [LineCall]::XBytes) } { Put 11 18 ($f.X + $g * [LineCall]::XBytes) } ([LineCall]::XBytes) }
+    Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } ([LineCall]::SmallBytes)
+    Imm 24 0; Imm 19 0; Put 1 21 ([LineCall]::Stream); Keep 1 23 $w_.AskAt; Call 'feeder'
+    if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }; Tell; Imm 1 1; Keep 1 23 $w_.Fed; if ($Emulate) { Imm 0 0; Imm 6 93; System 1 } else { Imm 0 0; Import 'qurt_thread_exit' }
 
     # ======== a hand. r18 fast memory, r19 its room, r21 given, r22 its words (12 gone; ticks 16 making tiles, 20 finishing answers), r23 record, r26 the counters
     Label 'hand'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Lock $true; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12; Put 26 23 $share
@@ -183,28 +190,40 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
         function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++ }; $script:k.Op('endloop0') }
         function Read { foreach ($one in @('mxmem-after-retain-ub', 15), @('mxmem-after-retain-ub', 8), @('mxmem-after-ub', 7)) { With 9 2048; $script:k.Steps.Add(@{ Op = $one[0]; s = 9; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = $one[1] }) } }
-        Mov 4 12; Mov 3 9; Mov 6 0; Imm 11 31; Imm 13 896; Imm 28 0; Put 7 18 ($f.Small + $s.Columns); Mov 15 7 256; Mov 8 7 512; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 })
+        Mov 4 12; Mov 3 9; Mov 6 0
         # eight sets, then the job before is told, and the rest of the first sum
         Mov 10 27; Imm 0 4; Adds 0 'byte_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Mov 0 6 -4; IfMoreThan 0 0 'byte_more'; Goto 'byte_read'; Label 'byte_more'; Adds 0 'byte_rest'; Label 'byte_read'; Read
         Mov 1 2 -1; IfMoreThan 1 0 'byte_spans'; Goto 'byte_done'; Label 'byte_spans'; $script:k.Loop(1, 1, 'byte_span'); Adds 6 'byte_adds'; Read; $script:k.Op('endloop1'); Label 'byte_done'
         for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Mov 10 27; Mov 12 4; Mov 9 3; $script:k.Loop(1, 2, "byte_span$g"); Adds 6 "byte_adds$g"; Read; $script:k.Op('endloop1') }
     }
-    # The matrix unit's jobs, a tile at a time for all rows. r16 jobs done, r17 the next one's word, r20 that word, r22 its batch's sums, r24 batches asked for, r19 batches here, r25 from one 64 rows' codes to the next's, r27 the codes.
-    # That a job's sums are there is told while the next job runs, because the unit would stand still until then; before the thread waits for anything, it tells.
+    # what stays in registers from job to job; whatever waits takes some of them
+    function Constants { if (!$Emulate) { Imm 11 31; Imm 13 896; Imm 28 0; Put 7 18 ($f.Small + $s.Columns); Mov 15 7 256; Mov 8 7 512 } }
+    # The matrix unit's jobs, a tile at a time for all rows. r16 jobs done, r19 jobs that the feeder has cleared, as last seen. Nothing else is looked up or worked out here: the unit stands still meanwhile.
+    # That a job's sums are there is told while the next job runs, because the unit would stand still until then; before the thread waits, it tells. Waits are timed by what was missing; with $Clocks also each job.
     Part 'matrix' 'Group' {
-        $script:k.Enter(); Imm 16 0; Put 17 21 ([LineCall]::JobsAt); Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends
-        Label 'job'; Call 'pump'; Get 20 17 0; Right 1 20 16; And 1 1 255; IfMoreThan 1 0 'placed_job'
-        # a batch begins: its place must be free, and its codes there
-        And 1 20 65535; And 2 1 ($Places - 1); Times 22 2 $f.PlaceBytes; Put 3 18 $f.Planes; Sum 22 22 3; Left 2 2 2; Put 3 26 $c_.Places; Sum 9 2 3; Right 10 1 ([int][Math]::Log2($Places)); Times 10 10 $fours; Get 2 9 0; IfMore 10 2 'crowded'; Goto 'room'
-        Label 'crowded'; Keep 9 23 448; Keep 10 23 452; Since; Call 'settle'; Wait { param($to) Get 9 23 448; Get 10 23 452; Get 2 9 0; Mov 2 2 1; IfMore 2 10 $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 8); Label 'room'
-        And 1 20 65535; Left 1 1 4; Put 2 21 ([LineCall]::BatchesAt); Sum 1 1 2; Get 2 1 12; Sum 9 2 26; Get 2 9 0; IfMoreThan 2 ($fours - 1) 'placed_job'; Keep 9 23 448; Since; Call 'settle'; Wait { param($to) Get 9 23 448; Get 2 9 0; IfMoreThan 2 ($fours - 1) $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 12)
-        Label 'placed_job'; function Ready([string]$to) { And 1 16 15; Left 1 1 2; Put 2 26 $c_.Made; Sum 1 1 2; Get 2 1 0; IfMore 2 16 $to }
-        Ready 'weighty'; Since; Call 'settle'; Wait { param($to) Ready $to } 'stopped' { Call 'pump' }; Spent ($w_.Ticks + 4); Label 'weighty'
-        # r12 the tile, r9 its sums, r5 from one 64 rows' to the next's, r2 readouts a tile, r0 pairs of sets for each
-        Since; And 1 16 ($Bytes - 1); Times 12 1 ([LineCall]::TileBytes); Put 1 18 $f.Bytes; Sum 12 12 1; Right 3 20 16; And 3 3 255; Right 2 20 24; IfMoreThan 2 0 'of_down'; Imm 2 1; Imm 0 20; Put 27 18 $f.Codes; Imm 25 ([LineCall]::CodeBytes); Imm 5 (8 * [LineCall]::Planes); Imm 4 ([LineCall]::Planes); Goto 'job_known'
-        Label 'of_down'; Imm 0 4; And 1 20 65535; Left 1 1 4; Put 4 21 ([LineCall]::BatchesAt); Sum 1 1 4; Get 1 1 8; Right 1 1 16; Left 1 1 16; Put 27 18 $f.Inner; Sum 27 27 1; Imm 25 ([LineCall]::Rooms * [LineCall]::PieceBytes); Times 4 2 ([LineCall]::Planes); Left 5 4 1
-        Label 'job_known'; $script:k.R3('mpyi', 9, 3, 4); Sum 9 9 22; ByteTiles
-        Keep 9 23 $w_.Ends; Mov 16 16 1; Mov 17 17 4; Spent ($w_.Ticks + 16); IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
+        $script:k.Enter(); Imm 16 0; Imm 19 0; Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }) }
+        Label 'job'; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
+        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; IfMore 19 16 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants
+        Label 'cleared'; if ($Clocks) { Since; Constants }; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24)) { Get $one[0] 1 $one[1] }
+        ByteTiles; Keep 9 23 $w_.Ends; Mov 16 16 1; if ($Clocks) { Spent ($w_.Ticks + 16) }; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
+    }
+    # Copies, and the jobs that may begin: a job's tile must be bytes, its batch's place free, and its codes there. r24 batches asked for, r19 batches here, r17 jobs cleared, r22 the next one's word, r27 how often nothing moved
+    Part 'feeder' 'Group' {
+        $script:k.Enter(); Imm 24 0; Imm 19 0; Imm 17 0; Imm 27 0; Put 22 21 ([LineCall]::JobsAt)
+        Label 'tend'; Sum 25 24 19; Sum 25 25 17; Call 'pump'; Get 2 23 $w_.Given; IfMoreThan 2 0 'clear'; Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 'give'; Goto 'clear'; Label 'give'; Tell; Imm 1 1; Keep 1 23 $w_.Given
+        Label 'clear'; IfMoreThan 17 ($jobs - 1) 'tended'; Imm 7 4; And 1 17 15; Left 1 1 2; Put 2 26 $c_.Made; Sum 1 1 2; Get 2 1 0; IfMore 2 17 'clear_tile'; Goto 'not_yet'
+        Label 'clear_tile'; Imm 7 8; Get 20 22 0; And 16 20 65535; And 2 16 ($Places - 1); Times 9 2 $f.PlaceBytes; Put 3 18 $f.Planes; Sum 9 9 3; Left 2 2 2; Put 3 26 $c_.Places; Sum 2 2 3; Get 2 2 0; Right 3 16 ([int][Math]::Log2($Places)); Times 3 3 $fours; IfMore 3 2 'not_yet'
+        Imm 7 12; Left 1 16 4; Put 2 21 ([LineCall]::BatchesAt); Sum 16 1 2; Get 2 16 12; Sum 2 2 26; Get 2 2 0; IfMoreThan 2 ($fours - 1) 'clear_codes'; Goto 'not_yet'
+        # r8 the job's words: weights, sums, codes, from one 64 rows' codes and sums to the next's, readouts a tile, pairs of sets for each
+        Label 'clear_codes'; And 8 17 15; Left 8 8 5; Put 2 26 $c_.Next; Sum 8 8 2; And 1 17 ($Bytes - 1); Times 1 1 ([LineCall]::TileBytes); Put 2 18 $f.Bytes; Sum 1 1 2; Keep 1 8 0; Right 3 20 16; And 3 3 255; Right 2 20 24; IfMoreThan 2 0 'clear_down'
+        Imm 2 1; Imm 0 20; Put 1 18 $f.Codes; Imm 5 (8 * [LineCall]::Planes); Imm 4 ([LineCall]::Planes); Imm 6 ([LineCall]::CodeBytes); Goto 'clear_known'
+        Label 'clear_down'; Imm 0 4; Get 1 16 8; Right 1 1 16; Left 1 1 16; Put 4 18 $f.Inner; Sum 1 1 4; Imm 6 ([LineCall]::Rooms * [LineCall]::PieceBytes); Times 4 2 ([LineCall]::Planes); Left 5 4 1
+        Label 'clear_known'; $script:k.R3('mpyi', 3, 3, 4); Sum 9 9 3; foreach ($one in @(9, 4), @(1, 8), @(6, 12), @(5, 16), @(2, 20), @(0, 24)) { Keep $one[0] 8 $one[1] }; Tell; Mov 17 17 1; Mov 22 22 4; Keep 17 23 $w_.Cleared; Goto 'clear'
+        Label 'not_yet'; Keep 7 23 $w_.Why
+        Label 'tended'; Get 7 23 $w_.Quit; IfMoreThan 7 0 'fed_up'; IfMoreThan 17 ($jobs - 1) 'all_cleared'; Goto 'tend_on'; Label 'all_cleared'; IfMoreThan 19 ($jobs / 2 - 1) 'fed_up'
+        Label 'tend_on'; Sum 1 24 19; Sum 1 1 17; Mov 27 27 1; IfMore 1 25 'moved'; Goto 'still'; Label 'moved'; Imm 27 0; Label 'still'
+        if (!$Emulate -or $Stall) { Imm 14 ($Stall ? 300000 : 33554432); $script:k.R3('gt', 0, 14, 27); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_calm' }); Imm 7 98; Keep 7 23 $w_.Quit; Label 'calm' }; Breathe; Goto 'tend'
+        Label 'fed_up'; $script:k.Leave()
     }
     # Weights as far ahead as there are places: one is free once both tiles of the batch that was there are bytes. And which batches are here, for the hands; only this thread looks at the descriptors.
     Part 'pump' 'Group' {
