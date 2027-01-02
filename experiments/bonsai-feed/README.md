@@ -121,6 +121,13 @@ state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.
 - **Fast memory**: 8,222,720 of 8,388,608 bytes.
 - **Library** `turnlinetwo`, PSC.ps1 91546F4B: 768EA9B8, and DDD7B788 with `-Pause 255`. `deeplinetwo` is still 6D87E98F.
 
+## What the hands' clock showed
+
+`New-FeedLibrary.ps1 -Clock` timed each of the hands' steps by itself on the phone (OnePlus 11, January 2; four hands, the unit working): a tile to bytes 4.36 µs, SiLU 0.96, a piece's codes 13.1, adding five pieces 1.47. Over their packets, counted in QEMU, that is 2.9, 2.6, 2.7 and **6.9 ns a packet**. The adding step read its ten row factors as plain words out of fast memory, and such a word takes 47 ns there, whatever the unit does; through the cached stack a number comes back from the vector unit in 31 ns, through fast memory in 67. So the factors now stand in the output's record. The digests are the same.
+
+- **Libraries**, PSC.ps1 91546F4B, all with `-Pause 255`, which is the default now: `deeplinetwo` F026EEAD, `turnlinetwo` 9CC1F662, `deepattnline` 93A21935, `deepattnlayer` 14E95E6B. Not run on a phone yet.
+- **A longer pause** of waiting threads, 255 cycles and not 8, was exact on the phone: 3.504 ms and not 3.604 for 128 rows, 2.15 µs a bite.
+
 ## The unit's thread in 15 packets
 
 With four hands at work each thread gets fewer packets a second than alone, and two sets of 128 inputs were 26 packets of the unit's thread, half of them a step of an address. Now each step stands in the packet of the
