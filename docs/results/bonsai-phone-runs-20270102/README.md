@@ -79,7 +79,7 @@ Phone runs stopped at 00:41 on January 2: the owner stopped interpreted builds, 
 |---|---|---|---|---|---|
 | 343 | recurrence | `03006630` / `48007882` | `recurone` `7F5728E0...`, `recurtwo` `401515F2...` | libraries and fixtures built | nothing else |
 | 345 | recurrent half in one call | `f71b85c4` / `48007882` | `halfone` `02F56E84...`, `halftwo` `33CA8E11...` | not built | 343 exact |
-| 323 | the 244 line at the CoreMax clock | `a252b575` / `0e1c7b75` | `linetwo` `82433265...` | not built | nothing else |
+| 323 | the 244 line at the CoreMax clock | `a252b575` / `0e1c7b75` | `linetwo` `82433265...` | fixtures built (those of 244), library not | nothing else |
 | 201 | ends | see the board | | not built | nothing else |
 | 251 | attention runner | PSC `09b326b9` | `attnrun` `887E7810...` | not built | nothing else |
 | 288 | `outtwo`, timed | `87d08ed4` / `aafd0b56` | `outtwo` `70B694B6...` | built | `outone` does not finish |
