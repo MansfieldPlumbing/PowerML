@@ -171,3 +171,26 @@ Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-2
 | `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | exact | 3.597 ms |
 
 `halftwo` finishes (`rc=0 done=1 last=2 quit=0`), but the number of wrong bytes changes from call to call with the same input, where `recurone` and `recurtwo` alone gave the same number in all eleven calls. So timing or the cache is the suspect, not the arithmetic; the cause is not proved. Its timed case and the whole layer (`layertwo`) were not run: the request was to stop at the first that is wrong. A pause of 255 makes the line about 2.7 % faster.
+
+## The attention line with 64 outputs a pass, and 256 rows, 02:30 to 02:38 on January 2 (board posts 452, 449)
+
+Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the requests matched. Run with main's `Invoke-RingStream.ps1 -Library`, 11 calls each, 53 of 53 files restored after each run, thermal status 0. Layer 3.
+
+- `deepattnline`: the attention half as a line with 64 outputs a pass, 128 rows (PSC `3cc82c5`, PowerML `027cf2b`), SHA-256 `5419B98E81BD69FB88FB8E0464E4417CAB23A7C5E2693F71873353AABA611AFD`.
+- `slicesfour`: the feed-forward half with 256 rows (PSC `e2f8089`, PowerML `53de3b4`), SHA-256 `3186417F925E64C3108600D3A3A73F2768F73117F7F18FC5D50D9BA521514FAC`.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `023025` | `deepattnline` | 0 before, with digests | exact | 2.323 ms |
+| `023138` | `deepattnline` | 1,920 before, with digests | exact | 6.617 ms |
+| `023237` | `deepattnline` | 0 before, timed | exact | 2.177 ms |
+| `023335` | `deepattnline` | 1,920 before, timed | exact | 6.459 ms |
+| `023520` | `slicesfour` | with digests | exact | 7.678 ms |
+| `023636` | `slicesfour` | timed | exact | 6.002 ms |
+| `023739` | `slicesfour` | timed, tiles 6 ahead | exact | 5.919 ms |
+
+`wrong=0` in a timed case of `slicesfour` only says that no digests were written, as meant; its arithmetic is checked by the case with digests.
+
+`deepattnline` against `attnline` above: 2.177 against 2.199 ms with 0 positions before and 6.459 against 6.507 ms with 1,920, about 1 % less. The matrix unit's own part falls by about 7,500 ticks, and its waits for the vector threads grow by about as much.
+
+`slicesfour` takes 23.4 us a row timed, and 23.1 with tiles 6 ahead. `deeplinetwo` with 128 rows takes 28.1 (3.597 to 3.606 ms), so 256 rows are about 17 % cheaper a row.
