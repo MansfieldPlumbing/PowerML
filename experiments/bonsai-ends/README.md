@@ -64,6 +64,6 @@ Then `-Rows 4` (`end-4`), and `-Timed` with either (`end-1-timed`): no digests, 
 | 40,960 on, 256 for each row | the lists alone: penalty, marks or order |
 | `done=2` | a thread waited too long; record word 176 says for what |
 
-The library, 16,628 bytes, has SHA-256 `C30A1B04…7DD0E5F` with the PSC of hash `A41FF567…`. LLVM 18 decodes every word of it but the matrix unit's 13, and accepts all 2,602 packets.
+The library, 20,724 bytes, has SHA-256 `D18187CD…F1799EC3` with the PSC of hash `A41FF567…`. LLVM 18 decodes every word of it but the matrix unit's 13, and accepts all 2,653 packets.
 
 The first thread's ticks are in the record from byte 1,024: until the codes are there, waiting for weights, for a free place, unused, multiplying, after the last tile.
