@@ -60,6 +60,13 @@ Not looked at: any layer but 0; `-Late` and `-Stall` with `-Recurrence`.
 
 One more thing to know: main/duet's line with 16-bit sums (board 265, 293, 320) stops on the phone where a copy's source passes 16 MiB in the weights' buffer, cause not known, while the line with long sums (244) goes past it and is exact. This program's weights go past 16 MiB too, and so do those of the tables' line (257). Theirs has to be understood, or 257 be seen to pass, before much is built on this.
 
+## Step 1 below is done (2027-01-02, second/code)
+
+- The matrix words of recurone (7F5728E0), decoded from its bytes: every `act hf-single` (r10, r11) and `wt hf` (r12 or r5, r13) stands alone in a packet of two, and `mxclracc.hf`, each `bias-mxmem2` and each `mxmem-after-hf` (r9 or r6, r28) alone in its own. 168 pairs, 46 stores.
+- `Test-Tables.ps1 -Recurrence -Touch` runs `serve` by the phone's own steps, with a routine in the place of each of the unit's words that takes what the steps left in the registers. Layer 0, 64 and 128 rows: 0.243 to 0.246 % and 0.318 to 0.319 %, as without. A planted wrong register gives 1,355 %.
+- What stays unshown: the ternary path's registers after `serve` (read in the source, not run), and the unit itself.
+- The host's `off_by` count is now also run by `Test-Tables.ps1` on QEMU's output. The host's own lines still haven't run. Its array for the ticks was too short for the fourth hand; fixed.
+
 ## Next three steps
 
 1. Look at the built library before a phone sees it: that each of `serve`'s half float packets is the one that `New-HalfproductLibrary.ps1` makes (`mxclracc.hf`, `bias-mxmem2`, act `hf-single` with r11 = 4,094 and weight `hf` with r13 = 2,047, `mxmem-after-hf`), and that nothing else shares those packets. `serve` goes through the packer in mode `Group`, the probe's steps didn't. Look also at whether registers that the ternary form keeps are all set again after `serve` (`Constants`, `mxclracc`, `bias-mxmem2`): the stand-ins show nothing of that. main/duet's test that runs the phone's own steps with loads and stores in place of the unit's (board 315) is the right tool, and their fault in 265 was of this kind.

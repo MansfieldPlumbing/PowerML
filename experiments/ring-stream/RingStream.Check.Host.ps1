@@ -49,7 +49,7 @@ try {
         # the recurrence has floats in it, so its answer is held against exact arithmetic, as how far off it is: what goes on to out_proj, int32, then the 48 tables, half floats (../bonsai-recur-tables). Then ticks: the unit's
         # thread's ten words, and making, finishing and using of each of the four hands
         if ($name.StartsWith('recur')) {
-            $ticks = [int[]]::new(160); $M::Copy([IntPtr]::Add($out, 1024), $ticks, 0, 160); $hands_ = foreach ($h in 0..3) { ($ticks[(68 + 32 * $h)..(70 + 32 * $h)]) -join ',' }; Say "ticks=$($ticks[0..9] -join ',') hands=$($hands_ -join ' ') quit=$([BitConverter]::ToInt32($record, 176))"
+            $ticks = [int[]]::new(192); $M::Copy([IntPtr]::Add($out, 1024), $ticks, 0, 192); $hands_ = foreach ($h in 0..3) { ($ticks[(68 + 32 * $h)..(70 + 32 * $h)]) -join ',' }; Say "ticks=$($ticks[0..9] -join ',') hands=$($hands_ -join ' ') quit=$([BitConverter]::ToInt32($record, 176))"
             if ($pass -eq 0 -or $pass -eq [int]$want.Warm) {
                 [int]$count = ($got.Length - 1572864) / 4; $is = [int[]]::new($count); $was = [int[]]::new($count); [Buffer]::BlockCopy($got, 0, $is, 0, 4 * $count); [Buffer]::BlockCopy($expected, 0, $was, 0, 4 * $count); [double]$d = 0; [double]$all = 0; for ([int]$i = 0; $i -lt $count; $i++) { [double]$v = $was[$i]; [double]$e = $is[$i] - $v; $d += $e * $e; $all += $v * $v }
                 [double]$d2 = 0; [double]$all2 = 0; for ([int]$i = 4 * $count; $i -lt $got.Length; $i += 2) { [double]$v = [BitConverter]::ToHalf($expected, $i); [double]$e = [double][BitConverter]::ToHalf($got, $i) - $v; $d2 += $e * $e; $all2 += $v * $v }
