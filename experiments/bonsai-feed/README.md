@@ -49,6 +49,64 @@ of a row. Each 64 rows must also come out as the same bytes whatever stands besi
 | 62 | 64 | 0.242 % | 0.414 % |
 | 63 | 64 | 0.241 % | 0.810 % |
 
+## One line of work, with the scales inside the weights
+
+[Line.Program.ps1](Line.Program.ps1), `-Line` in the scripts here. The form above reads the matrix unit's sums after every 128 inputs, because every 128 have a scale of their own, and each hand owns 16 rows, so all wait for
+the slowest. Here:
+
+- **The weights carry their scales.** The copies bring 2-bit codes and a byte of scale for each output and 128 inputs; a hand makes bytes of them (`UnpackKernels`, PSC), an odd number from 1 to 127 of the output's largest
+  scale with the weight's sign. Then the unit adds up all 5,120 inputs of gate and up before it is read, and 1,024 of down, whose codes have a step for each 1,024. That is 3,808 readings for 64 rows and not 65,280.
+- **A reading is two planes of bytes, a total in 16 bits with its scale already in.** The unit's output table shifts each of 32 outputs by its own power of two and adds half a step; what is left of the scale, a number
+  from 1 to 2, is one rounding multiply in the hands. Anything but a power of two in that table is off by one now and then on the phone (probe of 2027-01-02), so there is nothing else in it. The PC picks the powers from the
+  length of each output's weights: gate's and up's totals get 16/28 of the largest that the lengths allow (four texts through all layers used up to 10.4, and up of layer 42, which
+  gets 24, 14.9), and down's nearly all of it. A total beyond that stays at the end of the range.
+- **Three kernels finish an answer** (`HalfKernels`, PSC): one turns the rows' scales into whole numbers, one adds a strip's totals to a piece's 16 rows, and one reads SiLU from 32 parabolas and multiplies gate by up, all in 16 bits.
+- **No hand owns anything.** Two counters hand out the next tile to make and the next answer to finish. A hand that is free makes a tile if too few are ahead of the unit, else it finishes the oldest answer, else it
+  makes a tile if there is room. Too few is fewer than the input's fourth word after x1 says, and 4 where that is 0 (`-Ahead` of the fixture); the ones being made count. Whoever adds the last strip to a piece's 16 rows turns them into codes.
+- **The unit's thread only multiplies.** A sixth thread, the feeder, asks for all copies, looks at the descriptors, which stay in main memory, and writes down what the next job needs once it is all there.
+- **Both transforms are in 16 bits** (`ShortKernels`, PSC): down's 1,024 inputs take about 270 packets a row and not 700, x with its norm about 1,300 and not 3,500. A shift that turns out too small is seen and made good. Up's rows already carry the signs of down's inputs, and down's inputs stand in the order that the
+  transform leaves.
+- **Every hand's time is kept**: record words 1,296 + 128 h and 1,300 + 128 h, its ticks of making tiles and of finishing answers. The rest of its time it waited.
+
+It changes the model a little: a scale is rounded to one of 64 steps of its output's largest. `Parts` in the test's table is what that alone does to what the layer adds, in double precision.
+
+| Layer | Rows | x2, relative RMS, the blocks | What it adds, off by | of that the rounded scales |
+| --- | --- | --- | --- | --- |
+| 3 | 64 and 128 | 0.105 %, 0.075 % | 1.16 %, 1.13 % | 0.63 %, 0.60 % |
+| 30 | 64 | 0.259 % | 1.45 % | 0.71 % |
+| 62 | 64 | 0.317 % | 1.26 % | 0.62 % |
+| 63 | 64 | 0.313 % | 0.65 % | 0.29 % |
+
+With totals in 32 bits and the older transforms, layer 3 was off by 1.15 and 1.11 % and layer 63 by 0.58 %. No other layer was run in this form.
+
+Fast memory with eight tiles as bytes: 5,103,616 bytes for 64 rows, 8,200,192 for 128. What it does to the model's answers, on a PC, 4 texts of 1,024 tokens: 99.15 % the same next word as the exact model with the odd
+steps, 99.27 % with the form above.
+
+On the OnePlus 11, layer 3, 2027-01-02, by the session that holds the phone, eleven calls a case, every one exact. Medians without digests; a bite is 32 outputs by 5,120 inputs for all rows, and a call has 1,632 of them:
+
+| Form | 64 rows | 128 rows |
+| --- | --- | --- |
+| sums read after every 128 inputs (f2daa83a) | 3.61 ms, 2.21 us a bite | 6.16 ms, 3.77 us |
+| the line, the unit's thread looks after the copies (d1e8f7fa) | 3.85 ms, 2.36 us | 5.76 ms, 3.53 us |
+| the line with the feeder (c6f0f833) | 3.04 ms, 1.86 us | 4.85 ms, 2.97 us |
+| down's transform in 16 bits, six tiles ahead (bc6c93cf) | 2.87 ms, 1.76 us | 4.35 ms, 2.67 us |
+
+Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. With four, six and eight tiles ahead bc6c93cf takes 4.38, 4.35 and 4.39 ms.
+
+**64 outputs a pass, `-Deep`** (also `New-DeeplineoneLibrary.ps1` and `New-DeeplinetwoLibrary.ps1`). The unit takes two tiles at once, whose bytes the hands write side by side and in two's complement (`TightKernels`, PSC, 38 packets for 128 inputs of a tile where the other form takes 33). Copies,
+tiles in memory, jobs and answers stay as they are, and in QEMU the digests are the same, byte for byte (layer 3, 64 rows; 128 rows with `-Touch` only). A probe of the unit alone took 1.13 us a bite on the phone in this form and 1.49 in the other. The line itself has not run there in this form.
+
+**The totals in 16 bits have not given a right answer on a phone yet.** What is known on 2027-01-02:
+- Every library of this line built before 710dd6b5 holds a loop start that doesn't stand first in its packet. The processor takes one only there; QEMU refuses such a packet outright, but its stand-in for the matrix unit never runs it, so the line was right in
+  QEMU and died on the phone. The step that made it is in `Line.Steps.ps1` and repaired there, and PSC refuses such a packet since its pull request 147. `out_proj` of the recurrent layers had the same fault and is exact on the phone since the same repair
+  (`docs/results/bonsai-phone-runs-20270102`). Not proven yet: that the repair is all this line needs. Its four libraries with the repair made in the finished file wait for the phone.
+- 128 rows had one more fault before that, a read at address 0: the address of the unit's output table stood in a register that every comparison with a number overwrites. Fixed, and `Test-Feed.ps1 -Line -Touch` now runs the phone's own steps around the unit,
+  with loads and stores in place of its words; the old form dies there.
+- 64 rows stood still after 392 of 1,728 tiles, each time. That may be the loop start too; the phone will say.
+- The form with 64 outputs a pass (`-Deep`) and the attention half as a line have never run on a phone.
+
+The programs of this folder and of `../bonsai-attention` are still scripts that a build would have to interpret, which AGENTS.md forbids. So nothing is built from them until they are typed classes that PSC compiles; that is under way, one file after the other.
+
 ## The unit's thread in 15 packets
 
 With four hands at work each thread gets fewer packets a second than alone, and two sets of 128 inputs were 26 packets of the unit's thread, half of them a step of an address. Now each step stands in the packet of the
