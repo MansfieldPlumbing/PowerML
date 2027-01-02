@@ -1,0 +1,5 @@
+"Scope","Input","Shape","ResidualHiddenIfUsed","ExpectedPath"
+"Source shape and dispatch guard","f0","1,4,2048,336","0","Encoder"
+"Source shape and dispatch guard","t0","1,2,1,343980","0","Encoder"
+"Source shape and dispatch guard","pre_f0","1,48,512,336","6","Residual"
+"Source shape and dispatch guard","pre_t0","1,48,1,85995","6","Residual"

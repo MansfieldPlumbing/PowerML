@@ -1,0 +1,97 @@
+Mage layer test 3, 2026-12-27 23:37, SM8550. Measured by the chip's own 19.2 MHz clock, unless a line says otherwise.
+  one/libkokoro_generator_tail_skel.so 7FB4C4674F640B3F2108AEFFF824580B6AF71F43B243730F3A45F1349DB872E7
+  six/libkokoro_generator_tail_skel.so 20C525BE6B5ECA82BDAB3A211D7274FF52C6D2655C1C3D61AF24151B61CFB001
+  weights.bin E2D41EF15645D0668422A523FD214DA5F4DDC177C8D3045BDCABF64D2A9E4330
+
+== Side by side, six threads, run 1 of 5
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 33.67 ms, slowest 33.93, fastest 33.54, first 33.93, over 20 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms (they overlap; each counts until the next one starts):
+    records                        0.00
+    txt norm, Q K V                0.08
+    img norm, Q K V                6.43
+    attention                      9.72
+    txt out, norm, wide half       0.63
+    txt narrow half                1.57
+    img out, norm, wide half       5.03
+    img narrow half               10.21
+  The matrix unit worked 24.52 ms and waited 9.15. That is 182.6 million products a second of 64 rows of bytes by 32 by 32.
+  Waiting, median ms: vector 1 14.8, vector 2 14.9, vector 3 11.0, vector 4 12.8, copies 13.8
+  StartupRestored: True
+
+== Side by side, six threads, run 2 of 5
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 33.78 ms, slowest 34.27, fastest 33.64, first 34.27, over 20 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms (they overlap; each counts until the next one starts):
+    records                        0.00
+    txt norm, Q K V                0.08
+    img norm, Q K V                6.46
+    attention                      9.73
+    txt out, norm, wide half       0.63
+    txt narrow half                1.60
+    img out, norm, wide half       5.06
+    img narrow half               10.22
+  The matrix unit worked 24.50 ms and waited 9.28. That is 182.8 million products a second of 64 rows of bytes by 32 by 32.
+  Waiting, median ms: vector 1 14.7, vector 2 14.9, vector 3 11.0, vector 4 12.9, copies 13.9
+  StartupRestored: True
+
+== Side by side, six threads, run 3 of 5
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 33.75 ms, slowest 34.26, fastest 33.64, first 34.26, over 20 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms (they overlap; each counts until the next one starts):
+    records                        0.00
+    txt norm, Q K V                0.08
+    img norm, Q K V                6.43
+    attention                      9.75
+    txt out, norm, wide half       0.63
+    txt narrow half                1.59
+    img out, norm, wide half       5.04
+    img narrow half               10.22
+  The matrix unit worked 24.60 ms and waited 9.15. That is 182.0 million products a second of 64 rows of bytes by 32 by 32.
+  Waiting, median ms: vector 1 15.0, vector 2 14.9, vector 3 11.1, vector 4 12.8, copies 13.8
+  StartupRestored: True
+
+== Side by side, six threads, run 4 of 5
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 33.69 ms, slowest 33.98, fastest 33.48, first 33.98, over 20 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms (they overlap; each counts until the next one starts):
+    records                        0.00
+    txt norm, Q K V                0.08
+    img norm, Q K V                6.42
+    attention                      9.72
+    txt out, norm, wide half       0.63
+    txt narrow half                1.59
+    img out, norm, wide half       5.04
+    img narrow half               10.21
+  The matrix unit worked 24.49 ms and waited 9.21. That is 182.9 million products a second of 64 rows of bytes by 32 by 32.
+  Waiting, median ms: vector 1 14.9, vector 2 14.8, vector 3 10.7, vector 4 12.7, copies 13.8
+  StartupRestored: True
+
+== Side by side, six threads, run 5 of 5
+  RIGHT: all 3,538,944 numbers of the layer's answer are the simulator's. SHA-256 60E9FEC0B1D71A64F22A413AF8D52110D69A64C67AD83684651E25D6FF61CFF2
+  The layer: median 33.88 ms, slowest 34.29, fastest 33.79, first 34.29, over 20 turns.
+  The chip's clock over the job: 1402 MHz.
+  Parts, median ms (they overlap; each counts until the next one starts):
+    records                        0.00
+    txt norm, Q K V                0.08
+    img norm, Q K V                6.47
+    attention                      9.74
+    txt out, norm, wide half       0.63
+    txt narrow half                1.58
+    img out, norm, wide half       5.07
+    img narrow half               10.34
+  The matrix unit worked 24.69 ms and waited 9.18. That is 181.3 million products a second of 64 rows of bytes by 32 by 32.
+  Waiting, median ms: vector 1 14.9, vector 2 15.1, vector 3 10.9, vector 4 13.0, copies 14.0
+  StartupRestored: True
+
+  No weights of this test are left on the phone.
+
+RESULT: 33.8 ms a layer, side by side (5 run(s), median of medians; slowest run 33.9). The matrix unit's floor was put at 22 ms (calculated). Above 60 ms the idea is dropped.
+Twelve layers would take 0.81 s for a two-step picture and 1.62 s for four steps, without the reader and the decoder (calculated from this layer).
+VERDICT: under 60 ms. It goes on.
+
+Written to mage-result.txt. Please send that file back.

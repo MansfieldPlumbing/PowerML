@@ -1,4 +1,19 @@
-# Ring stream: a COPYING BASELINE only
+# Ring stream: the log of Bonsai's phone experiments
+
+This folder began as the ring described next and grew into the workshop for Bonsai on the chip: read speed, mapped weights, the joined feed-forward block, and every step of recurrent layer 0. It is a log, oldest first. **Where a heading says "NOT run on a phone", a later section may have the run.** As of January 1, 2027, on a OnePlus 11:
+
+| Piece | On the phone | Section |
+| --- | --- | --- |
+| Stages 1 to 3 of layer 0: projections, taps and SiLU, recurrence | exact | "Layer 0 stages 1 to 3 on the phone" |
+| Stages 4 and 5, matrix parts and input codes | exact | "Layer 0 stages 4 and 5 on the phone" |
+| The feed-forward half in one call | exact, 21.0 down to 9.0 ms for 64 rows; the newer form is in [bonsai-feed](../bonsai-feed/README.md) | "The one-call MLP half on the phone" and after |
+| The recurrence on four threads | exact, 8.6 ms for 64 rows | "`recallfour`" |
+| Taps, `out_proj`, readout probe | exact | their own sections |
+| Recurrent layer 0 joined in one call | not built | |
+
+To run any of it, `Invoke-RingStream.ps1`. Before you write a new library here, read the top of [AGENTS.md](../../AGENTS.md).
+
+## The copying baseline
 
 **Status: stopped. This is not a design to build on.** The owner requires that weights are never copied, and this ring copies every byte into a registered slot. It is kept as a measured baseline for what copying costs, and nothing else.
 
@@ -86,6 +101,14 @@ One engine nearly reaches what four do, and there is no cold penalty to speak of
 New here: the digest kernel, the slot loop, the host's producer and the PC's digest. The runner's harness binds `setenv` natively, which policy forbids in the canonical path; it was used as it is and nothing of that binding is in this folder.
 
 ## Run
+
+Once for each new `PSC.ps1`, before the fixtures and the libraries, and again for a fresh checkout:
+
+```powershell
+./experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc ../PSC/PSC.ps1 -Checkout .
+```
+
+It builds the parts of PSC that they need and puts them where every builder looks, older commits too (`-Checkout <folder>`). From nothing that took 250 s, and 115 s with PSC 139. Each library then takes about 2 s and the feed-forward fixtures 4 s, where one library alone took 265 s before, 263 of them PSC's own parts. Same bytes: 20 libraries built both ways. Measured January 1, 2027, four cores in the cloud, Linux; not timed on Windows.
 
 ```powershell
 ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root>
@@ -379,15 +402,14 @@ is 3.171 ms (5.9 %; the row stage 42.9 %, the last folds 25.6 %). Down's output 
 | `Tight`: PSC's `FoldPlanes` | 474 packets, 0 wrong words | 1,326 packets | the same bits as `First` | the same |
 | `Close`: also PSC's `SiluTimes` | 479 packets, 0 wrong words | 1,217 packets | 0.78 % | 5.08 % |
 
-These are the rows of [bonsai-layer-reference](https://github.com/MansfieldPlumbing/PowerML/pull/59), not the ones of stage 3, so 1.03 % and stage 3's 1.31 % don't compare.
+These are the rows of [bonsai-layer-reference](../bonsai-layer-reference/README.md), not the ones of stage 3, so 1.03 % and stage 3's 1.31 % don't compare.
 QEMU counts packets. In PSC's kernel test the fold alone went from 1,088 packets to 441. What that is worth on the phone is what the runs are for.
 
 **A guess that the first two runs settle.** `First`'s fold threads read their coefficients, 256 bytes a group, from main memory through the cache. In stage 1 one iteration
 of about 5 packets took about 50 cycles and four threads were only 1.9 times as fast as one, which looks more like waiting than like work. `Tight` needs 64 bytes a group
 and brings all of them into fast memory by DMA before the first tile. If the guess is wrong, `Tight` gains little over `First`.
 
-Needs PSC with [`Folds.ps1`](https://github.com/MansfieldPlumbing/PSC/pull/125) and the values that `experiments/bonsai-layer-reference/New-LayerReference.ps1` writes (both links are open
-pull requests). Then, on the PC with the phone:
+Needs PSC with [`Folds.ps1`](https://github.com/MansfieldPlumbing/PSC/pull/125) and the values that `experiments/bonsai-layer-reference/New-LayerReference.ps1` writes. Then, on the PC with the phone:
 
 ```powershell
 # the files of all three forms, first/, tight/ and close/: about 35 seconds once its assemblies are built

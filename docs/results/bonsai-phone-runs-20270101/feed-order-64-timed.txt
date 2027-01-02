@@ -1,0 +1,23 @@
+feedone 0 rc=0 done=1 wrong=0 of=18432 call=69191
+ticks 0 393,14644,8369,2787,33243,1265
+feedone 1 rc=0 done=1 wrong=0 of=18432 call=69007
+ticks 1 391,14104,8571,2872,33327,1163
+feedone 2 rc=0 done=1 wrong=0 of=18432 call=69331
+ticks 2 373,14034,8635,2870,33605,1126
+feedone 3 rc=0 done=1 wrong=0 of=18432 call=69138
+ticks 3 382,14472,8409,2764,33261,1201
+feedone 4 rc=0 done=1 wrong=0 of=18432 call=69254
+ticks 4 382,14561,8489,2840,33216,1161
+feedone 5 rc=0 done=1 wrong=0 of=18432 call=69375
+ticks 5 388,14508,8285,2869,33257,1208
+feedone 6 rc=0 done=1 wrong=0 of=18432 call=69353
+ticks 6 388,14502,8394,2760,33176,1227
+feedone 7 rc=0 done=1 wrong=0 of=18432 call=69236
+ticks 7 381,14156,8317,2939,33619,1167
+feedone 8 rc=0 done=1 wrong=0 of=18432 call=69191
+ticks 8 368,14511,8418,2771,33216,1212
+feedone 9 rc=0 done=1 wrong=0 of=18432 call=69181
+ticks 9 371,14794,7895,2852,33184,1299
+feedone 10 rc=0 done=1 wrong=0 of=18432 call=69304
+ticks 10 378,14208,8651,2902,33199,1245
+finished=check

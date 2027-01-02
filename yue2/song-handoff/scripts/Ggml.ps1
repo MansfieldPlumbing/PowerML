@@ -4,7 +4,21 @@
 & {
     if ('Ggml' -as [type]) { return }
     $suffix = $IsWindows ? '.dll' : '.so'; $prefix = $IsWindows ? '' : 'lib'
-    $base = Join-Path $GgmlFolder "${prefix}ggml-base$suffix"; $cpu = Join-Path $GgmlFolder "${prefix}ggml-cpu$suffix"
+    $base = Join-Path $GgmlFolder "${prefix}ggml-base$suffix"
+    $baseLoaded = [Runtime.InteropServices.NativeLibrary]::Load($base); $cpu = Join-Path $GgmlFolder "${prefix}ggml-cpu$suffix"
+    if (-not (Test-Path -LiteralPath $cpu)) {
+        # The published downloads hold one ggml-cpu file for each kind of processor. Each says how well it suits this one; 0 means not at all.
+        $best = 0; $cpu = $null
+        foreach ($file in Get-ChildItem -LiteralPath $GgmlFolder -Filter "${prefix}ggml-cpu-*$suffix") {
+            $handle = [Runtime.InteropServices.NativeLibrary]::Load($file.FullName); $ask = [IntPtr]::Zero; $score = 0
+            if ([Runtime.InteropServices.NativeLibrary]::TryGetExport($handle, 'ggml_backend_score', [ref]$ask)) {
+                $call = [Reflection.Emit.DynamicMethod]::new('Score', [int], [type[]]@(), $true); $il = $call.GetILGenerator(); $il.Emit([Reflection.Emit.OpCodes]::Ldc_I8, $ask.ToInt64()); $il.Emit([Reflection.Emit.OpCodes]::Conv_I)
+                $il.EmitCalli([Reflection.Emit.OpCodes]::Calli, [Runtime.InteropServices.CallingConvention]::Cdecl, [int], [type[]]@()); $il.Emit([Reflection.Emit.OpCodes]::Ret); $score = $call.Invoke($null, @())
+            }
+            if ($score -gt $best) { $best = $score; $cpu = $file.FullName }
+        }
+        if (-not $cpu) { throw "No ggml-cpu library in $GgmlFolder suits this processor" }
+    }
     $module = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly('Yue2.Ggml', 'Run').DefineDynamicModule('Ggml')
     $struct = {
         param($Name, $Fields)
@@ -20,7 +34,7 @@
     # Each method loads its arguments and calls the library's function at its address.
     $declare = {
         param($Library, $Table)
-        $handle = [Runtime.InteropServices.NativeLibrary]::Load($Library)
+        $handle = $Library -eq $base ? $baseLoaded : [Runtime.InteropServices.NativeLibrary]::Load($Library)
         foreach ($name in $Table.Keys) {
             [type[]]$types = $Table[$name].ToCharArray() | ForEach-Object { $kind[$_] }
             [type[]]$takes = @($types | Select-Object -Skip 1)
@@ -32,7 +46,7 @@
         }
     }
     & $declare $base ([ordered]@{
-        init = 'pI'; free = 'vp'; gguf_init_from_file = 'ppG'; get_tensor = 'ppp'; get_data = 'pp'; nelements = 'lp'; nrows = 'lp'; nbytes = 'lp'
+        init = 'pI'; free = 'vp'; gguf_init_from_file = 'ppG'; get_tensor = 'ppp'; get_data = 'pp'; nelements = 'lp'; nrows = 'lp'; nbytes = 'lp'; used_mem = 'lp'
         new_tensor_1d = 'ppil'; new_tensor_2d = 'ppill'; new_tensor_4d = 'ppillll'
         mul_mat = 'pppp'; add = 'pppp'; sub = 'pppp'; mul = 'pppp'; div = 'pppp'; scale = 'pppf'; neg = 'ppp'; rms_norm = 'pppf'; silu = 'ppp'; sin = 'ppp'; sqr = 'ppp'; exp = 'ppp'; cast = 'pppi'
         reshape_2d = 'pppll'; reshape_3d = 'ppplll'; reshape_4d = 'pppllll'; permute = 'pppiiii'; transpose = 'ppp'; cont = 'ppp'; concat = 'ppppi'; get_rows = 'pppp'; cpy = 'pppp'
