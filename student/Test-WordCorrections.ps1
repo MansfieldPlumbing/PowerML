@@ -6,7 +6,8 @@ $system = Open-Kokoro "$PSScriptRoot/../PowerML.ps1" (Resolve-Path "$(Split-Path
 foreach ($row in @(
         @('The king was old.', 'old', 'ˈOld'), @('An old one.', 'old', 'ˈOld'), @('He is old.', 'old', 'ˈOld'), @('The old man slept.', 'old', 'ˈOld'), @('How old are you?', 'old', 'ˈOld'),
         @('He lied.', 'lied', 'lˈId'), @('She lied to me.', 'lied', 'lˈId'), @('The old man lied, and they knew it.', 'lied', 'lˈId'),
-        @('The numbers belie it.', 'belie', 'bɪlˈI'), @('His face belied his words.', 'belied', 'bəlˈId'), @('It belies the facts.', 'belies', 'bɪlˈIz'))) {
+        @('The numbers belie it.', 'belie', 'bɪlˈI'), @('His face belied his words.', 'belied', 'bəlˈId'), @('It belies the facts.', 'belies', 'bɪlˈIz'),
+        @('The detail matters.', 'detail', 'dˈitAl'), @('The details are in the back.', 'details', 'dˈitAlz'), @('Captain Janeway smiled.', 'Janeway', 'ʤˈAnwA'), @('The archway is high.', 'archway', 'ˈɑɹʧwˌA'))) {
     $why = ''
     try {
         $made = Invoke-KokoroStages $system $row[0]; $said = @($made.Read.Tokens).Where({ $_.Word -ceq $row[1] })
