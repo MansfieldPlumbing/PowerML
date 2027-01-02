@@ -5,7 +5,7 @@ Packs Bonsai 2.5 27B's ternary weights for the phone: every tile in the order in
 .DESCRIPTION
 Writes arena-0.bin and so on, and prints a line for each layer: its tiles, its bytes, and the SHA-256 of its lines and tiles. Each tile is read back from where the matrix unit and FoldPlanes will read it, and held
 against the checkpoint; each set of 128 inputs of each output has to come exactly once. -DryRun does all of that and writes no file. -Table writes the lines as CSV.
--One makes one arena only, by its number. -Layers takes some layers only (64 is the output table), for a check; no arena is written then. -Fixture is a check-tables.bin of ../bonsai-attention/New-AttentionCallFixture.ps1 (whole layer 3), whose lines and
+-ArenaNumber makes one arena only, by its number. -Layers takes some layers only (64 is the output table), for a check; no arena is written then. -Fixture is a check-tables.bin of ../bonsai-attention/New-AttentionCallFixture.ps1 (whole layer 3), whose lines and
 tiles have to be this pack's.
 The small tables of a layer belong to its program, and room is left for them. Filled in so far: the output table's, and of the recurrent layers the matrices that are not ternary (rates a and b, the taps), in 16 bits.
 .EXAMPLE
@@ -13,8 +13,8 @@ The small tables of a layer belong to its program, and room is left for them. Fi
 .EXAMPLE
 ./experiments/bonsai-weight-pack/New-BonsaiPack.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1 -DryRun -Layers 3 -Fixture build/bonsai-attention/call-whole-0/check-tables.bin
 #>
-param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Psc, [string]$Out, [ValidateRange(1, 65)][int]$Arenas = 3, [int]$One = -1, [int[]]$Layers, [string]$Fixture, [switch]$DryRun, [string]$Table, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
-$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $with = (Resolve-Path -LiteralPath $Weights).Path; $threads_ = $Threads; $many = $Arenas; $only = $Layers; $which = $One; $table_ = $Table; $fixture_ = $Fixture ? (Resolve-Path -LiteralPath $Fixture).Path : ''
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Psc, [string]$Out, [ValidateRange(1, 65)][int]$Arenas = 3, [int]$ArenaNumber = -1, [int[]]$Layers, [string]$Fixture, [switch]$DryRun, [string]$Table, [int]$Threads = [Math]::Min(16, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $with = (Resolve-Path -LiteralPath $Weights).Path; $threads_ = $Threads; $many = $Arenas; $only = $Layers; $which = $ArenaNumber; $table_ = $Table; $fixture_ = $Fixture ? (Resolve-Path -LiteralPath $Fixture).Path : ''
 $dry = [bool]$DryRun -or $only; if (!$dry -and !$Out) { throw 'Say with -Out where the arenas go, or -DryRun.' }; $to = $Out; if (!$dry) { $null = New-Item -ItemType Directory -Force $to; $to = (Resolve-Path -LiteralPath $to).Path }
 $env:POWERML_PSC = $psc_; . "$root/qwen/Qwen.ps1"; Import-Qwen; . "$root/experiments/bonsai-attention/AttentionCall.Program.ps1"; . "$root/experiments/bonsai-ends/EndCall.Program.ps1"; . "$root/experiments/bonsai-ends/Ends.Common.ps1"; . "$PSScriptRoot/BonsaiPack.ps1"
 $work = "$root/build/bonsai-ends"; $null = New-Item -ItemType Directory -Force $work; $P, $A, $C, $null = Import-EndsArithmetic $psc_ $work; $K = Import-EndsClass "$PSScriptRoot/Pack.Arithmetic.ps1" 'PackPlain' $psc_ $work

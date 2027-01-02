@@ -7,7 +7,7 @@ All ternary weights of the language model in the order in which the phone reads 
 ./experiments/bonsai-weight-pack/New-BonsaiPack.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1 -DryRun               # the same checks, writes nothing
 ```
 
-`-One 2` makes one arena only. `-Layers 0,3,64` checks some layers and writes nothing; 64 is the output table. The weights are made by `../bonsai-ends` and PowerML's own conversion, and never go into Git.
+`-ArenaNumber 2` makes one arena only. `-Layers 0,3,64` checks some layers and writes nothing; 64 is the output table. The weights are made by `../bonsai-ends` and PowerML's own conversion, and never go into Git.
 
 | Arena | Layers | Bytes |
 |---|---|---|
