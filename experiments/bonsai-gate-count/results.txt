@@ -1,0 +1,66 @@
+
+64 rows
+| form | call, us | unit at work | unit waits for bytes or codes | unit for the recurrence, tail | a hand: making + finishing + blocks | a hand waits for the unit | for a gate | gates not there yet | most places |
+|---|---|---|---|---|---|---|---|---|---|
+| tables alone | 938 | 554 | 282 | 0, tail 16 | 415+264+0 | 0 | 0 | 0 of 0 | 31 |
+| 14.2 us, gate stored, 8 tiles, 4 blocks, 32 places, a whole head a hand | 1244 | 662 | 486 | 112, tail 9 | 374+252+284 | 32 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 4 blocks, 32 places, value heads apart | 1220 | 656 | 472 | 106, tail 5 | 372+254+287 | 41 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 32 places, a whole head a hand | 1298 | 673 | 527 | 112, tail 12 | 371+178+310 | 33 | 0 | 0 of 48 | 25 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 32 places, value heads apart | 1157 | 667 | 396 | 112, tail 8 | 371+175+310 | 35 | 0 | 0 of 48 | 29 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 64 places, value heads apart | 1150 | 662 | 394 | 108, tail 7 | 374+176+307 | 36 | 0 | 0 of 48 | 61 |
+| 14.2 us, gate stored, 4 tiles, 4 blocks, 32 places, a whole head a hand | 1247 | 666 | 485 | 112, tail 9 | 374+255+286 | 31 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 2 blocks, 32 places, a whole head a hand | 1314 | 663 | 556 | 112, tail 8 | 373+253+284 | 31 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 2 blocks, 32 places, a whole head a hand | 1317 | 666 | 556 | 112, tail 9 | 375+251+283 | 33 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 4 blocks, 32 places, value heads apart | 1223 | 664 | 465 | 109, tail 7 | 375+252+282 | 37 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 2 blocks, 32 places, value heads apart | 1220 | 656 | 472 | 106, tail 5 | 372+254+287 | 41 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 2 blocks, 32 places, value heads apart | 1223 | 664 | 465 | 109, tail 7 | 375+252+282 | 37 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate through, 4 tiles, 4 blocks, 32 places, value heads apart | 1163 | 667 | 402 | 109, tail 7 | 369+177+307 | 37 | 0 | 0 of 48 | 29 |
+| 14.2 us, gate through, 8 tiles, 2 blocks, 32 places, value heads apart | 1157 | 667 | 396 | 112, tail 8 | 371+175+310 | 35 | 0 | 0 of 48 | 29 |
+| 14.2 us, gate through, 4 tiles, 2 blocks, 32 places, value heads apart | 1163 | 667 | 402 | 109, tail 7 | 369+177+307 | 37 | 0 | 0 of 48 | 29 |
+| 60 us, gate stored, 8 tiles, 4 blocks, 32 places, a whole head a hand | 1847 | 669 | 1085 | 112, tail 7 | 371+251+835 | 31 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 4 blocks, 32 places, value heads apart | 1772 | 665 | 1016 | 111, tail 5 | 372+253+827 | 33 | 0 | 0 of 0 | 32 |
+| 60 us, gate through, 8 tiles, 4 blocks, 32 places, a whole head a hand | 2396 | 674 | 1623 | 112, tail 12 | 372+179+866 | 30 | 1 | 2 of 48 | 25 |
+| 60 us, gate through, 8 tiles, 4 blocks, 32 places, value heads apart | 1725 | 660 | 971 | 112, tail 8 | 369+176+876 | 32 | 0 | 0 of 48 | 32 |
+| 60 us, gate through, 8 tiles, 4 blocks, 64 places, value heads apart | 1714 | 670 | 951 | 111, tail 7 | 377+182+843 | 33 | 0 | 0 of 48 | 62 |
+| 60 us, gate stored, 4 tiles, 4 blocks, 32 places, a whole head a hand | 1851 | 664 | 1091 | 112, tail 9 | 371+253+842 | 30 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 2 blocks, 32 places, a whole head a hand | 2445 | 667 | 1684 | 112, tail 7 | 375+250+850 | 29 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 2 blocks, 32 places, a whole head a hand | 2425 | 670 | 1662 | 112, tail 7 | 374+250+845 | 28 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 4 blocks, 32 places, value heads apart | 1772 | 663 | 1017 | 112, tail 6 | 373+254+834 | 33 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 2 blocks, 32 places, value heads apart | 1777 | 659 | 1025 | 112, tail 6 | 370+252+829 | 32 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 2 blocks, 32 places, value heads apart | 1772 | 671 | 1010 | 111, tail 5 | 369+254+835 | 32 | 0 | 0 of 0 | 32 |
+| 60 us, gate through, 4 tiles, 4 blocks, 32 places, value heads apart | 1733 | 666 | 973 | 111, tail 7 | 368+178+865 | 32 | 0 | 0 of 48 | 32 |
+| 60 us, gate through, 8 tiles, 2 blocks, 32 places, value heads apart | 1725 | 660 | 971 | 112, tail 8 | 369+176+876 | 32 | 0 | 0 of 48 | 32 |
+| 60 us, gate through, 4 tiles, 2 blocks, 32 places, value heads apart | 1733 | 666 | 973 | 111, tail 7 | 368+178+865 | 32 | 0 | 0 of 48 | 32 |
+
+128 rows
+| form | call, us | unit at work | unit waits for bytes or codes | unit for the recurrence, tail | a hand: making + finishing + blocks | a hand waits for the unit | for a gate | gates not there yet | most places |
+|---|---|---|---|---|---|---|---|---|---|
+| tables alone | 1341 | 1011 | 214 | 0, tail 3 | 462+485+0 | 0 | 0 | 0 of 0 | 7 |
+| 14.2 us, gate stored, 8 tiles, 4 blocks, 32 places, a whole head a hand | 1900 | 1222 | 557 | 220, tail 8 | 374+430+548 | 77 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 4 blocks, 32 places, value heads apart | 1843 | 1222 | 504 | 218, tail 5 | 369+431+545 | 85 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 32 places, a whole head a hand | 2178 | 1223 | 832 | 224, tail 11 | 374+301+589 | 71 | 15 | 8 of 96 | 17 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 32 places, value heads apart | 1784 | 1204 | 461 | 211, tail 6 | 376+302+587 | 86 | 0 | 0 of 96 | 28 |
+| 14.2 us, gate through, 8 tiles, 4 blocks, 64 places, value heads apart | 1746 | 1222 | 403 | 213, tail 8 | 372+304+589 | 88 | 0 | 0 of 96 | 56 |
+| 14.2 us, gate stored, 4 tiles, 4 blocks, 32 places, a whole head a hand | 1902 | 1241 | 540 | 224, tail 9 | 371+425+554 | 80 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 2 blocks, 32 places, a whole head a hand | 2146 | 1230 | 795 | 224, tail 9 | 370+426+540 | 73 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 2 blocks, 32 places, a whole head a hand | 2153 | 1227 | 804 | 224, tail 8 | 373+430+543 | 73 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 4 blocks, 32 places, value heads apart | 1847 | 1226 | 503 | 219, tail 6 | 375+431+541 | 81 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 8 tiles, 2 blocks, 32 places, value heads apart | 1843 | 1222 | 504 | 218, tail 5 | 369+431+545 | 85 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate stored, 4 tiles, 2 blocks, 32 places, value heads apart | 1847 | 1226 | 503 | 219, tail 6 | 375+431+541 | 81 | 0 | 0 of 0 | 32 |
+| 14.2 us, gate through, 4 tiles, 4 blocks, 32 places, value heads apart | 1809 | 1215 | 474 | 218, tail 7 | 372+300+587 | 83 | 1 | 2 of 96 | 30 |
+| 14.2 us, gate through, 8 tiles, 2 blocks, 32 places, value heads apart | 1784 | 1204 | 461 | 211, tail 6 | 376+302+587 | 86 | 0 | 0 of 96 | 28 |
+| 14.2 us, gate through, 4 tiles, 2 blocks, 32 places, value heads apart | 1809 | 1215 | 474 | 218, tail 7 | 372+300+587 | 83 | 1 | 2 of 96 | 30 |
+| 60 us, gate stored, 8 tiles, 4 blocks, 32 places, a whole head a hand | 3102 | 1225 | 1756 | 224, tail 8 | 371+426+1675 | 64 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 4 blocks, 32 places, value heads apart | 2955 | 1219 | 1618 | 220, tail 5 | 373+425+1636 | 73 | 0 | 0 of 0 | 32 |
+| 60 us, gate through, 8 tiles, 4 blocks, 32 places, a whole head a hand | 4539 | 1218 | 3200 | 224, tail 8 | 372+302+1695 | 63 | 65 | 15 of 96 | 18 |
+| 60 us, gate through, 8 tiles, 4 blocks, 32 places, value heads apart | 2901 | 1233 | 1548 | 221, tail 7 | 374+303+1665 | 68 | 0 | 0 of 96 | 32 |
+| 60 us, gate through, 8 tiles, 4 blocks, 64 places, value heads apart | 2873 | 1233 | 1520 | 223, tail 7 | 376+297+1697 | 68 | 0 | 0 of 96 | 64 |
+| 60 us, gate stored, 4 tiles, 4 blocks, 32 places, a whole head a hand | 3108 | 1225 | 1761 | 224, tail 10 | 381+426+1674 | 65 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 2 blocks, 32 places, a whole head a hand | 4348 | 1221 | 3006 | 224, tail 8 | 374+430+1648 | 61 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 2 blocks, 32 places, a whole head a hand | 4352 | 1231 | 3002 | 224, tail 6 | 375+428+1606 | 61 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 4 blocks, 32 places, value heads apart | 2956 | 1218 | 1620 | 223, tail 5 | 368+429+1631 | 71 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 8 tiles, 2 blocks, 32 places, value heads apart | 2986 | 1214 | 1654 | 222, tail 5 | 373+429+1637 | 69 | 0 | 0 of 0 | 32 |
+| 60 us, gate stored, 4 tiles, 2 blocks, 32 places, value heads apart | 2992 | 1226 | 1648 | 220, tail 5 | 374+428+1648 | 71 | 0 | 0 of 0 | 32 |
+| 60 us, gate through, 4 tiles, 4 blocks, 32 places, value heads apart | 2948 | 1224 | 1605 | 224, tail 7 | 372+300+1696 | 67 | 0 | 0 of 96 | 32 |
+| 60 us, gate through, 8 tiles, 2 blocks, 32 places, value heads apart | 2901 | 1233 | 1548 | 221, tail 7 | 374+303+1665 | 68 | 0 | 0 of 96 | 32 |
+| 60 us, gate through, 4 tiles, 2 blocks, 32 places, value heads apart | 2948 | 1224 | 1605 | 224, tail 7 | 372+300+1696 | 67 | 0 | 0 of 96 | 32 |
