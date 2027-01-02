@@ -10,7 +10,7 @@ Give it a recording and a line of text. It says the line in that voice, on a PC'
 
 ## What you need
 
-- [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases), a preview release, on 64-bit Windows or Linux. The processor needs AVX2, which nearly every PC since 2015 has. AVX-512 is used where it is there.
+- [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases), on 64-bit Windows or Linux. The processor needs AVX2, which nearly every PC since 2015 has. AVX-512 is used where it is there.
 - 8 GB of free memory and 4 GB of free disk space.
 - A recording as a wave file, longer than 5 seconds, of one person speaking. 10 to 20 seconds without music or other voices are best. Any sample rate, one channel or more. Other kinds of files must be turned into a wave file first.
 

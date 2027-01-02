@@ -25,6 +25,8 @@ generic list runner, whole-layer buffers, one token a pass, weights copied throu
 8. Chip differences are builder parameters: VTCM and page size, HVX workers, float path, HMX lock method, arena count,
    buffer size, rows per block, slots in flight. V73 comes first, then the rest of the Snapdragon line.
 9. The full model must be exact before any shortcut that changes the output is accepted.
+10. One form for the whole model (January 1, 2027): 2-bit weights in memory, the scales multiplied into 8-bit weights on
+    the chip, 16 bits for the numbers in between, 128 rows a block, and groups of 4 layers.
 
 ## Measured on the phone
 
@@ -37,7 +39,10 @@ generic list runner, whole-layer buffers, one token a pass, weights copied throu
 | First Bonsai gate block (64 rows) | 2.28 ms, HMX busy 0.6%; 0.99 ms with the rescale on four threads, HMX busy 1.4% | Same output |
 | Packed rescale | 0.121 ms against 0.990 ms | Not bit exact, not adopted. Effect on the quantized output is being measured |
 
-Receipts: [the ring-stream experiment](https://github.com/MansfieldPlumbing/PowerML/tree/experiment/ring-stream-20261231/experiments/ring-stream) (mapping, read speed, rows, first block, rescale). Kokoro's October read figure is not re-checked here.
+Receipts: [the ring-stream experiment](../experiments/ring-stream/README.md) (mapping, read speed, rows, first block, rescale). Kokoro's October read figure is not re-checked here.
+
+Later runs: a full attention layer in 6.7 ms and the feed-forward half in 3.6 ms for 64 rows, both exact
+([bonsai-attention](../experiments/bonsai-attention/README.md), [bonsai-feed](../experiments/bonsai-feed/README.md)).
 
 So memory speed is the ceiling: about 0.12 s to read the weights once. Speed comes from more tokens per pass and fewer
 bytes per pass. The vector work is the present bottleneck.
