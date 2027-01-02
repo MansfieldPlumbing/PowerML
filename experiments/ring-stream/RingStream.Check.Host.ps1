@@ -57,15 +57,15 @@ try {
                 Say "set $p off_by_1=$($off[0]) by_2=$($off[1]) more=$($off[2]) of=1024 $($some -join ' ')"
             }
         }
-        # the vector unit's IEEE float steps (New-VectorfloatFixture.ps1): for each of the eleven how many numbers differ by one and by more in the last place, and some as number: got/want in hex; then four loops of 100,000 packets in ticks of 19.2 MHz
-        if ($name -eq 'vectorfloat' -and !$pass) {
+        # the vector unit's float steps (New-VectorfloatFixture.ps1): for each of the eleven how many numbers differ by one and by more in the last place, and some as number: got/want in hex; then four loops of 100,000 packets in ticks of 19.2 MHz
+        if ($name -eq 'vectorfloat' -and $pass -eq 1) {
             for ([int]$p = 0; $p -lt 11; $p++) {
-                [int]$size = $p -in 5, 9, 10 ? 2 : 4; [int]$one = 0; [int]$more = 0; $some = [Collections.Generic.List[string]]::new()
+                [int]$size = $p -in 5, 9, 10 ? 2 : 4; [int]$near_ = 0; [int]$more = 0; $some = [Collections.Generic.List[string]]::new()
                 for ([int]$i = 16384 * $p; $i -lt 16384 * ($p + 1); $i += $size) {
                     [long]$g = $size -eq 2 ? [BitConverter]::ToInt16($got, $i) : [BitConverter]::ToInt32($got, $i); [long]$w = $size -eq 2 ? [BitConverter]::ToInt16($expected, $i) : [BitConverter]::ToInt32($expected, $i); if ($g -eq $w) { continue }
-                    if ([Math]::Abs($g - $w) -eq 1) { $one++ } else { $more++ }; if ($some.Count -lt 16 -and ($one + $more) % 23 -eq 1) { $some.Add("$(($i - 16384 * $p) / $size):$($g.ToString($size -eq 2 ? 'X4' : 'X8'))/$($w.ToString($size -eq 2 ? 'X4' : 'X8'))") }
+                    if ([Math]::Abs($g - $w) -eq 1) { $near_++ } else { $more++ }; if ($some.Count -lt 16 -and ($near_ + $more) % 23 -eq 1) { $some.Add("$(($i - 16384 * $p) / $size):$($g.ToString($size -eq 2 ? 'X4' : 'X8'))/$($w.ToString($size -eq 2 ? 'X4' : 'X8'))") }
                 }
-                Say "step $p off_by_1=$one more=$more $($some -join ' ')"
+                Say "step $p off_by_1=$near_ more=$more $($some -join ' ')"
             }
         }
         if ($name -eq 'vectorfloat') { [byte[]]$clock = [byte[]]::new(64); $M::Copy([IntPtr]::Add($out, 1024), $clock, 0, 64); Say "loops_ticks $(((0..3).ForEach({ [BitConverter]::ToInt64($clock, 16 * $_ + 8) - [BitConverter]::ToInt64($clock, 16 * $_) })) -join ' ')" }

@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Writes the folder that asks how the vector unit's IEEE float steps round and how fast they are (New-VectorfloatLibrary.ps1), for Invoke-RingStream.ps1 -Check. No phone.
+Writes the folder that asks how the vector unit's float steps round and how fast they are (New-VectorfloatLibrary.ps1), for Invoke-RingStream.ps1 -Check. No phone.
 .DESCRIPTION
 Experiment only. What is expected is a guess: each step done exactly, then one rounding to the nearest number, ties to even; whole numbers are cut off behind the point. Wrong bytes are an answer and not a failure: the host script says
 for each step how many numbers differ, by how much, and shows some, and the four loops' packets a tick. Every eighth vector holds very small numbers, every eighth very large ones.
