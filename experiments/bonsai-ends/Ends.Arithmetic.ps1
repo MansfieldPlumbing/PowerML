@@ -29,6 +29,26 @@ class EndsPlain {
     # A bit for each number that is below zero, in EndKernels' order: bit 31 - n of a lane is vector n's
     static [void] Bits([double[]]$x, [byte[]]$made, [int]$at) { for ([int]$i = 0; $i -lt $x.Length; $i++) { if ($x[$i] -lt 0.0) { [EndsPlain]::Bit($i, $made, $at) } } }
     static [void] Bit([int]$i, [byte[]]$made, [int]$at) { [int]$bit = 31 - (($i -shr 5) -band 31); [int]$b = $at + 128 * ($i -shr 10) + 4 * ($i -band 31) + ($bit -shr 3); $made[$b] = [byte]([int]$made[$b] -bor (1 -shl ($bit -band 7))) }
+    # Made-up weights in the chip's tiles, 1,088 bytes a set of 128 inputs and 128 more, for a run with no model at hand: codes -1, 0 and 1 in thirds, steps from 512 to 4,607, and the seeds that belong to them
+    static [void] Made([uint32]$seed, [byte[]]$made, [int]$stream, [int]$tiles, [int]$groups, [int]$first, [int]$by) {
+        [int]$bytes = 1088 * $groups + 128; [int]$table = 1024 * $groups; [long[]]$sum = [long[]]::new(32); [int[]]$all = [int[]]::new(32)
+        for ([int]$k = $first; $k -lt $tiles; $k += $by) {
+            [int]$at = $stream + $bytes * $k; [uint32]$x = [uint32](([long]$seed + 0x9E3779B9L * ($k + 1)) -band 4294967295L); [Array]::Clear($sum, 0, 32)
+            for ([int]$g = 0; $g -lt $groups; $g++) {
+                [Array]::Clear($all, 0, 32)
+                for ([int]$b = 0; $b -lt 1024; $b++) {
+                    $x = $x -bxor ($x -shl 13); $x = $x -bxor ($x -shr 17); $x = $x -bxor ($x -shl 5); [int]$byte = 0; [int]$rest = [int]($x -shr 8)
+                    for ([int]$q = 0; $q -lt 8; $q += 2) { [int]$is = $rest % 3; $rest = [int][Math]::Floor([double]$rest / 3.0); if ($is -eq 2) { $byte = $byte -bor (3 -shl $q); $all[($b -band 127) -shr 2] -= 1 } elseif ($is -eq 1) { $byte = $byte -bor (1 -shl $q); $all[($b -band 127) -shr 2] += 1 } }
+                    $made[$at + 1024 * $g + $b] = [byte]$byte
+                }
+                for ([int]$o = 0; $o -lt 32; $o++) {
+                    $x = $x -bxor ($x -shl 13); $x = $x -bxor ($x -shr 17); $x = $x -bxor ($x -shl 5); [int]$step = 512 + [int]($x -shr 20); $sum[$o] -= 128L * $all[$o] * $step
+                    [int]$to = $at + $table + 128 * ($g -shr 1) + 4 * $o + 2 * ($g -band 1); $made[$to] = [byte]($step -band 255); $made[$to + 1] = [byte]($step -shr 8)
+                }
+            }
+            for ([int]$o = 0; $o -lt 32; $o++) { for ([int]$q = 0; $q -lt 4; $q++) { $made[$at + $table + 64 * $groups + 4 * $o + $q] = [byte](($sum[$o] -shr (8 * $q)) -band 255) } }
+        }
+    }
     # The $few largest of a row of whole sums after the penalty, equal ones by their place: places, then sums
     static [int[]] Likeliest([int[]]$n, [int]$at, [int]$count, [bool[]]$said, [int]$less, [int]$few) {
         [int[]]$made = [int[]]::new(2 * $few); for ([int]$q = 0; $q -lt $few; $q++) { $made[$q] = -1; $made[$few + $q] = -2147483648 }

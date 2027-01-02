@@ -46,6 +46,14 @@ function New-EndsGiven($Head, [byte[]]$Small, $C, [int]$Threads) {
     $w = @{ M = $m; Made = $made; Tiles = [EndCall]::Tiles; Bytes = [EndCall]::RingBytes; Stream = [EndCall]::Stream; Quarter = [EndCall]::Quarter }
     0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $w = $using:w; $m = $w.M; for ($k = $_; $k -lt $w.Tiles; $k += $using:Threads) { ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, ($w.Quarter * ($k -band 3) + 32 * ($k -shr 2)), 0, 40, $w.Made, ($w.Stream + $w.Bytes * $k), ($w.Stream + $w.Bytes * $k + 40960)) } }; , $made
 }
+# What the phone is given without a model: weights, gains, signs and rows made up from fixed numbers, in the real sizes. What it has to give back was worked out in QEMU like the rest (EndCall.Expected.csv, 'made')
+function New-EndsMade($A, $E, [int]$Threads) {
+    $random = [Random]::new(20270101); $gains = [double[]]::new(5120); $signs = [double[]]::new(5120); for ($i = 0; $i -lt 5120; $i++) { $gains[$i] = 0.5 + 1.5 * $random.NextDouble(); $signs[$i] = $random.Next(2) ? 1 : -1 }
+    $made = [byte[]]::new([EndCall]::Stream + [long][EndCall]::Tiles * [EndCall]::RingBytes); (New-EndsSmall @{ Unit = 5 } $gains $signs $A).CopyTo($made, 0); $w = @{ Made = $made; Stream = [EndCall]::Stream; Tiles = [EndCall]::Tiles }
+    0..($Threads - 1) | ForEach-Object -ThrottleLimit $Threads -Parallel { $w = $using:w; ($using:E)::Made([uint32]2463534242, $w.Made, $w.Stream, $w.Tiles, 40, $_, $using:Threads) }
+    $x = [byte[]]::new(20480); for ($i = 0; $i -lt 5120; $i++) { [BitConverter]::GetBytes([int]$random.Next(-4194304, 4194305)).CopyTo($x, 4 * $i) }
+    @{ Given = $made; In = New-EndsInput $x ([int[]]@(0)) ([int[]](0..999).ForEach({ 7 * $_ })) ([float]1.5) $E }
+}
 # What changes from call to call. $X64: rows of x in parts of 2^-20
 function New-EndsInput([byte[]]$X64, [int[]]$Rows, [int[]]$Said, [float]$Penalty, $E, [switch]$Timed) {
     $made = [byte[]]::new([EndCall]::InBytes); for ($r = 0; $r -lt $Rows.Count; $r++) { [Array]::Copy($X64, 20480 * $Rows[$r], $made, 20480 * $r, 20480) }; foreach ($one in $Said) { $E::Bit([EndCall]::Said($one), $made, [EndCall]::XBytes) }

@@ -114,6 +114,17 @@ It builds the parts of PSC that they need and puts them where every builder look
 ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root>
 ```
 
+### Other phones, and Qualcomm's Device Cloud. NOT run on any of them yet
+
+`-Soc` names the chip (SM8550 if left out); the libraries stay Hexagon V73 ones, and whether a newer chip runs them is what such a run finds out. The Razr+ 2024 (SM8635) has 4 MiB of fast memory: it takes `-Hmx` (32 tiles in place of 96) and `-Check`, with `-Vtcm 4194304`, and a library that needs more refuses to be built.
+
+A cloud phone is reached with `-CloudPort <port>` in place of the three ADB arguments: the local port of the SSH tunnel that the session's Connect dialog shows. That tunnel ends at an ADB server, which platform-tools' client does not speak to; `device-cloud/adb.ps1` does, with no adb.exe. It also sets `/data` to 771 before each `run-as`, which those phones need. It has run against a pretend server on a PC only. The Kokoro app has to be installed and opened once:
+
+```powershell
+./experiments/ring-stream/device-cloud/adb.ps1 install <the debuggable Kokoro apk> -Port <port>
+./experiments/ring-stream/Invoke-RingStream.ps1 -CloudPort <port> -Soc SM8650 -Hmx
+```
+
 ## The 64-row gate projection, timed (before any pipelining)
 
 The verified block of `experiment/bonsai-resident-projection-20261231` (`7afd4459`), its own emission with a repeat count, marks and clock votes added by exact text edits (`New-GateTimingLibraries.ps1`, run by `Invoke-RingStream.ps1 -Gate`). PSC: `feat/hexagon-program-faculty-20261231` at `79cb8a8`, because current PSC main has no `HexagonExecution` faculty. 20 warm calls a build on the OnePlus 11; the output was the verified run's in 21 of 21 calls for all six builds; the 18 app files were as before afterwards.
