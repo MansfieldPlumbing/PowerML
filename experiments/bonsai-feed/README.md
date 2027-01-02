@@ -106,7 +106,8 @@ state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.
 - **The bytes are the same.** PSC.ps1 F3088FA0 gives `lineone` B54E420E, `linetwo` 711C852D, `deeplineone` EEA24684 and `deeplinetwo` 6D87E98F, the files that were repaired by hand. The attention call, packed by PSC.ps1 A41FF567, gives 51D18268, the file the scripts made that day.
 - **On the phone** (OnePlus 11, layer 3, January 2, all eight runs exact, 11 of 11 calls each): 1.57 µs a bite at 64 rows (2.562 ms), 2.41 at 128 rows (3.928 ms), and 2.21 with 64 outputs a pass (3.604 ms). Before: 1.76 and 2.67.
 - **Not run on a phone:** the attention call as PSC.ps1 F3088FA0 packs it, and any layer but 3.
-- **Still scripts**, so no library is built from them: the form before the line (`Feed.Program.ps1`), the attention half as a line, and what makes fixtures and runs the QEMU tests. They still load the script files of the programs here, which go once these are typed too.
+- **The attention half as a line** is compiled too: 64CF90BA, again the repaired file. It has not run on a phone with the repair.
+- **Still scripts**, so no library is built from them: the form before the line (`Feed.Program.ps1`), and what makes fixtures and runs the QEMU tests. They still load the script files of the programs here, which go once these are typed too.
 
 ## The unit's thread in 15 packets
 

@@ -16,10 +16,15 @@ The first thread's ticks, record words from 1,024: until everything that is need
 the last tile.
 #>
 param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Line, [long]$VtcmBytes = 8388608)
-$ErrorActionPreference = 'Stop'; if ($Line) { throw 'AttentionLine.Program.ps1 is not compiled yet, and nothing is built from scripts.' }
+$ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $null = & "$(Split-Path (Resolve-Path -LiteralPath $PscPath).Path)/transfer/hexagon-kernels/bonsai/New-ProgramAssembly.ps1" -Psc $PscPath -OutputDirectory "$PSScriptRoot/../../build/bonsai-programs"; $clock = [Diagnostics.Stopwatch]::StartNew()
-$part = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part]; $calls = [AttentionCall]; if ([int]$calls::Fast().End -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
-$program = [AttentionCallProgram]::new($part, $false, $false, $false); $program.Build(); $given = 8192 + $calls::Record($part) + 4 * $calls::ChunkBytes
-$library = [ProgramLibrary]::Make($program, $called, $calls::XBytes + 128 + 16384, $given, $calls::Output(), $VtcmBytes, 0xE2)
+if ($Line) {
+    $called = 'attnline'; $lines = [AttentionLine]; $program = [AttentionLineProgram]::new($VtcmBytes, $false, $false, $false, $false, $false); $program.Build(); $given = 8192 + $lines::RecordBytes() + 4 * $lines::ChunkBytes; $used = $program.Fast.End
+    $library = [ProgramLibrary]::Make($program, $called, 2 * $lines::XBytes + 128 + 32768, $given, $lines::Output(), $VtcmBytes, 0xF1)
+} else {
+    $part = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part]; $calls = [AttentionCall]; $used = $calls::Fast().End; if ([int]$used -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
+    $program = [AttentionCallProgram]::new($part, $false, $false, $false); $program.Build(); $given = 8192 + $calls::Record($part) + 4 * $calls::ChunkBytes
+    $library = [ProgramLibrary]::Make($program, $called, $calls::XBytes + 128 + 16384, $given, $calls::Output(), $VtcmBytes, 0xE2)
+}
 [IO.File]::WriteAllBytes("$Out/libbg_${called}_skel.so", $library.Bytes)
-"$called Library SHA256=$((Get-FileHash "$Out/libbg_${called}_skel.so").Hash) Bytes=$($library.Bytes.Length) GivenBytes=$given and more VtcmUsed=$($calls::Fast().End) ThreadDeltas=$($library.Deltas -join ',') PscSHA256=$((Get-FileHash -LiteralPath $PscPath).Hash) Seconds=$($clock.Elapsed.TotalSeconds.ToString('0.00'))"
+"$called Library SHA256=$((Get-FileHash "$Out/libbg_${called}_skel.so").Hash) Bytes=$($library.Bytes.Length) GivenBytes=$given and more VtcmUsed=$used ThreadDeltas=$($library.Deltas -join ',') PscSHA256=$((Get-FileHash -LiteralPath $PscPath).Hash) Seconds=$($clock.Elapsed.TotalSeconds.ToString('0.00'))"
