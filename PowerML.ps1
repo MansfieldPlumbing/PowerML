@@ -8652,42 +8652,25 @@ function Use-PowerMLPart($System, [string] $Key, [scriptblock] $Open, [string] $
     $shelf = $System.Cache; if ($Of) { $shelf = $shelf[$Key]; if (!$shelf) { $shelf = $System.Cache[$Key] = @{} }; $Key = $Of }
     if (!$shelf.ContainsKey($Key)) { $shelf[$Key] = & $Open }; , $shelf[$Key]
 }
-# A table that is only read once it is made, one for the whole process: whoever asks first makes it, and every other worker takes that one.
-# The process holds it no longer than a system does. Key names all it is made from. With Idle, nothing is made if somebody is making it already.
-function Use-PowerMLTable($System, [string] $Key, [scriptblock] $Open, [switch] $Idle) {
-    if ($System.Cache.ContainsKey($Key)) { return , $System.Cache[$Key] }
-    $domain = [AppDomain]::CurrentDomain; $all = $null; [Threading.Monitor]::Enter($domain)
-    try { $all = $domain.GetData('PowerML.Tables'); if (!$all) { $all = [Collections.Hashtable]::new([StringComparer]::Ordinal); $domain.SetData('PowerML.Tables', $all) }; $entry = $all[$Key]; if (!$entry) { $entry = $all[$Key] = [object[]]@([object]::new(), $null) } } finally { [Threading.Monitor]::Exit($domain) }
-    if ($Idle) { if (![Threading.Monitor]::TryEnter($entry[0])) { return } } else { [Threading.Monitor]::Enter($entry[0]) }
-    try { $made = $entry[1] ? $entry[1].Target : $null; if ($null -eq $made) { $made = & $Open; $entry[1] = [WeakReference]::new($made) }; $System.Cache[$Key] = $made } finally { [Threading.Monitor]::Exit($entry[0]) }
-    , $made
-}
-function Open-KokoroModel($System, [switch] $Idle) { $package = Open-PowerMLPackage $System; Use-PowerMLTable $System "Model $($package.Location)" { Open-StudentHeart $package } -Idle:$Idle }
-function Open-KokoroTimings($System, [string] $Name, [switch] $Idle) { $package = Open-PowerMLPackage $System; Use-PowerMLTable $System "Timing$Name $($package.Location)" { Read-StudentTimingTable (Read-HeartResource $package "Timing$Name") } -Idle:$Idle }
+function Open-KokoroModel($System) { $package = Open-PowerMLPackage $System; Use-PowerMLPart $System "Model $($package.Location)" { Open-StudentHeart $package } }
+function Open-KokoroTimings($System, [string] $Name) { $package = Open-PowerMLPackage $System; Use-PowerMLPart $System "Timing$Name $($package.Location)" { Read-StudentTimingTable (Read-HeartResource $package "Timing$Name") } }
 # The readings, with the corrected words and the frames unless Name is Readings.
-function Open-KokoroReadings($System, [string] $Name, [switch] $Idle) {
+function Open-KokoroReadings($System, [string] $Name) {
     $package = Open-PowerMLPackage $System; $about = $System.Manifest.Resources; $plain = $Name -ceq 'Readings'
-    Use-PowerMLTable $System "Readings $($package.Location) $($plain ? '' : $about.WordCorrections.SHA256) $($plain ? '' : $about.WordFrames.SHA256)" {
+    Use-PowerMLPart $System "Readings $($package.Location) $($plain ? '' : $about.WordCorrections.SHA256) $($plain ? '' : $about.WordFrames.SHA256)" {
         $lines = { param($r) , [Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System $r)).TrimStart([char]0xFEFF).Split("`n").ForEach({ $_.TrimEnd("`r") }) }
         $table = Read-StudentReadings ([Text.Encoding]::UTF8.GetString((Read-HeartResource $package 'HeartReadings.tsv')))
         if (!$plain) { foreach ($l in (& $lines 'WordCorrections')) { if ($l -and $l[0] -cne '#') { $c = $l.Split(','); $table.Corrections[$c[0]] = [string[]]($c[1], $c[2]) } }; $table | Add-Member -NotePropertyName Frames -NotePropertyValue (Read-StudentFrames (& $lines 'WordFrames')) }
         $table
-    } -Idle:$Idle
+    }
 }
-# Workers that open together each make a table nobody has begun, so none waits while there is one left to make.
-function Open-KokoroTables($System) {
-    $choose = $System.Composition; $null = Open-KokoroModel $System -Idle
-    if ($choose.Pronunciation -cne 'Shipping') { $null = Open-KokoroReadings $System $choose.Pronunciation -Idle }
-    if ($choose.Timing -cnotin 'Shipping', 'Stock') { $null = Open-KokoroTimings $System $choose.Timing -Idle }
-}
-
 # Pronunciation, each layer over the one before: the released reader, retained readings, names, words as objects, words from
 # their parts, and numbers.
 function Open-KokoroPronunciation($System, [string] $Name) {
     Use-PowerMLPart $System 'Pronunciations' -Of $Name {
         $package = Open-PowerMLPackage $System; $front = Open-StudentPronunciation $package; if ($Name -ceq 'Shipping') { return $front }
         $lexicon = $front.Pronounce.Method.DeclaringType.Assembly.GetType('Lexicon', $true); $lines = { param($r) , [Text.Encoding]::UTF8.GetString((Read-PowerMLResource $System $r)).TrimStart([char]0xFEFF).Split("`n").ForEach({ $_.TrimEnd("`r") }) }
-        # What is remembered from sentence to sentence is this system's own; the rest of the table is everybody's.
+        # What is remembered from sentence to sentence belongs to one reader; the rest of the table serves every reader of this system.
         $table = (Open-KokoroReadings $System $Name).PSObject.Copy(); if ($Name -ceq 'Readings') { return Open-StudentReadings $front $table 'ʒ' }
         $speller = (Open-PowerMLKernel $System 'SpellerKernel' 'StudentSpeller')::new($lexicon.GetMethod('Find').CreateDelegate([Func[string, int]]), $lexicon.GetMethod('Capabilities').CreateDelegate([Func[int, int]])); $front = Open-StudentReadings $front $table '' 0.7 $speller
         $front = Open-StudentOccurrences (Open-StudentNames $front) $lexicon (& $lines 'NameBook')
@@ -8906,7 +8889,6 @@ function Start-KokoroStages($System, [int] $From = 0, [int] $To = 6) {
     $lines = 'Yes.', 'Well, she said, "Is it really 1984 already?" and he laughed.', 'He gave the red book to her, and she gave the blue one to him; that was all.',
         'It was cold, and the wind had been blowing since morning, but nobody in the house seemed to mind it very much.', '"No!" cried Anna. "Leave me here, then, if you must go."',
         'When they reached the bridge at half past ten, the water was so high that they had to turn back.'
-    if (!$From) { Open-KokoroTables $System }
     for ($i = $From; $i -le $To; $i++) {
         if ($i -lt 6) { $null = Invoke-KokoroStages $System $lines[$i] }
         else { $null = Invoke-KokoroStages $System 'It was cold, and the wind had been blowing since morning.' @{} $null $false $null @{ Threads = 2; Lead = 96; Shaped = { }; Early = { } } }
