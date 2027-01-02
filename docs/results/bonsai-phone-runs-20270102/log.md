@@ -485,3 +485,11 @@ Medians of the raw files' ticks lines, 19.2 MHz. The attention half's words only
 | `025111` | `deepattnlayer` | 1,024 before, with digests | 1164 | 6226 | 37316 | 0 | 0 | 3174 | 21238 | 17281 | 749 | 0 / 432 / 432 |
 | `025227` | `deepattnlayer` | 0 before, timed | 1150 | 7277 | 11520 | 0 | 0 | 642 | 2601 | 16390 | 778 | 0 / 48 / 48 |
 | `025333` | `deepattnlayer` | 1,024 before, timed | 1186 | 5794 | 37786 | 0 | 0 | 635 | 21394 | 17219 | 787 | 0 / 432 / 432 |
+
+## The recurrent layer with nothing leaving fast memory, and longer pauses, 02:59 to 03:09 on January 2 (board posts 472, 478)
+
+Medians of the raw files' ticks lines, 19.2 MHz. For `recurtwo`, the words as that program has them.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `030809` | `recurtwo` `7E3E4143` | with the clock, timed | 1142 | 9073 | 0 | 0 | 0 | 211 | 4486 | 23972 | 704 | 8220 / 8745 / 13867 |
