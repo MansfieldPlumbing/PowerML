@@ -38,7 +38,7 @@ One Hexagon V73 session on an SM8550 phone registered four slots of 64 MiB and a
 - After every run the app's 18 files matched their hashes from before.
 - The table's run was made before `-GiveUp` was added; without it the job does the same.
 
-Library SHA-256 `1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02`, PSC.ps1 SHA-256 `A017FEFEC1AE7BEBE16A7DA4AAFCEAA0E443F5956C4AB4A2F03EF20948C75894`.
+Library SHA-256 `1916BD55FDF1F879A2221FB2BE9B2E03E73ADA294B06D5E3DCDC65BF95205A02`, PSC.ps1 SHA-256 `A017FEFEC1AE7BEBE16A7DA4AAFCEAA0E443F5956C4AB4A2F03EF20948C75894`. `New-RingStreamAssembly.ps1` writes the same library with a builder that PSC compiled, in about 10 s the first time and then under a second (4-core Linux cloud machine); `New-RingStreamLibrary.ps1` is the script that it replaces for a build with no switch.
 
 ## Delayed handles, no copies: they do not get past the window
 
