@@ -15,7 +15,7 @@ param(
     [Parameter(Mandatory)][string] $EmissionDirectory,
     [Parameter(Mandatory)][string] $FixtureDirectory,
     [ValidateRange(1, 121)][int] $Runs = 3,
-    [ValidateSet('SM8550', 'SM8635')][string] $Soc = 'SM8550',
+    [ValidatePattern('^SM[0-9]{4}$')][string] $Soc = 'SM8550',
     # The pinned PowerShell ADB client (PowerML.Evaluator.psm1 Get-PowerMLAdbClient), called with -Api.
     [Parameter(Mandatory)][string] $Adb,
     [string] $Package = 'dev.mansfieldplumbing.kokoro',
