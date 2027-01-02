@@ -69,6 +69,8 @@ whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits
 
 The older program has 0.12 % there. What part of the scales' 8 bits that is, and what of the 16-bit sums, hasn't been taken apart. Packets of a head's numbers, by count: 34 instead of 98 for a query or key, 54 instead of 112 for a gate.
 
+The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % off exact, and what the half adds 0.8 to 1.7 %. With `-Deep` the unit takes two tiles a pass (../bonsai-feed/README.md), with the same digests for layer 3.
+
 ```powershell
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case line, linephone, linelate, linestall
 ```

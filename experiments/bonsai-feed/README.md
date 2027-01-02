@@ -93,6 +93,9 @@ On the OnePlus 11, layer 3, 2027-01-02, by the session that holds the phone, ele
 
 Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. With four, six and eight tiles ahead bc6c93cf takes 4.38, 4.35 and 4.39 ms.
 
+**64 outputs a pass, `-Deep`** (also `New-DeeplineoneLibrary.ps1` and `New-DeeplinetwoLibrary.ps1`). The unit takes two tiles at once, whose bytes the hands write side by side and in two's complement (`TightKernels`, PSC, 38 packets for 128 inputs of a tile where the other form takes 33). Copies,
+tiles in memory, jobs and answers stay as they are, and in QEMU the digests are the same, byte for byte (layer 3, 64 rows; 128 rows with `-Touch` only). A probe of the unit alone took 1.13 us a bite on the phone in this form and 1.49 in the other. The line itself has not run there in this form.
+
 **The totals in 16 bits don't work on a phone yet.** Two builds of 2027-01-02 (c9aa8b30, 132c1b6d) gave no answer there, though they are right in QEMU:
 - 128 rows stopped at once with a read at address 0. The address of the unit's output table stood in a register that every comparison with a number overwrites; QEMU's stand-in for the unit kept it in memory and didn't notice. Fixed, and `Test-Feed.ps1 -Line -Touch`
   now runs the phone's own steps around the unit, with loads and stores in place of its words; the old form dies there.
