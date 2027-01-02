@@ -100,6 +100,8 @@ tiles in memory, jobs and answers stay as they are, and in QEMU the digests are 
 
 **The totals in 16 bits are exact on the phone, January 2, 2027** (layer 3, four libraries, with digests and timed: 11 of 11 calls right in all eight runs). Every library of this line built before PowerML 710dd6b5 and PSC #147 held a loop start that didn't stand first in its packet. The processor takes one only there. QEMU refuses such a packet outright, but its stand-in for the matrix unit never runs it, so the line was right in the simulator and stopped after 392 of 1,728 tiles on the phone. PSC refuses to pack one now. The attention half as a line has not run on a phone with the repair.
 
+**What a hand's time goes into.** `New-FeedLibrary.ps1 -Clock` makes a library that times each vector kernel of the line, and plain stores, loads, look-ups, sums and scalar steps, with one, two and four hands at once, beside a matrix unit that multiplies (fixture `New-FeedFixture.ps1 -Clock -Ahead 1`) or stands still (`-Ahead 2`). The phone's ticks on January 2 have the hands busy 87 % of the line and the unit 60 %, so this is to show whether fast memory, the threads' shared slots or the kernels themselves set that pace. It has run in QEMU only.
+
 **The builders are compiled, January 2, 2027.** The attention call and the line are typed classes in PSC now, `transfer/hexagon-kernels/bonsai`. `New-FeedLibrary.ps1` and `../bonsai-attention/New-AttentionCallLibrary.ps1` have PSC compile them, with the kernels and the phone wrapper, once for each
 state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.3 s a library.
 
