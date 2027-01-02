@@ -36,31 +36,8 @@ function New-FeedRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]
     0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; if ($m.Worth) { ($using:C)::LongTile($m.T, $m.S, $m.Worth, $m.Across, $one[1], $one[2], $one[3], $m.Sets, $given, $one[4], $one[5]) } else { ($using:C)::Tile($m.T, $m.S, $m.Least, $m.Across, $one[1], $one[2], $one[3], $given, $one[4], $one[5]) } } }
     , $given
 }
-# The same for Line.Program.ps1: tiles in the order in which they run, each with its 2-bit weights, its sets' scales as bytes, and its coefficients
-function New-LineRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]$threads) {
-    $given = [byte[]]::new((Get-LineStream)); $s = [FeedCall]::Small(); $layer = "model.language_model.layers.$number"; $all = Get-AttentionMatrices $file $number @('mlp.gate_proj', 'mlp.up_proj', 'mlp.down_proj') $P $threads -Weights; $tops = New-FeedGains $file $layer $given $s $P $A
-    foreach ($name in @($all.Keys)) {
-        # A sum times its output's largest step is what 16 bits have to hold, and it isn't larger than the length of the codes times the length of the weights. What is larger than $far allows stays at the end of the range.
-        # Codes have a root mean square of about 28. Down has sums that are nearly as large as both lengths allow, so there it's 45, and an output with shorter weights gets numbers that are 2, 4, ... times as fine: the hands add
-        # them with a shift for each output. Gate's and up's outputs share one unit for SiLU and the product; over four texts their sums used up to 10.4 of these 16, and up of layer 42 14.9. Half of the range is for the rest of a scale, 1/2 to 1, which the
-        # hands multiply by.
-        $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $sets, $far = $name -eq 'mlp.down_proj' ? @(8, 45) : @(40, ($number -eq 42 -and $name -eq 'mlp.up_proj' ? 24 : 16)); $long = [double[]]::new($m.Outputs)
-        0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Lengths($m.T, $m.S, $m.Top, $m.Across, $using:sets, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads), $using:long) }
-        $longest = [Linq.Enumerable]::Max([double[]]$long); $m.Worth = 16383 / ($far * [Math]::Sqrt(128 * $sets) * $longest); $m.One = 1 / (127 * $m.Worth); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
-        for ($n = 0; $n -lt $m.Outputs; $n++) { $m.Words[$n] = [HalfKernels]::Word($m.Top[$n] * $m.Worth, $far * [Math]::Sqrt(128 * $sets) * $long[$n] / $m.Top[$n], ($sets -eq 8)); $m.Scales[$n] = [HalfKernels]::Scale($m.Words[$n]) }
-    }
-    Set-FeedNumbers $given $s $tops $all['mlp.gate_proj'].One $all['mlp.up_proj'].One $all['mlp.down_proj'].One -Halves; [HalfKernels]::SiluTable().CopyTo($given, $s.Silu); [ShortKernels]::Table().CopyTo($given, $s.Columns); [UnpackKernels]::Table().CopyTo($given, [LineCall]::Masks); [TightKernels]::Table($false, $true).CopyTo($given, [LineCall]::Signed)
-    $jobs = [LineCall]::Jobs_(); [Buffer]::BlockCopy($jobs, 0, $given, [LineCall]::JobsAt, 4 * $jobs.Length); $n = 0; foreach ($one in [LineCall]::Batches_()) { [Buffer]::BlockCopy($one, 0, $given, [LineCall]::BatchesAt + 16 * $n++, 16) }
-    $order = [FeedCall]::Order(); $at = [LineCall]::Stream; $i = 0; $work = [Collections.Generic.List[object]]::new()
-    foreach ($job in $jobs) { $pieces = $job -shr 24; $one = $order[$i]; $sets = $pieces ? 8 * $pieces : 40; $i += $pieces ? $pieces : 1; $work.Add(@("mlp.$($one[0])_proj", $one[1], $one[2], $sets, ($pieces ? 8 : 40), $at, ($at + 1024 * $sets), ($at + 1056 * $sets))); $at += [LineCall]::JobBytes($pieces) }
-    if ($i -ne $order.Length) { throw 'The jobs and the order differ.' }
-    # the signs of down's inputs go into up's weights, and down's inputs stand in the order in which the 16-bit transform leaves them
-    $all['mlp.up_proj'].Signs = $file.Find('signs.17408').Bytes(0, 17408); $all['mlp.gate_proj'].Signs = $all['mlp.down_proj'].Signs = [byte[]]::new(0)
-    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Scales, $m.Across, $one[1], $one[2], $one[3], $one[4], $given, $one[5], $one[6], $one[7], $true, [byte[]]$m.Signs) } }
-    , $given
-}
 # The first 4,096 bytes of an arena that holds these layers one behind the other, as ../bonsai-weight-pack/BonsaiPack.ps1 writes them
-function New-FeedArenaHead([int[]]$numbers, [int]$bytes, [switch]$Line) {
+function New-FeedArenaHead([int[]]$numbers, [int]$bytes) {
     $made = [byte[]]::new(4096); [Buffer]::BlockCopy([int[]]@([FeedCall]::Arena, 0, 1, $numbers.Length, (4096 + $numbers.Length * $bytes)), 0, $made, 0, 20)
-    for ($i = 0; $i -lt $numbers.Length; $i++) { [Buffer]::BlockCopy([int[]]@($numbers[$i], [int]($numbers[$i] % 4 -eq 3), (4096 + $i * $bytes), $bytes, ($Line ? [LineCall]::JobsAt : [FeedCall]::Passes), ($Line ? [LineCall]::Stream : [FeedCall]::Stream), [FeedCall]::Tiles, [FeedCall]::SmallBytes), 0, $made, 128 + 32 * $i, 32) }; , $made
+    for ($i = 0; $i -lt $numbers.Length; $i++) { [Buffer]::BlockCopy([int[]]@($numbers[$i], [int]($numbers[$i] % 4 -eq 3), (4096 + $i * $bytes), $bytes, [FeedCall]::Passes, [FeedCall]::Stream, [FeedCall]::Tiles, [FeedCall]::SmallBytes), 0, $made, 128 + 32 * $i, 32) }; , $made
 }
