@@ -96,10 +96,16 @@ Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with
 **64 outputs a pass, `-Deep`** (also `New-DeeplineoneLibrary.ps1` and `New-DeeplinetwoLibrary.ps1`). The unit takes two tiles at once, whose bytes the hands write side by side and in two's complement (`TightKernels`, PSC, 38 packets for 128 inputs of a tile where the other form takes 33). Copies,
 tiles in memory, jobs and answers stay as they are, and in QEMU the digests are the same, byte for byte (layer 3, 64 rows; 128 rows with `-Touch` only). A probe of the unit alone took 1.13 us a bite on the phone in this form and 1.49 in the other. The line itself has not run there in this form.
 
-**The totals in 16 bits don't work on a phone yet.** Two builds of 2027-01-02 (c9aa8b30, 132c1b6d) gave no answer there, though they are right in QEMU:
-- 128 rows stopped at once with a read at address 0. The address of the unit's output table stood in a register that every comparison with a number overwrites; QEMU's stand-in for the unit kept it in memory and didn't notice. Fixed, and `Test-Feed.ps1 -Line -Touch`
-  now runs the phone's own steps around the unit, with loads and stores in place of its words; the old form dies there.
-- 64 rows stood still after 392 of 1,728 tiles, each time. The copy of the next two tiles never came; its source is the first that goes past 16 MiB of the weights. Why is not known.
+**The totals in 16 bits have not given a right answer on a phone yet.** What is known on 2027-01-02:
+- Every library of this line built before 710dd6b5 holds a loop start that doesn't stand first in its packet. The processor takes one only there; QEMU refuses such a packet outright, but its stand-in for the matrix unit never runs it, so the line was right in
+  QEMU and died on the phone. The step that made it is in `Line.Steps.ps1` and repaired there, and PSC refuses such a packet since its pull request 147. `out_proj` of the recurrent layers had the same fault and is exact on the phone since the same repair
+  (`docs/results/bonsai-phone-runs-20270102`). Not proven yet: that the repair is all this line needs. Its four libraries with the repair made in the finished file wait for the phone.
+- 128 rows had one more fault before that, a read at address 0: the address of the unit's output table stood in a register that every comparison with a number overwrites. Fixed, and `Test-Feed.ps1 -Line -Touch` now runs the phone's own steps around the unit,
+  with loads and stores in place of its words; the old form dies there.
+- 64 rows stood still after 392 of 1,728 tiles, each time. That may be the loop start too; the phone will say.
+- The form with 64 outputs a pass (`-Deep`) and the attention half as a line have never run on a phone.
+
+The programs of this folder and of `../bonsai-attention` are still scripts that a build would have to interpret, which AGENTS.md forbids. So nothing is built from them until they are typed classes that PSC compiles; that is under way, one file after the other.
 
 ## The unit's thread in 15 packets
 

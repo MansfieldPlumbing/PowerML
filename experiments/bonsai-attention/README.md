@@ -291,5 +291,6 @@ The first thread's ticks are in the record from byte 1,024: until the first tile
 
 ## Left for the phone
 
+- The half as a line, 128 rows at a time: right in QEMU for all 16 layers, never run on a phone.
 - Another layer than 3.
 - Steps 3 and 4.
