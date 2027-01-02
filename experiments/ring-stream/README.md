@@ -102,6 +102,14 @@ New here: the digest kernel, the slot loop, the host's producer and the PC's dig
 
 ## Run
 
+Once for each new `PSC.ps1`, before the fixtures and the libraries, and again for a fresh checkout:
+
+```powershell
+./experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc ../PSC/PSC.ps1 -Checkout .
+```
+
+It builds the parts of PSC that they need and puts them where every builder looks, older commits too (`-Checkout <folder>`). From nothing that took 250 s, and 115 s with PSC 139. Each library then takes about 2 s and the feed-forward fixtures 4 s, where one library alone took 265 s before, 263 of them PSC's own parts. Same bytes: 20 libraries built both ways. Measured January 1, 2027, four cores in the cloud, Linux; not timed on Windows.
+
 ```powershell
 ./experiments/ring-stream/Invoke-RingStream.ps1 -NativeArtifact <adb native dll> -NativeSha256 <digest> -RegistryRoot <device class root>
 ```
