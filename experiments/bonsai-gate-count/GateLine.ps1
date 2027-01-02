@@ -15,11 +15,11 @@ class LineForm {
     [long] $Codes = 92000; [long] $Between = 230; [long] $Close = 18000
     # counted packets times a guess for each, or a guess
     [long] $Fades; [long] $Key; [long] $Value; [long] $After; [long] $Stored; [long] $Through; [long] $Copy = 3800; [long] $KeyUnit = 168; [long] $ValueUnit = 1008; [long] $Serve = 950
-    # the phone's own times for $groups times 64 rows, and the recurrence at $price nanoseconds a packet; $gates: packets for the four gate tiles of a value head and 64 rows with the reads multiplied in
-    static [LineForm] For([int]$groups, [double]$value, [int]$gates, [bool]$recurrence) {
-        [LineForm]$f = [LineForm]::new(); $f.Groups = $groups; if ($groups -eq 2) { $f.Given = 30300; $f.Make = 3610; $f.Taps = 4230; $f.Silu = 3000; $f.Plain = 1500; $f.Tile = 1948 }
-        if ($recurrence) { $f.Make = 2905; $f.Taps = 2208; $f.Silu = 1567; if ($groups -eq 2) { $f.Make = 2918; $f.Taps = 3743; $f.Silu = 2658 } }
-        [double]$price = 2.6; $f.Fades = [long](7575 * $price); $f.Key = [long](2919 * $price); $f.Value = [long](1000 * $value); $f.After = [long](439 * $price); $f.Stored = [long](1189 * $price); $f.Through = [long]($gates / 4 * $price); return $f
+    # the phone's own times for $many times 64 rows, and the recurrence at $price nanoseconds a packet; $gates: packets for the four gate tiles of a value head and 64 rows with the reads multiplied in
+    static [LineForm] For([int]$many, [double]$worth, [int]$gates, [bool]$recurrence) {
+        [LineForm]$f = [LineForm]::new(); $f.Groups = $many; if ($many -eq 2) { $f.Given = 30300; $f.Make = 3610; $f.Taps = 4230; $f.Silu = 3000; $f.Plain = 1500; $f.Tile = 1948 }
+        if ($recurrence) { $f.Make = 2905; $f.Taps = 2208; $f.Silu = 1567; if ($many -eq 2) { $f.Make = 2918; $f.Taps = 3743; $f.Silu = 2658 } }
+        [double]$price = 2.6; $f.Fades = [long](7575 * $price); $f.Key = [long](2919 * $price); $f.Value = [long](1000 * $worth); $f.After = [long](439 * $price); $f.Stored = [long](1189 * $price); $f.Through = [long]($gates / 4 * $price); return $f
     }
 }
 class LineResult {
