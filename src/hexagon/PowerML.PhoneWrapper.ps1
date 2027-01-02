@@ -133,23 +133,27 @@ class PhoneLibrary {
     # how far each thread's start stands behind its add-pc
     [long[]]$Deltas
     [HexagonLibrary, Hexagon]$Library
-    hidden static [HexagonLibrary, Hexagon] Build([HexagonCatalog, Hexagon]$catalog,[string]$name,[hashtable[]]$front,[HexagonStep[], Hexagon]$tail){
+    hidden static [HexagonLibrary, Hexagon] Build([HexagonCatalog, Hexagon]$catalog,[string]$file,[string]$symbol,[hashtable[]]$front,[HexagonStep[], Hexagon]$tail){
         [HexagonStep[], Hexagon]$first=[HexagonStep, Hexagon]::FromTables($catalog,$front);[HexagonStep[], Hexagon]$all=[HexagonStep[], Hexagon]::new($first.Length+$tail.Length);$first.CopyTo($all,0);$tail.CopyTo($all,$first.Length)
-        return [HexagonLibrary, Hexagon]::Create($catalog,[HexagonTarget, Hexagon]::V73(),'libbg_'+$name+'_skel.so','bg_'+$name+'_skel_handle_invoke',$all)
+        return [HexagonLibrary, Hexagon]::Create($catalog,[HexagonTarget, Hexagon]::V73(),$file,$symbol,$all)
     }
     # $at: the add-pc steps of the job whose next two steps hold the distance to the label of the same place in $to. They are found in a first build and written for the second.
     # $multiplies: how often the matrix unit's weight word, { activation; weight.n = mxmem(r12,r13) }, stands in the library; its last byte becomes $weightByte
     # (weight.c 0xE2, ubit 0xE3, sbit 0xE4, sc 0xF0, sm 0xF1, from LLVM's HexagonDepInstrInfo.td). With 0 the library stays as it is built.
     static [PhoneLibrary] Create([HexagonCatalog, Hexagon]$catalog,[string]$name,[hashtable[]]$front,[hashtable[]]$job,[HexagonStep[], Hexagon]$tail,[int[]]$at,[string[]]$to,[int]$multiplies,[int]$weightByte){
+        return [PhoneLibrary]::Named($catalog,'libbg_'+$name+'_skel.so','bg_'+$name+'_skel_handle_invoke',$front,$job,$tail,$at,$to,$multiplies,$weightByte)
+    }
+    # The same with the file's and the entry's whole names.
+    static [PhoneLibrary] Named([HexagonCatalog, Hexagon]$catalog,[string]$file,[string]$symbol,[hashtable[]]$front,[hashtable[]]$job,[HexagonStep[], Hexagon]$tail,[int[]]$at,[string[]]$to,[int]$multiplies,[int]$weightByte){
         [PhoneLibrary]$made=[PhoneLibrary]::new();[int]$first=$front.Length-$job.Length
         for([int]$n=0;$n -lt $job.Length;$n++){if(![object]::ReferenceEquals($front[$first+$n],$job[$n])){throw [ArgumentException]::new('The front does not end with the job.')}}
-        $made.Library=[PhoneLibrary]::Build($catalog,$name,$front,$tail);$made.Deltas=[long[]]::new($at.Length)
+        $made.Library=[PhoneLibrary]::Build($catalog,$file,$symbol,$front,$tail);$made.Deltas=[long[]]::new($at.Length)
         if($at.Length -ne 0){
             for([int]$n=0;$n -lt $at.Length;$n++){
                 [long]$distance=$made.Library.Layout.Labels.get_Item($to[$n])-$made.Library.Layout.At[$first+$at[$n]];$made.Deltas[$n]=$distance
                 [hashtable]$low=$front[$first+$at[$n]+1];[hashtable]$high=$front[$first+$at[$n]+2];$low['i']=$distance -band 65535L;$high['i']=($distance -shr 16) -band 65535L
             }
-            $made.Library=[PhoneLibrary]::Build($catalog,$name,$front,$tail)
+            $made.Library=[PhoneLibrary]::Build($catalog,$file,$symbol,$front,$tail)
             for([int]$n=0;$n -lt $at.Length;$n++){if($made.Library.Layout.Labels.get_Item($to[$n])-$made.Library.Layout.At[$first+$at[$n]] -ne $made.Deltas[$n]){throw [InvalidOperationException]::new('The layout moved.')}}
         }
         $made.Bytes=$made.Library.Bytes
