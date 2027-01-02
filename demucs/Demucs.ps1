@@ -12,6 +12,7 @@ class DemucsMixer {
     [float[]] $Bias
     [int] $Ins
     [int] $Step
+    [int] $Pair
 }
 # One number a channel to multiply by and one to add.
 class DemucsNorm {
@@ -693,8 +694,622 @@ class DemucsCrew {
     }
 }
 
+# The same 13-term GELU approximation and range reduction as DemucsLoops.SetGelu.
+class DemucsGeluShader {
+    static [byte[]] Build([int]$count,[float[]]$poly){
+        if($count -le 0 -or $null -eq $poly -or $poly.Length -ne 13){throw [ArgumentException]::new('Invalid GELU dimensions')}
+        [PscDxbcCompute]$p=[PscDxbcCompute]::Create(64,1,1,13,2,1)
+        [PscDxbcOperand]$v=[PscDxbcOperand]::Reg(0)
+        [PscDxbcOperand]$a=[PscDxbcOperand]::Reg(1)
+        [PscDxbcOperand]$u=[PscDxbcOperand]::Reg(2)
+        [PscDxbcOperand]$s=[PscDxbcOperand]::Reg(3)
+        [PscDxbcOperand]$e=[PscDxbcOperand]::Reg(4)
+        [PscDxbcOperand]$n=[PscDxbcOperand]::Reg(5)
+        [PscDxbcOperand]$r=[PscDxbcOperand]::Reg(6)
+        [PscDxbcOperand]$q=[PscDxbcOperand]::Reg(7)
+        [PscDxbcOperand]$power=[PscDxbcOperand]::Reg(8)
+        [PscDxbcOperand]$tmp=[PscDxbcOperand]::Reg(9)
+        [PscDxbcOperand]$address=[PscDxbcOperand]::Reg(10)
+        [PscDxbcOperand]$condition=[PscDxbcOperand]::Reg(11)
+        [PscDxbcOperand]$index=[PscDxbcOperand]::Reg(12)
+        [PscDxbcOperand]$zero=[PscDxbcOperand]::Bits(0)
+        [PscDxbcOperand]$one=[PscDxbcOperand]::Float(1)
+        [PscDxbcOperand]$minus=[PscDxbcOperand]::Float(-1)
+        $p.Load($index,1,$zero)
+        $p.Binary('iadd',$index,$index,[PscDxbcOperand]::Thread(0))
+        $p.Binary('ult',$condition,$index,[PscDxbcOperand]::Bits($count))
+        $p.IfNonzero($condition)
+        $p.Ternary('umad',$address,$index,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Load($v,0,$address)
+        $p.Binary('mul',$tmp,$v,$minus)
+        $p.Binary('maximum',$a,$v,$tmp)
+        $p.Ternary('mad',$u,$a,[PscDxbcOperand]::Float(0.33333334),$one)
+        $p.Binary('div',$u,[PscDxbcOperand]::Float(2),$u)
+        $p.Binary('add',$u,$u,$minus)
+        $p.Unary('mov',$s,[PscDxbcOperand]::Float($poly[12]))
+        for([int]$k=11;$k -ge 0;$k--){$p.Ternary('mad',$s,$s,$u,[PscDxbcOperand]::Float($poly[$k]))}
+        $p.Binary('mul',$e,$a,$a)
+        $p.Binary('mul',$e,$e,[PscDxbcOperand]::Float(-0.5))
+        $p.Binary('maximum',$e,$e,[PscDxbcOperand]::Float(-87))
+        $p.Ternary('mad',$n,$e,[PscDxbcOperand]::Float(1.4426950408889634),[PscDxbcOperand]::Float(0.5))
+        $p.Unary('frac',$tmp,$n)
+        $p.Ternary('mad',$n,$tmp,$minus,$n)
+        $p.Ternary('mad',$r,$n,[PscDxbcOperand]::Float(-0.693145751953125),$e)
+        $p.Ternary('mad',$r,$n,[PscDxbcOperand]::Float(-1.428606820309417e-6),$r)
+        $p.Ternary('mad',$q,$r,[PscDxbcOperand]::Float(0.0013888889),[PscDxbcOperand]::Float(0.008333334))
+        $p.Ternary('mad',$q,$q,$r,[PscDxbcOperand]::Float(0.041666668))
+        $p.Ternary('mad',$q,$q,$r,[PscDxbcOperand]::Float(0.16666667))
+        $p.Ternary('mad',$q,$q,$r,[PscDxbcOperand]::Float(0.5))
+        $p.Ternary('mad',$q,$q,$r,$one)
+        $p.Ternary('mad',$q,$q,$r,$one)
+        $p.Binary('add',$tmp,$n,[PscDxbcOperand]::Float(127))
+        $p.Unary('ftoi',$power,$tmp)
+        $p.Binary('shl',$power,$power,[PscDxbcOperand]::Bits(23))
+        $p.Binary('mul',$a,$a,$s)
+        $p.Binary('mul',$a,$a,$q)
+        $p.Binary('mul',$a,$a,$power)
+        $p.Binary('maximum',$tmp,$v,[PscDxbcOperand]::Float(0))
+        $p.Ternary('mad',$tmp,$a,$minus,$tmp)
+        $p.Store(0,$address,$tmp)
+        $p.EndIf()
+        return $p.Build()
+    }
+}
+
+# MixTile's packed weights are grouped by pairs of CPU vectors. This kernel reads
+# that same lossless layout, including the padded channels of gated layers.
+class DemucsPackedMixShader {
+    static [byte[]] Build([int]$inAt,[int]$inRow,[int]$inStep,[int]$outAt,[int]$outRow,[int]$outStep,
+                         [int]$rows,[int]$cols,[int]$channels,[int]$inputs,[int]$taps,
+                         [int]$down,[int]$along,[int]$pair){
+        if($inAt -lt 0 -or $outAt -lt 0 -or $inRow -le 0 -or $inStep -le 0 -or $outRow -le 0 -or
+           $outStep -lt $channels -or $rows -le 0 -or $cols -le 0 -or $channels -le 0 -or $inputs -le 0 -or
+           $taps -le 0 -or $down -le 0 -or $along -le 0 -or $pair -le 0 -or ($pair -band ($pair-1)) -ne 0){
+            throw [ArgumentException]::new('Invalid packed mix dimensions')
+        }
+        if($rows -gt 65535 -or $channels -gt 65535 -or (([long]$cols+63) -shr 6) -gt 65535 -or
+           ([long]$rows-1)*$down*$inRow+([long]$cols-1)*$along*$inStep+$inAt+$inputs -gt 536870911 -or
+           ([long]$rows-1)*$outRow+([long]$cols-1)*$outStep+$outAt+$channels -gt 536870911 -or
+           [long]$channels*$inputs*$taps -gt 536870911){throw [ArgumentOutOfRangeException]::new('packed mix dimensions')}
+        [PscDxbcCompute]$p=[PscDxbcCompute]::Create(64,1,1,18,5,1)
+        [PscDxbcOperand]$sum=[PscDxbcOperand]::Reg(0)
+        [PscDxbcOperand]$row=[PscDxbcOperand]::Reg(1)
+        [PscDxbcOperand]$col=[PscDxbcOperand]::Reg(2)
+        [PscDxbcOperand]$tap=[PscDxbcOperand]::Reg(3)
+        [PscDxbcOperand]$ch=[PscDxbcOperand]::Reg(4)
+        [PscDxbcOperand]$cond=[PscDxbcOperand]::Reg(5)
+        [PscDxbcOperand]$base=[PscDxbcOperand]::Reg(6)
+        [PscDxbcOperand]$addr=[PscDxbcOperand]::Reg(7)
+        [PscDxbcOperand]$weightAt=[PscDxbcOperand]::Reg(8)
+        [PscDxbcOperand]$weight=[PscDxbcOperand]::Reg(9)
+        [PscDxbcOperand]$value=[PscDxbcOperand]::Reg(10)
+        [PscDxbcOperand]$lane=[PscDxbcOperand]::Reg(11)
+        [PscDxbcOperand]$start=[PscDxbcOperand]::Reg(12)
+        [PscDxbcOperand]$span=[PscDxbcOperand]::Reg(13)
+        [PscDxbcOperand]$tmp=[PscDxbcOperand]::Reg(14)
+        [PscDxbcOperand]$outAddress=[PscDxbcOperand]::Reg(15)
+        [PscDxbcOperand]$offset=[PscDxbcOperand]::Reg(16)
+        [PscDxbcOperand]$zero=[PscDxbcOperand]::Bits(0)
+        [PscDxbcOperand]$one=[PscDxbcOperand]::Bits(1)
+        [PscDxbcOperand]$outChannel=[PscDxbcOperand]::Reg(17)
+        $p.Load($row,4,$zero)
+        $p.Binary('iadd',$row,$row,[PscDxbcOperand]::Thread(1))
+        $p.Load($col,4,[PscDxbcOperand]::Bits(4))
+        $p.Binary('iadd',$col,$col,[PscDxbcOperand]::Thread(0))
+        $p.Load($outChannel,4,[PscDxbcOperand]::Bits(8))
+        $p.Binary('iadd',$outChannel,$outChannel,[PscDxbcOperand]::Thread(2))
+        $p.Binary('ult',$cond,$row,[PscDxbcOperand]::Bits($rows))
+        $p.IfNonzero($cond)
+        $p.Binary('ult',$cond,$col,[PscDxbcOperand]::Bits($cols))
+        $p.IfNonzero($cond)
+        $p.Binary('ult',$cond,$outChannel,[PscDxbcOperand]::Bits($channels))
+        $p.IfNonzero($cond)
+        $p.Ternary('umad',$addr,$outChannel,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Load($sum,2,$addr)
+        $p.Ternary('umad',$base,$row,[PscDxbcOperand]::Bits([long]$down*$inRow),[PscDxbcOperand]::Bits($inAt))
+        $p.Ternary('umad',$base,$col,[PscDxbcOperand]::Bits([long]$along*$inStep),$base)
+        $p.Binary('and',$lane,$outChannel,[PscDxbcOperand]::Bits($pair-1))
+        $p.Binary('iadd',$start,$outChannel,$zero)
+        $p.Unary('negint',$tmp,$lane)
+        $p.Binary('iadd',$start,$start,$tmp)
+        $p.Unary('negint',$tmp,$start)
+        $p.Binary('iadd',$span,[PscDxbcOperand]::Bits($channels),$tmp)
+        $p.Binary('umin',$span,$span,[PscDxbcOperand]::Bits($pair))
+        $p.Ternary('umad',$weightAt,$start,[PscDxbcOperand]::Bits([long]$inputs*$taps),$lane)
+        $p.Unary('mov',$tap,$zero)
+        $p.Loop()
+        $p.Binary('uge',$cond,$tap,[PscDxbcOperand]::Bits($taps)); $p.BreakIf($cond)
+        $p.Ternary('umad',$tmp,$tap,[PscDxbcOperand]::Bits($inputs),$zero)
+        $p.Ternary('umad',$addr,$tap,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Load($offset,3,$addr)
+        $p.Unary('mov',$ch,$zero)
+        $p.Loop()
+        $p.Binary('uge',$cond,$ch,[PscDxbcOperand]::Bits($inputs)); $p.BreakIf($cond)
+        $p.Binary('iadd',$addr,$base,$offset)
+        $p.Binary('iadd',$addr,$addr,$ch)
+        $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Load($value,0,$addr)
+        $p.Binary('iadd',$addr,$tmp,$ch)
+        $p.Ternary('umad',$addr,$addr,$span,$weightAt)
+        $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Load($weight,1,$addr)
+        $p.Ternary('mad',$sum,$value,$weight,$sum)
+        $p.Binary('iadd',$ch,$ch,$one); $p.EndLoop()
+        $p.Binary('iadd',$tap,$tap,$one); $p.EndLoop()
+        $p.Ternary('umad',$outAddress,$row,[PscDxbcOperand]::Bits($outRow),[PscDxbcOperand]::Bits($outAt))
+        $p.Ternary('umad',$outAddress,$col,[PscDxbcOperand]::Bits($outStep),$outAddress)
+        $p.Binary('iadd',$outAddress,$outAddress,$outChannel)
+        $p.Ternary('umad',$outAddress,$outAddress,[PscDxbcOperand]::Bits(4),$zero)
+        $p.Store(0,$outAddress,$sum)
+        $p.EndIf(); $p.EndIf(); $p.EndIf()
+        return $p.Build()
+    }
+}
+
+# Coordinates are supplied through the final SRV so a dispatch can be divided
+# into bounded pieces without changing the compiled kernel.
+class DemucsOpsShader {
+    static [void] Bounds([PscDxbcCompute]$p,[int]$slot,[int]$nx,[int]$ny,[int]$nz){
+        [PscDxbcOperand]$addr=[PscDxbcOperand]::Reg(4)
+        [PscDxbcOperand]$cond=[PscDxbcOperand]::Reg(3)
+        for([int]$axis=0;$axis -lt 3;$axis++){
+            [PscDxbcOperand]$coord=[PscDxbcOperand]::Reg($axis)
+            $p.Load($coord,$slot,[PscDxbcOperand]::Bits(4*$axis))
+            $p.Binary('iadd',$coord,$coord,[PscDxbcOperand]::Thread($axis))
+            [int]$n=if($axis -eq 0){$nx}elseif($axis -eq 1){$ny}else{$nz}
+            $p.Binary('ult',$cond,$coord,[PscDxbcOperand]::Bits($n));$p.IfNonzero($cond)
+        }
+    }
+    static [void] EndBounds([PscDxbcCompute]$p){$p.EndIf();$p.EndIf();$p.EndIf()}
+
+    # Each work item reduces at most 128 floats or 128 partial pairs.
+    static [byte[]] Stats([int]$count,[int]$groups,[bool]$pairs){
+        if($count -le 0 -or $groups -le 0 -or [long]$count*$groups -gt 268435455){throw [ArgumentOutOfRangeException]::new('stats')}
+        [int]$blocks=[int][Math]::Ceiling($count/128.0)
+        [PscDxbcCompute]$p=[PscDxbcCompute]::Create(64,1,1,16,2,1)
+        [PscDxbcOperand]$block=[PscDxbcOperand]::Reg(0);[PscDxbcOperand]$group=[PscDxbcOperand]::Reg(1)
+        [PscDxbcOperand]$cond=[PscDxbcOperand]::Reg(3);[PscDxbcOperand]$addr=[PscDxbcOperand]::Reg(4)
+        [PscDxbcOperand]$i=[PscDxbcOperand]::Reg(5);[PscDxbcOperand]$j=[PscDxbcOperand]::Reg(6)
+        [PscDxbcOperand]$v=[PscDxbcOperand]::Reg(7);[PscDxbcOperand]$sum=[PscDxbcOperand]::Reg(8)
+        [PscDxbcOperand]$sq=[PscDxbcOperand]::Reg(9);[PscDxbcOperand]$v2=[PscDxbcOperand]::Reg(10)
+        [PscDxbcOperand]$zero=[PscDxbcOperand]::Bits(0);[PscDxbcOperand]$one=[PscDxbcOperand]::Bits(1)
+        [DemucsOpsShader]::Bounds($p,1,$blocks,$groups,1)
+        $p.Ternary('umad',$i,$block,[PscDxbcOperand]::Bits(128),$zero)
+        $p.Unary('mov',$j,$zero);$p.Unary('mov',$sum,$zero);$p.Unary('mov',$sq,$zero)
+        $p.Loop();$p.Binary('uge',$cond,$j,[PscDxbcOperand]::Bits(128));$p.BreakIf($cond)
+        $p.Binary('iadd',$cond,$i,$j);$p.Binary('uge',$cond,$cond,[PscDxbcOperand]::Bits($count));$p.BreakIf($cond)
+        $p.Ternary('umad',$addr,$group,[PscDxbcOperand]::Bits($count),$i);$p.Binary('iadd',$addr,$addr,$j)
+        if($pairs){
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(8),$zero);$p.Load($v,0,$addr)
+            $p.Binary('iadd',$addr,$addr,[PscDxbcOperand]::Bits(4));$p.Load($v2,0,$addr)
+            $p.Binary('add',$sum,$sum,$v);$p.Binary('add',$sq,$sq,$v2)
+        }else{
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($v,0,$addr)
+            $p.Binary('add',$sum,$sum,$v);$p.Ternary('mad',$sq,$v,$v,$sq)
+        }
+        $p.Binary('iadd',$j,$j,$one);$p.EndLoop()
+        $p.Ternary('umad',$addr,$group,[PscDxbcOperand]::Bits($blocks),$block)
+        $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(8),$zero);$p.Store(0,$addr,$sum)
+        $p.Binary('iadd',$addr,$addr,[PscDxbcOperand]::Bits(4));$p.Store(0,$addr,$sq)
+        [DemucsOpsShader]::EndBounds($p)
+        return $p.Build()
+    }
+
+    # Values are packed by place and channel. Groups contain a fixed number
+    # of places. Statistics are sum and sum of squares for each group.
+    static [byte[]] Element([string]$kind,[int]$channels,[int]$places,[int]$groups,[int]$count,[bool]$keep){
+        if($channels -le 0 -or $places -le 0 -or $groups -le 0 -or $count -le 0 -or
+           [long]$channels*$places*$groups -gt 268435455){throw [ArgumentOutOfRangeException]::new('element')}
+        [PscDxbcCompute]$p=[PscDxbcCompute]::Create(64,1,1,20,5,1)
+        [PscDxbcOperand]$ch=[PscDxbcOperand]::Reg(0);[PscDxbcOperand]$place=[PscDxbcOperand]::Reg(1)
+        [PscDxbcOperand]$group=[PscDxbcOperand]::Reg(2);[PscDxbcOperand]$addr=[PscDxbcOperand]::Reg(4)
+        [PscDxbcOperand]$idx=[PscDxbcOperand]::Reg(5);[PscDxbcOperand]$a=[PscDxbcOperand]::Reg(6)
+        [PscDxbcOperand]$b=[PscDxbcOperand]::Reg(7);[PscDxbcOperand]$c=[PscDxbcOperand]::Reg(8)
+        [PscDxbcOperand]$mean=[PscDxbcOperand]::Reg(9);[PscDxbcOperand]$inv=[PscDxbcOperand]::Reg(10)
+        [PscDxbcOperand]$tmp=[PscDxbcOperand]::Reg(11);[PscDxbcOperand]$zero=[PscDxbcOperand]::Bits(0)
+        [DemucsOpsShader]::Bounds($p,4,$channels,$places,$groups)
+        $p.Ternary('umad',$idx,$group,[PscDxbcOperand]::Bits($places),$place)
+        $p.Ternary('umad',$idx,$idx,[PscDxbcOperand]::Bits($channels),$ch)
+        if($kind -ceq 'Gate'){
+            $p.Ternary('umad',$addr,$idx,[PscDxbcOperand]::Bits(2),$zero)
+            $p.Unary('negint',$tmp,$ch);$p.Binary('iadd',$addr,$addr,$tmp)
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Binary('iadd',$addr,$addr,[PscDxbcOperand]::Bits([long]$channels*4));$p.Load($b,0,$addr)
+            $p.Binary('maximum',$b,$b,[PscDxbcOperand]::Float(-87));$p.Binary('minimum',$b,$b,[PscDxbcOperand]::Float(87))
+            $p.Binary('mul',$b,$b,[PscDxbcOperand]::Float(-1.4426950408889634));$p.Unary('exp2',$b,$b)
+            $p.Binary('add',$b,$b,[PscDxbcOperand]::Float(1));$p.Binary('div',$a,$a,$b)
+            if($keep){
+                $p.Ternary('umad',$addr,$ch,[PscDxbcOperand]::Bits(4),$zero);$p.Load($c,2,$addr)
+                $p.Ternary('umad',$addr,$idx,[PscDxbcOperand]::Bits(4),$zero);$p.Load($b,1,$addr)
+                $p.Ternary('mad',$a,$a,$c,$b)
+            }
+        }else{
+            $p.Ternary('umad',$addr,$idx,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            if($kind -ceq 'Add'){
+                $p.Load($b,1,$addr)
+                $p.Ternary('umad',$addr,$ch,[PscDxbcOperand]::Bits(4),$zero);$p.Load($c,2,$addr)
+                $p.Ternary('mad',$a,$b,$c,$a)
+            }elseif($kind -ceq 'Center'){
+                $p.Load($mean,3,$zero);$p.Load($inv,3,[PscDxbcOperand]::Bits(4))
+                $p.Binary('mul',$mean,$mean,[PscDxbcOperand]::Float(-1))
+                $p.Binary('add',$a,$a,$mean);$p.Binary('mul',$a,$a,$inv)
+            }elseif($kind -ceq 'Normalize'){
+                $p.Ternary('umad',$addr,$group,[PscDxbcOperand]::Bits(8),$zero);$p.Load($mean,3,$addr)
+                $p.Binary('iadd',$addr,$addr,[PscDxbcOperand]::Bits(4));$p.Load($inv,3,$addr)
+                $p.Binary('div',$mean,$mean,[PscDxbcOperand]::Float($count))
+                $p.Binary('div',$inv,$inv,[PscDxbcOperand]::Float($count))
+                $p.Ternary('mad',$inv,$mean,[PscDxbcOperand]::Float(-1),$inv)
+                $p.Binary('maximum',$inv,$inv,[PscDxbcOperand]::Float(0));$p.Binary('add',$inv,$inv,[PscDxbcOperand]::Float(0.00001))
+                $p.Unary('rsqrt',$inv,$inv);$p.Binary('mul',$mean,$mean,[PscDxbcOperand]::Float(-1))
+                $p.Binary('add',$a,$a,$mean);$p.Binary('mul',$a,$a,$inv)
+                $p.Ternary('umad',$addr,$ch,[PscDxbcOperand]::Bits(4),$zero);$p.Load($b,1,$addr);$p.Load($c,2,$addr)
+                $p.Ternary('mad',$a,$a,$b,$c)
+            }else{throw [ArgumentException]::new('Unknown element operation')}
+        }
+        $p.Ternary('umad',$addr,$idx,[PscDxbcOperand]::Bits(4),$zero);$p.Store(0,$addr,$a)
+        [DemucsOpsShader]::EndBounds($p)
+        return $p.Build()
+    }
+    # Eight heads of 48 channels, with separate score, softmax and value passes.
+    static [byte[]] Attention([string]$kind,[int]$queries,[int]$keys){
+        if($queries -le 0 -or $keys -le 0 -or [long]$queries*$keys*8 -gt 268435455 -or
+           [long]$keys*768 -gt 268435455 -or [long]$queries*384 -gt 268435455){throw [ArgumentOutOfRangeException]::new('attention')}
+        [PscDxbcCompute]$p=[PscDxbcCompute]::Create(64,1,1,20,3,1)
+        [PscDxbcOperand]$x=[PscDxbcOperand]::Reg(0);[PscDxbcOperand]$y=[PscDxbcOperand]::Reg(1)
+        [PscDxbcOperand]$h=[PscDxbcOperand]::Reg(2);[PscDxbcOperand]$cond=[PscDxbcOperand]::Reg(3)
+        [PscDxbcOperand]$addr=[PscDxbcOperand]::Reg(4);[PscDxbcOperand]$at=[PscDxbcOperand]::Reg(5)
+        [PscDxbcOperand]$i=[PscDxbcOperand]::Reg(6);[PscDxbcOperand]$a=[PscDxbcOperand]::Reg(7)
+        [PscDxbcOperand]$b=[PscDxbcOperand]::Reg(8);[PscDxbcOperand]$sum=[PscDxbcOperand]::Reg(9)
+        [PscDxbcOperand]$max=[PscDxbcOperand]::Reg(10);[PscDxbcOperand]$base=[PscDxbcOperand]::Reg(11)
+        [PscDxbcOperand]$tmp=[PscDxbcOperand]::Reg(12);[PscDxbcOperand]$zero=[PscDxbcOperand]::Bits(0)
+        [PscDxbcOperand]$one=[PscDxbcOperand]::Bits(1)
+        if($kind -ceq 'Scores'){
+            [DemucsOpsShader]::Bounds($p,2,$keys,$queries,8)
+            # x is key, y is query, h is head.
+            $p.Ternary('umad',$base,$y,[PscDxbcOperand]::Bits(384),$zero)
+            $p.Ternary('umad',$base,$h,[PscDxbcOperand]::Bits(48),$base)
+            $p.Ternary('umad',$at,$x,[PscDxbcOperand]::Bits(768),[PscDxbcOperand]::Bits(0))
+            $p.Ternary('umad',$at,$h,[PscDxbcOperand]::Bits(48),$at)
+            $p.Unary('mov',$i,$zero);$p.Unary('mov',$sum,$zero)
+            $p.Loop();$p.Binary('uge',$cond,$i,[PscDxbcOperand]::Bits(48));$p.BreakIf($cond)
+            $p.Binary('iadd',$addr,$base,$i);$p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Binary('iadd',$addr,$at,$i);$p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($b,1,$addr)
+            $p.Ternary('mad',$sum,$a,$b,$sum);$p.Binary('iadd',$i,$i,$one);$p.EndLoop()
+            $p.Ternary('umad',$addr,$h,[PscDxbcOperand]::Bits($queries),$y)
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits($keys),$x)
+        }elseif($kind -ceq 'Softmax'){
+            # x is query, y is head.
+            [DemucsOpsShader]::Bounds($p,2,$queries,8,1)
+            $p.Ternary('umad',$base,$y,[PscDxbcOperand]::Bits($queries),$x)
+            $p.Ternary('umad',$base,$base,[PscDxbcOperand]::Bits($keys),$zero)
+            $p.Unary('mov',$i,$zero);$p.Unary('mov',$max,[PscDxbcOperand]::Float(-1e30))
+            $p.Loop();$p.Binary('uge',$cond,$i,[PscDxbcOperand]::Bits($keys));$p.BreakIf($cond)
+            $p.Binary('iadd',$addr,$base,$i);$p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Binary('maximum',$max,$max,$a);$p.Binary('iadd',$i,$i,$one);$p.EndLoop()
+            $p.Binary('mul',$max,$max,[PscDxbcOperand]::Float(-1))
+            $p.Unary('mov',$i,$zero);$p.Unary('mov',$sum,$zero)
+            $p.Loop();$p.Binary('uge',$cond,$i,[PscDxbcOperand]::Bits($keys));$p.BreakIf($cond)
+            $p.Binary('iadd',$addr,$base,$i);$p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Binary('add',$a,$a,$max);$p.Binary('mul',$a,$a,[PscDxbcOperand]::Float(0.20824360463036))
+            $p.Unary('exp2',$a,$a);$p.Binary('add',$sum,$sum,$a)
+            $p.Binary('iadd',$i,$i,$one);$p.EndLoop()
+            $p.Unary('mov',$i,$zero)
+            $p.Loop();$p.Binary('uge',$cond,$i,[PscDxbcOperand]::Bits($keys));$p.BreakIf($cond)
+            $p.Binary('iadd',$addr,$base,$i);$p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Binary('add',$a,$a,$max);$p.Binary('mul',$a,$a,[PscDxbcOperand]::Float(0.20824360463036))
+            $p.Unary('exp2',$a,$a);$p.Binary('div',$a,$a,$sum);$p.Store(0,$addr,$a)
+            $p.Binary('iadd',$i,$i,$one);$p.EndLoop()
+            [DemucsOpsShader]::EndBounds($p)
+            return $p.Build()
+        }elseif($kind -ceq 'Values'){
+            # x is channel within a head, y is query, h is head.
+            [DemucsOpsShader]::Bounds($p,2,48,$queries,8)
+            $p.Unary('mov',$i,$zero);$p.Unary('mov',$sum,$zero)
+            $p.Loop();$p.Binary('uge',$cond,$i,[PscDxbcOperand]::Bits($keys));$p.BreakIf($cond)
+            $p.Ternary('umad',$addr,$h,[PscDxbcOperand]::Bits($queries),$y)
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits($keys),$i)
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($a,0,$addr)
+            $p.Ternary('umad',$addr,$i,[PscDxbcOperand]::Bits(768),[PscDxbcOperand]::Bits(384))
+            $p.Ternary('umad',$addr,$h,[PscDxbcOperand]::Bits(48),$addr);$p.Binary('iadd',$addr,$addr,$x)
+            $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Load($b,1,$addr)
+            $p.Ternary('mad',$sum,$a,$b,$sum);$p.Binary('iadd',$i,$i,$one);$p.EndLoop()
+            $p.Ternary('umad',$addr,$y,[PscDxbcOperand]::Bits(384),$x)
+            $p.Ternary('umad',$addr,$h,[PscDxbcOperand]::Bits(48),$addr)
+        }else{throw [ArgumentException]::new('Unknown attention pass')}
+        $p.Ternary('umad',$addr,$addr,[PscDxbcOperand]::Bits(4),$zero);$p.Store(0,$addr,$sum)
+        [DemucsOpsShader]::EndBounds($p)
+        return $p.Build()
+    }
+}
+
+# Executes model kernels on an explicitly supplied D3D12 device. The PSC context
+# retains the device and owns all native resources until disposal.
+class DemucsNative {
+    hidden [PscD3D12Compute] $Compute
+    hidden [bool] $Faulted
+    hidden [System.Threading.CancellationTokenSource] $Cancellation
+    [long] $Dispatches
+
+    static [DemucsNative] Open([IntPtr]$device){
+        return [DemucsNative]::Open($device,$null)
+    }
+    static [DemucsNative] Open([IntPtr]$device,[System.Threading.CancellationTokenSource]$cancellation){
+        if($device -eq [IntPtr]::Zero){throw [ArgumentException]::new('An explicitly selected D3D12 device is required')}
+        if($null -ne $cancellation -and $cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+        [DemucsNative]$native=[DemucsNative]::new()
+        $native.Cancellation=$cancellation
+        $native.Compute=[PscD3D12Compute]::Open($device)
+        return $native
+    }
+    static hidden [byte[]] FloatBytes([float[]]$values){
+        [byte[]]$bytes=[byte[]]::new($values.Length*4)
+        [Buffer]::BlockCopy($values,0,$bytes,0,$bytes.Length)
+        return $bytes
+    }
+    static hidden [byte[]] IntBytes([int[]]$values){
+        [byte[]]$bytes=[byte[]]::new($values.Length*4)
+        [Buffer]::BlockCopy($values,0,$bytes,0,$bytes.Length)
+        return $bytes
+    }
+    hidden [void] Check(){
+        if($null -eq $this.Compute -or $this.Faulted){throw 'The native Demucs context is closed or faulted'}
+        if($null -ne $this.Cancellation -and $this.Cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+    }
+    hidden [void] WaitFence(){
+        # A cancellation never releases resources still in use by the queue.
+        for([int]$second=0;$second -lt 120;$second++){
+            if($this.Compute.Wait(1000)){return}
+        }
+        throw 'Native Demucs fence did not complete within 120 seconds'
+    }
+    static hidden [float[]] Floats([byte[]]$bytes){
+        if(($bytes.Length % 4) -ne 0){throw 'Invalid float buffer'}
+        [float[]]$result=[float[]]::new($bytes.Length / 4)
+        [Buffer]::BlockCopy($bytes,0,$result,0,$bytes.Length)
+        return $result
+    }
+    # A bounded, fenced dispatch sequence. The last SRV contains the tile origin.
+    hidden [byte[]] Run([byte[]]$shader,[byte[][]]$data,[int]$bytes,[int]$nx,[int]$ny,[int]$nz,
+                        [int]$tileX,[int]$tileY,[int]$tileZ){
+        $this.Check()
+        if($bytes -le 0 -or $nx -le 0 -or $ny -le 0 -or $nz -le 0 -or $tileX -lt 64 -or
+           ($tileX % 64) -ne 0 -or $tileY -le 0 -or $tileZ -le 0){throw 'Invalid native dispatch'}
+        try{
+            $pipeline=$this.Compute.CreatePipeline($shader,$data.Length+1,1)
+            $this.Compute.Begin()
+            [PscD3D12ComputeBuffer[]]$srvs=[PscD3D12ComputeBuffer[]]::new($data.Length+1)
+            for([int]$i=0;$i -lt $data.Length;$i++){$srvs[$i]=$this.Compute.Upload($data[$i])}
+            $output=$this.Compute.Allocate($bytes)
+            [PscD3D12ComputeBuffer[]]$uavs=@($output)
+            [PscD3D12Readback]$readback=$null
+            [bool]$first=$true
+            for([int]$z=0;$z -lt $nz;$z+=$tileZ){
+                for([int]$y=0;$y -lt $ny;$y+=$tileY){
+                    for([int]$x=0;$x -lt $nx;$x+=$tileX){
+                        if($null -ne $this.Cancellation -and $this.Cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+                        if(!$first){$this.Compute.Begin()};$first=$false
+                        [int[]]$position=@($x,$y,$z)
+                        [byte[]]$originBytes=[DemucsNative]::IntBytes($position)
+                        $origin=$this.Compute.Upload($originBytes)
+                        $srvs[$data.Length]=$origin
+                        [int]$cx=[Math]::Min($tileX,$nx-$x);[int]$cy=[Math]::Min($tileY,$ny-$y);[int]$cz=[Math]::Min($tileZ,$nz-$z)
+                        $this.Compute.Dispatch($pipeline,$srvs,$uavs,[int][Math]::Ceiling($cx/64.0),$cy,$cz)
+                        if($x+$cx -eq $nx -and $y+$cy -eq $ny -and $z+$cz -eq $nz){$readback=$this.Compute.Readback($output)}
+                        $this.Compute.Submit();$this.WaitFence();$this.Dispatches++
+                        $this.Compute.ReleaseBuffer($origin)
+                    }
+                }
+            }
+            [byte[]]$result=$this.Compute.Read($readback)
+            $this.Compute.ReleaseReadback($readback)
+            foreach($buffer in $srvs){$this.Compute.ReleaseBuffer($buffer)}
+            $this.Compute.ReleaseBuffer($output);$this.Compute.ReleasePipeline($pipeline)
+            return $result
+        }catch{$this.Faulted=$true;throw}
+    }
+    # Grid packing is a lossless copy. It excludes the guard regions used by CPU grids.
+    static hidden [float[]] Pack([DemucsGrid]$grid){
+        [int]$rowSize=$grid.Cols*$grid.Step
+        [float[]]$packed=[float[]]::new($grid.Rows*$rowSize)
+        for([int]$r=0;$r -lt $grid.Rows;$r++){
+            [Array]::Copy($grid.V,$grid.At+$r*$grid.Row,$packed,$r*$rowSize,$rowSize)
+        }
+        return $packed
+    }
+    static hidden [void] Unpack([float[]]$packed,[DemucsGrid]$grid){
+        [int]$rowSize=$grid.Cols*$grid.Step
+        if($packed.Length -ne $grid.Rows*$rowSize){throw 'Invalid packed grid'}
+        for([int]$r=0;$r -lt $grid.Rows;$r++){
+            [Array]::Copy($packed,$r*$rowSize,$grid.V,$grid.At+$r*$grid.Row,$rowSize)
+        }
+    }
+    hidden [float[]] Stats([float[]]$values,[int]$groups,[int]$count){
+        if($groups -le 0 -or $count -le 0 -or [long]$groups*$count -ne $values.Length){throw 'Invalid statistics layout'}
+        [byte[]]$dataBytes=[DemucsNative]::FloatBytes($values)
+        [bool]$pairs=$false
+        do{
+            [int]$blocks=[int][Math]::Ceiling($count/128.0)
+            [byte[]]$shader=[DemucsOpsShader]::Stats($count,$groups,$pairs)
+            [byte[][]]$data=[byte[][]]::new(1);$data[0]=$dataBytes
+            [int]$tileY=[Math]::Min(128,$groups)
+            [int]$tileX=64*[int][Math]::Floor(8192.0/$tileY/64)
+            $dataBytes=$this.Run($shader,$data,$groups*$blocks*8,$blocks,$groups,1,$tileX,$tileY,1)
+            $count=$blocks;$pairs=$true
+        }while($count -gt 1)
+        return [DemucsNative]::Floats($dataBytes)
+    }
+    hidden [float[]] Element([string]$kind,[float[]]$x,[float[]]$other,[float[]]$scale,[float[]]$stats,
+                            [int]$channels,[int]$places,[int]$groups,[int]$count,[bool]$keep){
+        [byte[][]]$data=[byte[][]]::new(4)
+        $data[0]=[DemucsNative]::FloatBytes($x);$data[1]=[DemucsNative]::FloatBytes($other)
+        $data[2]=[DemucsNative]::FloatBytes($scale);$data[3]=[DemucsNative]::FloatBytes($stats)
+        [byte[]]$shader=[DemucsOpsShader]::Element($kind,$channels,$places,$groups,$count,$keep)
+        [int]$tileX=[Math]::Min(1024,64*[int][Math]::Ceiling($channels/64.0))
+        [int]$tileY=[Math]::Min(512,[int][Math]::Floor(262144.0/$tileX))
+        [int]$tileZ=[Math]::Min(8,[int][Math]::Floor(262144.0/($tileX*$tileY)))
+        [byte[]]$result=$this.Run($shader,$data,$channels*$places*$groups*4,$channels,$places,$groups,$tileX,$tileY,$tileZ)
+        return [DemucsNative]::Floats($result)
+    }
+    [double[]] Measure([DemucsGrid]$grid){
+        [float[]]$v=[DemucsNative]::Pack($grid)
+        [float[]]$s=$this.Stats($v,1,$v.Length)
+        [double[]]$answer=[double[]]::new(2);$answer[0]=$s[0];$answer[1]=$s[1]
+        return $answer
+    }
+    [void] NormalizeGrid([DemucsGrid]$x,[DemucsGrid]$y,[DemucsNorm]$norm,[int]$groups,[int]$places,[int]$count){
+        if($x.Rows -ne $y.Rows -or $x.Cols -ne $y.Cols -or $x.Step -ne $y.Step -or
+           [long]$groups*$places -ne [long]$x.Rows*$x.Cols -or $norm.W.Length -lt $x.Step -or $norm.B.Length -lt $x.Step){throw 'Invalid normalization grid'}
+        [float[]]$values=[DemucsNative]::Pack($x)
+        [float[]]$stats=$this.Stats($values,$groups,$places*$x.Step)
+        [float[]]$result=$this.Element('Normalize',$values,$norm.W,$norm.B,$stats,$x.Step,$places,$groups,$count,$false)
+        [DemucsNative]::Unpack($result,$y)
+    }
+    [void] CenterGrid([DemucsGrid]$grid,[float]$mean,[float]$gain){
+        [float[]]$values=[DemucsNative]::Pack($grid)
+        [float[]]$stats=[float[]]::new(2);$stats[0]=$mean;$stats[1]=$gain
+        [float[]]$result=$this.Element('Center',$values,$values,$values,$stats,$grid.Step,$grid.Rows*$grid.Cols,1,1,$false)
+        [DemucsNative]::Unpack($result,$grid)
+    }
+    [void] AddGrid([DemucsGrid]$x,[DemucsGrid]$y,[float[]]$scale){
+        if($x.Rows -ne $y.Rows -or $x.Cols -ne $y.Cols -or $x.Step -ne $y.Step -or $scale.Length -lt $x.Step){throw 'Invalid addition grid'}
+        [float[]]$a=[DemucsNative]::Pack($x);[float[]]$b=[DemucsNative]::Pack($y)
+        [float[]]$result=$this.Element('Add',$a,$b,$scale,$scale,$x.Step,$x.Rows*$x.Cols,1,1,$false)
+        [DemucsNative]::Unpack($result,$x)
+    }
+    [void] GateGrid([DemucsGrid]$x,[DemucsGrid]$y,[float[]]$scale,[bool]$keep){
+        if($x.Rows -ne $y.Rows -or $x.Cols -ne $y.Cols -or $x.Step -ne 2*$y.Step -or
+           ($keep -and $scale.Length -lt $y.Step)){throw 'Invalid gate grid'}
+        [float[]]$a=[DemucsNative]::Pack($x);[float[]]$b=[DemucsNative]::Pack($y)
+        [float[]]$result=$this.Element('Gate',$a,$b,$scale,$scale,$y.Step,$y.Rows*$y.Cols,1,1,$keep)
+        [DemucsNative]::Unpack($result,$y)
+    }
+    [void] GeluGrid([DemucsGrid]$grid,[float[]]$poly){
+        [float[]]$values=[DemucsNative]::Pack($grid)
+        $this.Gelu($values,0,$values.Length,$poly)
+        [DemucsNative]::Unpack($values,$grid)
+    }
+    [void] Attend([DemucsGrid]$query,[DemucsGrid]$kv,[DemucsGrid]$output){
+        if($query.Step -ne 384 -or $kv.Step -ne 768 -or $output.Step -ne 384 -or
+           $output.Rows -ne $query.Rows -or $output.Cols -ne $query.Cols){throw 'Invalid attention grids'}
+        [int]$q=$query.Rows*$query.Cols;[int]$k=$kv.Rows*$kv.Cols
+        [float[]]$queries=[DemucsNative]::Pack($query);[float[]]$keys=[DemucsNative]::Pack($kv)
+        [byte[][]]$data=[byte[][]]::new(2)
+        $data[0]=[DemucsNative]::FloatBytes($queries);$data[1]=[DemucsNative]::FloatBytes($keys)
+        [byte[]]$shader=[DemucsOpsShader]::Attention('Scores',$q,$k)
+        [byte[]]$scores=$this.Run($shader,$data,$q*$k*8*4,$k,$q,8,512,64,1)
+        $data[0]=$scores;$data[1]=$scores
+        $shader=[DemucsOpsShader]::Attention('Softmax',$q,$k)
+        [byte[]]$probabilities=$this.Run($shader,$data,$q*$k*8*4,$q,8,1,512,1,1)
+        $data[0]=$probabilities;$data[1]=[DemucsNative]::FloatBytes($keys)
+        $shader=[DemucsOpsShader]::Attention('Values',$q,$k)
+        [byte[]]$result=$this.Run($shader,$data,$q*384*4,48,$q,8,64,32,1)
+        [DemucsNative]::Unpack([DemucsNative]::Floats($result),$output)
+    }
+    # Raw MixTile operation, using the same packed weights and signed tap offsets.
+    [void] Mix([DemucsGrid]$x,[DemucsMixer]$mix,[int[]]$taps,[DemucsGrid]$y,[int]$down,[int]$along){
+        $this.Check()
+        if($null -eq $x -or $null -eq $mix -or $null -eq $taps -or $null -eq $y -or
+           $taps.Length -eq 0 -or $down -le 0 -or $along -le 0 -or $mix.Ins -le 0 -or $mix.Step -le 0 -or
+           $mix.Pair -le 0 -or $mix.Bias.Length -ne $mix.Step -or $y.Step -lt $mix.Step -or
+           [long]$mix.Ins*$taps.Length*$mix.Step -ne $mix.Weight.Length){throw 'Invalid native mix layout'}
+        [int]$least=$taps[0]; [int]$most=$taps[0]
+        foreach($tap in $taps){$least=[Math]::Min($least,$tap);$most=[Math]::Max($most,$tap)}
+        [long]$first=[long]$x.At+$least
+        [long]$last=[long]$x.At+([long]$y.Rows-1)*$down*$x.Row+([long]$y.Cols-1)*$along*$x.Step+$most+$mix.Ins
+        [long]$end=[long]$y.At+([long]$y.Rows-1)*$y.Row+([long]$y.Cols-1)*$y.Step+$mix.Step
+        if($y.Rows -le 0 -or $y.Cols -le 0 -or $first -lt 0 -or $last -gt $x.V.Length -or $end -gt $y.V.Length){
+            throw 'Native mix addresses exceed their grids'
+        }
+        [byte[]]$shader=[DemucsPackedMixShader]::Build($x.At,$x.Row,$x.Step,$y.At,$y.Row,$y.Step,
+            $y.Rows,$y.Cols,$mix.Step,$mix.Ins,$taps.Length,$down,$along,$mix.Pair)
+        try{
+            $pipeline=$this.Compute.CreatePipeline($shader,5,1)
+            $this.Compute.Begin()
+            $inputBuffer=$this.Compute.Upload([DemucsNative]::FloatBytes($x.V))
+            $weightBuffer=$this.Compute.Upload([DemucsNative]::FloatBytes($mix.Weight))
+            $biasBuffer=$this.Compute.Upload([DemucsNative]::FloatBytes($mix.Bias))
+            $tapBuffer=$this.Compute.Upload([DemucsNative]::IntBytes($taps))
+            # Preserve other parts of a shared or transposed destination grid.
+            $outputBuffer=$this.Compute.Upload([DemucsNative]::FloatBytes($y.V))
+            [long]$workPerGroup=64L*$mix.Ins*$taps.Length
+            [int]$channelTile=[int][Math]::Min([long]$mix.Step,[Math]::Max(1L,4000000L/$workPerGroup))
+            [int]$columnTile=64*[int][Math]::Min(32L,[Math]::Max(1L,4000000L/($workPerGroup*$channelTile)))
+            [int]$rowTile=[int][Math]::Min(16L,[Math]::Max(1L,4000000L/($workPerGroup*$channelTile*($columnTile/64))))
+            [bool]$firstTile=$true
+            [PscD3D12Readback]$readback=$null
+            for([int]$r=0;$r -lt $y.Rows;$r+=$rowTile){
+                for([int]$c=0;$c -lt $y.Cols;$c+=$columnTile){
+                    for([int]$ch=0;$ch -lt $mix.Step;$ch+=$channelTile){
+                        if($null -ne $this.Cancellation -and $this.Cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+                        if(!$firstTile){$this.Compute.Begin()}
+                        $firstTile=$false
+                        [byte[]]$origin=[DemucsNative]::IntBytes([int[]]@($r,$c,$ch))
+                        $tile=$this.Compute.Upload($origin)
+                        [int]$nr=[Math]::Min($rowTile,$y.Rows-$r)
+                        [int]$nc=[Math]::Min($columnTile,$y.Cols-$c)
+                        [int]$nz=[Math]::Min($channelTile,$mix.Step-$ch)
+                        [PscD3D12ComputeBuffer[]]$srvs=@($inputBuffer,$weightBuffer,$biasBuffer,$tapBuffer,$tile)
+                        [PscD3D12ComputeBuffer[]]$uavs=@($outputBuffer)
+                        $this.Compute.Dispatch($pipeline,$srvs,$uavs,[int][Math]::Ceiling($nc/64.0),$nr,$nz)
+                        if($r+$nr -eq $y.Rows -and $c+$nc -eq $y.Cols -and $ch+$nz -eq $mix.Step){
+                            $readback=$this.Compute.Readback($outputBuffer)
+                        }
+                        $this.Compute.Submit()
+                        $this.WaitFence()
+                        $this.Dispatches++
+                        $this.Compute.ReleaseBuffer($tile)
+                    }
+                }
+            }
+            [byte[]]$result=$this.Compute.Read($readback)
+            [Buffer]::BlockCopy($result,0,$y.V,0,$result.Length)
+            $this.Compute.ReleaseReadback($readback)
+            $this.Compute.ReleaseBuffer($inputBuffer);$this.Compute.ReleaseBuffer($weightBuffer)
+            $this.Compute.ReleaseBuffer($biasBuffer);$this.Compute.ReleaseBuffer($tapBuffer);$this.Compute.ReleaseBuffer($outputBuffer)
+            $this.Compute.ReleasePipeline($pipeline)
+        }catch{$this.Faulted=$true;throw}
+    }
+    [void] Gelu([float[]]$values,[int]$start,[int]$count,[float[]]$poly){
+        $this.Check()
+        if($null -eq $values -or $start -lt 0 -or $count -le 0 -or [long]$start+$count -gt $values.Length){throw 'Invalid native GELU range'}
+        [int]$end=$start+$count
+        [byte[]]$shader=[DemucsGeluShader]::Build($end,$poly)
+        try{
+            $pipeline=$this.Compute.CreatePipeline($shader,2,1)
+            $this.Compute.Begin()
+            [byte[]]$data=[DemucsNative]::FloatBytes($values)
+            $inputBuffer=$this.Compute.Upload($data);$outputBuffer=$this.Compute.Upload($data)
+            [bool]$firstTile=$true
+            [PscD3D12Readback]$readback=$null
+            for([int]$at=$start;$at -lt $end;$at+=65536){
+                if($null -ne $this.Cancellation -and $this.Cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+                if(!$firstTile){$this.Compute.Begin()}
+                $firstTile=$false
+                $tile=$this.Compute.Upload([DemucsNative]::IntBytes([int[]]@($at)))
+                [int]$n=[Math]::Min(65536,$end-$at)
+                [PscD3D12ComputeBuffer[]]$srvs=@($inputBuffer,$tile)
+                [PscD3D12ComputeBuffer[]]$uavs=@($outputBuffer)
+                $this.Compute.Dispatch($pipeline,$srvs,$uavs,[int][Math]::Ceiling($n/64.0),1,1)
+                if($at+$n -eq $end){$readback=$this.Compute.Readback($outputBuffer)}
+                $this.Compute.Submit()
+                $this.WaitFence()
+                $this.Dispatches++;$this.Compute.ReleaseBuffer($tile)
+            }
+            [byte[]]$result=$this.Compute.Read($readback)
+            [Buffer]::BlockCopy($result,0,$values,0,$result.Length)
+            $this.Compute.ReleaseReadback($readback);$this.Compute.ReleaseBuffer($inputBuffer)
+            $this.Compute.ReleaseBuffer($outputBuffer);$this.Compute.ReleasePipeline($pipeline)
+        }catch{$this.Faulted=$true;throw}
+    }
+    [void] Dispose(){
+        if($null -ne $this.Compute){$this.Compute.Dispose();$this.Compute=$null}
+    }
+}
+
 class DemucsModel {
     [DemucsCrew] $Crew
+    [DemucsNative] $Native
+    hidden [bool] $NativeClosed
     [System.Collections.Generic.Dictionary[string,DemucsMixer]] $Mixers
     [System.Collections.Generic.Dictionary[string,DemucsNorm]] $Norms
     [System.Collections.Generic.Dictionary[string,float[]]] $Scales
@@ -805,6 +1420,7 @@ class DemucsModel {
         $m.Bias = $bias
         $m.Ins = $ins
         $m.Step = $padded
+        $m.Pair = $pair
         return $m
     }
     # A convolution or linear layer: [out, in, places].
@@ -1013,6 +1629,20 @@ class DemucsModel {
         return $m
     }
 
+    # The caller selects and owns the device. PSC retains it for this model's
+    # lifetime. An explicit native model never falls back to the CPU layers.
+    static [DemucsModel] OpenNative([byte[]]$raw,[int]$threads,[IntPtr]$device,[System.Threading.CancellationTokenSource]$cancellation){
+        [DemucsNative]$context=[DemucsNative]::Open($device,$cancellation)
+        try{
+            [DemucsModel]$model=[DemucsModel]::Open($raw,$threads)
+            $model.Native=$context
+            return $model
+        }catch{$context.Dispose();throw}
+    }
+    [void] CloseNative(){
+        if($null -ne $this.Native){$this.NativeClosed=$true;$this.Native.Dispose();$this.Native=$null}
+    }
+
     # ---- layers, on grids ----
     [DemucsJob] Job([string] $kind, [DemucsGrid] $x, [DemucsGrid] $y) {
         [DemucsJob] $j = [DemucsJob]::new()
@@ -1029,6 +1659,21 @@ class DemucsModel {
     }
     # y = mix of the places of x that $taps names, and then what $then says (DemucsJob.Mix).
     [double[]] Mix([DemucsGrid] $x, [string] $by, [int[]] $taps, [DemucsGrid] $y, [int] $down, [int] $along, [int] $then) {
+        if($null -ne $this.Native){
+            [DemucsMixer]$mix=$this.Mixers[$by]
+            if($then -eq 2){
+                [DemucsGrid]$full=$this.Grid($y.Rows,$y.Cols,$mix.Step)
+                $this.Native.Mix($x,$mix,$taps,$full,$down,$along)
+                $this.Native.GateGrid($full,$y,$this.Ones,$false)
+                $this.Free($full)
+                return $null
+            }
+            if($then -lt 0 -or $then -gt 3){throw 'Unknown native mix operation'}
+            $this.Native.Mix($x,$mix,$taps,$y,$down,$along)
+            if($then -eq 1){$this.Native.GeluGrid($y,$this.Gelu)}
+            if($then -eq 3){return $this.Native.Measure($y)}
+            return $null
+        }
         [DemucsJob] $j = $this.Job('Mix', $x, $y)
         $j.One = $this.Mixers[$by]
         $j.Taps = $taps
@@ -1048,12 +1693,14 @@ class DemucsModel {
         return $j
     }
     [void] Add([DemucsGrid] $x, [DemucsGrid] $y) {
+        if($null -ne $this.Native){$this.Native.AddGrid($x,$y,$this.Ones);return}
         [DemucsJob] $j = $this.Each($x, $y, 4)
         $j.Scale1 = $this.Ones
         $this.Crew.Run($j, $x.Rows * $x.Tiles)
     }
     [DemucsGrid] Places([DemucsGrid] $x, [string] $norm) {
         [DemucsGrid] $y = $this.Grid($x.Rows, $x.Cols, $x.Step)
+        if($null -ne $this.Native){$this.Native.NormalizeGrid($x,$y,$this.Norms[$norm],$x.Rows*$x.Cols,1,$x.Step);return $y}
         [DemucsJob] $j = $this.Each($x, $y, 5)
         $j.Norm1 = $this.Norms[$norm]
         $this.Crew.Run($j, $x.Rows * $x.Tiles)
@@ -1061,6 +1708,13 @@ class DemucsModel {
     }
     # Normalises a whole grid as one, from the sums of its tiles.
     [void] Normalize([DemucsGrid] $x, [double[]] $sums, [int] $channels, [string] $norm, [int] $then, [float[]] $scale, [DemucsGrid] $to) {
+        if($null -ne $this.Native){
+            $this.Native.NormalizeGrid($x,$x,$this.Norms[$norm],1,$x.Rows*$x.Cols,$x.Rows*$x.Cols*$channels)
+            if($then -eq 1){$this.Native.GeluGrid($x,$this.Gelu)}
+            elseif($then -eq 2){$this.Native.GateGrid($x,$to,$scale,$true)}
+            elseif($then -ne 0){throw 'Unknown native normalization operation'}
+            return
+        }
         [double[]] $level = [DemucsJob]::Join($sums, 0, [int]($sums.Length / 2), [double]$x.Rows * $x.Cols * $channels)
         [DemucsJob] $j = $this.Job('Normalize', $x, $to)
         $j.Means = [double[]]::new(1)
@@ -1081,6 +1735,19 @@ class DemucsModel {
             [int[]] $taps = [DemucsModel]::Reach(-1, 3, ($i + 1) * $x.Step)
             [DemucsMixer] $first = $this.Mixers[$q + '.0']
             [DemucsMixer] $second = $this.Mixers[$q + '.3']
+            if($null -ne $this.Native -and $x.Rows -gt 1){
+                [DemucsGrid]$h=$this.Grid($x.Rows,$x.Cols,$first.Step)
+                $null=$this.Mix($x,$q+'.0',$taps,$h,1,1,0)
+                $this.Native.NormalizeGrid($h,$h,$this.Norms[$q+'.1'],$x.Rows,$x.Cols,$x.Cols*($channels -shr 3))
+                $this.Native.GeluGrid($h,$this.Gelu)
+                [DemucsGrid]$wide=$this.Grid($x.Rows,$x.Cols,$second.Step)
+                [int[]]$one=[int[]]::new(1)
+                $null=$this.Mix($h,$q+'.3',$one,$wide,1,1,0)
+                $this.Native.NormalizeGrid($wide,$wide,$this.Norms[$q+'.4'],$x.Rows,$x.Cols,$x.Cols*2*$channels)
+                $this.Native.GateGrid($wide,$x,$this.Scales[$q+'.6.scale'],$true)
+                $this.Free($h);$this.Free($wide)
+                continue
+            }
             if ($x.Rows -gt 1) {
                 [DemucsJob] $j = $this.Job('Residual', $x, $x)
                 $j.Channels = $channels
@@ -1154,11 +1821,15 @@ class DemucsModel {
             $none = $this.Mix($y, $name + '.conv_tr.' + $p.ToString(), $two, $part, 1, 1, $then)
         }
         $this.Free($y)
-        if ($waveform -and !$last) { $this.Crew.Run($this.Each($z, $z, 1), $z.Tiles) }
+        if ($waveform -and !$last) {
+            if($null -ne $this.Native){$this.Native.GeluGrid($z,$this.Gelu)}
+            else{$this.Crew.Run($this.Each($z, $z, 1), $z.Tiles)}
+        }
         return $z
     }
     # One transformer layer. With $other, it listens to the other side; without, to itself.
     [DemucsGrid] Listen([DemucsGrid] $x, [DemucsGrid] $other, [string] $name) {
+        if($null -ne $this.Native){return $this.ListenNative($x,$other,$name)}
         [int[]] $here = [int[]]::new(1)
         [bool] $cross = $null -ne $other
         [string] $by = $name + '.self_attn'
@@ -1205,9 +1876,51 @@ class DemucsModel {
         return $z
     }
 
+    hidden [DemucsGrid] ListenNative([DemucsGrid]$x,[DemucsGrid]$other,[string]$name){
+        [bool]$cross=$null -ne $other
+        [string]$by=$name+'.self_attn';[string]$second=$name+'.norm2'
+        if($cross){$by=$name+'.cross_attn'}
+        [int[]]$here=[int[]]::new(1)
+        [DemucsGrid]$n=$this.Places($x,$name+'.norm1')
+        [DemucsGrid]$q=$this.Grid($x.Rows,$x.Cols,384)
+        $null=$this.Mix($n,$by+'.query',$here,$q,1,1,0)
+        if($cross){$this.Free($n);$n=$this.Places($other,$second);$second=$name+'.norm3'}
+        [DemucsGrid]$kv=$this.Grid($n.Rows,$n.Cols,768)
+        $null=$this.Mix($n,$by+'.key_value',$here,$kv,1,1,0)
+        $this.Free($n)
+        [DemucsGrid]$heard=$this.Grid($x.Rows,$x.Cols,384)
+        $this.Native.Attend($q,$kv,$heard)
+        $this.Free($q);$this.Free($kv)
+        [DemucsGrid]$z=$x
+        if($cross){$z=$this.Grid($x.Rows,$x.Cols,384);[Array]::Copy($x.V,$z.V,$x.V.Length)}
+        [DemucsGrid]$projection=$this.Grid($x.Rows,$x.Cols,384)
+        $null=$this.Mix($heard,$by+'.out_proj',$here,$projection,1,1,0)
+        $this.Native.AddGrid($z,$projection,$this.Scales[$name+'.gamma_1.scale'])
+        $this.Free($heard);$this.Free($projection)
+        $n=$this.Places($z,$second)
+        [DemucsGrid]$broad=$this.Grid($x.Rows,$x.Cols,$this.Mixers[$name+'.linear1'].Step)
+        $null=$this.Mix($n,$name+'.linear1',$here,$broad,1,1,1)
+        $this.Free($n)
+        $projection=$this.Grid($x.Rows,$x.Cols,384)
+        $null=$this.Mix($broad,$name+'.linear2',$here,$projection,1,1,0)
+        $this.Native.AddGrid($z,$projection,$this.Scales[$name+'.gamma_2.scale'])
+        $this.Free($broad);$this.Free($projection)
+        $this.Native.NormalizeGrid($z,$z,$this.Norms[$name+'.norm_out'],1,$z.Rows*$z.Cols,$z.Rows*$z.Cols*384)
+        return $z
+    }
+
     # ---- the whole of it: 7.8 seconds of stereo in, six stereo stems out ----
     # Brings a side to the same loudness and says what it was: its mean and its deviation.
     [float[]] Settle([DemucsGrid] $g) {
+        if($null -ne $this.Native){
+            [double[]]$sums=$this.Native.Measure($g)
+            [double]$n=[double]$g.Rows*$g.Cols*$g.Step
+            [double[]]$level=[DemucsJob]::Join($sums,0,1,$n)
+            [double]$deviation=[Math]::Sqrt([Math]::Max(0.0,$level[1])*$n/($n-1))
+            [float[]]$was=@([float]$level[0],[float]$deviation)
+            $this.Native.CenterGrid($g,$was[0],[float](1/(0.00001+$deviation)))
+            return $was
+        }
         [int] $tiles = $g.Rows * $g.Tiles
         [DemucsJob] $j = $this.Each($g, $g, 3)
         $j.Totals = [double[]]::new(2 * $tiles)
@@ -1231,6 +1944,7 @@ class DemucsModel {
         return $stems
     }
     [void] SplitTo([float[]] $mix, [float[]] $stems) {
+        if($this.NativeClosed){throw 'The native Demucs model is closed'}
         [int] $size = 343980
         if ($mix.Length -ne 2 * $size) { throw [ArgumentException]::new('Demucs takes 343980 samples of left, then of right') }
         if ($this.StandIn) {
