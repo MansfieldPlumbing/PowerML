@@ -1,0 +1,12 @@
+outone 0 rc=0 done=1 wrong=0 of=1024 call=11603
+outone 1 rc=0 done=1 wrong=0 of=1024 call=11631
+outone 2 rc=0 done=1 wrong=0 of=1024 call=11661
+outone 3 rc=0 done=1 wrong=0 of=1024 call=11702
+outone 4 rc=0 done=1 wrong=0 of=1024 call=11636
+outone 5 rc=0 done=1 wrong=0 of=1024 call=11831
+outone 6 rc=0 done=1 wrong=0 of=1024 call=11848
+outone 7 rc=0 done=1 wrong=0 of=1024 call=11742
+outone 8 rc=0 done=1 wrong=0 of=1024 call=11819
+outone 9 rc=0 done=1 wrong=0 of=1024 call=11742
+outone 10 rc=0 done=1 wrong=0 of=1024 call=11682
+finished=check
