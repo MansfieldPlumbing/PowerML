@@ -23,13 +23,15 @@ $cases = foreach ($one in @(
         @('one-hand', 64, $false, 1, $false), @('four-hands', 64, $false, 4, $false), @('four-hands-copies', 64, $false, 4, $true),
         @('unit-64', 64, $true, 0, $false), @('unit-128', 128, $true, 0, $false), @('unit-192', 192, $true, 0, $false),
         @('both-64', 64, $true, 4, $false), @('both-128', 128, $true, 4, $false), @('both-192', 192, $true, 4, $false),
-        @('all-64', 64, $true, 4, $true), @('all-128', 128, $true, 4, $true), @('all-192', 192, $true, 4, $true), @('all-128-counted', 128, $true, 4, $true, $true))) { [pscustomobject]@{ Name = $one[0]; Groups = $one[1] / 64; Unit = $one[2]; Hands = $one[3]; Copies = $one[4]; Count = $one.Count -gt 5 } }
+        @('all-64', 64, $true, 4, $true), @('all-128', 128, $true, 4, $true), @('all-192', 192, $true, 4, $true), @('all-128-counted', 128, $true, 4, $true, 0, $true),
+        @('all-128-copier', 128, $true, 4, $true, 1), @('all-128-quiet', 128, $true, 4, $true, 2), @('all-128-fours', 128, $true, 4, $true, 4), @('all-128-clocks', 128, $true, 4, $true, 8),
+        @('all-128-fours-quiet', 128, $true, 4, $true, 6), @('all-128-copier-fours-quiet', 128, $true, 4, $true, 7), @('copier-counted', 128, $true, 4, $true, 7, $true), @('fours-counted', 128, $true, 4, $true, 6, $true))) { [pscustomobject]@{ Name = $one[0]; Groups = $one[1] / 64; Unit = $one[2]; Hands = $one[3]; Copies = $one[4]; Form = $one.Count -gt 5 ? $one[5] : 0; Count = $one.Count -gt 6 } }
 if ($chosen) { $cases = $cases.Where({ $_.Name -in $chosen }); if (!$cases) { throw 'There is no such case.' } }
 $random = [Random]::new(20270102); $acts = [byte[]]::new([UnpackedCall]::WordsAt); $random.NextBytes($acts); $different = $test_ ? 32 : 256; $bite = [UnpackedCall]::BiteBytes; $stream = [UnpackedCall]::Stream
 $tables = [byte[]]::new($stream + $different * $bite); $random.NextBytes($tables); [UnpackedCall]::Small().CopyTo($tables, 0); for ($i = 0; $i -lt $different; $i++) { $U::Mend($tables, $stream + $i * $bite) }; $bad = 0
 foreach ($case in $cases) {
     $mask = $case.Copies ? $different - 1 : 7; $alone = $case.Unit -and !$case.Hands; $never = [UnpackedCall]::Never; $hands = $alone ? 4 : $case.Hands
-    $words = @{ Rows = $case.Groups; Unit = [int]$case.Unit; Hands = $hands; Bites = $many; Mask = $mask; Asks = ($case.Copies ? $many : 16); Unpacks = ($alone ? 8 : $many); Alone = [int]$alone; Count = [int]$case.Count; Used = ($case.Unit ? 0 : $never); Trail = [int]($case.Unit -or $case.Copies) }
+    $words = @{ Rows = $case.Groups; Unit = [int]$case.Unit; Hands = $hands; Bites = $many; Mask = $mask; Asks = ($case.Copies ? $many : 16); Unpacks = ($alone ? 8 : $many); Alone = [int]$alone; Count = [int]$case.Count; Used = ($case.Unit ? 0 : $never); Trail = [int]($case.Unit -or $case.Copies); Form = $case.Form }
     $in = [byte[]]::new([UnpackedCall]::InBytes); $acts.CopyTo($in, 0); $at = [UnpackedCall]::WordsAt; foreach ($name in [UnpackedCall]::Words) { [BitConverter]::GetBytes([int]$words[$name]).CopyTo($in, $at); $at += 4 }
     $expected = [byte[]]::new([UnpackedCall]::Fast().Kept); $f = [UnpackedCall]::Fast(); $p = [UnpackedCall]::PlaneBytes
     for ($b = $many - 8; $b -lt $many; $b++) { $from = $stream + ($b -band $mask) * $bite; $U::Weights($tables, $from, $expected, $f.Weights + ($b -band 7) * [UnpackedCall]::WeightBytes); if ($case.Unit) { $U::Planes($tables, $from, $acts, $case.Groups, $expected, ($b -band 7) * $p) } }
