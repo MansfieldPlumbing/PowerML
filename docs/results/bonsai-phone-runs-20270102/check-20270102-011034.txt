@@ -1,0 +1,12 @@
+linetwo 0 rc=0 done=1 wrong=0 of=1536 call=73845
+linetwo 1 rc=0 done=1 wrong=0 of=1536 call=74032
+linetwo 2 rc=0 done=1 wrong=0 of=1536 call=74132
+linetwo 3 rc=0 done=1 wrong=0 of=1536 call=75415
+linetwo 4 rc=0 done=1 wrong=0 of=1536 call=75866
+linetwo 5 rc=0 done=1 wrong=0 of=1536 call=75585
+linetwo 6 rc=0 done=1 wrong=0 of=1536 call=75567
+linetwo 7 rc=0 done=1 wrong=0 of=1536 call=75890
+linetwo 8 rc=0 done=1 wrong=0 of=1536 call=75409
+linetwo 9 rc=0 done=1 wrong=0 of=1536 call=75324
+linetwo 10 rc=0 done=1 wrong=0 of=1536 call=75263
+finished=check
