@@ -55,3 +55,13 @@ About 1.4 to 1.6 million packets over four hands, most of them `Join` (470,000) 
 3. Four hands and the matrix thread, J, then the time.
 
 Each needs a run in QEMU before the phone.
+
+## What the first group of four layers is held against
+
+Made on the PC from the reference, not in git (it is large); [RecurBlock.Group0-3.csv](RecurBlock.Group0-3.csv) has every file's SHA-256.
+
+```
+./experiments/bonsai-layer-reference/New-LayerReference.ps1 -Weights <weights> -Out build/bonsai-layer-reference/group0-3 -Layers 0,1,2,3
+```
+
+The rows that go in are `layer0/block<b>/*/x.f32`; each layer's x after it is its `x2.f32`; the tables after a block are `state.f32` (layers 0 to 2; layer 3 is attention and keeps keys and values). 64 rows are block 0. 128 rows are block 0 and then block 1, with the tables after block 1. `exact` is double precision; `coded` has the products quantized, and is the one the chip's numbers are nearer to. Both chain one layer's exact output into the next, so a chip that carries its own x is held to a tolerance, not to the bytes.
