@@ -6051,10 +6051,10 @@ class StudentTurns {
     [string[]] $First
     [string[]] $Second
     [string[]] $Third
-    StudentTurns([System.Collections.Generic.HashSet[string]] $small, [System.Collections.Generic.Dictionary[string, string]] $base, [System.Collections.Generic.Dictionary[string, string]] $person,
-        [string[]] $joining, [string[]] $people, [string[]] $helping, [string[]] $which, [System.Func[string, int]] $kind) {
-        $this.Small = $small; $this.Base = $base; $this.Person = $person
-        $this.Joining = $joining; $this.People = $people; $this.Helping = $helping; $this.Which = $which; $this.Kind = $kind
+    StudentTurns([System.Collections.Generic.HashSet[string]] $small, [System.Collections.Generic.Dictionary[string, string]] $roots, [System.Collections.Generic.Dictionary[string, string]] $forms,
+        [string[]] $joiners, [string[]] $folk, [string[]] $helpers, [string[]] $askers, [System.Func[string, int]] $kind) {
+        $this.Small = $small; $this.Base = $roots; $this.Person = $forms
+        $this.Joining = $joiners; $this.People = $folk; $this.Helping = $helpers; $this.Which = $askers; $this.Kind = $kind
     }
     [bool] Among([string[]] $list, [string] $w) {
         for ([int] $i = 0; $i -lt $list.Length; $i++) { if ([string]::Equals($list[$i], $w, [System.StringComparison]::Ordinal)) { return $true } }
@@ -6279,10 +6279,10 @@ class StudentTurns {
 # The word lists StudentTurns asks, made once.
 function Open-StudentTurnLists {
     # Forms of one verb: gave and given are give.
-    $base = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal); $person = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
-    foreach ($line in 'be is am are was were been being|give gives gave given|say says said|tell tells told|go goes went gone|take takes took taken|see sees saw seen|know knows knew known|think thinks thought|come comes came|make makes made|get gets got gotten|find finds found|leave leaves left|bring brings brought|buy buys bought|write writes wrote written|speak speaks spoke spoken|hear hears heard|hold holds held|keep keeps kept|lose loses lost|meet meets met|pay pays paid|send sends sent|sell sells sold|show shows showed shown|teach teaches taught|win wins won|break breaks broke broken|choose chooses chose chosen|drive drives drove driven|eat eats ate eaten|fall falls fell fallen|feel feels felt|fight fights fought|forget forgets forgot forgotten|forgive forgives forgave forgiven|grow grows grew grown|hide hides hid hidden|lead leads led|lend lends lent|mean means meant|ride rides rode ridden|run runs ran|sing sings sang sung|sit sits sat|sleep sleeps slept|spend spends spent|stand stands stood|steal steals stole stolen|strike strikes struck|swear swears swore sworn|throw throws threw thrown|understand understands understood|wear wears wore worn|catch catches caught|draw draws drew drawn|build builds built|begin begins began begun|drink drinks drank drunk'.Split('|')) { $all = $line.Split(' '); foreach ($w in $all) { $base[$w] = $all[0] } }
-    foreach ($line in 'i me|he him|she her|we us|they them|you you'.Split('|')) { $two = $line.Split(' '); $person[$two[0]] = $two[0]; $person[$two[1]] = $two[0] }
-    @{ Base = $base; Person = $person; People = [string[]]@('me', 'him', 'her', 'you', 'us', 'them')
+    $roots = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal); $forms = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($line in 'be is am are was were been being|give gives gave given|say says said|tell tells told|go goes went gone|take takes took taken|see sees saw seen|know knows knew known|think thinks thought|come comes came|make makes made|get gets got gotten|find finds found|leave leaves left|bring brings brought|buy buys bought|write writes wrote written|speak speaks spoke spoken|hear hears heard|hold holds held|keep keeps kept|lose loses lost|meet meets met|pay pays paid|send sends sent|sell sells sold|show shows showed shown|teach teaches taught|win wins won|break breaks broke broken|choose chooses chose chosen|drive drives drove driven|eat eats ate eaten|fall falls fell fallen|feel feels felt|fight fights fought|forget forgets forgot forgotten|forgive forgives forgave forgiven|grow grows grew grown|hide hides hid hidden|lead leads led|lend lends lent|mean means meant|ride rides rode ridden|run runs ran|sing sings sang sung|sit sits sat|sleep sleeps slept|spend spends spent|stand stands stood|steal steals stole stolen|strike strikes struck|swear swears swore sworn|throw throws threw thrown|understand understands understood|wear wears wore worn|catch catches caught|draw draws drew drawn|build builds built|begin begins began begun|drink drinks drank drunk'.Split('|')) { $all = $line.Split(' '); foreach ($w in $all) { $roots[$w] = $all[0] } }
+    foreach ($line in 'i me|he him|she her|we us|they them|you you'.Split('|')) { $two = $line.Split(' '); $forms[$two[0]] = $two[0]; $forms[$two[1]] = $two[0] }
+    @{ Base = $roots; Person = $forms; People = [string[]]@('me', 'him', 'her', 'you', 'us', 'them')
         Joining = 'or but so when about after again against although around because before behind beside between during into like near over since than then though through too toward towards under until upon while without'.Split(' ')
         Helping = "is was were are be been being am had has have having do does did will would shall should can could may might must not never always just really don't didn't won't can't couldn't wouldn't haven't hadn't doesn't isn't wasn't".Split(' ') }
 }
