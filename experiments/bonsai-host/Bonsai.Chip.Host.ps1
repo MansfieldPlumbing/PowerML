@@ -12,7 +12,7 @@ try {
     $calls = @{ allocate = & $bind $Phone.Native 'rpcmem_alloc' ([IntPtr]) @([int], [uint32], [int]); number = & $bind $Phone.Native 'rpcmem_to_fd' ([int]) @([IntPtr]); socketpair = & $bind $kernel 'ask_socketpair' ([int]) @([int], [int], [int], [IntPtr]); dup3 = & $bind $kernel 'ask_dup3' ([int]) @([int], [int], [int])
         close = & $bind $kernel 'ask_close' ([int]) @([int]); sendmsg = & $bind $kernel 'ask_sendmsg' ([IntPtr]) @([int], [IntPtr], [int]); read = & $bind $kernel 'ask_read' ([IntPtr]) @([int], [IntPtr], [IntPtr]) }
     $search = [IO.Path]::GetFullPath([IO.Path]::Combine($dir, '..', 'dsp')) + ';/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp'
-    [BonsaiHost]::Main($dir, [IO.Path]::Combine($bonsai, 'bonsai-2.5-27b-ptq1_0-from-gguf.safetensors'), $want, [HostCalls]::new($calls), $say, '/system/bin/linker64', [string[]]@([IO.Path]::Combine($dir, 'arena')), [string[]]@('ADSP_LIBRARY_PATH', $search, 'DSP_LIBRARY_PATH', $search, 'LD_LIBRARY_PATH', '/vendor/lib64'))
+    [void][BonsaiHost]::Main($dir, [IO.Path]::Combine($bonsai, 'bonsai-2.5-27b-ptq1_0-from-gguf.safetensors'), $want, [HostCalls]::new($calls), $say, '/system/bin/linker64', [string[]]@([IO.Path]::Combine($dir, 'arena')), [string[]]@('ADSP_LIBRARY_PATH', $search, 'DSP_LIBRARY_PATH', $search, 'LD_LIBRARY_PATH', '/vendor/lib64'))
 }
 catch { $one = $_.Exception; while ($one.InnerException) { $one = $one.InnerException }; $say.Invoke("error=$(($one.Message + ' ' + $one.StackTrace + ' ' + $_.ScriptStackTrace).Replace("`r", ' ').Replace("`n", ' '))") }
 , [Text.Encoding]::UTF8.GetBytes(($lines -join "`n") + "`n")
