@@ -60,8 +60,8 @@ try{ try{
         $w.Restart(); Wait-KokoroLive $live -Stop; "Stopped in $([int]$w.Elapsed.TotalMilliseconds) ms, $($live.Feed.Spans) spans" }
     if($Part -ceq 'Voices'){
         # A line in the composition's voice, one in another, and the first again: each as that voice alone says it. The other is given a
-        # height of its own, since the stand-in speaks only the pitch.
-        $packs=$live.Kokoro.Manifest.VoicePacks; $packs.Height['af_alloy']=0.9; if(!$packs['Calibrated']){ $packs.Calibrated=@{af_alloy=@{GainDb=-1.7}} }; "Own calibration: $([bool]$packs.Calibrated.af_alloy.File)"; $a=& $want $text[0]; $other=Select-Kokoro $live.Kokoro @{Voice='af_alloy'}; $first=$live.Kokoro; $live.Kokoro=$other; $b=& $want $text[1]; $live.Kokoro=$first; $heart=& $want $text[1]
+        # height and a volume of its own, since the stand-in speaks only the pitch.
+        $packs=$live.Kokoro.Manifest.VoicePacks; $packs.Height['af_alloy']=0.9; $packs.Calibrated.af_alloy=@{GainDb=-1.7}; $a=& $want $text[0]; $other=Select-Kokoro $live.Kokoro @{Voice='af_alloy'}; $first=$live.Kokoro; $live.Kokoro=$other; $b=& $want $text[1]; $live.Kokoro=$first; $heart=& $want $text[1]
         $b=[int16[]]@(foreach($v in $b){ [Math]::Floor($v*[Math]::Round(32768*[Math]::Pow(10,-1.7/20))/32768+0.5) })
         if([Linq.Enumerable]::SequenceEqual([int16[]]$b,[int16[]]$heart)){ throw 'The two voices are the same.' }
         Start-KokoroLive $live; Add-KokoroLiveText $live $text[0]; Add-KokoroLiveText $live $text[1] -Voice af_alloy; Add-KokoroLiveText $live $text[0]; Wait-KokoroLive $live -Stop; & $same (& $got) ([int16[]]($a+$b+$a)) 'Two voices'; & $own @($text[0],$text[1],$text[0]) @($first,$other,$first)
