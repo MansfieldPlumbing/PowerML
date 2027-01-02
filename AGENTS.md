@@ -9,6 +9,12 @@
 - The one bootstrap: `PSC.ps1` runs as a script to compile. It compiles, and does nothing else that way.
 - A script here that still runs interpreted is a fault to fix, not a pattern to copy. Do not write a new one. If you cannot compile what you need, say so to Scott and stop.
 
+**The compiled path already exists. Use it; do not design another.**
+
+- PSC's kernel classes are compiled: `StepList`, `Weave`, `ProgramPlan`, `StepRunner` and `TernaryKernels` are in the `HexagonExecution` faculty. `experiments/ring-stream/Use-BuiltFaculties.ps1` builds the faculties once for each `PSC.ps1`.
+- A builder of ours is compiled as `experiments/bonsai-resident` does it: its types and functions live in `PowerML.ps1`, `New-BonsaiGateNativeAssembly.ps1` compiles them with `PSC.ps1 -Mode Compile`, and `New-BonsaiGateResidentEmission.ps1` calls the result.
+- The ring-stream, feed-forward and attention builders went around this: they dot-source kernel and program scripts. Move them onto the path, library bytes unchanged. Do not copy them.
+
 ## Before you write a Hexagon builder, look here
 
 The fast path exists. **Build the library once and send the work as data.** Don't write a builder that is already here, and don't build a new library for each variant.
@@ -19,7 +25,7 @@ The fast path exists. **Build the library once and send the work as data.** Don'
 | Run a model, a layer or a new input | One library, and lists of 32-byte steps in the data file. PSC's `ProgramPlan` shares the steps among the threads and `StepRunner` walks them ([how](https://github.com/MansfieldPlumbing/PSC/blob/main/transfer/hexagon-kernels/README.md#many-calls-as-one-program)) |
 | See it done | `chatterbox/hexagon/New-VocoderJob.ps1`: a new sentence fills places in the data, and nothing is built again. `yue2/phone-test/New-WriterProgram.ps1` writes the lists, `New-WriterTest.ps1` the library. `demucs/hexagon` and `mage/phone-test` do the same. All four put the phone wrapper around `StepRunner` with `New-PowerMLStepJob` (`src/jobs/PowerML.StepJob.ps1`) |
 | Load PSC's compiled tools | `Import-PowerMLPsc` in `src/hexagon/PowerML.Psc.ps1`. It builds them once for each `PSC.ps1` and keeps them in `build/psc`. Then `Import-PowerMLExecution` in `src/hexagon/PowerML.Execution.ps1`, before PSC's kernel scripts: they need it since December 31 |
-| Build many Bonsai libraries | `experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc <PSC.ps1>`, once after each pull. It builds all of PSC's parts ahead, about two minutes on a four-core Linux machine; a library takes 2 seconds after that |
+| Write or change a Bonsai builder | Compiled, as `experiments/bonsai-resident` does it (see "No interpreted builds"). `experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc <PSC.ps1>` builds PSC's compiled parts once after each pull, about two minutes on a four-core Linux machine |
 | A new vector or matrix kernel | PSC's `transfer/hexagon-kernels` first. Most exist |
 
 - **These are data, not new libraries:** rows in a block, which layer, tiles ahead, timed or not. A new kernel or another division of the threads is a new library.
