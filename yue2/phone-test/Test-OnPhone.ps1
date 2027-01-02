@@ -32,6 +32,7 @@ function Invoke-Job([string]$Emission,[string]$Fixture,[int]$Seconds){
     catch{ Say "  It stopped: $($_.Exception.Message)"; if($said){ Say ($said -join "`n") }; return }
     $found=[regex]::Match($text,'(?m)^PcmPath=(.+?)\s*$'); if(!$found.Success){ Say '  The phone gave no answer. What the runner said:'; Say $text; return }
     $script:said=$text; [byte[]]$got=[IO.File]::ReadAllBytes($found.Groups[1].Value); Remove-Item -LiteralPath $found.Groups[1].Value
+    if([BitConverter]::ToInt32($got,44) -eq 2){ $root=Split-Path (Split-Path $runner); . "$root/src/jobs/PowerML.StepJob.ps1"; Say "  A thread waited a second for another, and the job gave up."; Say (Get-PowerMLStepStall $root "$Emission/runner.txt" $got ([IO.File]::ReadAllBytes("$Emission/front.bin"))); return }
     if([BitConverter]::ToInt32($got,44) -ne 1){ Say "  The job did not run to its end (stage $([BitConverter]::ToInt32($got,36)), $([BitConverter]::ToInt32($got,24)) bytes of fast memory)."; return }
     ,$got
 }
@@ -103,7 +104,7 @@ function Read-Writer([byte[]]$got,[hashtable]$m){
     $end[0]=[BitConverter]::ToInt64($got,$m.Ticks+$m.Row+0)/19200.0; $ms=[double[]]::new($m.Turns); for([int]$n=0;$n -lt $m.Turns;$n++){ $ms[$n]=$end[$n+1]-$end[$n] }
     [int]$skip=$m.Turns -gt $m.Prompt+20 -and !$m.From ? $m.Prompt : 0; [double[]]$music=$ms[$skip..($m.Turns-1)]; $sorted=[double[]]($music|Sort-Object); [double]$all=($music|Measure-Object -Sum).Sum; [double]$rate=1000*$music.Length/$all
     Say (Show '  {0} {1} tokens in {2:0.00} s: {3:0.0} tokens a second. A token: median {4:0.0} ms, slowest {5:0.0} ms. The very first took {6:0.0} ms.' $music.Length ($skip ? 'music' : $m.From ? 'later' : 'first') ($all/1000) $rate $sorted[[int][Math]::Floor($sorted.Length/2)] $sorted[-1] $ms[0])
-    Say (Show '  Weights read while computing: {0:0.0} GB/s. Getting the weights ready after opening: {1:0.00} s. Clock: {2:0} MHz.' ($rate*$m.TokenBytes/1e9) (([BitConverter]::ToInt64($got,48)-[BitConverter]::ToInt64($got,0))/19.2e6) (([BitConverter]::ToInt64($got,104)-[BitConverter]::ToInt64($got,96))/(([BitConverter]::ToInt64($got,8)-[BitConverter]::ToInt64($got,48))/19.2)))
+    Say (Show '  Weights read while computing: {0:0.0} GB/s. Getting the weights ready after opening: {1:0.00} s. Clock: {2:0} MHz.' ($rate*$m.TokenBytes/1e9) (([BitConverter]::ToInt64($got,1016)-[BitConverter]::ToInt64($got,0))/19.2e6) (([BitConverter]::ToInt64($got,1008)-[BitConverter]::ToInt64($got,1000))/(([BitConverter]::ToInt64($got,8)-[BitConverter]::ToInt64($got,0))/19.2)))
     if($music.Length -ge 200){ Say ('  Tokens a second, 50 at a time: '+((0..([int][Math]::Floor($music.Length/50)-1)|ForEach-Object{ Show '{0:0.0}' (50000/($music[(50*$_)..(50*$_+49)]|Measure-Object -Sum).Sum) }) -join ' ')) }
     $wait=0..($m.Threads-1)|ForEach-Object{ [int]$t=$_; [double]$sum=0; for([int]$n=$skip;$n -lt $m.Turns;$n++){ $sum+=[BitConverter]::ToUInt32($got,$m.Ticks+$m.Row*($n*$m.Threads+$t)+$m.Row-4)/19200.0 }; Show '{0} {1:0.0}' ($t ? "vector $t" : 'copies') ($sum/$music.Length) }; Say "  Waiting, ms a token: $($wait -join ', ')"
     $rate

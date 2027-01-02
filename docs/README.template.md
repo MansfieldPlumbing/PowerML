@@ -75,7 +75,7 @@ These results are for the speech generator. On phones, Demucs and Chatterbox hav
 
 ### The fast way to a phone build
 
-Build the library once and send the work as data. Chatterbox and YuE2 do that: their phone library walks lists of 32-byte steps, so a new sentence changes the data file and not the program. PSC has the general form, `ProgramPlan` and `StepRunner`. For the speech generator, `tools/Export-LiveGenerator.ps1 -KernelsOnly` rebuilds after a kernel change in 14 seconds, where the whole library takes 52. [`AGENTS.md`](AGENTS.md) opens with the table of what to use.
+Build the library once and send the work as data. Chatterbox, YuE2, Demucs and Mage do that: their phone library walks lists of 32-byte steps, so a new sentence changes the data file and not the program. They share PSC's `ProgramPlan` and `StepRunner`. For the speech generator, `tools/Export-LiveGenerator.ps1 -KernelsOnly` rebuilds after a kernel change in 14 seconds, where the whole library takes 52. [`AGENTS.md`](AGENTS.md) opens with the table of what to use.
 
 The [Kokoroku page](docs/Kokoro.md) covers the speech model in depth: its design, its use of PSC, build times and every measurement.
 

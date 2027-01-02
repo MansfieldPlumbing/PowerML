@@ -8,6 +8,7 @@
 # The weights come from audio-cpp/Yue2-3B-GGUF (YuE2-3B by m-a-p, CC BY-NC 4.0). Nothing of the weights is kept here; -Gguf is the published file.
 param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$Gguf,[Parameter(Mandatory)][string]$Reference,[Parameter(Mandatory)][string]$PscKernels,[int]$Turns=836,[ValidateSet('','Row','RowAndBack')][string]$Cached='')
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/../../src/hexagon/PowerML.Execution.ps1"; Import-PowerMLExecution "$PSScriptRoot/../.."
 . "$PscKernels/Kernels.ps1"; . "$PscKernels/Rows.ps1"
 
 class Place { [int]$Region; [long]$Offset; [string]$Sym=''; [object]$Given
