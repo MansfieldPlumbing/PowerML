@@ -137,3 +137,18 @@ The same eight runs were made again at 01:43 to 01:51 with the unit's and the ha
 |---|---|---|---|
 | `011932` | with digests | `done=1 quit=0`, off exact arithmetic by 0.245 % (heads) and 0.320 % (tables) | 3.338 ms |
 | `012029` | timed | the same | 3.005 ms |
+
+## The attention half as a line, 128 rows, 02:08 to 02:13 on January 2 (board post 445)
+
+`attnline` of layer 3, SHA-256 `64CF90BA1D5DFEB1EED250E4BF47AA51284129DC8E0BB9A9811AC0972EEEC998`, with 0, 1,024 and 1,920 positions before. Its first exact run on a phone. Library and fixtures were made on the PC by builders that PSC compiled (PSC `d9f04f9`, `PSC.ps1` `91546F4B`; PowerML `ff4413d`), and every SHA-256 named in the request matched. Run with main's `Invoke-RingStream.ps1 -Library`. Every run: 11 calls, `rc=0 done=1 wrong=0` of 2,048, 53 of 53 files restored. Battery 29.5 to 30.1 C, thermal status 0, `nsp0` 38 to 42 C.
+
+| Raw file `check-20270102-` | Positions before | Case | Result | Time |
+|---|---|---|---|---|
+| `020803` | 0 | with digests | exact | 2.352 ms |
+| `020853` | 1,024 | with digests | exact | 4.703 ms |
+| `020942` | 1,920 | with digests | exact | 6.652 ms |
+| `021034` | 0 | timed | exact | 2.199 ms |
+| `021141` | 1,024 | timed | exact | 4.534 ms |
+| `021236` | 1,920 | timed | exact | 6.507 ms |
+
+What the unit's thread waited for is at the end of `log.md`.

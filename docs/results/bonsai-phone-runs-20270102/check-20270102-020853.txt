@@ -1,0 +1,34 @@
+attnline 0 rc=0 done=1 wrong=0 of=2048 call=88319
+ticks 1216 3444 33176 0 0 4259 21096 24482 685 8 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.60 first_copies=0.06 weights=0.18 free_place=1.73 codes=0.00 multiplying=0.00 end=0.22 scores_reads=1.10 between=1.28 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 1 rc=0 done=1 wrong=0 of=2048 call=89343
+ticks 1241 3462 33653 0 0 4272 21344 24631 776 6 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.65 first_copies=0.06 weights=0.18 free_place=1.75 codes=0.00 multiplying=0.00 end=0.22 scores_reads=1.11 between=1.28 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 2 rc=0 done=1 wrong=0 of=2048 call=89686
+ticks 1260 3465 33645 0 0 4357 21427 24830 740 7 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.67 first_copies=0.07 weights=0.18 free_place=1.75 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.12 between=1.29 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 3 rc=0 done=1 wrong=0 of=2048 call=90804
+ticks 1285 3574 34319 0 0 4450 21258 25076 879 7 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.73 first_copies=0.07 weights=0.19 free_place=1.79 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.11 between=1.31 before_first=0.05 after_last=0.00 busy_share=0.0%
+attnline 4 rc=0 done=1 wrong=0 of=2048 call=90306
+ticks 1335 3806 33752 0 0 4408 21525 24722 792 18 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.70 first_copies=0.07 weights=0.20 free_place=1.76 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.12 between=1.29 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 5 rc=0 done=1 wrong=0 of=2048 call=91399
+ticks 1278 3841 34185 0 0 4497 21615 25164 855 7 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.76 first_copies=0.07 weights=0.20 free_place=1.78 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.13 between=1.31 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 6 rc=0 done=1 wrong=0 of=2048 call=90919
+ticks 1239 3723 34043 0 0 4578 21443 25169 760 8 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.74 first_copies=0.06 weights=0.19 free_place=1.77 codes=0.00 multiplying=0.00 end=0.24 scores_reads=1.12 between=1.31 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 7 rc=0 done=1 wrong=0 of=2048 call=90692
+ticks 1246 3712 33996 0 0 4574 21197 25261 751 5 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.72 first_copies=0.06 weights=0.19 free_place=1.77 codes=0.00 multiplying=0.00 end=0.24 scores_reads=1.10 between=1.32 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 8 rc=0 done=1 wrong=0 of=2048 call=90287
+ticks 1488 3525 33482 0 0 4541 21499 24999 791 6 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.70 first_copies=0.08 weights=0.18 free_place=1.74 codes=0.00 multiplying=0.00 end=0.24 scores_reads=1.12 between=1.30 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 9 rc=0 done=1 wrong=0 of=2048 call=89890
+ticks 1220 3751 33414 0 0 4468 21389 24910 776 5 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.68 first_copies=0.06 weights=0.20 free_place=1.74 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.11 between=1.30 before_first=0.04 after_last=0.00 busy_share=0.0%
+attnline 10 rc=0 done=1 wrong=0 of=2048 call=90409
+ticks 1268 3715 33755 0 0 4499 21522 24843 845 15 0 0 hands 0,432,432 0,432,432 0,432,432 0,432,432 quit=0 why=8
+ms call=4.71 first_copies=0.07 weights=0.19 free_place=1.76 codes=0.00 multiplying=0.00 end=0.23 scores_reads=1.12 between=1.29 before_first=0.04 after_last=0.00 busy_share=0.0%
+finished=check
