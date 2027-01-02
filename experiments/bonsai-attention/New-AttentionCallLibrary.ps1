@@ -1,7 +1,7 @@
 #requires -Version 7.4
 <#
 .SYNOPSIS
-Emits the Hexagon V73 library of a full attention layer of Bonsai 2.5 27B in one call, the same library for all 16 of them, 64 rows: x in, x2 out, or x1 with -Half. Exact on the OnePlus 11 for layer 3.
+Emits the Hexagon V73 library of a full attention layer of Bonsai 2.5 27B in one call, the same library for all 16 of them, 64 rows: x in, x2 out, or x1 with -Half. -Line -Deep is the line with 64 outputs a pass, whose digests are the line's own. Exact on the OnePlus 11 for layer 3.
 .DESCRIPTION
 Experiment only; not part of PowerML.ps1. PSC emits everything, and everything that says what to emit is compiled by PSC first. The steps are AttentionCall.Program.ps1's, as the typed classes in PSC's transfer/hexagon-kernels/bonsai; Test-AttentionCall.ps1 runs the same steps in QEMU with stand-ins for the matrix
 unit, the DMA and QuRT, so those three, the locks and the library's wrapper are what a phone run tests first. The matrix pass is ../ring-stream/New-DownloopLibrary.ps1's, tile by tile from a
@@ -15,11 +15,11 @@ from 4,096 the digests (128 bytes a step and hand, 512 a step), from 45,056 x2, 
 The first thread's ticks, record words from 1,024: until everything that is needed first is in fast memory, waiting for weights, for a free place for planes, for codes, multiplying, and after
 the last tile.
 #>
-param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Line, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Line, [switch]$Deep, [ValidateRange(1, 255)][int]$Pause = 8, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $null = & "$(Split-Path (Resolve-Path -LiteralPath $PscPath).Path)/transfer/hexagon-kernels/bonsai/New-ProgramAssembly.ps1" -Psc $PscPath -OutputDirectory "$PSScriptRoot/../../build/bonsai-programs"; $clock = [Diagnostics.Stopwatch]::StartNew()
 if ($Line) {
-    $called = 'attnline'; $lines = [AttentionLine]; $program = [AttentionLineProgram]::new($VtcmBytes, $false, $false, $false, $false, $false); $program.Build(); $given = 8192 + $lines::RecordBytes() + 4 * $lines::ChunkBytes; $used = $program.Fast.End
+    $called = $Deep ? 'deepattnline' : 'attnline'; $lines = [AttentionLine]; $program = [AttentionLineProgram]::new($VtcmBytes, $false, $false, $false, $false, [bool]$Deep); $program.Pause = $Pause; $program.Build(); $given = 8192 + $lines::RecordBytes() + 4 * $lines::ChunkBytes; $used = $program.Fast.End
     $library = [ProgramLibrary]::Make($program, $called, 2 * $lines::XBytes + 128 + 32768, $given, $lines::Output(), $VtcmBytes, 0xF1)
 } else {
     $part = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part]; $calls = [AttentionCall]; $used = $calls::Fast().End; if ([int]$used -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
