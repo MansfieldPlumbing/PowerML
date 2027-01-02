@@ -8,10 +8,11 @@ PSC emits everything, and everything that says what to emit is compiled by PSC f
 
 Buffers as ../bonsai-feed/New-FeedLibrary.ps1 has them, but for two things. x1 and x2 are 80 strips of 64 columns, in a strip all rows one behind the other, 64 int32 each in 2^-20. And the arena has each layer's weights in this program's order
 (PSC's FeedSlices::Record makes it out of the other line's): a record in the other order ends the call with 97 in word 176. Digests from 4,096: 0 the norm's codes, 1 the codes of down's last round, 2 x2, strip by strip, read out of main memory.
+-Pause: how many cycles a waiting thread stands still between two looks. The phone ran it exactly with 8 (3186417F…); 255 leaves more places to the threads that work, and made the other lines 2.7 to 4.7 % faster there.
 #>
-param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 4)][int]$RowGroups = 4, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 4)][int]$RowGroups = 4, [ValidateRange(0, 255)][int]$Pause = 255, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'; $Out = (New-Item -ItemType Directory -Force -Path $Out).FullName
 $null = & "$(Split-Path (Resolve-Path -LiteralPath $PscPath).Path)/transfer/hexagon-kernels/bonsai/New-ProgramAssembly.ps1" -Psc $PscPath -OutputDirectory "$PSScriptRoot/../../build/bonsai-programs"; $clock = [Diagnostics.Stopwatch]::StartNew()
-$called = "slices$(@('one', 'two', 'three', 'four')[$RowGroups - 1])"; $program = [FeedSlicesProgram]::new($RowGroups, $VtcmBytes, $false, $false, $false, $false); $program.Build(); $given = 8192 + [LineCall]::Record()
+$called = "slices$(@('one', 'two', 'three', 'four')[$RowGroups - 1])"; $program = [FeedSlicesProgram]::new($RowGroups, $VtcmBytes, $false, $false, $false, $false); $program.Pause = $Pause; $program.Build(); $given = 8192 + [LineCall]::Record()
 $library = [ProgramLibrary]::Make($program, $called, $RowGroups * [LineCall]::XBytes + 128, $given, [LineCall]::Output($RowGroups), $VtcmBytes, 0xF1); [IO.File]::WriteAllBytes("$Out/libbg_${called}_skel.so", $library.Bytes)
 "$called Library SHA256=$((Get-FileHash "$Out/libbg_${called}_skel.so").Hash) Bytes=$($library.Bytes.Length) GivenBytes=$given and more VtcmUsed=$($program.Fast.End) ThreadDeltas=$($library.Deltas -join ',') PscSHA256=$((Get-FileHash -LiteralPath $PscPath).Hash) Seconds=$($clock.Elapsed.TotalSeconds.ToString('0.00'))"
