@@ -1,4 +1,4 @@
-# The recurrent half's line of work as events: one copy engine, one matrix unit, four hands, and the counters by which ../bonsai-recur-tables/Tables.Program.ps1 hands out work. No chip, no numbers of the model: only what waits for what.
+# The recurrent half's line of work as events: one copy engine, one matrix unit, four hands, and the counters by which PSC's transfer/hexagon-kernels/bonsai/RecurLine.Program.ps1 hands out work. No chip, no numbers of the model: only what waits for what.
 # README.md says which times are measured and which are guesses. Times in nanoseconds.
 class LineForm {
     [int] $Groups = 1; [int] $Places = 32; [int] $Bytes = 8; [int] $Ring = 4; [int] $Slots = 4; [int] $Ahead = 4
