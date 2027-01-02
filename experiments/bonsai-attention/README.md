@@ -107,7 +107,7 @@ The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % of
 
 `New-AttentionCallLibrary.ps1 -Line -Whole -Deep` puts the feed-forward half's line behind the attention half's in one call, `x` to `x2` for 128 rows (PSC's `AttentionLayer.Program.ps1`). `x1` stays in fast memory between the two: the second half's map goes around it, so nothing is copied out and in, and no cache has to be cleaned.
 
-**On a phone, layer 3:** every byte of x2, the cache and the digests right in 44 of 44 calls. 5.734 ms with nothing before, 8.048 ms with 1,024 positions before (2.11 and 4.42 ms of them the attention half). That build paused 8 cycles between looks; the one with 255, today's default, hasn't run there. In QEMU, layer 3, keys and values before it from the reference, `x2` against exact arithmetic:
+**On a phone, layer 3:** every byte of x2, the cache and the digests right in 44 of 44 calls. 5.734 ms with nothing before, 8.048 ms with 1,024 positions before (2.11 and 4.42 ms of them the attention half). That build paused 8 cycles between looks. Today's (14E95E6B: 255 cycles, and the adding step's factors in cached memory) is exact in 44 of 44 calls too: **5.084 ms** (5.075 to 5.104) with nothing before and **7.226 ms** (7.207 to 7.247) with 1,024 before, timed without digests. In QEMU, layer 3, keys and values before it from the reference, `x2` against exact arithmetic:
 
 | Positions before | `x2`, relative RMS | worst number over its row's largest | what the layer adds |
 | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % of
 
 `Test-AttentionCall.ps1 -Case layer, layerphone -Deep` runs it, about a minute a call.
 
-With `-Turn` in place of `-Deep` the matrix unit does the feed-forward half's transform too (../bonsai-feed/README.md, `-Turn`; digests in AttentionTurn.Expected.csv): 0.190 and 0.167 % in place of 0.184 and 0.164 with nothing before, 0.148 and 0.134 in place of 0.141 and 0.130 with 1,024 before. That form has run in QEMU only.
+With `-Turn` in place of `-Deep` the matrix unit does the feed-forward half's transform too (../bonsai-feed/README.md, `-Turn`; digests in AttentionTurn.Expected.csv): 0.190 and 0.167 % in place of 0.184 and 0.164 with nothing before, 0.148 and 0.134 in place of 0.141 and 0.130 with 1,024 before. The feed-forward half with `-Turn` was wrong on the phone, so this form wasn't run there.
 
 ## The layer in one call, 2027-01-01
 
