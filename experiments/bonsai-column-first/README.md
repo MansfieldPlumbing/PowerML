@@ -3,7 +3,7 @@
 Scott asked for this order to be tested. The matrix unit takes 1,024 columns of `gate_proj` and `up_proj` over all 1,024 outputs of a piece, then the next 1,024, with a running sum for every output. Today's order takes all
 5,120 columns for 32 outputs at a time. It is [../bonsai-feed](../bonsai-feed)'s feed-forward half with that one change: the same weights, inputs, kernels of the matrix unit, SiLU, `down_proj` and **the same bytes out**.
 
-**Not run on a phone yet.**
+**On the OnePlus 11 it is slower**, and exact (2027-01-02): 4.14 ms against 3.61 for 64 rows, 7.33 against 6.16 for 128. The running sums cost more than any wait they could hide, so strips everywhere are not the way.
 
 ## What differs
 
@@ -24,13 +24,19 @@ Qualcomm's assembler accepts the packets of both libraries (`Invoke-HexagonSimul
 
 ## On the phone
 
-PSC: branch `claude/project-thread-o4g7im`. Libraries built here: colone `4071BF8040FE6665E0A69703EB39C52CC710F34B06CBAFC261380E9A56519A62`, coltwo `4D0CA98E969BB638B1E194389631A319A8BD1F2E0BFED5D16211ADD1897044E0`.
+OnePlus 11, 2027-01-02, by the session that holds the phone; 9788f133 with PSC 2a4f7af1. All four cases exact. "A bite" is one tile of 32 outputs by 5,120 inputs, all rows of the block.
+
+| Rows | Column first | Today's order, same heat |
+| --- | --- | --- |
+| 64 | 4.14 ms, 2.54 us a bite, unit busy 45 % | 3.61 ms, 2.21 us, 48 % |
+| 128 | 7.33 ms, 4.49 us a bite, unit busy 51 % | 6.16 ms, 3.77 us, 55 % |
+
+## The edge, not run on a phone yet
+
+[Edge.Program.ps1](Edge.Program.ps1) is a copy of the whole attention layer's program with two more timer words: words 11 and 12 from record byte 1,024 are the ticks the matrix unit's thread waits for codes before the feed forward's
+first gate (the edge behind `o_proj`) and before `o_proj`. The first is the most that strips behind that edge can win. In QEMU all 1,528 digests are as `AttentionCall.Expected.csv`.
 
 ```powershell
-foreach ($g in 1, 2) { foreach ($t in $false, $true) {
-    ./experiments/bonsai-column-first/New-ColumnFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer 3 -RowGroups $g -Timed:$t } }
-# then Invoke-RingStream.ps1 -Check on build/bonsai-column-first/layer3-1, layer3-2, layer3-1-timed, layer3-2-timed
+./experiments/bonsai-column-first/New-EdgeFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 [-Timed]
+# then Invoke-RingStream.ps1 -Check build/bonsai-attention/call-whole-0[-timed]
 ```
-
-Right is `rc=0 done=1 wrong=0` on every call. Hold the timed runs against today's order at this commit (libraries feedone `108D4C90`, feedtwo `C76BE094`): 3.6 ms for 64 rows, 6.15 for 128, measured 2027-01-01.
-Report the words from record byte 1,024 as before, in ms, and the matrix unit's busy share (multiplying over the call).
