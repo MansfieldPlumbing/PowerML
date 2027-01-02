@@ -474,3 +474,14 @@ Medians of the raw files' ticks lines, 19.2 MHz. For `recurtwo`, the words as th
 | `024043` | `recurtwo` `29FD9CCD` | before, with digests | 1152 | 28683 | 0 | 0 | 0 | 528 | 4109 | 28686 | 718 | 7241 / 8344 / 37601 |
 | `024206` | `recurtwo` `BEFE53C3` | cached, timed | 1151 | 9019 | 0 | 0 | 0 | 208 | 4500 | 23656 | 701 | 8262 / 8795 / 13712 |
 | `024316` | `recurtwo` `29FD9CCD` | before, timed | 1149 | 24097 | 0 | 0 | 0 | 205 | 4125 | 27454 | 707 | 7272 / 8318 / 31764 |
+
+## A whole full-attention layer in one call, 02:49 to 02:54 on January 2 (board post 465)
+
+Medians of the raw files' ticks lines, 19.2 MHz. The attention half's words only; the feed-forward half's are in the raw files' `clock feed-forward ticks` lines. Column 6 is scores and reads, and the hands' words are counts of chunks, not ticks.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `025002` | `deepattnlayer` | 0 before, with digests | 1172 | 7804 | 11615 | 0 | 0 | 3223 | 2630 | 16403 | 768 | 0 / 48 / 48 |
+| `025111` | `deepattnlayer` | 1,024 before, with digests | 1164 | 6226 | 37316 | 0 | 0 | 3174 | 21238 | 17281 | 749 | 0 / 432 / 432 |
+| `025227` | `deepattnlayer` | 0 before, timed | 1150 | 7277 | 11520 | 0 | 0 | 642 | 2601 | 16390 | 778 | 0 / 48 / 48 |
+| `025333` | `deepattnlayer` | 1,024 before, timed | 1186 | 5794 | 37786 | 0 | 0 | 635 | 21394 | 17219 | 787 | 0 / 432 / 432 |
