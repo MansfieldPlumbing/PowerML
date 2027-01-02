@@ -10,7 +10,7 @@ Buffers: 1: x1 in 2^-20 (5,120 int32 a row), then 1 for digests and the layer's 
 4: record (0 and 8 ticks, 44 done: 1, 2 when a thread gave up waiting, 3 when the arena has no such layer; 176 which wait gave up, 180 the layer's number), from 4,096 the digests (128 bytes a step and hand, 512 a step: 0
 the norm's codes, 1 to 17 the pieces' codes, 18 to 34 x after each piece), from 22,528 x2, then stacks.
 
--Clock: libbg_feedclock_skel.so, which times the hands' kernels one by one in place of the line, with one, two and four hands at once (PSC's FeedClock.Program.ps1). Its ticks are 108 int32 from byte 4,096 of the output: for each of nine cases
+-Clock: libbg_feedclock_skel.so, which times the hands' kernels one by one in place of the line, with one, two and four hands at once (PSC's FeedClock.Program.ps1). Its ticks are 144 int32 from byte 4,096 of the output: for each of twelve cases
 4 for one hand, 4 for two and 4 for four. Its fixture is New-FeedFixture.ps1 -Clock -Ahead 1 (the matrix unit multiplies beside the hands) or 2 (it stands still). Not run on a phone.
 -Pause: cycles that a waiting thread stands still between two looks. 8 is what has run on the phone.
 
