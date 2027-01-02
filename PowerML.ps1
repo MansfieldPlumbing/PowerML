@@ -9264,6 +9264,7 @@ function New-KokoroSystem($Manifest, [string] $Root, [string] $Assets, [string] 
     $made | Add-Member ScriptMethod Open { param([string] $Name) , (Read-PowerMLResource $this $Name) }
     $made | Add-Member ScriptMethod Where { param([string] $Name) Get-PowerMLPath $this $this.Manifest.Resources[$Name] }
     $made | Add-Member ScriptMethod Parts { Get-PowerMLParts $this }
+    $made | Add-Member ScriptMethod Choices { Get-KokoroChoices $this }
     $made
 }
 
@@ -9272,6 +9273,17 @@ function Get-PowerMLParts($System) {
     $here = { param($needs) $gone = @(foreach ($n in $needs) { if ((Test-PowerMLResource $System $n) -cne 'Here') { $n } }); $gone.Count ? "missing $($gone -join ', ')" : 'here' }
     foreach ($stage in $System.Manifest.Stages.Keys | Sort-Object) { foreach ($name in $System.Manifest.Stages[$stage].Keys | Sort-Object) { $a = $System.Manifest.Stages[$stage][$name]; [pscustomobject]@{ Stage = $stage; Name = $name; Status = $a.Status; Resources = & $here $a.Needs; InUse = $System.Composition[$stage] -ceq $name; Open = $a.Open } } }
     foreach ($name in $System.Manifest.Voices.Keys | Sort-Object) { $a = $System.Manifest.Voices[$name]; [pscustomobject]@{ Stage = 'Voice'; Name = $name; Status = $a.Status; Resources = & $here @($a.Resource).Where({ $_ }); InUse = $System.Composition.Voice -ceq $name; Open = $a.Open } }
+}
+
+# The voices an app offers, Heart first: those with levels of their own, accepted by ear and here. Name is what Select-Kokoro and Voices take.
+# GainDb is for the phone generator's sound only; the CPU generator measures its own levels and needs none.
+function Get-KokoroChoices($System) {
+    [pscustomobject]@{ Name = 'Heart'; Label = 'Heart'; GainDb = 0.0; InUse = $System.Composition.Voice -ceq 'Heart' }
+    $packs = $System.Manifest.VoicePacks
+    foreach ($name in $packs.Calibrated.Keys | Sort-Object) {
+        $own = $packs.Calibrated[$name]; if (!$own['Heard'] -or !($packs.Levels.ContainsKey($name) -or $name -cin $packs.LevelRows) -or (Test-PowerMLResource $System "Pack:$name") -cne 'Here') { continue }
+        [pscustomobject]@{ Name = $name; Label = $own.Label; GainDb = [double]$own.GainDb; InUse = $System.Composition.Voice -ceq $name }
+    }
 }
 
 function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition = 'Preferred') {
@@ -9289,6 +9301,11 @@ function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition =
     if (!$manifest.Compositions.ContainsKey($Composition)) { throw "No composition $Composition. There are $(@($manifest.Compositions.Keys | Sort-Object) -join ', ')." }
     foreach ($name in $manifest.VoicePacks.Levels.Keys) { $manifest.Resources["VoiceLevels:$name"] = @{ Pack = $true; In = 'Repository'; File = "student/voice-levels/$name.f32"; SHA256 = $manifest.VoicePacks.Levels[$name]; Kind = 'Relationship' } }
     foreach ($name in $manifest.VoicePacks.SHA256.Keys) { $manifest.Resources["Pack:$name"] = @{ In = 'Assets'; File = "$($manifest.VoicePacks.Folder)/$name.pt"; SHA256 = $manifest.VoicePacks.SHA256[$name]; Kind = 'Voice' }; $manifest.Voices[$name] = @{ Form = 'Pack'; Resource = "Pack:$name"; Status = $manifest.VoicePacks.Status; About = "Kokoro $name"; Open = $manifest.VoicePacks.Open } }
+    foreach ($name in $manifest.VoicePacks.Calibrated.Keys) {
+        $own = $manifest.VoicePacks.Calibrated[$name]; if (!$manifest.VoicePacks.SHA256.ContainsKey($name)) { throw "PowerML.psd1 describes $name, which is no voice pack." }
+        $manifest.VoicePacks.Height[$name] = $own.Height
+        if ($own['Heard']) { $manifest.Voices[$name].Status = 'Candidate'; $manifest.Voices[$name].Open = $own.Open }
+    }
     $all = [ordered]@{}; foreach ($s in 'Pronunciation', 'Timing', 'Pitch', 'Field', 'Voice', 'Generator', 'Gestures') { $all[$s] = $manifest.Compositions[$Composition][$s] }
     New-KokoroSystem $manifest $root ([IO.Path]::GetFullPath($Assets)) $Source (Get-FileHash -LiteralPath $Source).Hash $all $cache $packed
 }

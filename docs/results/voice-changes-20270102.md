@@ -91,3 +91,44 @@ Sound from the PC's generator, composition `Preferred`, voice Heart, the first 1
 | Captain Janeway smiled. | `16335A0987FC2C95` | `8EF6F7CFCA46E314` |
 | Ms. Clemson lives in Appleton, near Conway. | `6377C21F00C70865` | `2ECA2EBBCC93F943` |
 | The archway is by the doorway. | `AF4BFAA3C6A7F646` | the same |
+
+## The list of voices
+
+`$system.Choices()` lists the voices that an app may offer, and `VoicePacks.Calibrated` in `PowerML.psd1` has a label, a height and a volume trim for twelve of them ([how to add one](../../student/Voices.md)). Nobody has accepted one of them on a phone yet, so the list has Heart alone. Every voice can still be picked by name.
+
+By ear: ten voices now speak at their own height, where they had Heart's. Emma and Alloy keep the one they had.
+
+| Voice | Height before, Heart = 1 | After |
+| --- | ---: | ---: |
+| `af_aoede` | 1 | 0.896 |
+| `af_bella` | 1 | 1.031 |
+| `af_nicole` | 1 | 0.779 |
+| `af_nova` | 1 | 0.78 |
+| `af_sky` | 1 | 0.783 |
+| `am_puck` | 1 | 0.548 |
+| `bm_lewis` | 1 | 0.517 |
+| `hf_alpha` | 1 | 1.023 |
+| `zf_xiaoxiao` | 1 | 1.167 |
+| `zm_yunxi` | 1 | 0.761 |
+
+The levels of these ten were made at Heart's height. They have to be made again at the new one, and until then their loudness isn't known to be Heart's.
+To go back, revert the pull request.
+
+Sound from the PC's generator, composition `Preferred`, "He gave the red book to her, and she gave the blue one to him.", the first 16 digits of the SHA-256:
+
+| Voice | Before | After |
+| --- | --- | --- |
+| `Heart` | `C4F0C7906D7204F9` | the same |
+| `af_alloy` | `ADA7E17D582B9EFA` | the same |
+| `bf_emma` | `0F3F4B6098856985` | the same |
+| `am_adam` | `0069EE6D1612B6E9` | the same |
+| `af_aoede` | `70237F28271E0E92` | `317BC2D3A548B520` |
+| `af_bella` | `5834F06DDE35F96C` | `B0A62BE0E51EB98E` |
+| `af_nicole` | `274668B568041E4D` | `D72F4C0C38598AD2` |
+| `af_nova` | `6A67D0A3ABF5A292` | `F4A4E8E874D9A964` |
+| `af_sky` | `3A0609C29595420E` | `78DADC26961B3BB2` |
+| `am_puck` | `EED81235D2D1B15A` | `7CF30B2A1F92F426` |
+| `bm_lewis` | `973B109317C54B5E` | `7732478689751365` |
+| `hf_alpha` | `296EC9E2ECD84DB8` | `38DC8FC0C6CDC738` |
+| `zf_xiaoxiao` | `58247CAFEF33C46E` | `F6475AB2CE90F42C` |
+| `zm_yunxi` | `CD619FDEF400C16F` | `A59B620113AF7931` |

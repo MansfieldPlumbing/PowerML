@@ -114,7 +114,25 @@
     VoicePacks = @{
         Folder = 'consolidation/voices/packs'; Status = 'Reference'; Open = 'With Heart''s timing and pitch, so not the stock speaker''s delivery'
         # Middle pitch against Heart's 194.3 Hz, on five sentences said by the original: Emma 182.5, Adam 113.1. A voice not here speaks at Heart's height.
-        Height = @{ bf_emma = 0.939; am_adam = 0.582; af_alloy = 0.717 }
+        Height = @{ bf_emma = 0.939; am_adam = 0.582 }
+        # The voices to choose from besides Heart, one entry each. Height is as above. GainDb is a volume trim for the phone's sound. Only an
+        # entry with Heard and with its own Levels is offered to anyone: Heard says who accepted the voice by ear, when, and on what.
+        # How to add one: student/Voices.md
+        Calibrated = @{
+            af_alloy = @{ Label = 'Alloy'; Height = 0.717; GainDb = 0.0
+                Open = 'Scott, 2026-12-24, of a PC clip with the steady level set: "way way better". Not offered until a phone run sounds the same: then this becomes Heard. Heart''s timing and melody at Alloy''s height' }
+            af_aoede = @{ Label = 'Aoede'; Height = 0.896; GainDb = 0.0; Open = 'Not heard' }
+            af_bella = @{ Label = 'Bella'; Height = 1.031; GainDb = 0.0; Open = 'Not heard' }
+            af_nicole = @{ Label = 'Nicole'; Height = 0.779; GainDb = 0.0; Open = 'Not heard' }
+            af_nova = @{ Label = 'Nova'; Height = 0.78; GainDb = 0.0; Open = 'Not heard' }
+            af_sky = @{ Label = 'Sky'; Height = 0.783; GainDb = 0.0; Open = 'Not heard' }
+            am_puck = @{ Label = 'Puck'; Height = 0.548; GainDb = 0.0; Open = 'Not heard' }
+            bf_emma = @{ Label = 'Emma'; Height = 0.939; GainDb = 0.0; Open = 'Not heard' }
+            bm_lewis = @{ Label = 'Lewis'; Height = 0.517; GainDb = 0.0; Open = 'Not heard' }
+            hf_alpha = @{ Label = 'Alpha'; Height = 1.023; GainDb = 0.0; Open = 'Not heard' }
+            zf_xiaoxiao = @{ Label = 'Xiaoxiao'; Height = 1.167; GainDb = 0.0; Open = 'Not heard' }
+            zm_yunxi = @{ Label = 'Yunxi'; Height = 0.761; GainDb = 0.0; Open = 'Not heard' }
+        }
         # The generator's levels for a voice: the log variance and then the mean, in deviations, of each of its 9,216 channels, in the phone's
         # units, over five long passages with row 120 (3,968 ticks). These two have files of their own.
         Levels = @{
@@ -122,7 +140,8 @@
             af_alloy = '229E9F735AA66D61D37A4A936BD1218524B4CCF893755F13E621C79E3BCDC3E1'
         }
         # The other packs' levels, one after another in student/voice-levels/packs.f32, each as long as one of the two above. Made at the height
-        # the voice has here: a voice given another Height needs its row made again.
+        # the voice had on 2026-12-25: a voice given another Height needs its row made again. That is still to do for the ten whose Height came
+        # after that: af_aoede, af_bella, af_nicole, af_nova, af_sky, am_puck, bm_lewis, hf_alpha, zf_xiaoxiao and zm_yunxi.
         LevelRows = @(
             'af_aoede', 'af_bella', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam',
             'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma',
