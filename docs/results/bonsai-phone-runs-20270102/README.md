@@ -268,3 +268,31 @@ Ticks of 19.2 MHz for one measurement (the calls in it in brackets), medians of 
 With four threads, the working matrix unit slows only what touches fast memory: `make` by 65 %, `silu` 36, `codes_1024` 28, `add_five` 23 (pause 8). Look-ups, sums, scalar steps and the cached stack stay within 6 %. A number back from the vector unit takes 67 ns through fast memory and 31 ns through the cached stack, with four threads and the unit working.
 
 Single threads of one case differ by up to some 40 % in places, so a difference of a few percent here proves little.
+
+## The recurrent layer with nothing leaving fast memory, and longer pauses, 02:59 to 03:09 on January 2 (board posts 472, 478)
+
+Layer 0, 128 rows. Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the requests matched. Run with `Invoke-RingStream.ps1 -Library`; the check host was the one of PowerML `aff1107`, which prints the `stages`, `off_by` and `laps` lines. 53 of 53 files restored after each run, thermal status 0, battery 30.4 to 31 C.
+
+- `layertwo` `E5099E6300BE0A565C6B61449EE54036323FDFF01F33013D2ABC649CE49CD8FB` and `halftwo` `056580B5EE5BC76B988603460AFE52BF1233991E85EB7F1AEBD5D6CF3E827647` (PSC `35bc0eb`, PowerML `8e7703b`): the cached recurrence inside, and the numbers between the stages staying in fast memory.
+- `recurtwo` with a clock in it `7E3E4143668A411DF1A2ECF02DC04A8D648CD904EF1E4302E0B727BA19FBF732`, and `layertwo` with pauses of 255 `B867083C405865664336448949A47326018003FF1111A7C94FB9CA577961158D` (PSC `a02cde1`, PowerML `aff1107`).
+
+**The first try failed.** `025935`, `layertwo` `E5099E63` on the fixture of board post 464: one call, `rc=14 done=0 call=0`. The library refused its buffers before it began: its output is 163,840 bytes longer than that fixture's (7,819,264 against 7,655,424), although the request said that the sizes were the same. With fixtures of the branch's own size, and the same input, given and expected bytes, the same library is right.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `030500` | `layertwo` `E5099E63` | with digests | right: x2 0.382 % off | 7.651 ms |
+| `030604` | `layertwo` `E5099E63` | timed | the same | 7.071 ms |
+| `030710` | `halftwo` `056580B5` | timed | right: x1 0.473 % off | 3.186 ms |
+| `030809` | `recurtwo` `7E3E4143` | with the clock, timed | right: heads 0.245 %, tables 0.320 % off | 2.060 ms |
+| `030907` | `layertwo` `B867083C` | pause 255, timed | right: x2 0.382 % off | 6.741 ms |
+
+11 calls each, `rc=0 done=1 quit=0`, and the same number of differing bytes in all 11. The layer took 8.441 ms before, so it is 16 % faster, and 20 % with the longer pauses.
+
+Where a hand's time goes in the recurrence, ticks, medians of 11 (the `laps=` lines):
+
+| Hand | copies | keys and queries | turning | wait | chain and mix | solve | values | sides | wait | finish |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 2255 | 840 | 154 | 252 | 1656 | 2861 | 1079 | 339 | 1885 | 1705 |
+| 1 | 2333 | 1007 | 214 | 555 | 1803 | 3136 | 1186 | 390 | 1545 | 1783 |
+| 2 | 2328 | 868 | 174 | 260 | 2277 | 3064 | 1135 | 356 | 1742 | 1767 |
+| 3 | 2164 | 806 | 170 | 454 | 2316 | 2894 | 1090 | 341 | 1317 | 1653 |
