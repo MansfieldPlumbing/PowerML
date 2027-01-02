@@ -46,6 +46,29 @@ try {
             Say "wrong_words=$($words.Count) x2=$($x.Count) counts=$($words.Count - $x.Count) rows=$($rows -join ',') tiles=$($tiles -join ',') first_got/want=$($first -join ' ')"
         }
 
+        # the matrix unit's half precision products (New-HalfproductFixture.ps1): for each of 16 sets how many numbers are off by 1, 2 and more units in the last place, and some of them as row, output: got/want in hex
+        if ($name -eq 'halfproduct' -and $wrong -and !$pass) {
+            for ([int]$p = 0; $p -lt 16; $p++) {
+                [int[]]$off = 0, 0, 0; $some = [Collections.Generic.List[string]]::new()
+                for ([int]$k = 0; $k -lt 1024; $k++) {
+                    [int]$g = [BitConverter]::ToUInt16($got, 2048 * $p + 2 * $k); [int]$w = [BitConverter]::ToUInt16($expected, 2048 * $p + 2 * $k); if ($g -eq $w) { continue }
+                    [int]$d = [Math]::Abs(($g -band 32768 ? 32768 - $g : $g) - ($w -band 32768 ? 32768 - $w : $w)); $off[[Math]::Min(3, [Math]::Max(1, $d)) - 1]++; if ($some.Count -lt 12 -and ($d -gt 1 -or $off[0] % 41 -eq 1)) { $some.Add("$(2 * ($k -shr 6) + ($k -band 1)),$(($k -band 63) -shr 1):$($g.ToString('X4'))/$($w.ToString('X4'))") }
+                }
+                Say "set $p off_by_1=$($off[0]) by_2=$($off[1]) more=$($off[2]) of=1024 $($some -join ' ')"
+            }
+        }
+        # the vector unit's float steps (New-VectorfloatFixture.ps1): for each of the eleven how many numbers differ by one and by more in the last place, and some as number: got/want in hex; then four loops of 100,000 packets in ticks of 19.2 MHz
+        if ($name -eq 'vectorfloat' -and $pass -eq 1) {
+            for ([int]$p = 0; $p -lt 11; $p++) {
+                [int]$size = $p -in 5, 9, 10 ? 2 : 4; [int]$near_ = 0; [int]$more = 0; $some = [Collections.Generic.List[string]]::new()
+                for ([int]$i = 16384 * $p; $i -lt 16384 * ($p + 1); $i += $size) {
+                    [long]$g = $size -eq 2 ? [BitConverter]::ToInt16($got, $i) : [BitConverter]::ToInt32($got, $i); [long]$w = $size -eq 2 ? [BitConverter]::ToInt16($expected, $i) : [BitConverter]::ToInt32($expected, $i); if ($g -eq $w) { continue }
+                    if ([Math]::Abs($g - $w) -eq 1) { $near_++ } else { $more++ }; if ($some.Count -lt 16 -and ($near_ + $more) % 23 -eq 1) { $some.Add("$(($i - 16384 * $p) / $size):$($g.ToString($size -eq 2 ? 'X4' : 'X8'))/$($w.ToString($size -eq 2 ? 'X4' : 'X8'))") }
+                }
+                Say "step $p off_by_1=$near_ more=$more $($some -join ' ')"
+            }
+        }
+        if ($name -eq 'vectorfloat') { [byte[]]$clock = [byte[]]::new(64); $M::Copy([IntPtr]::Add($out, 1024), $clock, 0, 64); Say "loops_ticks $(((0..3).ForEach({ [BitConverter]::ToInt64($clock, 16 * $_ + 8) - [BitConverter]::ToInt64($clock, 16 * $_) })) -join ' ')" }
         # a kernel that reports its phases puts their ticks (19.2 MHz) into record words from 64 (New-MlphalfLibrary.ps1)
         if ($name -eq 'mlphalf') {
             [byte[]]$phases = [byte[]]::new(104); $M::Copy([IntPtr]::Add($out, 1024), $phases, 0, 104)
