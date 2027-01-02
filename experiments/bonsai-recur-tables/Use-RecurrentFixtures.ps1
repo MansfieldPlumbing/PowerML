@@ -8,4 +8,4 @@ About a minute the first time on a 4-core Linux machine, and then a second. The 
 param([Parameter(Mandatory)][string]$Psc)
 $ErrorActionPreference = 'Stop'; $experiments = Split-Path $PSScriptRoot; $programs = "$(Split-Path (Resolve-Path -LiteralPath $Psc).Path)/transfer/hexagon-kernels/bonsai"
 $plain = "$experiments/bonsai-layer-reference/Layer.Arithmetic.ps1", "$experiments/bonsai-attention/Attention.Arithmetic.ps1", "$experiments/bonsai-attention/AttentionCall.Arithmetic.ps1"
-& "$programs/New-FixtureAssembly.ps1" -Psc $Psc -Plain $plain -Name RecurrentFixtures -Source ('RecurLine.Program', 'OutLine.Program', 'RecurrentLayer.Program', 'RecurrentRecords', 'RecurrentFixtures' | ForEach-Object { "$programs/$_.ps1" }) -OutputDirectory "$experiments/../build/bonsai-programs"
+& "$programs/New-FixtureAssembly.ps1" -Psc $Psc -Plain $plain -Name RecurrentFixtures -Source ('../RowTiles.Trial', 'RecurLine.Program', 'OutLine.Program', 'RecurrentLayer.Program', 'RecurrentRecords', 'RecurrentFixtures' | ForEach-Object { "$programs/$_.ps1" }) -OutputDirectory "$experiments/../build/bonsai-programs"
