@@ -122,6 +122,7 @@ class SliceReport {
     }
     static [string[]] Maps() {
         [Collections.Generic.List[string]] $said = [Collections.Generic.List[string]]::new()
+        $said.Add('The form to build:'); [SliceReport]::Map($said, [SliceMap]::Feed(4, 5, 4, 8, 6, 4, 4)); $said.Add('')
         foreach ($g in [int[]]@(4, 5, 6, 7, 8)) { [SliceMap] $m = [SliceMap]::BestFeed($g); if ($null -eq $m) { $said.Add("feed-forward, $(64 * $g) rows: doesn't fit") } else { [SliceReport]::Map($said, $m) } }
         foreach ($eighths in [int[]]@(8, 5)) { foreach ($g in [int[]]@(4, 5, 6, 7, 8)) { [SliceMap] $m = [SliceMap]::BestTables($g, $eighths); if ($null -eq $m) { $said.Add("recurrent tables, $eighths eighths, $(64 * $g) rows: doesn't fit") } else { [SliceReport]::Map($said, $m) } } }
         foreach ($g in [int[]]@(4, 5, 6, 7, 8)) { [SliceMap] $m = [SliceMap]::BestOut($g); if ($null -eq $m) { $said.Add("out_proj, $(64 * $g) rows: doesn't fit") } else { [SliceReport]::Map($said, $m) } }

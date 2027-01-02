@@ -69,7 +69,7 @@ class SliceMap {
     # The form for so many rows that fits and lets x through least often, then with the most room for queues; nothing if none fits
     static [SliceMap] BestFeed([int] $g) {
         # four tiles of down and four places first: with two of either the unit stands still more often than another way of x costs (Slices.Count.ps1)
-        foreach ($down in [int[]]@(4, 2)) { foreach ($bytes in [int[]]@(4, 2)) { foreach ($places in [int[]]@(4, 2)) { foreach ($rooms_ in [int[]]@(9, 7, 6, 5)) { foreach ($gate in [int[]]@(6, 4)) { foreach ($slices in [int[]]@(8, 4)) { [SliceMap] $m = [SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down, $bytes); if (!$m.Wrong().Length) { return $m } } } } } } }; return $null
+        foreach ($down in [int[]]@(4, 2)) { foreach ($bytes in [int[]]@(4, 2)) { foreach ($places in [int[]]@(4, 2)) { foreach ($rooms_ in [int[]]@(9, 7, 6, 5, 4, 3)) { foreach ($gate in [int[]]@(6, 4)) { foreach ($slices in [int[]]@(8, 4)) { [SliceMap] $m = [SliceMap]::Feed($g, $rooms_, $places, $slices, $gate, $down, $bytes); if (!$m.Wrong().Length) { return $m } } } } } } }; return $null
     }
     static [SliceMap] BestTables([int] $g, [int] $eighths) {
         foreach ($blocks in [int[]]@(4, 2)) { foreach ($places in [int[]]@(32, 16)) { [SliceMap] $m = [SliceMap]::Tables($g, $blocks, $places, $eighths); if (!$m.Wrong().Length) { return $m } } }; return $null
