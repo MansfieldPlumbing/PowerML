@@ -16,7 +16,7 @@ The platform-tools `adb.ps1` (a holder copy that takes `-NativeArtifact`, `-Nati
 ## Phone rules
 
 - Never run a DSP library that keeps DMA descriptors in fast memory (VTCM). It very likely restarted the phone.
-- The phone is also the PC's internet and Scott's daily phone: check it is idle, not warm, and charging or charged.
+- The phone is in daily use: check it is idle, not warm, and charging or charged.
 - A run is right only if every call has `rc=0 done=1 wrong=0` and the restore line says nothing changed or missing.
 
 ## Commands
