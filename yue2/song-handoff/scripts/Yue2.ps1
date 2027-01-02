@@ -227,13 +227,19 @@ class Yue2Writer : Yue2Net {
     [IntPtr] Line([IntPtr]$c, [IntPtr]$x, [string]$name) { return [Yue2Net]::Lib::ggml_add($c, $this.Mul($c, $name, $x), $this.F32($c, "$name.bias")) }
 
     # The sound half: midpoint steps from noise to latents, listening to everything the writer read and wrote.
-    [float[]] Paint([int[]]$ids, [float[]]$noise, [int]$steps) {
+    [float[]] Paint([int[]]$ids, [float[]]$noise, [int]$steps) { return $this.Paint($ids, $noise, $steps, $null, 1) }
+    # The same, started from a real song's latents. Strength 1 is all noise, the ordinary take; near 0 stays the song. $steps counts a whole take, so a strength of 0.5 takes half of them.
+    [float[]] Paint([int[]]$ids, [float[]]$noise, [int]$steps, [float[]]$song, [double]$strength) {
+        if ($strength -le 0 -or $strength -gt 1) { throw 'Strength goes from just above 0 to 1' }
+        if ($strength -lt 1 -and ($null -eq $song -or $song.Length -ne $noise.Length)) { throw "The song has to be as long as the noise, $($noise.Length / 64) frames" }
+        $steps = [Math]::Max(1, [int][Math]::Round($steps * $strength))
         $heard = $ids.Length; $n = $noise.Length / 64 + 2; $room = $this.Keep([Yue2Writer]::CacheBytes($heard) + 8192L * $n); $cache = $this.Cache($room, $heard, 0, $heard, 0); $this.Listen($ids, @($cache))
         $places = [float[]]::new($n * 2048)
         for ($j = 0; $j -lt 1024; $j++) { $w = [Math]::Exp(2 * $j * (-[Math]::Log(10000) / 2048)); for ($i = 0; $i -lt $n; $i++) { $at = $i * 2048 + 2 * $j; $places[$at] = [float][Math]::Sin($i * $w); $places[$at + 1] = [float][Math]::Cos($i * $w) } }
-        $place = $this.In($room, $places, 2048); $s = [float[]]$noise.Clone(); $dt = 1.0 / $steps; $mid = [float[]]::new($s.Length)
+        $place = $this.In($room, $places, 2048); $s = [float[]]$noise.Clone(); $dt = $strength / $steps; $mid = [float[]]::new($s.Length)
+        if ($strength -lt 1) { for ($i = 0; $i -lt $s.Length; $i++) { $s[$i] = [float]((1 - $strength) * $song[$i] + $strength * $noise[$i]) } }
         for ($k = 0; $k -lt $steps; $k++) {
-            $t = 1 - $k * $dt; $v = $this.Flow($cache, $place, $s, $t); for ($i = 0; $i -lt $s.Length; $i++) { $mid[$i] = [float]($s[$i] - $v[$i] * $dt / 2) }
+            $t = $strength - $k * $dt; $v = $this.Flow($cache, $place, $s, $t); for ($i = 0; $i -lt $s.Length; $i++) { $mid[$i] = [float]($s[$i] - $v[$i] * $dt / 2) }
             $v = $this.Flow($cache, $place, $mid, $t - $dt / 2); for ($i = 0; $i -lt $s.Length; $i++) { $s[$i] = [float]($s[$i] - $v[$i] * $dt) }
             if ($this.Tell) { $null = $this.Tell.Invoke('making the sound', $k + 1, $steps) } else { Write-Host "step $($k + 1) of $steps" }
         }
@@ -264,13 +270,31 @@ class Yue2Writer : Yue2Net {
 class Yue2Sound : Yue2Net {
     Yue2Sound([string]$file) : base($file, 'vae_weights/') { }
     [IntPtr] Bias([IntPtr]$c, [string]$p) { return [Yue2Net]::Lib::ggml_reshape_2d($c, $this.F32($c, "$p.bias"), 1, [Yue2Net]::Lib::ggml_nelements($this.T("$p.bias"))) }
-    [IntPtr] Conv([IntPtr]$c, [IntPtr]$x, [string]$p, [int]$pad, [int]$gap) {
-        $r = [Yue2Net]::Lib::ggml_conv_1d($c, $this.T("$p.weight"), $x, 1, $pad, $gap); $ch = [Yue2Net]::Lib::ggml_nrows($r); $r = [Yue2Net]::Lib::ggml_reshape_2d($c, $r, [Yue2Net]::Lib::ggml_nelements($r) / $ch, $ch)
+    [IntPtr] Conv([IntPtr]$c, [IntPtr]$x, [string]$p, [int]$pad, [int]$gap) { return $this.Conv($c, $x, $p, $pad, $gap, 1) }
+    [IntPtr] Conv([IntPtr]$c, [IntPtr]$x, [string]$p, [int]$pad, [int]$gap, [int]$stride) {
+        $r = [Yue2Net]::Lib::ggml_conv_1d($c, $this.T("$p.weight"), $x, $stride, $pad, $gap); $ch = [Yue2Net]::Lib::ggml_nrows($r); $r = [Yue2Net]::Lib::ggml_reshape_2d($c, $r, [Yue2Net]::Lib::ggml_nelements($r) / $ch, $ch)
         return $this.Has("$p.bias") ? [Yue2Net]::Lib::ggml_add($c, $r, $this.Bias($c, $p)) : $r
     }
     [IntPtr] Snake([IntPtr]$c, [IntPtr]$x, [string]$p) {
         $ch = [Yue2Net]::Lib::ggml_nelements($this.T("$p.alpha")); $a = [Yue2Net]::Lib::ggml_exp($c, [Yue2Net]::Lib::ggml_reshape_2d($c, $this.F32($c, "$p.alpha"), 1, $ch)); $b = [Yue2Net]::Lib::ggml_exp($c, [Yue2Net]::Lib::ggml_reshape_2d($c, $this.F32($c, "$p.beta"), 1, $ch))
         return [Yue2Net]::Lib::ggml_add($c, $x, [Yue2Net]::Lib::ggml_div($c, [Yue2Net]::Lib::ggml_sqr($c, [Yue2Net]::Lib::ggml_sin($c, [Yue2Net]::Lib::ggml_mul($c, $x, $a))), $b))
+    }
+    # 48 kHz stereo to latents, 1920 samples a frame, 64 frames at a time with 16 beside. Keeps the 64 means and drops the 64 spreads.
+    [float[]] Encode([float[]]$pcm) {
+        $frames = [int][Math]::Floor($pcm.Length / 3840); $z = [float[]]::new($frames * 64); $rates = 2, 2, 4, 4, 5, 6; $e = 'encoder.layers.'
+        for ($a = 0; $a -lt $frames; $a += 64) {
+            $lo = [Math]::Max(0, $a - 16); $n = [Math]::Min($frames, $a + 80) - $lo; $piece = [float[]]::new($n * 3840); [Array]::Copy($pcm, $lo * 3840, $piece, 0, $piece.Length); $c = $this.Begin()
+            $x = $this.Conv($c, [Yue2Net]::Lib::ggml_cont($c, [Yue2Net]::Lib::ggml_transpose($c, $this.In($c, $piece, 2))), "${e}0", 3, 1)
+            for ($b = 0; $b -lt 6; $b++) {
+                $p = "$e$($b + 1).layers."; $rate = $rates[$b]; $gap = 1
+                foreach ($u in 0, 1, 2) { $q = "$p$u.layers."; $x = [Yue2Net]::Lib::ggml_add($c, $x, $this.Conv($c, $this.Snake($c, $this.Conv($c, $this.Snake($c, $x, "${q}0"), "${q}1", 3 * $gap, $gap), "${q}2"), "${q}3", 0, 1)); $gap *= 3 }
+                $x = $this.Conv($c, $this.Snake($c, $x, "${p}3"), "${p}4", [int][Math]::Floor(($rate + 1) / 2), 1, $rate)
+            }
+            $o = $this.End($c, [Yue2Net]::Lib::ggml_cont($c, [Yue2Net]::Lib::ggml_transpose($c, $this.Conv($c, $this.Snake($c, $x, "${e}7"), "${e}8", 1, 1))))
+            if ($o.Length -ne $n * 128) { throw "Expected $n frames of 128, got $($o.Length) numbers" }
+            for ($f = $a; $f -lt [Math]::Min($a + 64, $frames); $f++) { [Array]::Copy($o, ($f - $lo) * 128, $z, $f * 64, 64) }
+        }
+        return $z
     }
     # Latents, 64 numbers for each of 25 frames a second, to 48 kHz stereo, 32 frames at a time with 16 beside.
     [float[]] Decode([float[]]$z) {
