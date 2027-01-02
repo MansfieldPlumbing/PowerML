@@ -19,6 +19,25 @@ function Get-PowerMLPsc {
     }
     [pscustomobject]@{Path=$path;Commit=$commit;SHA256=(Get-FileHash -LiteralPath $path).Hash}
 }
+function Get-PowerMLD3D12Compute {
+    param([Parameter(Mandatory)][string]$Root,[Parameter(Mandatory)]$Psc)
+    # The faculty is emitted by the same PSC revision as the model build.
+    $folder=Join-Path $Root "build/psc/d3d12/$($Psc.SHA256)"
+    $dll=Join-Path $folder 'D3D12Compute.dll'
+    if(!(Test-Path -LiteralPath $dll)){
+        $making="$folder.d3d12.$PID.$([Guid]::NewGuid().ToString('N'))"
+        $null=[IO.Directory]::CreateDirectory($making)
+        try{
+            & $Psc.Path -Mode BuildFaculty -Faculty D3D12Compute -RuntimeDirectory $making | Out-Null
+            $built=Join-Path $making 'D3D12Compute.dll'
+            if(!(Test-Path -LiteralPath $built)){throw 'PSC did not produce the D3D12Compute faculty'}
+            $null=[IO.Directory]::CreateDirectory($folder)
+            try{Move-Item -LiteralPath $built -Destination $dll -ErrorAction Stop}
+            catch{if(!(Test-Path -LiteralPath $dll)){throw}}
+        }finally{if(Test-Path -LiteralPath $making){Remove-Item -LiteralPath $making -Recurse -Force}}
+    }
+    return $dll
+}
 function Import-PowerMLPsc {
     param([Parameter(Mandatory)][string]$Root)
     $psc=Get-PowerMLPsc $Root; $faculties='NativeEncoding','ElfEncoding','PacketIssue','Hexagon'

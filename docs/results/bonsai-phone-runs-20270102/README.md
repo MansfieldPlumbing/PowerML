@@ -120,6 +120,8 @@ Finished libraries again, nothing built. Every run: 11 calls, `rc=0 done=1`, 53 
 | `linetwo` | 128 | 4.137 ms (2.53) | 3.928 ms (2.41) | `711C852DF69EC509680B04C3255949927F0C8C2A209328E2C1B695F5040B229F` | `0x3988`, `0x3a5c` |
 | `deeplinetwo` | 128 | 3.847 ms (2.36) | 3.604 ms (2.21) | `6D87E98F75AF31398582A3F76110C8E310F656242B15956A0BAC77A2C271410C` | `0x39d0`, `0x3ad8` |
 
+The same eight runs were made again at 01:43 to 01:51 with the unit's and the hands' ticks printed (board post 419): raw files `014331` to `015011`, all exact, times within 1.3 % of the table. The ticks and what each word means are at the end of `log.md`.
+
 **The recurrence, 64 rows (board post 405).** `recurone` of `03006630` / `48007882` with 14 instruction words changed: the addresses of x and the work area, which were 256 bytes off a 2,048-byte line. SHA-256 after: `DF2921769F263B70B833B186F81FD0FDD4E4B8FEFB0B999D83BECFDEF31ED3F6`.
 
 | Raw file `check-20270102-` | Case | Result | Time |
