@@ -46,7 +46,7 @@ No refit after rounding and no training loop, but the error spreading itself is 
 2. Damage estimate per matrix: that error, relative to ternary's, times how much that layer alone at ternary moved the writer and the share of that kind of matrix from an earlier all-layer scan. These estimates are not measurements.
 3. Each matrix takes the size with the least damage plus a price per byte. The price was set for about 2.25 bits a weight.
 
-The result (`sizes.json`): 11.8% of weights at 4 bits, 87.1% at 2 bits, 1.2% at 1 bit. Every v is at 4 bits. Layers 1 and 27 are mostly at 4 bits, the o matrix of nine layers, and k of layers 1, 14 and 27. Layer 0's q and gate are at 1 bit.
+The result (`sizes.csv`, column `Size`): 11.8% of weights at 4 bits, 87.1% at 2 bits, 1.2% at 1 bit. Every v is at 4 bits. Layers 1 and 27 are mostly at 4 bits, the o matrix of nine layers, and k of layers 1, 14 and 27. Layer 0's q and gate are at 1 bit.
 
 | Layer | q | k | v | o | gate | up | down |
 |---|---|---|---|---|---|---|---|
@@ -87,8 +87,8 @@ KL divergence from the released writer, per code, over the first 500 codes of th
 | --- | --- | --- | --- | --- | --- | --- |
 | Earlier: ternary with a scale per 32 inputs, not phone-ready | 2.5 | 440 MB | 0.051 | 0.186 | 0.317 | 0.441 |
 | All at 2 bits (`weight.c`), one scale per output | 2.01 | 353 MB | 0.043 | 0.150 | 0.286 | 0.401 |
-| **Mixed sizes, `sizes.json`** | **2.23** | **393 MB** | **0.035** | **0.098** | **0.183** | **0.276** |
-| The same, with every q and k that was at 2 bits at 1 bit (`sizes-qk-1bit.json`) | 2.11 | 372 MB | 0.065 | 0.203 | 0.321 | 0.431 |
+| **Mixed sizes, column `Size`** | **2.23** | **393 MB** | **0.035** | **0.098** | **0.183** | **0.276** |
+| The same, with every q and k that was at 2 bits at 1 bit (column `SizeQk1Bit`) | 2.11 | 372 MB | 0.065 | 0.203 | 0.321 | 0.431 |
 
 For scale, from Scott's ear: 14 ternary layers and 14 from the published 2-bit file (0.272, Song F) "sounded fine", and 21 and 7 (0.357, Song G) was "definitely a song".
 
@@ -102,8 +102,7 @@ One grunge song made twice, same words, style and seed: once by the released wri
 
 | File | SHA-256 |
 | --- | --- |
-| `yue2/mixed-bits/sizes.json` | `3fa7acbb30e1786e482ac7ad6a7c147d5263233f78258fa8ba5ffb8549cfdf3a` |
-| `yue2/mixed-bits/sizes-qk-1bit.json` | `9b0d2f3dee3a6ce3bcaebd98c7c264c0bf80058fa25e085c69acf25ee54cf636` |
+| `yue2/mixed-bits/sizes.csv`, both tables in one file, the same sizes as the two JSON files of commit `7249175` | `09bc29247edf4cd10a7501566507691fd07820ada2b181fbc4f9029a910b8868` |
 | Converted writer, simulated, 16-bit float, not in the repository | `b0aa27545d9ac9a523623142f7ee5df1ef1c6ce302cfaca2b89410579f25cb28` |
 
 Each key in the size files is `layer,matrix`; the values are `1`, `c` (2-bit `weight.c`) and `4`.

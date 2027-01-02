@@ -45,4 +45,4 @@ function Get-Median([double[]]$values) {
     MaterializedMedianMs=(Get-Median $cTimes); TiledMedianMs=(Get-Median $tTimes)
     MaterializedScratchBytes=4L*$scores.Length; TiledScratchBytes=4L*($ts.Length+$m.Length+$l.Length+$acc.Length)
     MaxAbs=$err
-} | ConvertTo-Json
+}
