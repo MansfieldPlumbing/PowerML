@@ -1,9 +1,24 @@
 # One row of one piece between the MLP's two matrix passes, as steps, for New-InnerLibrary.ps1 and New-MlphalfLibrary.ps1 (which dot-source it). r16 the row, r17 the piece,
 # r18 the parameters (New-InnerLibrary.ps1's buffer 2), r19 a work room, r22 the piece's N, r24 = r19 + HAt. $RowWords puts the row's 1 / RMS into r2 and its E and P into
 # r3 and r5; $CodesBase puts the piece's activations' address into r25. r0 to r15, r25, loop 0, every vector register and predicates are lost.
+# What a caller may set before dot-sourcing this: $InnerUnroll, the vectors a turn of the convert and gated loops works on (1, 2 or 4: more to overlap in packets, the same
+# words), and $CodesStart, $CodesEach and $CodesEnd, where the row's codes go. Unset, one vector a turn and the codes placed by scalar words, for New-InnerLibrary.ps1.
+if (!$InnerUnroll) { $InnerUnroll = 1 }
+if (!$CodesStart) {
+    # r25: the row's place in the piece's activations, 65,536 r17 + 32 r16; a vector of 128 codes is four blocks of 32 inputs, 2,048 apart there
+    $CodesStart = { & $CodesBase; & $op @{Op = 'asl-i'; d = 1; s = 16; i = 5 }; & $r3 'add' 25 25 1; & $place 10 19 $PackAt }
+    $CodesEach = {
+        & $store 8 10
+        & $op @{Op = 'addi'; d = 11; s = 25; i = 0 }
+        foreach ($q in 0..3) { foreach ($w in 0..7) { & $read 1 10 (32 * $q + 4 * $w); & $write 11 (4 * $w) 1 }; & $more 11 2048 }
+        & $more 25 8192
+    }
+    $CodesEnd = { }
+}
 # One matrix's row into 1,024 contiguous numbers: r9 the row in its first tile, r10 its columns' multipliers, r11 where; Kx the word of its base. The row is r16,
 # r18 the tables, r19 the work room.
-function Add-Convert([int]$word, [string]$name) {
+# A row's factor, K read from word $word of the parameters: r2 to r7, r12 and r30 (v) set. r16 the row.
+function Add-Factor([int]$word) {
     # s = (f P) / 127, its exponent raised by E + K; m its mantissa in 15 bits, p = 126 - exponent; where p < 1 N goes up 1 - p places first
     # r2 the row's 1 / RMS, r3 its E, r5 its P
     & $RowWords
@@ -12,13 +27,21 @@ function Add-Convert([int]$word, [string]$name) {
     & $imm 1 0x007FFFFF; & $r3 'and' 5 2 1; & $imm 1 0x00800000; & $r3 'or' 5 5 1; & $op @{Op = 'lsr-i'; d = 5; s = 5; i = 9 }; & $op @{Op = 'asl-i'; d = 5; s = 5; i = 16 }; & $op @{Op = 'vsplat'; d = 30; s = 5 }
     # r6 = p, r7 = max(0, 1 - p), r6 = max(1, p)
     & $op @{Op = 'lsr-i'; d = 3; s = 2; i = 23 }; & $imm 6 126; & $r3 'sub' 6 6 3; & $imm 1 1; & $r3 'sub' 7 1 6; & $imm 3 0; & $r3 'max' 7 7 3; & $r3 'max' 6 6 1; & $op @{Op = 'addi'; d = 12; s = 6; i = -1 }
+}
+function Add-Convert([int]$word, [string]$name) {
+    Add-Factor $word
     & $splat 29 1
-    & $loop 32 $name
-    & $load 0 9; & $load 1 10
-    & $r3 'vmpyie-w-uh' 2 0 1; & $r3 'vasl-w' 2 2 7; & $r3 'vmpyo-w-h-rnd' 3 2 30
-    & $r3 'vasr-w' 4 3 6; & $r3 'vasr-w' 5 3 12; & $r3 'vand' 5 5 29; & $r3 'vadd-w' 4 4 5
-    & $store 4 11
-    & $imm 1 8192; & $r3 'add' 9 9 1; & $more 10 128; & $more 11 128
+    # the N stand 8,192 apart (a tile after another); the multipliers and the row side by side
+    & $imm 1 8192
+    & $loop (32 / $InnerUnroll) $name
+    foreach ($k in 0..($InnerUnroll - 1)) { & $load (6 * $k) 9; & $r3 'add' 9 9 1; & $load (6 * $k + 1) 10 (128 * $k) }
+    foreach ($k in 0..($InnerUnroll - 1)) {
+        $v_ = 6 * $k
+        & $r3 'vmpyie-w-uh' ($v_ + 2) $v_ ($v_ + 1); & $r3 'vasl-w' ($v_ + 2) ($v_ + 2) 7; & $r3 'vmpyo-w-h-rnd' ($v_ + 3) ($v_ + 2) 30
+        & $r3 'vasr-w' ($v_ + 4) ($v_ + 3) 6; & $r3 'vasr-w' ($v_ + 5) ($v_ + 3) 12; & $r3 'vand' ($v_ + 5) ($v_ + 5) 29; & $r3 'vadd-w' ($v_ + 4) ($v_ + 4) ($v_ + 5)
+        & $store ($v_ + 4) 11 (128 * $k)
+    }
+    & $more 10 (128 * $InnerUnroll); & $more 11 (128 * $InnerUnroll)
     & $op @{Op = 'endloop0' }
 }
 
@@ -34,10 +57,13 @@ Add-Convert 1 'up'
 [hashtable[]]$steps = [GateKernels]::SiluTimes('inner_silu'); foreach ($step_ in $steps[7..($steps.Length - 8)]) { & $op $step_ }
 # ---- h = u SiLU(g) / 2^31 by the second factor's two halves, with down's sign
 & $place 9 19 $UAt; & $place 10 19 $SAt; & $op @{Op = 'addi'; d = 11; s = 24; i = 0 }; & $place 12 18 140544; & $op @{Op = 'asl-i'; d = 1; s = 17; i = 12 }; & $r3 'add' 12 12 1; & $imm 7 15
-& $loop 32 'gated'
-& $load 0 9; & $load 1 10; & $load 4 12; & $r3 'vmpyo-w-h-rnd' 2 0 1; & $r3 'vmpye-w-uh' 3 0 1; & $r3 'vasr-w' 3 3 7; & $r3 'vadd-w' 2 2 3
-& $r3 'vxor' 2 2 4; & $r3 'vsub-w' 2 2 4; & $store 2 11
-& $more 9 128; & $more 10 128; & $more 11 128; & $more 12 128
+& $loop (32 / $InnerUnroll) 'gated'
+foreach ($k in 0..($InnerUnroll - 1)) {
+    $v_ = 5 * $k; $o_ = 128 * $k
+    & $load $v_ 9 $o_; & $load ($v_ + 1) 10 $o_; & $load ($v_ + 4) 12 $o_; & $r3 'vmpyo-w-h-rnd' ($v_ + 2) $v_ ($v_ + 1); & $r3 'vmpye-w-uh' ($v_ + 3) $v_ ($v_ + 1); & $r3 'vasr-w' ($v_ + 3) ($v_ + 3) 7; & $r3 'vadd-w' ($v_ + 2) ($v_ + 2) ($v_ + 3)
+    & $r3 'vxor' ($v_ + 2) ($v_ + 2) ($v_ + 4); & $r3 'vsub-w' ($v_ + 2) ($v_ + 2) ($v_ + 4); & $store ($v_ + 2) 11 $o_
+}
+foreach ($r in 9, 10, 11, 12) { & $more $r (128 * $InnerUnroll) }
 & $op @{Op = 'endloop0' }
 # ---- the transform of the 1,024 (New-RowLibrary.ps1's)
 & $op @{Op = 'addi'; d = 10; s = 24; i = 0 }; & $imm 4 4; & $imm 5 1024
@@ -64,9 +90,8 @@ foreach ($k in 0..3) { & $more (10 + $k) 128 }
 # ---- codes: (v G + 2^14) >> 15, shifted by the places with rounding, kept within 127 and counted where cut; 128 columns at a time into 128 bytes plus 128
 & $read 5 18 8; & $op @{Op = 'vsplat'; d = 30; s = 5 }; & $read 6 18 12; & $op @{Op = 'addi'; d = 7; s = 6; i = -1 }
 & $splat 29 1; & $splat 28 127; & $splat 27 -127; & $splat 26 0x80808080L; & $place 9 19 $CountAt; & $load 25 9
-# r25: the row's place in the piece's activations, 65,536 r17 + 32 r16
-& $CodesBase; & $op @{Op = 'asl-i'; d = 1; s = 16; i = 5 }; & $r3 'add' 25 25 1
-& $op @{Op = 'addi'; d = 9; s = 24; i = 0 }; & $place 10 19 $PackAt
+& $CodesStart
+& $op @{Op = 'addi'; d = 9; s = 24; i = 0 }
 & $loop 8 'codes'
 foreach ($k in 0..3) {
     & $load $k 9 (128 * $k); & $r3 'vmpyo-w-h-rnd' $k $k 30; & $r3 'vasr-w' 8 $k 6; & $r3 'vasr-w' 9 $k 7; & $r3 'vand' 9 9 29; & $r3 'vadd-w' $k 8 9
@@ -75,11 +100,8 @@ foreach ($k in 0..3) {
 }
 & $r3 'vshuffe-h' 4 1 0; & $r3 'vshuffe-h' 5 3 2
 & $op @{Op = 'vdeal-h'; d = 6; s = 4 }; & $op @{Op = 'vdeal-h'; d = 7; s = 5 }; & $r3 'vpacke-b' 8 7 6; & $r3 'vxor' 8 8 26
-& $store 8 10
-# the 128 bytes are four blocks of 32 inputs, 2,048 apart in the activations
-& $op @{Op = 'addi'; d = 11; s = 25; i = 0 }
-foreach ($q in 0..3) { foreach ($w in 0..7) { & $read 1 10 (32 * $q + 4 * $w); & $write 11 (4 * $w) 1 }; & $more 11 2048 }
-& $more 25 8192; & $more 9 512
+& $CodesEach; & $more 9 512
 & $op @{Op = 'endloop0' }
 & $place 9 19 $CountAt; & $store 25 9
+& $CodesEnd
 }

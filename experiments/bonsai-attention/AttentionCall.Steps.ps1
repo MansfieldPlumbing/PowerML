@@ -1,0 +1,116 @@
+# What the steps of the one-call programs are written with: dot-source it inside the function that makes them, where $Emulate, $Stall, $Late, the record's words $w_, a hand's room $h_ and $standAt, room of 8,192 bytes for the
+# stand-ins, are known. Registers that hold all through: r18 fast memory, r20 to r23 as the program says, r23 the record.
+function Imm([int]$r, [long]$v) { $script:k.Imm($r, $v) }
+function Mov([int]$d, [int]$s_, [int]$by = 0) { $script:k.I('addi', $d, $s_, $by) }
+function Sum([int]$d, [int]$a, [int]$b) { $script:k.R3('add', $d, $a, $b) }
+# r{d} = r{a} + a number; r15 is lost where both are the same
+function Put([int]$d, [int]$a, [long]$v) { $t = $d -eq $a ? 15 : $d; Imm $t $v; Sum $d $a $t }
+function Times([int]$d, [int]$a, [long]$v) { Imm 15 $v; $script:k.R3('mpyi', $d, $a, 15) }
+function Left([int]$d, [int]$a, [int]$n) { $script:k.I('asl-i', $d, $a, $n) }
+function Get([int]$d, [int]$a, [int]$o) { $script:k.Load('load', $d, $a, $o) }
+function Keep([int]$t, [int]$a, [int]$o) { $script:k.Store('store', $t, $a, $o) }
+function Label([string]$n) { $script:k.Label($n) }
+function Goto([string]$n) { $script:k.R3('eq', 0, 0, 0); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_$n" }) }
+# signed; the numbers' own register is r14
+function IfMore([int]$a, [int]$b, [string]$n) { $script:k.R3('gt', 0, $a, $b); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_$n" }) }
+function IfMoreThan([int]$a, [long]$v, [string]$n) { Imm 14 $v; IfMore $a 14 $n }
+function IfIs([int]$a, [long]$v, [string]$n) { Imm 14 $v; $script:k.R3('eq', 0, $a, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_$n" }) }
+function Call([string]$n) { $script:k.Steps.Add(@{ Op = 'call-direct'; Label = "call_$n" }) }
+function System([int]$n) { $script:k.Steps.Add(@{ Op = 'trap0'; i = $n }) }
+function Import([string]$n) { $script:k.Steps.Add(@{ Op = 'got-call'; Import = $n; d = 14 }) }
+function Tell { $script:k.Op('syncht') }
+function Breathe { if ($Emulate) { Imm 6 124; System 1 } else { $script:k.Steps.Add(@{ Op = 'pause'; i = 8 }) } }
+# a part of its own behind the job; what stands in $mode is how its steps go into packets
+function Part([string]$name, [string]$mode, [scriptblock]$body) { $was = $script:k; $script:k = [StepList]::new('call'); Label $name; & $body; $script:parts.Add(@{ Name = $name; Mode = $mode; Steps = $script:k.Steps.ToArray() }); $script:k = $was }
+# Goes on once the steps of $true jump to the label they are given. Ends the call, by word Quit and label $out, when another thread has given up or this one has waited too long. r0, r6, r7, r14 and r15 are lost besides what $test takes.
+function Wait([scriptblock]$test, [string]$out, [scriptblock]$meanwhile, [switch]$OfHand) {
+    if ($OfHand) { $meanwhile = { Put 2 19 $h_.Limit; Get 0 2 0; Call 'fold_some' } }; $by = $OfHand ? 19 : 23; $at = $OfHand ? $h_.Look : 408
+    $n = $script:turn++; Imm 8 0; Label "look$n"; & $test "seen$n"; if ($meanwhile) { Keep 8 $by $at; & $meanwhile; Get 8 $by $at }
+    Get 7 23 $w_.Quit; Imm 14 0; $script:k.R3('eq', 0, 7, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_on$n" }); Goto $out; Label "on$n"
+    if (!$Emulate -or $Stall) { Mov 8 8 1; Imm 14 ($Stall ? 300000 : 33554432); $script:k.R3('gt', 0, 14, 8); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = "call_still$n" }); Imm 7 ($n + 1); Keep 7 23 $w_.Quit; Label "still$n" }
+    Breathe; Goto "look$n"; Label "seen$n"
+}
+# the least of the four hands' words at $o in r{d}; r14 is lost
+function Least([int]$d, [int]$o) { Get $d 23 ($w_.Hands + $o); foreach ($w in 1..3) { Get 14 23 ($w_.Hands + 128 * $w + $o); $script:k.R3('min', $d, $d, 14) } }
+function Clock { $script:k.Steps.Add(@{ Op = 'hwticks'; d = 12 }) }
+# around a part: r9 stands in record word 412 while it runs
+function Since { Clock; Keep 12 23 412 }
+function Spent([int]$o) { Clock; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Get 13 23 $o; Sum 12 12 13; Keep 12 23 $o }
+# where a label stands, for QuRT; filled in when the library is laid out
+function Far([int]$d, [string]$to) { $script:wired.Add(@{ At = $script:k.Steps.Count; To = "call_$to" }); $script:k.Steps.Add(@{ Op = 'add-pc'; d = $d; i = 0 }); $script:k.Steps.Add(@{ Op = 'lo'; x = 15; i = 0 }); $script:k.Steps.Add(@{ Op = 'hi'; x = 15; i = 0 }); Sum $d $d 15 }
+function Lock([bool]$take) { if (!$Emulate) { Imm 0 ($take ? 1 : 3); Imm 5 0; System 0x55 } }
+function Send([int]$descriptor, [scriptblock]$from, [scriptblock]$to, [int]$bytes) { & $from; & $to; Imm 3 $bytes; Put 1 23 ($w_.Descriptors + 64 * $descriptor); Call 'send' }
+# a descriptor's done bit in r{d}; the line is thrown out of the cache first, because the engine writes past it
+function Done([int]$d, [int]$a) { if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmpoll'; d = 0 }); $script:k.Steps.Add(@{ Op = 'dcinva'; s = $a }); $script:k.Op('syncht') }; Get $d $a 4; $script:k.I('lsr-i', $d, $d, 31) }
+
+# A job on the matrix unit, after New-DownloopLibrary.ps1's pass, which has run on the phone: four blocks of 32 inputs add up, then low and high bytes of the sums go out. Two sets a turn, the second with its planes the
+# other way round, so that each of the unit's two column tables is loaded once for both; and a set's second store doesn't keep the sums, which empties them (../ring-stream/New-ReadoutLibrary.ps1, form 5).
+# That a job's planes are there is told while the next job runs, after its first eight sets, because the unit would stand still until then. Before the thread waits for anything, and before the unit does something else, it calls settle.
+# r0 sets of a tile, r1 tiles, r12 weights, r9 planes, r{$codes} codes, each group's $stride behind the one before; r16 jobs that are done. Keeps r16 to r27, but r{$codes} goes on with the groups.
+function Sets([string]$name) {
+    $script:k.Loop(0, 0, $name)
+    foreach ($turn_ in 0, 1) {
+        foreach ($b in 0..3) { $script:k.Steps.Add(@{ Op = 'imm'; d = 11; i = 31 }); $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }); $script:multiplies++; Mov 10 10 2048; Mov 12 12 256 }
+        Mov 5 9 (6144 * $turn_); $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 5; t = 28 }); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = ($turn_ ? 8 : 7) }); Mov 5 9 (2048 + 2048 * $turn_); $script:k.Steps.Add(@{ Op = 'mxmem-after-ub'; s = 5; t = 28 })
+    }
+    Mov 9 9 8192; $script:k.Op('endloop0')
+}
+function Tiles([int]$codes, [long]$columns, [int]$groups = 1, [long]$stride = 0) {
+    $script:k.I('lsr-i', 15, 0, 1); Mov 6 1; if ($groups -gt 1) { Mov 4 12 }; Imm 13 128; Imm 28 0; $script:k.Imm(7, $columns); Sum 7 7 18; Mov 8 7; Mov 7 7 256; $script:k.Op('mxclracc'); $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 8 })
+    Mov 10 $codes; Imm 0 4; Sets 'first_sets'; Get 1 23 $w_.Ends; Get 5 1 -2048; Get 5 1 -4096; Tell; Keep 16 23 $w_.Multiplied
+    Mov 0 15 -4; IfMoreThan 0 0 'more_sets'; Goto 'tile_over'; Label 'more_sets'; Sets 'rest_sets'; Label 'tile_over'; Mov 0 15; Mov 1 6 -1; IfMoreThan 1 0 'more_tiles'; Goto 'tiles_over'
+    Label 'more_tiles'; $script:k.Loop(1, 1, 'small_tile0'); Mov 10 $codes; Sets 'set0'; $script:k.Op('endloop1'); Label 'tiles_over'
+    for ($g = 1; $g -lt $groups; $g++) { $script:k.Imm(1, $stride); Sum $codes $codes 1; Mov 12 4; Mov 1 6; $script:k.Loop(1, 1, "small_tile$g"); Mov 10 $codes; Sets "set$g"; $script:k.Op('endloop1') }
+}
+function Add-SettlePart { Part 'settle' 'Group' { Get 1 23 $w_.Ends; if (!$Emulate) { Get 5 1 -2048; Get 5 1 -4096 }; Tell; Keep 16 23 $w_.Multiplied; $script:k.Op('return') } }
+
+function Add-SendPart {
+    # copies: r10 from, r11 to, r3 bytes, r1 the descriptor. One chain, in the order of asking
+    Part 'send' 'Plain' {
+        Imm 5 0; Keep 5 1 0; if (!$Emulate) { Imm 5 0x30000000L; $script:k.R3('or', 3, 3, 5) }; Keep 3 1 4; Keep 10 1 8; Keep 11 1 12
+        if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dccleana'; s = 1 }) }; $script:k.Op('syncht'); if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'release-at'; s = 1 }) }
+        Get 5 23 $w_.Started; IfMoreThan 5 0 'link'; if ($Emulate) { Keep 1 23 $w_.Head; $script:k.Op('syncht') } else { $script:k.Steps.Add(@{ Op = 'dmstart'; s = 1 }) }; Imm 5 1; Keep 5 23 $w_.Started; Goto 'sent'
+        Label 'link'; Get 5 23 $w_.Tail; if ($Emulate) { Keep 1 5 0 } else { $script:k.Steps.Add(@{ Op = 'dmlink'; s = 5; t = 1 }); $script:k.Steps.Add(@{ Op = 'dmpoll'; d = 0 }) }
+        Label 'sent'; Keep 1 23 $w_.Tail; $script:k.Op('return')
+    }
+}
+function Add-DigestParts {
+    # 32 lanes that every vector goes through: h = h ^ v, then xorshift and a constant; at the end eight lanes at a time go into one, so 16 bytes stand there eight times. Nothing when
+    # the input does not ask for it.
+    Part 'digest_new' 'Group' { Get 1 23 $w_.Wants; IfMoreThan 1 0 'digest_do'; $script:k.Op('return'); Label 'digest_do'; Imm 1 0x6A09E667; $script:k.R2('vsplat', 0, 1); Put 1 19 $h_.Digest; $script:k.Store('vstore', 0, 1, 0); $script:k.Op('return') }
+    Part 'digest' 'Group' {
+        Get 4 23 $w_.Wants; IfMoreThan 4 0 'digesting'; $script:k.Op('return'); Label 'digesting'; Put 4 19 $h_.Digest; $script:k.Load('vload', 0, 4, 0); Imm 5 13; Imm 6 17; Imm 7 5; Imm 8 0x3C6EF372; $script:k.R2('vsplat', 3, 8); $script:k.Loop(1, 1, 'pieces'); Mov 9 0; $script:k.Loop(0, 2, 'vectors')
+        $script:k.Load('vload', 1, 9, 0); Mov 9 9 128; $script:k.R3('vxor', 0, 0, 1); $script:k.R3('vasl-w', 2, 0, 5); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vlsr-uw', 2, 0, 6); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vasl-w', 2, 0, 7); $script:k.R3('vxor', 0, 0, 2); $script:k.R3('vadd-w', 0, 0, 3); $script:k.Op('endloop0')
+        Sum 0 0 3; $script:k.Op('endloop1'); $script:k.Store('vstore', 0, 4, 0); $script:k.Op('return')
+    }
+    Part 'digest_out' 'Group' { Get 4 23 $w_.Wants; IfMoreThan 4 0 'digested'; $script:k.Op('return'); Label 'digested'; Put 4 19 $h_.Digest; $script:k.Load('vload', 0, 4, 0); [RowKernels]::Fold($script:k, 'vxor', 0, 1, 16); Left 1 0 9; Put 2 23 4096; Sum 1 1 2; Left 2 20 7; Sum 1 1 2; $script:k.Store('vstore', 0, 1, 0); $script:k.Op('return') }
+}
+# with -Emulate: the matrix unit's sums, and the engine for the copies
+function Add-StandParts {
+    # what the matrix unit leaves of 128 inputs: for 64 rows and 32 outputs the sum of weight times code, low bytes and high bytes. r10 codes, r12 weights, r9 sums; keeps those and r7, r16 to r27
+    Part 'stand' 'Group' {
+        Put 1 23 $standAt; Mov 2 12; Imm 3 0xAAAAAAAAL; $script:k.R2('vsplat', 30, 3); Imm 3 0x03030303; $script:k.R2('vsplat', 31, 3); Imm 3 8; $script:k.Loop(0, 3, 'open')
+        # weights as t + 2, a vector for each four inputs
+        $script:k.Load('vload', 0, 2, 0); $script:k.R3('vxor', 0, 0, 30); $script:k.R3('vand', 1, 0, 31); $script:k.Store('vstore', 1, 1, 0); foreach ($q in 1..3) { Imm 4 (2 * $q); $script:k.R3('vlsr-uw', 1, 0, 4); $script:k.R3('vand', 1, 1, 31); $script:k.Store('vstore', 1, 1, 128 * $q) }; Mov 1 1 512; Mov 2 2 128; $script:k.Op('endloop0')
+        Mov 5 10; Mov 6 9; Put 8 9 2048; Imm 4 16; $script:k.Loop(1, 4, 'rows')
+        foreach ($r in 0..3) { $script:k.R3('vxor', (8 + $r), (8 + $r), (8 + $r)); $script:k.R3('vxor', (12 + $r), (12 + $r), (12 + $r)) }; Put 1 23 $standAt; Mov 2 5; Imm 3 4; $script:k.R3('vxor', 24, 24, 24); Imm 13 0x01010101; $script:k.Loop(0, 3, 'blocks')
+        $script:k.Load('vload', 16, 2, 0); $script:k.R3('vrmpy-acc-uw-ub-ub', 24, 16, 13)
+        foreach ($i in 0..7) { $script:k.Load('vload', 16, 1, 128 * $i); foreach ($r in 0..3) { Get 11 2 (32 * $r + 4 * $i); $script:k.R3('vrmpy-acc-uw-ub-ub', (8 + $r), 16, 11) } }
+        Put 1 1 1024; Put 2 2 2048; $script:k.Op('endloop0')
+        # less twice the codes' sum, which the weights' 2 added: eight lanes a row
+        Put 1 23 ($standAt + 4096); $script:k.Store('vstore', 24, 1, 0)
+        foreach ($r in 0..3) { Get 2 1 (32 * $r); foreach ($i in 1..7) { Get 3 1 (32 * $r + 4 * $i); Sum 2 2 3 }; Left 2 2 1; $script:k.R2('vsplat', 16, 2); $script:k.R3('vsub-w', (8 + $r), (8 + $r), 16) }
+        Imm 3 255; $script:k.R2('vsplat', 20, 3); $script:k.R3('vxor', 21, 21, 21); $script:k.R3('vxor', 22, 22, 22)
+        foreach ($r in 0..3) { Imm 3 (8 * $r); $script:k.R3('vand', 16, (8 + $r), 20); $script:k.R3('vasl-w', 16, 16, 3); $script:k.R3('vor', 21, 21, 16); Imm 3 8; $script:k.R3('vlsr-uw', 16, (8 + $r), 3); $script:k.R3('vand', 16, 16, 20); Imm 3 (8 * $r); $script:k.R3('vasl-w', 16, 16, 3); $script:k.R3('vor', 22, 22, 16) }
+        $script:k.Store('vstore', 21, 6, 0); $script:k.Store('vstore', 22, 8, 0); Mov 5 5 128; Mov 6 6 128; Mov 8 8 128; $script:k.Op('endloop1'); $script:k.Op('return')
+    }
+    # the copies, by a thread of their own: one descriptor after the other, at its own pace
+    Part 'engine' 'Plain' {
+        Label 'idle'; Breathe; Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Get 1 23 $w_.Started; IfMoreThan 1 0 'begin'; Goto 'idle'; Label 'begin'; Get 16 23 $w_.Head; Imm 17 0; Imm 18 0
+        Label 'one'; if ($Stall) { Mov 17 17 1; IfMoreThan 17 100 'stalled' }; $script:k.Op('syncht'); Get 2 16 4; $script:k.I('lsr-i', 3, 2, 7); Get 4 16 8; Get 5 16 12; $script:k.Loop(0, 3, 'carry'); $script:k.Load('vload', 0, 4, 0); $script:k.Store('vstore', 0, 5, 0); Mov 4 4 128; Mov 5 5 128; $script:k.Op('endloop0'); Tell; Imm 3 0x80000000L; $script:k.R3('or', 2, 2, 3); Keep 2 16 4
+        if ($Late) { $script:k.Op('syncht'); Mov 18 18 1; Imm 3 15; $script:k.R3('and', 3, 18, 3); IfIs 3 0 'late'; Goto 'prompt'; Label 'late'; Imm 19 20000; Label 'later'; Breathe; Mov 19 19 -1; IfMoreThan 19 0 'later'; Label 'prompt' }
+        Label 'behind'; Get 1 16 0; Imm 14 0; $script:k.R3('gtu', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_more' }); Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Breathe; Goto 'behind'; Label 'more'; Mov 16 1; Goto 'one'
+        if ($Stall) { Label 'stalled'; Breathe; Get 1 23 $w_.Finish; IfMoreThan 1 0 'halt'; Goto 'stalled' }
+        Label 'halt'; Imm 1 2; Keep 1 23 $w_.Finish; Imm 0 0; Imm 6 93; System 1
+    }
+}
