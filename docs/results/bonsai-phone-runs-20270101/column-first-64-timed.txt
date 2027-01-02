@@ -1,0 +1,23 @@
+colone 0 rc=0 done=1 wrong=0 of=18432 call=79773
+ticks 0 396,19309,10044,2860,36214,1243
+colone 1 rc=0 done=1 wrong=0 of=18432 call=79287
+ticks 1 389,18770,9989,2889,36174,1220
+colone 2 rc=0 done=1 wrong=0 of=18432 call=79392
+ticks 2 389,19099,9917,2771,36140,1138
+colone 3 rc=0 done=1 wrong=0 of=18432 call=79626
+ticks 3 369,18678,10126,2858,36307,1228
+colone 4 rc=0 done=1 wrong=0 of=18432 call=79859
+ticks 4 393,18897,10215,2871,36409,1269
+colone 5 rc=0 done=1 wrong=0 of=18432 call=79540
+ticks 5 399,19662,9535,2716,36142,1123
+colone 6 rc=0 done=1 wrong=0 of=18432 call=78822
+ticks 6 375,18128,9737,2773,36372,1299
+colone 7 rc=0 done=1 wrong=0 of=18432 call=79389
+ticks 7 382,18629,10046,2832,36287,1164
+colone 8 rc=0 done=1 wrong=0 of=18432 call=79529
+ticks 8 399,18960,9987,2811,36178,1165
+colone 9 rc=0 done=1 wrong=0 of=18432 call=79577
+ticks 9 410,19046,9613,2818,36473,1305
+colone 10 rc=0 done=1 wrong=0 of=18432 call=79181
+ticks 10 379,18572,10035,2752,36464,1134
+finished=check

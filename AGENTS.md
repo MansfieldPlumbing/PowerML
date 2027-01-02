@@ -1,5 +1,21 @@
 # PowerML — AGENTS.md
 
+## Before you write a Hexagon builder, look here
+
+The fast path exists. **Build the library once and send the work as data.** Don't write a builder that is already here, and don't build a new library for each variant.
+
+| You want to | Use |
+| --- | --- |
+| Try a change to a Kokoro kernel | `tools/Export-LiveGenerator.ps1 -KernelsOnly`: 14 s, where the whole library takes 52 s, and the same bytes ([docs/Kokoro.md](docs/Kokoro.md)) |
+| Run a model, a layer or a new input | One library, and lists of 32-byte steps in the data file. PSC's `ProgramPlan` shares the steps among the threads and `StepRunner` walks them ([how](https://github.com/MansfieldPlumbing/PSC/blob/main/transfer/hexagon-kernels/README.md#many-calls-as-one-program)) |
+| See it done | `chatterbox/hexagon/New-VocoderJob.ps1`: a new sentence fills places in the data, and nothing is built again. `yue2/phone-test/New-WriterProgram.ps1` writes the lists, `New-WriterTest.ps1` the library |
+| Load PSC's compiled tools | `Import-PowerMLPsc` in `src/hexagon/PowerML.Psc.ps1`. It builds them once for each `PSC.ps1` and keeps them in `build/psc`. `HexagonExecution`, which PSC's kernel scripts need since December 31, isn't among them yet: call `Import-HexagonExecution` in `experiments/ring-stream/RingStream.Faculty.ps1` before those scripts |
+| A new vector or matrix kernel | PSC's `transfer/hexagon-kernels` first. Most exist |
+
+- **These are data, not new libraries:** rows in a block, which layer, tiles ahead, timed or not. A new kernel or another division of the threads is a new library.
+- **A list picks the work between passes, never inside one.** The inner loop stays compiled, as the reference pipeline below says.
+- **On the OnePlus 11:** YuE2's writer and an older Chatterbox build ran from lists. `StepRunner` ran one Bonsai projection on six threads, exactly (`experiments/bonsai-resident`). Not run there yet: `StepRunner` with more than one phase, or with a whole model.
+
 ## 1. Authority and purpose
 
 Read `C:\Dev\AGENTS.md`. This is additional PowerML policy, not an exception to governing invariants. Only Scott may authorize exceptions or policy changes. Follow applicable NIST standards.
