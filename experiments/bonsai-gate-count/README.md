@@ -3,7 +3,7 @@
 A recurrent layer of Bonsai 2.5 27B makes a gate for every number that its recurrence reads. Today a hand finishes the gate, stores it, and multiplies it in later. This folder counts what happens if it is multiplied in as it is made, and what
 shorter queues cost. **It is a simulation. No form but today's has run on a phone.**
 
-[GateLine.ps1](GateLine.ps1) has the matrix unit, the copies and four hands as events, in the order in which `Tables.Program.ps1` and `Recurrence.Steps.ps1` of `experiments/bonsai-recur-tables` hand out work. [results.txt](results.txt) has every form; a form's time is the middle one of 25 runs whose single times wander by a quarter.
+[GateLine.ps1](GateLine.ps1) has the matrix unit, the copies and four hands as events, in the order in which PSC's `RecurLine.Program.ps1` (`transfer/hexagon-kernels/bonsai`) hands out work. [results.txt](results.txt) has every form; a form's time is the middle one of 25 runs whose single times wander by a quarter.
 
 ## Does it match the phone?
 
