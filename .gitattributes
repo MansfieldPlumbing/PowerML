@@ -39,3 +39,4 @@ student/question-endings.txt text eol=lf
 student/heard.tsv text eol=lf
 /student/energy-dips.txt text eol=lf
 /student/word-frames.txt text eol=lf
+/docs/results/bank-switch-phone-20261229/*.txt -text whitespace=cr-at-eol
