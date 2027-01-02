@@ -79,8 +79,8 @@ This generator uses integer arithmetic with rounded activations. It is not bit-e
 | Chatterbox Turbo | 102× | Vocoder only, 5.12 s, best of 5 runs. The final inverse transform ran on the PC and isn't in the time | One session, on an older build patched by hand. The median is 50.5 ms, 101×. [Raw log](results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/phone-chatterbox-result.txt) |
 | Chatterbox Turbo | 33.7 s for 27.3 s of speech | Text to sound on four shared cloud CPU cores, RTF 1.23, after the weights are open | One run on a noisy machine. [Results](results/chatterbox-cpu-20261229.md) |
 | Demucs v4, six stems | 15× | 5.85 s of new music a step, 16-bit samples to stems, best of 5 runs | One session, on an older build patched by hand. The median is 390.4 ms, 15.0×. The current source has only run in a simulator. [Raw log](results/phone-page-fix-sm8550-20261225/demucs/phone-whole-result.txt) |
-| Demucs v4, six stems | About 1.0 s for 7.8 s of music | DirectML on a Radeon Pro V340L held at 300 MHz | From pull request 16. The card gave wrong answers at higher clocks |
-| YuE2 writer, 4-bit | 54.1 tokens a second on a 30 s song, 31.6 near the end of a full one | Token writer only, no sound. Playback needs 25 | **Not traced.** Quoted in notes; the phone log isn't in this repository |
+| Demucs v4, six stems | About 1.0 s for 7.8 s of music | DirectML on a Radeon Pro V340L held at 300 MHz | [Source](../demucs/directml/README.md). The card gave wrong answers at higher clocks |
+| YuE2 writer, 4-bit | 54.1 tokens a second on a 30 s song, 31.6 near the end of a full one | Token writer only, no sound. Playback needs 25 | Medians of 5 runs of each build, December 26, every token the expected one. [Table](../yue2/phone-test/README.md). The raw phone log isn't in this repository |
 | 2-bit and 1-bit weights on HMX | 201 and 250 million multiplies a second at 64 rows | Matrix unit only, no model | Holds. Medians of 5 rounds, about 3 million outputs checked, none wrong. [Source](../yue2/phone-test/low-bit/README.md) |
 | Mage-Flow | None | One layer is estimated at 36 ms | Not measured |
 | Stable Diffusion 1.5 | None | | Not measured on a real graphics card |
@@ -99,7 +99,7 @@ This generator uses integer arithmetic with rounded activations. It is not bit-e
 - **Kokoro on a PC: yes.** Checked on December 27 at `5fded31` in PowerShell 7.7.1 on Linux, four cores of a 2.1 GHz Xeon. The assets were restored and the pair was built from a fresh clone. One 3.175 s sentence took 6,309 ms cold, then 2,357, 1,953 and 1,995 ms, with the same audio hash each time. That is four runs to see that it works, not a benchmark.
 - **Kokoro on the phone: with work.** The generator's source, the phone runner and the live test are in main. The input folder for the live test (`weights.bin`, `tables.bin`, `scales.bin`) has no written recipe that I found, and the library was not rebuilt for this page.
 - **Low-bit HMX tests: the commands are in main** and need the phone.
-- **Chatterbox and Demucs: not from main** when this was written. The sources are in pull requests 16, 18 and 19 and the branch `claude/demucs-hexagon`, and they need weights that aren't here.
+- **Chatterbox and Demucs: from main**, on a PC and, for the phone, as tests. Their weights are downloaded by the commands, not kept here.
 
 ## Still to do
 

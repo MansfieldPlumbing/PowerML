@@ -12,7 +12,7 @@ Before the first layer: a token's row out of the embedding. After the last: the 
 ./experiments/bonsai-ends/Test-Ends.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
 ```
 
-Needs the PSC of branch `ends-kernels`. The first time the whole model reads 64 tokens on the PC, a few minutes; after that each of the four cases takes about a minute.
+The first time the whole model reads 64 tokens on the PC, a few minutes; after that each of the four cases takes about a minute.
 
 ## Results, 2027-01-01
 
