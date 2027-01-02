@@ -26,12 +26,12 @@ class AttentionLine {
 }
 # how far into the output stack $n reaches, 1 to 4 the hands', 5 the engine's for -Emulate, 6 the feeder's; and all of the output
 function Get-AttentionLineStacks([int]$n) { 8192 + 2 * [AttentionLine]::XBytes + 8192 * $n }
-function Get-AttentionLineOutput { (Get-AttentionLineStacks 7) + 49152 }
+function Get-AttentionLineOutput { (Get-AttentionLineStacks 7) + 81920 }
 
 function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late, [switch]$Touch, [switch]$Deep, [long]$VtcmBytes = 8388608) {
     $f = [AttentionLine]::Map(); $s = [AttentionLine]::Small(); if ($f.End -gt $VtcmBytes) { throw "The parts take $($f.End) bytes of fast memory." }; if ($f.X + 2 * [AttentionLine]::XBytes -gt $f.Pairs) { throw 'x reaches what the last reads need.' }
     $Groups = 2; $jobs = [AttentionLine]::Jobs; $first_ = [AttentionLine]::First; $batches_ = [AttentionLine]::Batches; $number = @{}; $at = 0; foreach ($name in [AttentionLine]::Names) { $number[$name] = $s.Numbers + 4 * $at++ }; $x_ = [AttentionLine]::XBytes
-    $rooms = Get-AttentionLineStacks 7; $share = $rooms + 32768; $steps_ = $share + 4096; $worths_ = $steps_ + 4096; $standAt = Get-AttentionLineStacks 6; $longAt = Get-AttentionLineOutput
+    $rooms = Get-AttentionLineStacks 7; $share = $rooms + 65536; $steps_ = $share + 4096; $worths_ = $steps_ + 4096; $standAt = Get-AttentionLineStacks 6; $longAt = Get-AttentionLineOutput
     # the record (r23). Words of different threads are 64 bytes apart: the first thread's, the feeder's from 1,088 on, what the unit has done (512 to 520), a hand's 128 from 1,280 on: 0 groups of six heads it is through with, 4 stage, 8 older chunks gone
     # through, 12 gone, 20 and 24 heads softened and mixed, 28 groups asked, 32 and 36 ticks making tiles and finishing answers
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Ahead = 272; Past = 384; Chunk = 388; Wants = 392; Kept = 396; Chunks = 420; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Scored = 516; Read = 520; Given = 640; Cleared = 704
@@ -84,7 +84,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
 
     # ======== a hand. r18 fast memory, r19 its room, r20 which one it is, r21 given, r22 its words, r23 record
     Label 'hand'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Lock $true; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12
-    Left 1 20 13; Put 19 23 $rooms; Sum 19 19 1; Left 1 20 7; Put 22 23 $w_.Hands; Sum 22 22 1; Put 1 19 $h_.Limit; Keep 29 1 4; Times 2 20 ([AttentionLine]::WorkBytes); Put 3 18 $f.Work; Sum 2 2 3; Keep 2 1 8; Imm 2 0; Keep 2 1 0
+    Left 1 20 14; Put 19 23 $rooms; Sum 19 19 1; Left 1 20 7; Put 22 23 $w_.Hands; Sum 22 22 1; Put 1 19 $h_.Limit; Keep 29 1 4; Times 2 20 ([AttentionLine]::WorkBytes); Put 3 18 $f.Work; Sum 2 2 3; Keep 2 1 8; Imm 2 0; Keep 2 1 0
     Wait { param($to) Get 2 23 $w_.Given; IfMoreThan 2 0 $to } 'leave'
     Call 'keep'; Call 'heads'; Call 'join_all'
     Label 'leave'; Put 1 19 $h_.Limit; Get 29 1 4; Lock $false; Tell; Imm 1 1; Keep 1 22 12
@@ -151,7 +151,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         } }
         # no position seen yet
         foreach ($g in 0, 1) { Mine 1 ($f.States + [AttentionLine]::StateBytes * $g) 6912; Imm 2 96; $script:k.R3('vxor', 0, 0, 0); $script:k.Loop(0, 2, "state$g"); foreach ($q in 0..8) { $script:k.Store('vstore', 0, 1, 0); Mov 1 1 128 }; $script:k.Op('endloop0') }
-        Put 1 19 $h_.State; Imm 2 192; Imm 3 -1073741824; Imm 4 0; $script:k.Loop(0, 2, 'first'); Keep 3 1 0; Keep 4 1 4; Mov 1 1 16; $script:k.Op('endloop0'); Tell; Mov 1 16 1; Keep 1 22 28
+        Put 1 19 $h_.State; Imm 2 12; Imm 3 -1073741824; $script:k.R2('vsplat', 1, 3); $script:k.Loop(0, 2, 'first'); $script:k.Store('vstore', 1, 1, 0); $script:k.Store('vstore', 0, 1, 128); $script:k.Store('vstore', 0, 1, 256); Mov 1 1 384; $script:k.Op('endloop0'); Tell; Mov 1 16 1; Keep 1 22 28
         Wait { param($to) Least 2 4; IfMoreThan 2 2 $to } 'leave' -OfHand
         # a chunk of 128 positions after the other, a head after the other: the matrix unit makes the scores, the hands their shares, the unit the reads, the hands add them up. A head's reads are taken once the next one's shares are made
         Imm 17 0; Label 'chunk'; Get 1 23 $w_.Chunk; IfMore 1 17 'older'; Left 1 16 17; Put 25 18 $f.New; Sum 25 25 1; Goto 'gaze'
@@ -181,17 +181,14 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
     Part 'soften_head' 'Group' {
         $script:k.Enter(); Put 1 19 $h_.Softened; Get 16 1 0; Mov 24 27; Wait { param($to) Get 2 23 $w_.Scored; IfMore 2 16 $to } 'leave' -OfHand
         Place 0 16 0; Near 1 $fast_.Scores; Imm 2 512; Near 3 $fast_.Less; Imm 4 4; Imm 5 4; Imm 6 128; Call 'join'
-        Near 25 $fast_.Scores; Near 26 $fast_.Shares; Put 27 19 $h_.State; OfHead 27 24 16 1536 'soften_other'; Put 2 19 $h_.Seen; Get 17 2 0; IfMoreThan 17 0 'seen_some'; Goto 'seen_on'; Label 'seen_some'; IfMoreThan 24 5 'seen_more'; Goto 'seen_on'; Label 'seen_more'; Mov 17 17 64; Label 'seen_on'; Imm 24 16; Put 2 19 $h_.General; Imm 1 23637; Keep 1 2 4
-        Label 'soften_row'; Mov 0 25; Mov 1 26; Mov 3 27; Put 2 19 $h_.General; Imm 4 128; IfMoreThan 17 0 'some_seen'; Goto 'see'; Label 'some_seen'; Mov 4 17; Mov 17 17 1; Label 'see'; Keep 4 2 0; Call 'soften'
-        Put 25 25 512; Put 26 26 256; Mov 27 27 96; Mov 24 24 -1; IfMoreThan 24 0 'soften_row'
+        Near 0 $fast_.Scores; Near 1 $fast_.Shares; Put 2 19 $h_.General; Put 3 19 $h_.State; Times 14 24 384; Sum 3 3 14; Imm 4 23637; Keep 4 2 4; Put 4 19 $h_.Seen; Get 4 4 0; IfMoreThan 4 0 'seen_some'; Call 'soften'; Goto 'softened'
+        Label 'seen_some'; IfMoreThan 24 5 'seen_more'; Goto 'seen_on'; Label 'seen_more'; Mov 4 4 64; Label 'seen_on'; Keep 4 2 0; Call 'soften_seen'; Label 'softened'
         Near 0 $fast_.Shares; Imm 1 256; Place 2 16 196608; Imm 3 8192; Imm 4 2; Imm 5 4; Imm 6 0; Imm 7 0; Call 'quads'
         Tell; Mov 16 16 1; Put 1 19 $h_.Softened; Keep 16 1 0; Keep 16 22 20; Call 'tend'; $script:k.Leave()
     }
     Part 'mix_head' 'Group' {
         $script:k.Enter(); Get 16 22 24; Wait { param($to) Get 2 23 $w_.Read; IfMore 2 16 $to } 'leave' -OfHand
-        Place 0 16 65536; Near 1 $fast_.Reads; Imm 2 1024; Put 3 19 $h_.Minus; Imm 4 8; Imm 5 4; Imm 6 0; Call 'join'
-        Near 25 $fast_.Reads; Put 1 19 $h_.Softened; Get 24 1 4; Mine 26 ($f.States + 128) 6912; OfHead 26 24 1152 ([AttentionLine]::StateBytes) 'mix_other'; Put 27 19 $h_.State; OfHead 27 24 16 1536 'mix_state'; Imm 17 16
-        Label 'mix_row'; Mov 0 25; Mov 1 26; Mov 2 27; Call 'mix'; Put 25 25 1024; Put 26 26 6912; Mov 27 27 96; Mov 17 17 -1; IfMoreThan 17 0 'mix_row'
+        Put 1 19 $h_.Softened; Get 24 1 4; Place 0 16 65536; Mine 1 ($f.States + 128) 6912; OfHead 1 24 1152 ([AttentionLine]::StateBytes) 'mix_other'; Imm 2 6912; Put 3 19 $h_.Minus; Imm 4 8; Imm 5 4; Imm 6 0; Put 7 19 ($h_.State + 256); Times 14 24 384; Sum 7 7 14; Call 'reads'
         # the next head, and after the last the next chunk: an older one's place is free once all hands have gone through it
         Mov 24 24 1; IfMoreThan 24 11 'mix_chunk'; Goto 'mix_told'; Label 'mix_chunk'; Imm 24 0; Put 1 19 $h_.Softened; Get 2 1 8; Get 3 23 $w_.Chunk; IfMore 3 2 'mix_old'; Imm 2 0; Keep 2 1 8; Goto 'mix_told'
         Label 'mix_old'; Mov 2 2 1; Keep 2 1 8; Get 3 22 8; Mov 3 3 1; Tell; Keep 3 22 8
@@ -315,7 +312,8 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
     }
     Add-CodesParts ($f.Small + $s.Shorts); Add-DigestParts
     $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + ($Deep ? [TightKernels]::Unpack('make', $false, $true, $true) : [UnpackKernels]::Unpack('make')) })
-    foreach ($one in @('row_norm', 'RowNorm', 'Short'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half'), @('asks', 'Asks', 'Attend'), @('inputs', 'Inputs', 'Attend'), @('gates', 'Gates', 'Attend'), @('soften', 'Soften', 'Head'), @('mix', 'Mix', 'Head')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
+    foreach ($one in @('row_norm', 'RowNorm', 'Short'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half'), @('asks', 'Asks', 'Attend'), @('inputs', 'Inputs', 'Attend'), @('gates', 'Gates', 'Attend'), @('reads', 'Reads', 'Attend')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
+    foreach ($one in @('soften', $false), @('soften_seen', $true)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [AttendKernels]::Soften($one[0], $one[1]) }) }
     foreach ($one in @('quads', 'Quads'), @('columns32', 'Columns32'), @('less', 'Less'), @('join', 'Join')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [PairKernels]::($one[1])($one[0]) }) }
     $script:parts.Add(@{ Name = 'add_three'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_add_three' }) + [HalfKernels]::Add('add_three', 3, 2, 20480) })
     # last, because the stand-ins are long and the others' jumps are not
