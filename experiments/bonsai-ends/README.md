@@ -39,6 +39,9 @@ A sum takes at most 29 bits here; 31 are safe for the list.
 - One to four rows cost the matrix unit and the fold the same; each further row adds its own list. That is room for guessed tokens later. Drawing a token by temperature and top-p is not in it.
 - **A wait that could last for ever, found in QEMU on a busy computer.** With as many DMA descriptors as places in fast memory, a descriptor can be filled in again while the copying thread, having said that it is done, has
   not yet read which one comes next. There are 16 descriptors for 8 places now. Whether the chip's DMA reads the next one early enough is not known here.
+- **A copy taken as done that had not been asked for, found by reading the program again.** A descriptor serves every 16th tile and says "done" until it is filled in again. When a hand fell eight tiles behind, the first
+  thread could look at the next tile's descriptor before it was asked for, and multiply the weights of eight tiles ago. Now a place has to be free first, then the copy is asked for, then looked at. The test lets one hand
+  sleep; the older order fails it.
 
 | Read in a call | Bytes |
 | --- | --- |
@@ -64,6 +67,6 @@ Then `-Rows 4` (`end-4`), and `-Timed` with either (`end-1-timed`): no digests, 
 | 40,960 on, 256 for each row | the lists alone: penalty, marks or order |
 | `done=2` | a thread waited too long; record word 176 says for what |
 
-The library, 20,724 bytes, has SHA-256 `D18187CD…F1799EC3` with the PSC of hash `A41FF567…`. LLVM 18 decodes every word of it but the matrix unit's 13, and accepts all 2,653 packets.
+The library, 20,724 bytes, has SHA-256 `53219843…677AB` with the PSC of hash `A41FF567…`. LLVM 18 decodes every word of it but the matrix unit's 13, and accepts all 2,653 packets.
 
 The first thread's ticks are in the record from byte 1,024: until the codes are there, waiting for weights, for a free place, unused, multiplying, after the last tile.

@@ -6,7 +6,7 @@ What stands around Bonsai's 64 layers, by the chip's kernels in QEMU and against
 The text is the first 64 tokens of ../bonsai-layer-reference/passage.txt, and what layer 63 gives for them comes from PowerML's own model on the PC (qwen/Layers.ps1). Limits, set before the first run:
 tokens: every number of 64 rows is the exact one, rounded once to parts of 2^-20; every row of the table fits the packing. words: the norm's codes are within 1 of the exact ones; the logits are within
 3 % relative RMS, none off by more than 10 % of its row's largest, and the likeliest word is the same wherever the exact first is more than 0.25 ahead of its second. call: the whole end as one
-program (EndCall.Program.ps1) for the last four rows; all sums of the output table are the exact ones for the program's codes, and so are the 20 likeliest, in order. phone: the program on the phone's
+program (EndCall.Program.ps1) for the last four rows, with one hand that falls behind; all sums of the output table are the exact ones for the program's codes, and so are the 20 likeliest, in order. phone: the program on the phone's
 input (New-EndCallFixture.ps1), for one row and for four; the bytes have to be EndCall.Expected.csv's, which -Write writes. It needs the layer reference's values.
 QEMU has no matrix unit, no DMA and no fast memory: what stands in for them is the attention layer's (../bonsai-attention/README.md). QEMU says nothing about time.
 .EXAMPLE
@@ -72,7 +72,7 @@ try {
     if ($cases.Where({ $_ -in 'call', 'phone' })) { $given = New-EndsGiven $head $small $C $threads_ }
     if ($cases -contains 'call') {
         $rows = 60..63; $penalty = [float]1.5; $in = New-EndsInput $xs $rows $text.Tokens $penalty $E; Say "what the call is given: $($given.Length) bytes that stay mapped, read once; input $($in.Length)"
-        $run = Invoke-EndCall $in $given $work $qemu_; Test-That ($run.Done -eq 1) "the end in one call, four rows: $($run.Seconds.ToString('0')) s in QEMU"
+        $run = Invoke-EndCall $in $given $work $qemu_ -Slow; Test-That ($run.Done -eq 1) "the end in one call, four rows: $($run.Seconds.ToString('0')) s in QEMU"
         # the same kernels one by one give the codes that the program must have had, and those give the sums
         $four = [double[]]::new(64 * 5120); for ($r = 0; $r -lt 4; $r++) { (Get-RowCodes $rows[$r]).Codes.CopyTo($four, 5120 * $r) }; $sums = Invoke-EndsTable $head $four $P $threads_; $n = [int[]]::new(4 * $head.Outputs); for ($i = 0; $i -lt $n.Length; $i++) { $n[$i] = [int][Math]::ScaleB($sums[$i], 25 - $head.Unit) }
         $same = 0; for ($w = 0; $w -lt 4; $w++) { if ([Convert]::ToHexString($E::Digest($n, $head.Outputs, 62080 * $w, 62080)) -eq [Convert]::ToHexString($run.Digests, 512 + 128 * $w, 16)) { $same++ } }; Test-That ($same -eq 4) "its 993,280 sums: the digests of $same of 4 quarters are the exact sums'"

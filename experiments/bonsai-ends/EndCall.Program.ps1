@@ -17,7 +17,8 @@ class EndCall {
 }
 
 # $Few tokens a row come out. How many of the four rows are wanted stands in the input; the others cost nothing behind the fold, which makes four at once.
-function New-EndCallSteps([switch]$Emulate, [ValidateRange(1, 32)][int]$Few = 20) {
+# -Slow, with -Emulate: hand 2 sleeps at every 64th tile, so that the other threads run ahead of it until all places are taken.
+function New-EndCallSteps([switch]$Emulate, [switch]$Slow, [ValidateRange(1, 32)][int]$Few = 20) {
     # Called with a dot, the attention layer's function leaves its helpers here (Imm, Wait, Part ...), its record $w_ and its hands' rooms $h_, so there is one set of them.
     $theirs = . New-AttentionCallSteps -Emulate:$Emulate -Which half
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
@@ -50,9 +51,9 @@ function New-EndCallSteps([switch]$Emulate, [ValidateRange(1, 32)][int]$Few = 20
     }
     Since; Wait { param($to) Put 1 23 ($w_.Descriptors + 64 * 18); Done 2 1; IfMoreThan 2 0 $to } 'over'; Tell; Imm 1 1; Keep 1 23 $w_.Given
     Wait { param($to) Get 2 23 ($w_.Hands + 4); IfMoreThan 2 1 $to } 'over'; Spent ($w_.Ticks + 0); Imm 16 0
-    Label 'tile'; Call 'ask'
+    # A place has to be free before the copy is looked at: until then the tile isn't asked for, and its descriptor still says that the copy of 16 tiles ago is done.
+    Label 'tile'; Since; Wait { param($to) Least 2 0; Mov 2 2 ([EndCall]::Ring); IfMore 2 16 $to } 'over' { Call 'ask' }; Spent ($w_.Ticks + 8); Call 'ask'
     Since; Wait { param($to) Imm 3 15; $script:k.R3('and', 2, 16, 3); Left 2 2 6; Put 1 23 $w_.Descriptors; Sum 1 1 2; Done 2 1; IfMoreThan 2 0 $to } 'over' { Call 'ask' }; Spent ($w_.Ticks + 4)
-    Since; Wait { param($to) Least 2 0; Mov 2 2 ([EndCall]::Ring); IfMore 2 16 $to } 'over' { Call 'ask' }; Spent ($w_.Ticks + 8)
     Since; Put 10 18 $f.Codes; Imm 3 7; $script:k.R3('and', 9, 16, 3); Times 12 9 ([EndCall]::RingBytes); Sum 12 12 18; Times 9 9 ([EndCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 9 9 1; Imm 7 ([EndCall]::Sets)
     if ($Emulate) { Label 'set'; Call 'stand'; Put 10 10 8192; Put 12 12 1024; Put 9 9 4096; Mov 7 7 -1; IfMoreThan 7 0 'set' }
     else {
@@ -89,6 +90,7 @@ function New-EndCallSteps([switch]$Emulate, [ValidateRange(1, 32)][int]$Few = 20
     foreach ($r in 0..3) { Put 1 19 ($m_.Rows + 32 * $r); foreach ($pair in @(0, 1), @(4, 512), @(12, -1073741824), @(16, $Few)) { Imm 2 $pair[1]; Keep 2 1 $pair[0] }; Times 2 20 ([EndCall]::Quarter); Keep 2 1 20 }
     Call 'digest_new'; Mov 16 20; Imm 17 0; Imm 24 0
     Label 'mine'; Wait { param($to) Get 2 23 $w_.Multiplied; IfMore 2 16 $to } 'leave'
+    if ($Slow) { IfIs 20 2 'sleepy'; Goto 'awake'; Label 'sleepy'; Imm 3 252; $script:k.R3('and', 3, 16, 3); IfIs 3 0 'doze'; Goto 'awake'; Label 'doze'; Imm 13 2000; Label 'dozing'; Keep 13 19 2096; Breathe; Get 13 19 2096; Mov 13 13 -1; IfMoreThan 13 0 'dozing'; Label 'awake' }
     # the penalties, now that every row has its own
     IfMoreThan 16 3 'knows'; foreach ($r in 0..3) { Put 1 18 ($f.Work + 65536 * $r + $m_.Unit); Get 1 1 4; Put 2 19 ($m_.Rows + 32 * $r); Keep 1 2 8 }; Label 'knows'
     Imm 2 7; $script:k.R3('and', 2, 16, 2); Times 0 2 ([EndCall]::PlaneBytes); Put 1 18 $f.Planes; Sum 0 0 1; Times 1 2 ([EndCall]::RingBytes); Sum 1 1 18; Put 1 1 (1024 * [EndCall]::Sets); Put 2 1 (64 * [EndCall]::Sets); Left 3 17 9; Put 4 19 $m_.Sums; Sum 3 3 4; Imm 4 ([EndCall]::Sets); Call 'fold_four'

@@ -57,8 +57,8 @@ function Get-EndsPhoneInput([string]$Values, [int]$Rows, $A, $P, $E, [switch]$Ti
     , (New-EndsInput $whole ([int[]](60..(59 + $Rows))) ([int[]](0..999).ForEach({ 7 * $_ })) ([float]1.5) $E -Timed:$Timed)
 }
 # The program in QEMU's user mode, as AttentionCall.Emulator.ps1 runs the attention layer's; only the addresses leave more room here, for 339 MB of weights
-function Invoke-EndCall([byte[]]$In, [byte[]]$Given, [string]$Folder, [string]$Qemu, [int]$Seconds = 1500) {
-    $made = New-EndCallSteps -Emulate; [long]$codeAt = 0x100000; [long]$fast = 0x1000000; [long]$inAt = 0x2000000; [long]$givenAt = 0x3000000; [long]$outAt = 0x20000000; $outBytes = $made.OutputBytes; $keep = Get-AttentionCallStacks 0
+function Invoke-EndCall([byte[]]$In, [byte[]]$Given, [string]$Folder, [string]$Qemu, [int]$Seconds = 1500, [switch]$Slow) {
+    $made = New-EndCallSteps -Emulate -Slow:$Slow; [long]$codeAt = 0x100000; [long]$fast = 0x1000000; [long]$inAt = 0x2000000; [long]$givenAt = 0x3000000; [long]$outAt = 0x20000000; $outBytes = $made.OutputBytes; $keep = Get-AttentionCallStacks 0
     $s = [StepList]::new('start'); foreach ($pair in @(29, ($outAt + $outBytes + 65536)), @(18, $fast), @(20, $inAt), @(21, $givenAt), @(23, $outAt)) { $s.Imm($pair[0], $pair[1]) }; $s.Steps.Add(@{ Op = 'call-direct'; Label = 'connected_job' })
     $s.Imm(6, 64); $s.Imm(0, 1); $s.Imm(1, $outAt); $s.Imm(2, $keep); $s.Steps.Add(@{ Op = 'trap0'; i = 1 }); $s.Imm(6, 94); $s.Imm(0, 0); $s.Steps.Add(@{ Op = 'trap0'; i = 1 })
     $list = ConvertTo-CallSteps $made ([object[]]($s.Steps.ToArray() + $made.Job)); $layout = $layoutOf::Create($catalog, $list); $code = [byte[]]::new($layout.Size); $encoder::Encode($encoding, $list, $layout, 0L, [Collections.Generic.Dictionary[string, long]]::new(), $code, 0)
