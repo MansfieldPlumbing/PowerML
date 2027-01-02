@@ -356,30 +356,6 @@ function New-AttentionCallSteps([switch]$Emulate, [string]$Which = 'whole', [swi
     $script:parts.Add(@{ Name = 'fold'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [FoldKernels]::FoldTiles('fold') })
     if (!$Half) { $script:parts.Add(@{ Name = 'fold_into'; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = 'call_fold_into' }) + [FoldKernels]::FoldInto('fold_into') }); $script:parts.Add(@{ Name = 'into_scales'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_into_scales' }) + [FoldKernels]::IntoScales('into_scales') }) }
     # last, because the stand-ins are long and the others' jumps are not
-    if (!$Feed) {
-        $pairs_ = @(@('unit_score', [int[]](0..7).ForEach({ 2048 * $_ }), [int[]](0..7).ForEach({ 2048 * $_ }), 16384), @('unit_read', [int[]]@(0, 2048, 4096, 6144), [int[]]@(0, 2048, 32768, 34816), 8192))
-        if (!$Emulate) { foreach ($one in $pairs_) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Plain'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [PairKernels]::Product($one[0], $one[1], $one[2], $one[3], 16384) }) } }
-        else { foreach ($one in $pairs_) { $name_, $from_, $by_, $act_ = $one; Part $name_ 'Group' {
-            # the same bytes as PairKernels.Product leaves: first each row's inputs four by four, then 32 outputs of four rows at a time
-            Put 4 18 $f.Spare; Imm 7 0x80808080L; $script:k.R2('vsplat', 30, 7); Imm 7 255; $script:k.R2('vsplat', 31, 7)
-            foreach ($plane in 0, 1) { foreach ($block in $from_) { Put 5 0 ($block + $plane * $act_); Imm 6 16; $script:k.Loop(1, 6, "${name_}_turn$plane-$block"); foreach ($row in 0..3) { Imm 6 8; Mov 8 5; $script:k.Loop(0, 6, "${name_}_gather$plane-$block-$row"); foreach ($i in 0..3) { $script:k.Load('load-ub', (10 + $i), 8, (4 * $i + $row)) }; foreach ($i in 1..3) { Left (10 + $i) (10 + $i) (8 * $i); $script:k.R3('or', 10, 10, (10 + $i)) }; Keep 10 4 0; Mov 4 4 4; Mov 8 8 16; $script:k.Op('endloop0') }; Mov 5 5 128; $script:k.Op('endloop1') } }
-            $rows_ = 2048; $tile_ = 0
-            foreach ($sum_ in @(, @(0, 0)), @(@(1, 0), @(0, 1)), @(, @(1, 1))) {
-                $bytes_ = $tile_ -eq 6 ? 2 : 3
-                foreach ($half in 0, 1) {
-                    Put 9 18 $f.Spare; Put 8 2 (2048 * ($tile_ + 8 * $half)); Imm 6 16; $script:k.Loop(1, 6, "${name_}_four$tile_-$half"); foreach ($v in 0..7) { $script:k.R3('vxor', $v, $v, $v) }
-                    foreach ($pair in $sum_) { for ($b = 0; $b -lt $from_.Length; $b++) {
-                        Put 10 1 ($by_[$b] + 16384 * $pair[1] + 1024 * $half); Put 11 9 ($rows_ * ($b + $from_.Length * $pair[0]))
-                        foreach ($i in 0..7) { $script:k.Load('vload', 8, 10, 0); Mov 10 10 128; $script:k.R3('vxor', 8, 8, 30); foreach ($row in 0..3) { Get 12 11 (32 * $row + 4 * $i); $script:k.R3('vrmpy-acc-uw-ub-ub', $row, 8, 12); $script:k.R3('vrmpy-acc-uw-ub-ub', (4 + $row), 30, 12) } }
-                    } }
-                    foreach ($row in 0..3) { $script:k.R3('vsub-w', $row, $row, (4 + $row)); if (!$tile_) { Imm 12 8388608; $script:k.R2('vsplat', 9, 12); $script:k.R3('vadd-w', $row, $row, 9) } }
-                    for ($b = 0; $b -lt $bytes_; $b++) { $script:k.R3('vxor', 10, 10, 10); foreach ($row in 0..3) { Imm 12 (8 * $b); Imm 13 (8 * $row); $script:k.R3('vlsr-uw', 9, $row, 12); $script:k.R3('vand', 9, 9, 31); $script:k.R3('vasl-w', 9, 9, 13); $script:k.R3('vor', 10, 10, 9) }; Put 12 8 (2048 * $b); $script:k.Store('vstore', 10, 12, 0) }
-                    Mov 8 8 128; Mov 9 9 128; $script:k.Op('endloop1')
-                }
-                $tile_ += $bytes_
-            }
-            $script:k.Op('return')
-        } } }
-    }
+    if (!$Feed) { Add-PairParts $f.Spare }
     [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-AttentionCallOutput) }
 }
