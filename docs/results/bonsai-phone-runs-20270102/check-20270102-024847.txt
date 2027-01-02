@@ -1,0 +1,25 @@
+layertwo 0 rc=0 done=1 wrong=1092154 of=2621440 call=163445
+stages=60153,84862,163445 last=3 quit=0
+off_by x2=0.382% joined=0.384% quit=0
+layertwo 1 rc=0 done=1 wrong=1092154 of=2621440 call=161923
+stages=59517,84411,161923 last=3 quit=0
+layertwo 2 rc=0 done=1 wrong=1092154 of=2621440 call=161434
+stages=59786,84553,161434 last=3 quit=0
+layertwo 3 rc=0 done=1 wrong=1092154 of=2621440 call=161778
+stages=59181,83952,161778 last=3 quit=0
+layertwo 4 rc=0 done=1 wrong=1092154 of=2621440 call=162069
+stages=59619,84214,162069 last=3 quit=0
+layertwo 5 rc=0 done=1 wrong=1092154 of=2621440 call=162323
+stages=59621,84615,162323 last=3 quit=0
+layertwo 6 rc=0 done=1 wrong=1092154 of=2621440 call=162306
+stages=59861,84595,162306 last=3 quit=0
+layertwo 7 rc=0 done=1 wrong=1092154 of=2621440 call=163212
+stages=60081,84868,163212 last=3 quit=0
+layertwo 8 rc=0 done=1 wrong=1092154 of=2621440 call=161752
+stages=59400,84194,161752 last=3 quit=0
+layertwo 9 rc=0 done=1 wrong=1092154 of=2621440 call=162307
+stages=60269,84812,162307 last=3 quit=0
+layertwo 10 rc=0 done=1 wrong=1092154 of=2621440 call=161246
+stages=59124,83952,161246 last=3 quit=0
+off_by x2=0.382% joined=0.384% quit=0
+finished=check
