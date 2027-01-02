@@ -2,7 +2,7 @@
 
 Can a pass of Bonsai 2.5 27B hold 256 tokens in the 8 MiB of fast memory of a Snapdragon 8 Gen 2, and what would it gain over 128? `Get-Slices.ps1` compiles two typed classes with PSC and prints every map and every time below.
 
-**State, January 2, 2027.** The feed-forward half for 256 rows is written and exact enough in the simulator: 0.07 to 0.11 % off exact arithmetic for layers 0 and 3, as the 128-row line is, with copies at once or late (`Slices.Expected.csv` has the digests). It has not run on a phone, so its speed is a count. The program is `FeedSlices.Program.ps1` in PSC's `transfer/hexagon-kernels/bonsai`; `New-SlicesLibrary.ps1`, `New-SlicesFixture.ps1` and `Test-Slices.ps1` call it. The recurrent half for 256 rows is a count only.
+**State, January 2, 2027.** The feed-forward half for 256 rows is written and exact enough in the simulator: 0.07 to 0.11 % off exact arithmetic for layers 0 and 3, as the 128-row line is, and 0.27 to 0.35 % for layers 42 and 63, with copies at once or late (`Slices.Expected.csv` has the digests). It has not run on a phone, so its speed is a count. The program is `FeedSlices.Program.ps1` in PSC's `transfer/hexagon-kernels/bonsai`; `New-SlicesLibrary.ps1`, `New-SlicesFixture.ps1` and `Test-Slices.ps1` call it. The recurrent half for 256 rows is a count only.
 
 What the program does otherwise than the map below: the weights' bytes are one ring of 8 tiles, because a multiply on the phone has since read its weights and its codes from different pages of 4 MiB with right sums. From the phone's own ticks of the 128-row line its time comes to 4.7 to 5.3 ms, 2.9 to 3.2 µs a bite, and 1.45 to 1.6 for 128 rows. That is a count as well.
 

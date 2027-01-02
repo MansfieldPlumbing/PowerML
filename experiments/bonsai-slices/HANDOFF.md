@@ -10,7 +10,7 @@ State on 2 January 2027. The feed-forward half is written and right in the simul
 
 ## Checked
 
-- In QEMU: layers 0 and 3, 256 rows, against exact arithmetic; copies that come late; copies that stop; the steps around the matrix unit.
+- In QEMU: layers 0, 3, 42 and 63, 256 rows, against exact arithmetic; copies that come late; copies that stop; the steps around the matrix unit.
 - No two rooms of the map are in one place at one time, but for x before its norm, and the program waits for that.
 
 ## Guessed
