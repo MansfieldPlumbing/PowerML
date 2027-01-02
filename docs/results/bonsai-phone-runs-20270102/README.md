@@ -380,3 +380,29 @@ Exact: 11 calls of 11, `rc=0 done=1 wrong=0`. Right: `rc=0 done=1`, the same `wr
 **The new end is slower**, 19.381 against 16.907 ms, though it is right. The fifth word of the ticks falls by 63,000 and the second rises by 111,000.
 
 **The check host's stage lines.** In `045940` and `050102` the lines `from 5095424` and `from 7819264` were read at places that the run script gave the host, because the wrapper's clock overwrites the layer's own two words. In `045347` the host still took those words for places; its `from 218` line means nothing.
+
+## Early x, tiles ahead, the gate in halves and one crew of threads, 05:29 to 05:55 on January 2 (board posts 532 to 546)
+
+Finished libraries, every SHA-256 as the posts name it, `PSC.ps1` `91546F4B`. 53 of 53 files restored after each run, thermal status 0, battery 32.0 to 32.8 C.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `052940` | `recurtwo` `E1AB881A` | early x | right: heads 0.270 %, tables 0.455 % off | 1.644 ms |
+| `053057` | `recurtwo` `001C4893` | beside it | right: heads 0.270 %, tables 0.455 % off | 1.673 ms |
+| `053210` | `layertwo` `9FB48561` | early x | right: x2 0.381 % off | 5.862 ms |
+| `053339` | `layertwo` `654AA511` | beside it | right: x2 0.381 % off | 5.943 ms |
+| `053505` | `layertwo` `9FB48561` | 6 tiles ahead | right: x2 0.381 % off | 5.791 ms |
+| `053639` | `layertwo` `9FB48561` | 4 tiles ahead | right: x2 0.381 % off | 5.852 ms |
+| `053810` | `layertwo` `9FB48561` | 8 tiles ahead | right: x2 0.381 % off | 5.844 ms |
+| `054031` | `layers` `AEEC9C86` | layers 0 to 3 | right: x 0.388 % off | 22.279 ms |
+| `054314` | `layers` `6C94A8E2` | beside it | right: x 0.388 % off | 22.591 ms |
+| `054550` | `recurtwo` `90FA0CF4` | gate in halves | right: heads 0.271 %, tables 0.455 % off | 1.625 ms |
+| `054709` | `recurtwo` `E1AB881A` | beside it | right: heads 0.270 %, tables 0.455 % off | 1.633 ms |
+| `054824` | `layertwo` `051BE99E` | gate in halves | right: x2 0.378 % off | 5.824 ms |
+| `055001` | `layertwo` `9FB48561` | beside it | right: x2 0.381 % off | 5.851 ms |
+| `055153` | `layers` `832221B2` | layers 0 to 3 | right: x 0.388 % off | 22.116 ms |
+| `055420` | `layers` `FF92DFAF` | the same with one crew of threads | right: x 0.388 % off | 21.759 ms |
+
+Right: 11 calls, `rc=0 done=1`, the same `wrong=` in all calls. One crew of threads for the whole call takes four layers from 22.116 to 21.759 ms.
+
+**The whole model has not run yet.** The first try (8 layers, 06:06, board post 554) ended before anything reached the phone, because another program held the USB connection.

@@ -9,8 +9,13 @@ Can a pass of Bonsai 2.5 27B hold 256 tokens in the 8 MiB of fast memory of a Sn
 | 128 | `deeplinetwo`, 6 tiles ahead | 3.604 ms | 2.21 µs | 2.21 µs |
 | 256 | `slicesfour` | 6.002 ms | 3.68 µs | 1.84 µs |
 | 256 | `slicesfour`, 6 tiles ahead | 5.919 ms | 3.63 µs | 1.81 µs |
+| 128 | `deeplinetwo` F026EEAD, now | 3.260 ms | 2.00 µs | 2.00 µs |
+| 256 | `slicesfour` 78B54A4C, now | 5.359 ms | 3.28 µs | 1.64 µs |
+| 256 | `slicesfour` 78B54A4C, 6 tiles ahead | 5.283 ms | 3.24 µs | 1.62 µs |
 
-So a token costs 18 % less than at 128 rows. The matrix unit works 4.1 of the 5.9 ms and waits most for a free place for its sums (1.16 ms) and for tiles as bytes (0.41 ms). Both are the hands' work: each of the four makes tiles for 1.6 ms and finishes sums for 3.2 ms. Making doesn't grow with the rows, finishing does. The count from before, 5.9 to 6.7 ms below, held; a later one from the 128-row line's ticks, 4.7 to 5.3 ms, was too low.
+The last three rows have longer pauses for waiting threads and the rows' factors in cached memory, and are exact too: a token costs 19 % less than at 128 rows. The raw lines are in [the phone's record](../../docs/results/bonsai-phone-runs-20270102/README.md).
+
+About the first library: a token costs 18 % less than at 128 rows. The matrix unit works 4.1 of the 5.9 ms and waits most for a free place for its sums (1.16 ms) and for tiles as bytes (0.41 ms). Both are the hands' work: each of the four makes tiles for 1.6 ms and finishes sums for 3.2 ms. Making doesn't grow with the rows, finishing does. The count from before, 5.9 to 6.7 ms below, held; a later one from the 128-row line's ticks, 4.7 to 5.3 ms, was too low.
 
 In the simulator it is 0.07 to 0.11 % off exact arithmetic for layers 0 and 3, as the 128-row line is, and 0.27 to 0.35 % for layers 42 and 63, with copies at once or late (`Slices.Expected.csv` has the digests for 0 and 3). The program is `FeedSlices.Program.ps1` in PSC's `transfer/hexagon-kernels/bonsai`; `New-SlicesLibrary.ps1`, `New-SlicesFixture.ps1` and `Test-Slices.ps1` call it. Its weights' bytes are one ring of 8 tiles and not the two rings of the map below, because one multiply may take its weights and its codes from different pages of 4 MiB. The recurrent half for 256 rows is a count only.
 **It fits, and it gains a little.** Feed-forward 5.9 to 6.7 ms for 256 rows, where two passes of 128 take 7.2 measured: 7 to 18 % less. The recurrent half, by a straight line through its phone runs, 7.1 against 8.0: about 11 % less. More than 256 gains nothing further in the feed-forward half.

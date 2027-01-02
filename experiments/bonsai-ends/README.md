@@ -3,7 +3,19 @@
 Before the first layer: a token's row out of the embedding. After the last: the final norm, the output table, a penalty on what was written before, and the likeliest next tokens. The kernels are PSC's
 (`transfer/hexagon-kernels/Ends.ps1`, `Heads.ps1`, `OneRow.ps1`); everything between `x` and the next word is also one program, `EndCall.Program.ps1` in `transfer/hexagon-kernels/bonsai`, which PSC compiles. The file of the same name here is the script that it came from; only ../bonsai-weight-pack still reads it.
 
-**No phone has run this, and there is no time in it.** QEMU has no matrix unit, no fast memory and no DMA; the attention layer's stand-ins do their part ([bonsai-attention](../bonsai-attention/README.md)).
+**On the phone, January 2, 2027.** One OnePlus 11 (SM8550), 11 calls each, every byte as in the simulator ([record](../../docs/results/bonsai-phone-runs-20270102/README.md)):
+
+| Part | Library | One call | One bite |
+| --- | --- | ---: | ---: |
+| the front, 128 tokens | `tokencall` 039C0F21 | 0.237 ms | |
+| the end, 4 rows, pause 8 | `endcall` CC3E0E3C | 25.468 ms | 3.28 µs |
+| the end, 4 rows, pause 255 | `endcall` 52CE3D2E | 16.846 ms | 2.17 µs |
+
+A bite is 32 words of the table by 5,120 inputs; there are 7,760. With pause 255 the matrix unit works 9.8 of the 16.8 ms, and about 3.2 are spent waiting for weights. A quicker multiplying loop, without a stop between tiles, was exact and took 19.4 ms: the unit gained 3.3 ms and waited 5.8 ms longer for weights. So it isn't here.
+
+The first front made every number right and then its process died: a hand kept an address in `r1` across the trap that gives its vector unit back. The simulator fills `r0` to `r15` with useless values at that trap now.
+
+QEMU has no matrix unit, no fast memory and no DMA; the attention layer's stand-ins do their part ([bonsai-attention](../bonsai-attention/README.md)). The results below are from there.
 
 ## Run it
 
@@ -75,6 +87,6 @@ Then `-Rows 4` (`end-4`), and `-Timed` with either (`end-1-timed`): no digests, 
 | 40,960 on, 256 for each row | the lists alone: penalty, marks or order |
 | `done=2` | a thread waited too long; record word 176 says for what |
 
-The library, 20,724 bytes, has SHA-256 `CC3E0E3C…437A343` with the PSC.ps1 of hash `91546F4B…`. The compiled program gives January 1's library byte for byte, `53219843…677AB`, when that day's PSC.ps1 (`A41FF567…`) packs it and the two steps that take the time are that day's: since then they also count what lies between two timed waits, and the call's beginning and end have words of their own. LLVM 18 decoded every word of that one but the matrix unit's 13, and accepted all 2,653 packets.
+The library, 20,724 bytes, has SHA-256 `52CE3D2E…58F9EF0`, and `CC3E0E3C…437A343` with `-Pause 8`, with the PSC.ps1 of hash `91546F4B…`. The compiled program gives January 1's library byte for byte, `53219843…677AB`, when that day's PSC.ps1 (`A41FF567…`) packs it and the two steps that take the time are that day's: since then they also count what lies between two timed waits, and the call's beginning and end have words of their own. LLVM 18 decoded every word of that one but the matrix unit's 13, and accepted all 2,653 packets.
 
 The first thread's ticks are in the record from byte 1,024: until the codes are there, waiting for weights, for a free place, unused, multiplying, after the last tile.
