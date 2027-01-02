@@ -67,7 +67,17 @@ the scripts; the digests that it confirmed are the committed ones.
 `AttentionLine.Program.ps1`, in PSC's `transfer/hexagon-kernels/bonsai`, is the attention half, `x` to `x1`, for 128 rows in one call, in the form of the feed-forward half's line (../bonsai-feed/README.md): hands turn 2-bit weights into bytes with their scales inside, the matrix unit adds up
 whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits. Queries, keys, values and gates are made from those without going through 32 bits. A block is one chunk of the kept keys and values, so it starts at a multiple of 128.
 
-**It has run in QEMU only.** There, layer 3, three calls in a row on what the program itself left, against exact arithmetic; limits as above, set before:
+**It is exact on the OnePlus 11, layer 3, January 2, 2027.** Library `64CF90BA`, 128 rows a call, 11 calls each, every digest the one from QEMU (the session that holds the phone; its raw logs are not in the repository yet). A bite is 32 output rows by 5,120 inputs for all 128 tokens; the half has 640 of them without the kept keys.
+
+| Positions before | With digests | Timed, median | A bite |
+| --- | --- | --- | --- |
+| 0 | 2.352 ms | 2.199 ms | 3.44 µs |
+| 1,024 | 4.703 ms | 4.534 ms | 7.08 µs |
+| 1,920 | 6.652 ms | 6.507 ms | 10.17 µs |
+
+So 1,024 earlier positions cost 2.3 ms more. By count that is the softmax and the reads of 24 heads: 2.9 million packets for four hands, about 3.2 ns each. The unit waits for a free place most of that time (1.7 ms at 1,024 positions), so here too the hands set the pace.
+
+In QEMU, layer 3, three calls in a row on what the program itself left, against exact arithmetic; limits as above, set before:
 
 | Positions before | `x1`, relative RMS | worst number over its row's largest | what the half adds |
 | --- | --- | --- | --- |
@@ -322,6 +332,6 @@ On a phone the next layer's small tables are written over this one's while the m
 
 ## Left for the phone
 
-- The half as a line, 128 rows at a time: right in QEMU for all 16 layers, never run on a phone.
+- The half as a line, 128 rows at a time: right in QEMU for all 16 layers. On a phone only layer 3 has run, and not with `-Deep`.
 - Another layer than 3.
 - Steps 3 and 4.
