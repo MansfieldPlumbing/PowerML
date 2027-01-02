@@ -3173,7 +3173,30 @@ function Read-StudentReadings([string] $Text) {
             'S' { $result.Meaning["$($c[1])`t$($c[2])`t$($c[3])"] = [double]$c[4] }
         }
     }
+    Set-StudentFullVowels $result.Words
     $result
+}
+# Moby marks a noun by moving the stress and leaves the verb's sounds as they were. That is right for import, but not where the vowel is a weak e
+# that ends its syllable: a detail is DEE-tail, never DIH-tail. Such a row takes the sounds of another reading stressed in the same place, or else
+# the long vowel. Where the other reading gives the i a stress of its own, as in guillotine, it is full already and stays.
+function Set-StudentFullVowels($Words) {
+    $vowels = 'AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'
+    foreach ($word in $Words.Keys) {
+        $letter = $word.IndexOfAny([char[]]'aeiouy'); if ($letter -lt 0 -or $letter + 2 -ge $word.Length -or $word[$letter] -cne [char]'e' -or $word[$letter + 1] -ceq $word[$letter + 2]) { continue }; $rows = $Words[$word]
+        foreach ($row in $rows) {
+            $mark = $row.Phones.IndexOf('ˈɪ', [StringComparison]::Ordinal); if ($mark -lt 0 -or $mark + 3 -ge $row.Phones.Length -or !$row.Roles[0]) { continue }
+            $next = $mark + 3; if ([int]$row.Phones[$next] -eq 0x2CC) { $next++ }; if ($vowels.IndexOf($row.Phones[$mark + 2]) -ge 0 -or $next -ge $row.Phones.Length -or $vowels.IndexOf($row.Phones[$next]) -lt 0) { continue }
+            # The same place in a reading that is stressed later: its marks there would come before this vowel.
+            $weak = $false; $other = $null
+            foreach ($r in $rows) {
+                if ([object]::ReferenceEquals($r, $row)) { continue }; $at = $r.Phones.IndexOf([char]0x2C8)
+                if ($at -eq $mark) { if ([int]$r.Phones[$mark + 1] -ne 0x26A -and (!$other -or $r.Senses -gt $other.Senses)) { $other = $r } }
+                elseif ($at -gt $mark -and $r.Phones[$mark] -cin [char]0x26A, [char]'i') { $weak = $true }
+            }
+            if (!$weak) { continue }
+            if ($other) { $row.Phones = $other.Phones } else { $full = $row.Phones.ToCharArray(); $full[$mark + 1] = [char]'i'; $row.Phones = [string]::new($full) }
+        }
+    }
 }
 
 function Split-StudentWords([string] $Text) {
@@ -4823,6 +4846,9 @@ function Open-StudentWordParts($Frontend, [type] $Lexicon, [type] $Kernel, [stri
                 if ($rule) { $sound = $Learned.Read($lower); if ($sound.IndexOfAny('AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'.ToCharArray()) -lt 0) { continue } } else { $sound = $word ? $word.Sound : $was }
                 if ($known) { $sound = Select-StudentStressed (@($sound) + @($was) + @($token.Alternatives)) ([int]$book.Substring(0, 1)) ([int]$book.Substring(1)) }
                 elseif ($law) { $sound = Select-StudentStressed (@($sound) + @($was) + @($token.Alternatives)) (Measure-StudentStress $sound)[1] $law }
+                # Janeway is one name and not Jane and way. The dictionary gives names that end like it one stress: Conway, Galway, Milford, Clemson, Appleton
+                # (40 of 41), where a thing keeps two: doorway, archway.
+                if ($word -and $word.Second -and [char]::IsUpper($token.Word[0]) -and $word.Second.Text -cin 'way', 'ford', 'son', 'ton') { $sound = $sound.Replace('ˌɔɹd', 'əɹd').Replace('ˌʌn', 'ən').Replace('ˌ', '') }
                 $spoken = ConvertTo-StudentSpoken $sound $was; if (!$word -and $spoken -ceq $was) { continue }
             }
             if (([string]$result.KokoroPhones).Substring($token.EmissionStart, $was.Length) -cne $was) { continue }

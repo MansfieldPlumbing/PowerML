@@ -71,3 +71,23 @@ The numbers that the generator gets, one sentence a voice, the first 16 digits o
 | `zm_yunxi` | `01A21753B753C65D` | `9949FEC4701D7570` | `48BAC382EDE973E9` | `6D447BD09437ADF4` |
 | `zm_yunxia` | `AF1B67A85ED77BFE` | `BC29CC245D5BA6CB` | `9A92E842D180F081` | `F16AB8B920E29E82` |
 | `zm_yunyang` | `EDD3F8778509BB44` | `00CB5A45B7E95B6B` | `04324FDB187D4EFE` | `AAB442D9F7E5E1AD` |
+
+## Two pronunciations
+
+- **A detail is DEE-tail.** A noun whose weak first e takes the stress now gets that vowel in full. Of all words in the readings this changes `detail`, `details`, `rebel`, `rebels` and `relapses` as nouns. In sentences, `rebel` already came out right.
+- **Janeway is one name.** A name built with way, ford, son or ton, and not in the dictionary, has one stress, as Conway, Milford and Clemson have: Janeway, Blackford, Stoneson. A thing keeps its two: archway, doorway, driveway.
+
+By ear: those words only. Of the repository's 168 test lines one sounds different, "A minute detail." Both rules were written on 2026-12-24 and use no word list that wasn't here already.
+To go back, revert the pull request.
+
+Sound from the PC's generator, composition `Preferred`, voice Heart, the first 16 digits of the SHA-256:
+
+| Sentence | Before | After |
+| --- | --- | --- |
+| The detail matters. | `3666BA24FCE491F7` | `A7FF7675ABF3BDB1` |
+| The details are in the back. | `6C041D599D290CDE` | `75337C3B1FAC7A65` |
+| He was a rebel, and the rebels followed him. | `0806072614D78798` | the same |
+| One relapse is not two relapses. | `E65DCE777B90A338` | `104C8199CD424475` |
+| Captain Janeway smiled. | `16335A0987FC2C95` | `8EF6F7CFCA46E314` |
+| Ms. Clemson lives in Appleton, near Conway. | `6377C21F00C70865` | `2ECA2EBBCC93F943` |
+| The archway is by the doorway. | `AF4BFAA3C6A7F646` | the same |
