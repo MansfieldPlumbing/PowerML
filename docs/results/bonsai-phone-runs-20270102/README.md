@@ -152,3 +152,119 @@ The same eight runs were made again at 01:43 to 01:51 with the unit's and the ha
 | `021236` | 1,920 | timed | exact | 6.507 ms |
 
 What the unit's thread waited for is at the end of `log.md`.
+
+## The joined recurrent half, and longer pauses, 02:21 to 02:29 on January 2 (board posts 453, 451)
+
+Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the request matched. Run with `Invoke-RingStream.ps1 -Library`, 53 of 53 files restored after each run, thermal status 0. Battery 29.7 to 29.9 C.
+
+- `halftwo` `B2CCFD8F169B107297DD449C7872EBFEF6FBF6134AC55F11B367CA2DF8C4FDC0`: the recurrence of layer 0 with `out_proj` behind it in one call, 128 rows (PSC `33288753`, PowerML `89d858fa`, whose check host printed the `stages` and `off_by` lines).
+- `deeplinetwo` with the waiting threads standing still longer between two looks (PSC `3cc82c5`, PowerML `027cf2b`): pause 96 is `52E642CA0090D8FA9BBCA4DBE344AD9F849DAF43950F3841C6C14EE188B8A7AC`, pause 255 `BD791A52ED2771DB99AFDF4D1E925FEF3289CC0EE39D88F2BD6289E7D2F380A4`. Pause 8 is today's `6D87E98F`.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `022129` | `halftwo` | with digests | **wrong**: x1 4.1 to 4.5 % off, 0.474 % in QEMU | 4.701 ms (says nothing on a wrong answer) |
+| `022319` | `deeplinetwo` | pause 8, timed, ahead 6 | exact | 3.606 ms |
+| `022421` | `deeplinetwo` | pause 96, with digests | exact | 3.770 ms |
+| `022525` | `deeplinetwo` | pause 96, timed, ahead 6 | exact | 3.533 ms |
+| `022631` | `deeplinetwo` | pause 255, with digests | exact | 3.747 ms |
+| `022734` | `deeplinetwo` | pause 255, timed, ahead 6 | exact | 3.504 ms |
+| `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | exact | 3.597 ms |
+
+`halftwo` finishes (`rc=0 done=1 last=2 quit=0`), but the number of wrong bytes changes from call to call with the same input, where `recurone` and `recurtwo` alone gave the same number in all eleven calls. So timing or the cache is the suspect, not the arithmetic; the cause is not proved. Its timed case and the whole layer (`layertwo`) were not run: the request was to stop at the first that is wrong. A pause of 255 makes the line about 2.7 % faster.
+
+## The attention line with 64 outputs a pass, and 256 rows, 02:30 to 02:38 on January 2 (board posts 452, 449)
+
+Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the requests matched. Run with main's `Invoke-RingStream.ps1 -Library`, 11 calls each, 53 of 53 files restored after each run, thermal status 0. Layer 3.
+
+- `deepattnline`: the attention half as a line with 64 outputs a pass, 128 rows (PSC `3cc82c5`, PowerML `027cf2b`), SHA-256 `5419B98E81BD69FB88FB8E0464E4417CAB23A7C5E2693F71873353AABA611AFD`.
+- `slicesfour`: the feed-forward half with 256 rows (PSC `e2f8089`, PowerML `53de3b4`), SHA-256 `3186417F925E64C3108600D3A3A73F2768F73117F7F18FC5D50D9BA521514FAC`.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `023025` | `deepattnline` | 0 before, with digests | exact | 2.323 ms |
+| `023138` | `deepattnline` | 1,920 before, with digests | exact | 6.617 ms |
+| `023237` | `deepattnline` | 0 before, timed | exact | 2.177 ms |
+| `023335` | `deepattnline` | 1,920 before, timed | exact | 6.459 ms |
+| `023520` | `slicesfour` | with digests | exact | 7.678 ms |
+| `023636` | `slicesfour` | timed | exact | 6.002 ms |
+| `023739` | `slicesfour` | timed, tiles 6 ahead | exact | 5.919 ms |
+
+`wrong=0` in a timed case of `slicesfour` only says that no digests were written, as meant; its arithmetic is checked by the case with digests.
+
+`deepattnline` against `attnline` above: 2.177 against 2.199 ms with 0 positions before and 6.459 against 6.507 ms with 1,920, about 1 % less. The matrix unit's own part falls by about 7,500 ticks, and its waits for the vector threads grow by about as much.
+
+`slicesfour` takes 23.4 us a row timed, and 23.1 with tiles 6 ahead. `deeplinetwo` with 128 rows takes 28.1 (3.597 to 3.606 ms), so 256 rows are about 17 % cheaper a row.
+
+## A whole recurrent layer in one call, and the recurrence a third faster, 02:39 to 02:49 on January 2 (board posts 464, 458)
+
+Layer 0, 128 rows. Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the requests matched. Run with `Invoke-RingStream.ps1 -Library`; the check host was the one of PowerML `89d858fa`, which prints the `stages` and `off_by` lines. 11 calls each, `rc=0 done=1 quit=0` in all of them, 53 of 53 files restored after each run, thermal status 0, battery 30.5 to 31.2 C.
+
+- `recurtwo` with the finished words in cached memory (PSC `141c3c01`, PowerML `57972dbe`): `BEFE53C3EF6EAFB9595988129AE2C3E142DD0999699622C5C6A2400167AAABDA`. Beside it the one before, `29FD9CCD`, on the same fixtures.
+- `halftwo`, the recurrence and `out_proj` in one call, repaired (PSC `83899b7a`, PowerML `89d858fa`): `4B5FFF4BF754E5AFD7A7C57E89B47B56C384307F5623B6054329D3188B1072D0`.
+- `layertwo`, the same with the feed-forward half behind it: `55BB9EEA12A46563FECA13A1C259A242EE29DCD52C0366F157CB33AE716F3C82`.
+
+These have floats in them, so the answer is held against exact arithmetic as how far off it is, and the number of bytes that differ has to be the same in every call. It was, in all eight runs.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `023935` | `recurtwo` `BEFE53C3` | cached, with digests | right: heads 0.245 %, tables 0.320 % off | 2.393 ms |
+| `024043` | `recurtwo` `29FD9CCD` | before, with digests | the same | 3.330 ms |
+| `024206` | `recurtwo` `BEFE53C3` | cached, timed | the same | 2.052 ms |
+| `024316` | `recurtwo` `29FD9CCD` | before, timed | the same | 3.007 ms |
+| `024450` | `halftwo` | with digests | right: x1 0.474 % off | 4.705 ms |
+| `024612` | `halftwo` | timed | the same | 4.278 ms |
+| `024716` | `layertwo` | with digests | right: x2 0.382 % off | 9.087 ms |
+| `024847` | `layertwo` | timed | the same | 8.441 ms |
+
+The fault of the section before (`halftwo` `B2CCFD8F`) is found and gone: the hands wrote only 32 of each head's 64 rows back from the cache before the next stage read them from main memory.
+
+Where the time goes in `layertwo`, timed, medians: the recurrence ends after 3.11 ms, `out_proj` at 4.40, the feed-forward half at 8.44. The joined libraries still have the recurrence of before. The cached one alone is 0.95 ms faster, so a layer with it should come to about 7.5 ms; that is a sum, not a run.
+
+## A whole full-attention layer in one call, 02:49 to 02:54 on January 2 (board post 465)
+
+`deepattnlayer`: the attention half and the feed-forward half of layer 3 in one call, 128 rows, x1 staying in fast memory between them, 64 outputs a pass. SHA-256 `C07FA92CFFAC8FED4890E96FAE1E84608951D7E7919589F64D26F8B00BA3C0A7`. Made on the PC by builders that PSC compiled (PSC `d20acf7`, `PSC.ps1` `91546F4B`; PowerML `755b76b`); the library's SHA-256 and the fixtures named in the request matched. Run with main's `Invoke-RingStream.ps1 -Library`. 11 calls each, `rc=0 done=1 wrong=0` of 3,584, 53 of 53 files restored after each run, thermal status 0, battery 31.1 to 31.2 C.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `025002` | `deepattnlayer` | 0 before, with digests | exact | 6.053 ms |
+| `025111` | `deepattnlayer` | 1,024 before, with digests | exact | 8.297 ms |
+| `025227` | `deepattnlayer` | 0 before, timed | exact | 5.734 ms |
+| `025333` | `deepattnlayer` | 1,024 before, timed | exact | 8.048 ms |
+
+`wrong=0` in a timed case only says that no digests were written, as meant; the arithmetic is checked by the cases with digests.
+
+Timed, the attention half ends after 2.11 ms with 0 positions before and after 4.42 ms with 1,024 (medians of the `stages=` lines). The feed-forward half behind it takes 3.63 ms both times.
+
+## How long the hands' kernels take beside the matrix unit, 02:54 to 02:59 on January 2 (board post 455)
+
+`feedclock` of layer 3, 128 rows: each kernel timed with one, two and four vector threads at it, once with the matrix unit multiplying beside them and once with it standing still. Two builds: pause 8 `D44E0EFA1EF1B1EAFEEFAC58D23DAA17FBA44952EBE5A14FF87695C6D8A3D893` and pause 255 `FF81AE68C66DCA0153B951E9A05181F2D56238CF668DFCCBA8B10DAC2E3781CF` (PSC `7cd9d06`, `PSC.ps1` `91546F4B`; PowerML `ea607ba`). Made by builders that PSC compiled; both SHA-256 matched the request. Run with main's `Invoke-RingStream.ps1 -Library`, 11 calls each, `rc=0 done=1`, 53 of 53 files restored after each run, thermal status 0, battery 31.0 to 31.1 C. For the run only, the check host also printed the 144 numbers from output byte 4,096 on, a `clock` line a case.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `025449` | `feedclock` | pause 8, unit working | done | 6.820 ms for the whole list |
+| `025602` | `feedclock` | pause 8, unit still | done | 5.520 ms for the whole list |
+| `025714` | `feedclock` | pause 255, unit working | done | 6.702 ms for the whole list |
+| `025827` | `feedclock` | pause 255, unit still | done | 5.116 ms for the whole list |
+
+`wrong=` in the raw files is 167 or 168 of 1,536 and says nothing here: a clock has no expected answer.
+
+Ticks of 19.2 MHz for one measurement (the calls in it in brackets), medians of 11 per thread, then the mean of the threads that run. Each cell is one / two / four threads.
+
+| Case | Pause 8, unit working | Pause 8, unit still | Pause 255, unit working | Pause 255, unit still |
+|---|---|---|---|---|
+| make (24) | 1929 / 1822 / 2011 | 1294 / 1144 / 1216 | 1822 / 1689 / 1850 | 1144 / 1005 / 1136 |
+| silu (64) | 1251 / 1176 / 1175 | 827 / 805 / 864 | 1178 / 1093 / 1113 | 799 / 766 / 795 |
+| codes_1024 (12) | 3202 / 3064 / 3017 | 2262 / 2318 / 2353 | 2952 / 2846 / 2907 | 2148 / 2065 / 2218 |
+| add_five (24) | 636 / 616 / 676 | 445 / 468 / 548 | 630 / 598 / 668 | 436 / 461 / 547 |
+| stores (24) | 1767 / 1709 / 1821 | 1066 / 1190 / 1263 | 1547 / 1510 / 1660 | 901 / 884 / 1117 |
+| loads (24) | 1759 / 1706 / 1805 | 1190 / 1270 / 1432 | 1568 / 1563 / 1666 | 902 / 898 / 1296 |
+| looks (24) | 1138 / 1188 / 1380 | 1160 / 1276 / 1426 | 871 / 934 / 1360 | 884 / 882 / 1308 |
+| sums (24) | 665 / 677 / 916 | 678 / 765 / 951 | 458 / 510 / 914 | 465 / 462 / 866 |
+| scalars (24) | 1075 / 1071 / 1183 | 929 / 1106 / 1254 | 597 / 673 / 1102 | 614 / 600 / 1088 |
+| back_fast (8) | 13372 / 13344 / 13235 | 10223 / 10499 / 10404 | 13785 / 13522 / 13135 | 9979 / 10080 / 10381 |
+| back_cached (8) | 5822 / 6055 / 6036 | 5768 / 5970 / 6032 | 5687 / 5938 / 6026 | 5692 / 5952 / 5963 |
+| one_fast (8) | 9073 / 9068 / 9208 | 6428 / 6699 / 6663 | 9216 / 9160 / 9178 | 6295 / 6499 / 6670 |
+
+With four threads, the working matrix unit slows only what touches fast memory: `make` by 65 %, `silu` 36, `codes_1024` 28, `add_five` 23 (pause 8). Look-ups, sums, scalar steps and the cached stack stay within 6 %. A number back from the vector unit takes 67 ns through fast memory and 31 ns through the cached stack, with four threads and the unit working.
+
+Single threads of one case differ by up to some 40 % in places, so a difference of a few percent here proves little.
