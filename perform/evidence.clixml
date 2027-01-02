@@ -1,0 +1,491 @@
+<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">
+  <Obj RefId="0">
+    <TN RefId="0">
+      <T>System.Management.Automation.PSCustomObject</T>
+      <T>System.Object</T>
+    </TN>
+    <MS>
+      <S N="From">stock Heart readings of refs-train.json</S>
+      <Db N="Lead">15</Db>
+      <Db N="Trail">1</Db>
+      <Db N="Hz">198.8135528564453</Db>
+      <Db N="Low">155.5454559326172</Db>
+      <Db N="High">262.3551330566406</Db>
+      <Obj N="Sounds" RefId="1">
+        <TNRef RefId="0" />
+        <MS>
+          <Obj N=" " RefId="2">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">1249</I64>
+              <Db N="Length">2.069</Db>
+              <Db N="Loud">1.95</Db>
+              <Db N="Voiced">0.507</Db>
+              <Db N="Bend">-0.594</Db>
+            </MS>
+          </Obj>
+          <Obj N="," RefId="3">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">53</I64>
+              <Db N="Length">1</Db>
+              <Db N="Loud">4.205</Db>
+              <Db N="Voiced">0.778</Db>
+              <Db N="Bend">-1.448</Db>
+            </MS>
+          </Obj>
+          <Obj N="!" RefId="4">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">14</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">-9.504</Db>
+              <Db N="Voiced">0.033</Db>
+              <Db N="Bend">-7.065</Db>
+            </MS>
+          </Obj>
+          <Obj N="?" RefId="5">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">65</I64>
+              <Db N="Length">2.333</Db>
+              <Db N="Loud">-9.459</Db>
+              <Db N="Voiced">0</Db>
+              <I64 N="Bend">0</I64>
+            </MS>
+          </Obj>
+          <Obj N="." RefId="6">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">170</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">-9.496</Db>
+              <Db N="Voiced">0.001</Db>
+              <Db N="Bend">-2.862</Db>
+            </MS>
+          </Obj>
+          <Obj N="&quot;" RefId="7">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">30</I64>
+              <Db N="Length">1</Db>
+              <Db N="Loud">5.413</Db>
+              <Db N="Voiced">0.611</Db>
+              <Db N="Bend">-0.589</Db>
+            </MS>
+          </Obj>
+          <Obj N="ˈ" RefId="8">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">662</I64>
+              <Db N="Length">2.553</Db>
+              <Db N="Loud">7.229</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">0.441</Db>
+            </MS>
+          </Obj>
+          <Obj N="ˌ" RefId="9">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">30</I64>
+              <Db N="Length">1.6</Db>
+              <Db N="Loud">7.134</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">0.03</Db>
+            </MS>
+          </Obj>
+          <Obj N="A" RefId="10">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">57</I64>
+              <Db N="Length">2.828</Db>
+              <Db N="Loud">3.451</Db>
+              <Db N="Voiced">0.632</Db>
+              <Db N="Bend">0.663</Db>
+            </MS>
+          </Obj>
+          <Obj N="æ" RefId="11">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">104</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">4.724</Db>
+              <Db N="Voiced">0.925</Db>
+              <Db N="Bend">0.303</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɑ" RefId="12">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">73</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">5.448</Db>
+              <Db N="Voiced">0.959</Db>
+              <Db N="Bend">0.562</Db>
+            </MS>
+          </Obj>
+          <Obj N="b" RefId="13">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">60</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.48</Db>
+              <Db N="Voiced">0.917</Db>
+              <Db N="Bend">-0.166</Db>
+            </MS>
+          </Obj>
+          <Obj N="d" RefId="14">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">165</I64>
+              <Db N="Length">1.53</Db>
+              <Db N="Loud">3.85</Db>
+              <Db N="Voiced">0.537</Db>
+              <Db N="Bend">0.114</Db>
+            </MS>
+          </Obj>
+          <Obj N="ð" RefId="15">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">114</I64>
+              <Db N="Length">1.241</Db>
+              <Db N="Loud">7.723</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">0.233</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʤ" RefId="16">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">13</I64>
+              <Db N="Length">1.286</Db>
+              <Db N="Loud">7.701</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">1.043</Db>
+            </MS>
+          </Obj>
+          <Obj N="ə" RefId="17">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">235</I64>
+              <Db N="Length">1.619</Db>
+              <Db N="Loud">6.208</Db>
+              <Db N="Voiced">0.887</Db>
+              <Db N="Bend">-0.699</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɛ" RefId="18">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">101</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">5.995</Db>
+              <Db N="Voiced">0.995</Db>
+              <Db N="Bend">0.534</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɜ" RefId="19">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">18</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.542</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">1.319</Db>
+            </MS>
+          </Obj>
+          <Obj N="f" RefId="20">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">70</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">5.984</Db>
+              <Db N="Voiced">0.741</Db>
+              <Db N="Bend">0.671</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɡ" RefId="21">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">40</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.38</Db>
+              <Db N="Voiced">0.958</Db>
+              <Db N="Bend">0.091</Db>
+            </MS>
+          </Obj>
+          <Obj N="h" RefId="22">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">72</I64>
+              <Db N="Length">1.889</Db>
+              <Db N="Loud">7.714</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">1.168</Db>
+            </MS>
+          </Obj>
+          <Obj N="I" RefId="23">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">284</I64>
+              <Db N="Length">2.31</Db>
+              <Db N="Loud">5.142</Db>
+              <Db N="Voiced">0.758</Db>
+              <Db N="Bend">-0.082</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɪ" RefId="24">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">190</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">6.054</Db>
+              <Db N="Voiced">0.962</Db>
+              <Db N="Bend">-0.12</Db>
+            </MS>
+          </Obj>
+          <Obj N="j" RefId="25">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">58</I64>
+              <Db N="Length">1.867</Db>
+              <Db N="Loud">7.838</Db>
+              <Db N="Voiced">0.991</Db>
+              <Db N="Bend">0.926</Db>
+            </MS>
+          </Obj>
+          <Obj N="k" RefId="26">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">115</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">4.012</Db>
+              <Db N="Voiced">0.538</Db>
+              <Db N="Bend">-0.028</Db>
+            </MS>
+          </Obj>
+          <Obj N="l" RefId="27">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">141</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">6.407</Db>
+              <Db N="Voiced">0.737</Db>
+              <Db N="Bend">-0.045</Db>
+            </MS>
+          </Obj>
+          <Obj N="m" RefId="28">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">90</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.155</Db>
+              <Db N="Voiced">0.766</Db>
+              <Db N="Bend">0.067</Db>
+            </MS>
+          </Obj>
+          <Obj N="n" RefId="29">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">224</I64>
+              <Db N="Length">1.777</Db>
+              <Db N="Loud">4.816</Db>
+              <Db N="Voiced">0.606</Db>
+              <Db N="Bend">0.007</Db>
+            </MS>
+          </Obj>
+          <Obj N="ŋ" RefId="30">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">37</I64>
+              <Db N="Length">2.263</Db>
+              <Db N="Loud">2.022</Db>
+              <Db N="Voiced">0.541</Db>
+              <Db N="Bend">0.081</Db>
+            </MS>
+          </Obj>
+          <Obj N="O" RefId="31">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">77</I64>
+              <Db N="Length">2.564</Db>
+              <Db N="Loud">5.089</Db>
+              <Db N="Voiced">0.768</Db>
+              <Db N="Bend">0.367</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɔ" RefId="32">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">61</I64>
+              <Db N="Length">2.419</Db>
+              <Db N="Loud">6.139</Db>
+              <Db N="Voiced">0.978</Db>
+              <Db N="Bend">-0.047</Db>
+            </MS>
+          </Obj>
+          <Obj N="p" RefId="33">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">47</I64>
+              <Db N="Length">2.174</Db>
+              <Db N="Loud">4.258</Db>
+              <Db N="Voiced">0.669</Db>
+              <Db N="Bend">0.207</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɹ" RefId="34">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">225</I64>
+              <Db N="Length">2.097</Db>
+              <Db N="Loud">4.662</Db>
+              <Db N="Voiced">0.66</Db>
+              <Db N="Bend">-0.104</Db>
+            </MS>
+          </Obj>
+          <Obj N="ɾ" RefId="35">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">21</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">6.864</Db>
+              <Db N="Voiced">0.955</Db>
+              <Db N="Bend">-0.351</Db>
+            </MS>
+          </Obj>
+          <Obj N="s" RefId="36">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">171</I64>
+              <Db N="Length">2.081</Db>
+              <Db N="Loud">5.208</Db>
+              <Db N="Voiced">0.569</Db>
+              <Db N="Bend">-0.217</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʃ" RefId="37">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">30</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.037</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">1.874</Db>
+            </MS>
+          </Obj>
+          <Obj N="t" RefId="38">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">304</I64>
+              <Db N="Length">1.507</Db>
+              <Db N="Loud">0.002</Db>
+              <Db N="Voiced">0.368</Db>
+              <Db N="Bend">-0.091</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʧ" RefId="39">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">8</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">5.373</Db>
+              <Db N="Voiced">0.481</Db>
+              <Db N="Bend">0.116</Db>
+            </MS>
+          </Obj>
+          <Obj N="u" RefId="40">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">82</I64>
+              <Db N="Length">2.238</Db>
+              <Db N="Loud">4.551</Db>
+              <Db N="Voiced">0.707</Db>
+              <Db N="Bend">-0.096</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʊ" RefId="41">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">38</I64>
+              <Db N="Length">1.684</Db>
+              <Db N="Loud">6.143</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">-0.216</Db>
+            </MS>
+          </Obj>
+          <Obj N="v" RefId="42">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">48</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">4.372</Db>
+              <Db N="Voiced">0.619</Db>
+              <Db N="Bend">-0.038</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʌ" RefId="43">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">72</I64>
+              <Db N="Length">1.75</Db>
+              <Db N="Loud">6.049</Db>
+              <Db N="Voiced">0.992</Db>
+              <Db N="Bend">0.355</Db>
+            </MS>
+          </Obj>
+          <Obj N="w" RefId="44">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">164</I64>
+              <Db N="Length">1.683</Db>
+              <Db N="Loud">7.527</Db>
+              <Db N="Voiced">0.912</Db>
+              <Db N="Bend">0.367</Db>
+            </MS>
+          </Obj>
+          <Obj N="Y" RefId="45">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">3</I64>
+              <Db N="Length">3</Db>
+              <Db N="Loud">5.844</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">-0.171</Db>
+            </MS>
+          </Obj>
+          <Obj N="z" RefId="46">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">84</I64>
+              <Db N="Length">2.095</Db>
+              <Db N="Loud">-0.962</Db>
+              <Db N="Voiced">0.305</Db>
+              <Db N="Bend">-1.002</Db>
+            </MS>
+          </Obj>
+          <Obj N="ʒ" RefId="47">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">1</I64>
+              <Db N="Length">2</Db>
+              <Db N="Loud">7.912</Db>
+              <Db N="Voiced">1</Db>
+              <Db N="Bend">0.313</Db>
+            </MS>
+          </Obj>
+          <Obj N="θ" RefId="48">
+            <TNRef RefId="0" />
+            <MS>
+              <I64 N="Count">18</I64>
+              <Db N="Length">1.9</Db>
+              <Db N="Loud">6.632</Db>
+              <Db N="Voiced">0.924</Db>
+              <Db N="Bend">-0.654</Db>
+            </MS>
+          </Obj>
+        </MS>
+      </Obj>
+    </MS>
+  </Obj>
+</Objs>
