@@ -219,3 +219,18 @@ These have floats in them, so the answer is held against exact arithmetic as how
 The fault of the section before (`halftwo` `B2CCFD8F`) is found and gone: the hands wrote only 32 of each head's 64 rows back from the cache before the next stage read them from main memory.
 
 Where the time goes in `layertwo`, timed, medians: the recurrence ends after 3.11 ms, `out_proj` at 4.40, the feed-forward half at 8.44. The joined libraries still have the recurrence of before. The cached one alone is 0.95 ms faster, so a layer with it should come to about 7.5 ms; that is a sum, not a run.
+
+## A whole full-attention layer in one call, 02:49 to 02:54 on January 2 (board post 465)
+
+`deepattnlayer`: the attention half and the feed-forward half of layer 3 in one call, 128 rows, x1 staying in fast memory between them, 64 outputs a pass. SHA-256 `C07FA92CFFAC8FED4890E96FAE1E84608951D7E7919589F64D26F8B00BA3C0A7`. Made on the PC by builders that PSC compiled (PSC `d20acf7`, `PSC.ps1` `91546F4B`; PowerML `755b76b`); the library's SHA-256 and the fixtures named in the request matched. Run with main's `Invoke-RingStream.ps1 -Library`. 11 calls each, `rc=0 done=1 wrong=0` of 3,584, 53 of 53 files restored after each run, thermal status 0, battery 31.1 to 31.2 C.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `025002` | `deepattnlayer` | 0 before, with digests | exact | 6.053 ms |
+| `025111` | `deepattnlayer` | 1,024 before, with digests | exact | 8.297 ms |
+| `025227` | `deepattnlayer` | 0 before, timed | exact | 5.734 ms |
+| `025333` | `deepattnlayer` | 1,024 before, timed | exact | 8.048 ms |
+
+`wrong=0` in a timed case only says that no digests were written, as meant; the arithmetic is checked by the cases with digests.
+
+Timed, the attention half ends after 2.11 ms with 0 positions before and after 4.42 ms with 1,024 (medians of the `stages=` lines). The feed-forward half behind it takes 3.63 ms both times.
