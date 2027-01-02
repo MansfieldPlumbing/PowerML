@@ -33,7 +33,7 @@ function Get-Place([string]$Root) {
     "$Root/build/ring-stream/base/build/psc/$hash"; "$Root/build/bonsai-attention/$($hash.Substring(0, 16))"
     foreach ($one in @('library') + @(Get-ChildItem "$Root/experiments/ring-stream/New-*Library.ps1" | ForEach-Object { $_.BaseName.Substring(4, $_.BaseName.Length - 11).ToLowerInvariant() + 'lib' })) { "$Root/build/ring-stream/$one/HexagonExecution-$($hash.Substring(0, 8))" }
 }
-$places = [ordered]@{}; foreach ($root in $roots) { foreach ($place in Get-Place $root) { $places[$place] = $kernels }; $places["$root/build/qwen/readers-$($hash.Substring(0, 16))"] = $readers }
+$places = [ordered]@{}; foreach ($tree in $roots) { foreach ($place in Get-Place $tree) { $places[$place] = $kernels }; $places["$tree/build/qwen/readers-$($hash.Substring(0, 16))"] = $readers }
 
 $taken = 0
 foreach ($name in $names) {
