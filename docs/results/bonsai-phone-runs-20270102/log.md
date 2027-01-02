@@ -463,3 +463,14 @@ Medians of the raw files' ticks lines, 19.2 MHz. Columns as above; for `deepattn
 | `023520` | `slicesfour` | with digests | 2158 | 12030 | 20220 | 1175 | 0 | 32808 | 0 | 78747 | 769 | 30552 / 62296 / 0 |
 | `023636` | `slicesfour` | timed | 2155 | 11883 | 20149 | 1184 | 0 | 850 | 0 | 78595 | 622 | 30526 / 62104 / 0 |
 | `023739` | `slicesfour` | timed, tiles 6 ahead | 2154 | 7959 | 22314 | 1178 | 0 | 822 | 0 | 78746 | 637 | 30668 / 62498 / 0 |
+
+## A whole recurrent layer in one call, and the recurrence a third faster, 02:39 to 02:49 on January 2 (board posts 464, 458)
+
+Medians of the raw files' ticks lines, 19.2 MHz. For `recurtwo`, the words as that program has them.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `023935` | `recurtwo` `BEFE53C3` | cached, with digests | 1155 | 14299 | 0 | 0 | 0 | 549 | 4297 | 24664 | 714 | 7984 / 8798 / 19554 |
+| `024043` | `recurtwo` `29FD9CCD` | before, with digests | 1152 | 28683 | 0 | 0 | 0 | 528 | 4109 | 28686 | 718 | 7241 / 8344 / 37601 |
+| `024206` | `recurtwo` `BEFE53C3` | cached, timed | 1151 | 9019 | 0 | 0 | 0 | 208 | 4500 | 23656 | 701 | 8262 / 8795 / 13712 |
+| `024316` | `recurtwo` `29FD9CCD` | before, timed | 1149 | 24097 | 0 | 0 | 0 | 205 | 4125 | 27454 | 707 | 7272 / 8318 / 31764 |

@@ -194,3 +194,28 @@ Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-2
 `deepattnline` against `attnline` above: 2.177 against 2.199 ms with 0 positions before and 6.459 against 6.507 ms with 1,920, about 1 % less. The matrix unit's own part falls by about 7,500 ticks, and its waits for the vector threads grow by about as much.
 
 `slicesfour` takes 23.4 us a row timed, and 23.1 with tiles 6 ahead. `deeplinetwo` with 128 rows takes 28.1 (3.597 to 3.606 ms), so 256 rows are about 17 % cheaper a row.
+
+## A whole recurrent layer in one call, and the recurrence a third faster, 02:39 to 02:49 on January 2 (board posts 464, 458)
+
+Layer 0, 128 rows. Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the requests matched. Run with `Invoke-RingStream.ps1 -Library`; the check host was the one of PowerML `89d858fa`, which prints the `stages` and `off_by` lines. 11 calls each, `rc=0 done=1 quit=0` in all of them, 53 of 53 files restored after each run, thermal status 0, battery 30.5 to 31.2 C.
+
+- `recurtwo` with the finished words in cached memory (PSC `141c3c01`, PowerML `57972dbe`): `BEFE53C3EF6EAFB9595988129AE2C3E142DD0999699622C5C6A2400167AAABDA`. Beside it the one before, `29FD9CCD`, on the same fixtures.
+- `halftwo`, the recurrence and `out_proj` in one call, repaired (PSC `83899b7a`, PowerML `89d858fa`): `4B5FFF4BF754E5AFD7A7C57E89B47B56C384307F5623B6054329D3188B1072D0`.
+- `layertwo`, the same with the feed-forward half behind it: `55BB9EEA12A46563FECA13A1C259A242EE29DCD52C0366F157CB33AE716F3C82`.
+
+These have floats in them, so the answer is held against exact arithmetic as how far off it is, and the number of bytes that differ has to be the same in every call. It was, in all eight runs.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `023935` | `recurtwo` `BEFE53C3` | cached, with digests | right: heads 0.245 %, tables 0.320 % off | 2.393 ms |
+| `024043` | `recurtwo` `29FD9CCD` | before, with digests | the same | 3.330 ms |
+| `024206` | `recurtwo` `BEFE53C3` | cached, timed | the same | 2.052 ms |
+| `024316` | `recurtwo` `29FD9CCD` | before, timed | the same | 3.007 ms |
+| `024450` | `halftwo` | with digests | right: x1 0.474 % off | 4.705 ms |
+| `024612` | `halftwo` | timed | the same | 4.278 ms |
+| `024716` | `layertwo` | with digests | right: x2 0.382 % off | 9.087 ms |
+| `024847` | `layertwo` | timed | the same | 8.441 ms |
+
+The fault of the section before (`halftwo` `B2CCFD8F`) is found and gone: the hands wrote only 32 of each head's 64 rows back from the cache before the next stage read them from main memory.
+
+Where the time goes in `layertwo`, timed, medians: the recurrence ends after 3.11 ms, `out_proj` at 4.40, the feed-forward half at 8.44. The joined libraries still have the recurrence of before. The cached one alone is 0.95 ms faster, so a layer with it should come to about 7.5 ms; that is a sum, not a run.
