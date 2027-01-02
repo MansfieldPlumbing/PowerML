@@ -405,6 +405,12 @@ switch ($Command) {
                         # A script may name a class that another script it is loaded beside declares.
                         if ($parseError.ErrorId -ceq 'TypeNotFound' -and $parseError.Message -match '\[(\w+)\]' -and
                             (git -C $Root grep -lE "^\s*class $($Matches[1])\b" -- '*.ps1' '*.psm1')) { continue }
+                        # These PSC-owned types are loaded by Build-Demucs before its mandatory typed compilation.
+                        # The offline parser cannot load the generated faculty. Keep the scope and names exact.
+                        if ($file -ceq 'demucs/Demucs.ps1' -and $parseError.ErrorId -ceq 'TypeNotFound' -and
+                            $parseError.Message -match '\[(\w+)\]' -and $Matches[1] -cin @(
+                                'PscDxbcCompute','PscDxbcOperand','PscD3D12Compute','PscD3D12ComputeBuffer','PscD3D12Readback'
+                            )) { continue }
                         $failures.Add("${file}:$($parseError.Extent.StartLineNumber): $($parseError.Message)")
                     }
                 }
