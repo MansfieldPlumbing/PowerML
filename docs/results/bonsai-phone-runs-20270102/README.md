@@ -73,15 +73,36 @@ The app process refused two `outone`/`outtwo` calls at 23:26 (`The app is runnin
 
 ## Not run yet
 
-Phone runs stopped at 00:41 on January 2: the owner stopped interpreted builds, and the runner builds the library again on every call. Every item here waits for a runner that accepts a finished library by its SHA-256, or a compiled builder. Where a library is not built, it also waits for the compiled build.
+As it stood at 00:41; runs from 00:55 are in the last section. Phone runs stopped at 00:41 on January 2: the owner stopped interpreted builds, and the runner builds the library again on every call. Every item here waits for a runner that accepts a finished library by its SHA-256, or a compiled builder. Where a library is not built, it also waits for the compiled build.
 
 | Request | What | PowerML / PSC | Library | On the PC | Also waits for |
 |---|---|---|---|---|---|
-| 343 | recurrence | `03006630` / `48007882` | `recurone` `7F5728E0...`, `recurtwo` `401515F2...` | libraries and fixtures built | nothing else |
+| 343 | `recurtwo`, timed recurrence | `03006630` / `48007882` | `recurtwo` `401515F2...` | library and fixtures built | `recurone` crashes (below) |
 | 345 | recurrent half in one call | `f71b85c4` / `48007882` | `halfone` `02F56E84...`, `halftwo` `33CA8E11...` | not built | 343 exact |
 | 323 | the 244 line at the CoreMax clock | `a252b575` / `0e1c7b75` | `linetwo` `82433265...` | fixtures built (those of 244), library not | nothing else |
 | 201 | ends | see the board | | not built | nothing else |
 | 251 | attention runner | PSC `09b326b9` | `attnrun` `887E7810...` | not built | nothing else |
-| 288 | `outtwo`, timed | `87d08ed4` / `aafd0b56` | `outtwo` `70B694B6...` | built | `outone` does not finish |
 | 332 | `linetwo`, `deeplinetwo` | `2a3afc29` / `82079ea4` | `1A987030...`, `52CCEA98...` | built | its author withdrew them: they hold the loop-start fault |
 | 320 D | attention line | see the board | `attnline` | not built | a fixed build, same fault |
+
+## After the stop: finished libraries only, 00:55 to 01:00 on January 2
+
+Run with `Invoke-RingStream.ps1 -Library`, which builds no phone library; the host on the phone is the one of `03006630`. Fixtures made before the stop. Same phone and conditions as above (battery 28.9 to 29.3 C, thermal status 0, `nsp0` 37 to 46 C); the phone had been idle for about 42 minutes. 53 of 53 files were restored after each run.
+
+| Request | Raw file `check-` | Library, case | Result | Time |
+|---|---|---|---|---|
+| 343 | `20270102-005557` | `recurone`, 64 rows | **DSP crash** on call 0: `rc=0x8000040D`, precise exception `0x2601`, bad address `0xFF3FF900` (`recurone-crash-logcat.txt`) | none |
+| 373 | `20270102-005719` | `outone` patched, 64 rows | exact, 1,024 words | 0.684 ms with digests |
+| 373 | `20270102-005826` | `outtwo` patched, 128 rows | exact | 1.121 ms with digests |
+| 373 | `20270102-005918` | `outone` patched, timed | exact | 0.609 ms |
+| 373 | `20270102-010004` | `outtwo` patched, timed | exact | 1.007 ms |
+
+| Library | PowerML / PSC it was built from | SHA-256 |
+|---|---|---|
+| `recurone` | `03006630054d130b81028fbd62a0e73f7a163c8d` / `480078823a11aca2ab55b6451abb5876ff66b8a5` | `7F5728E0C4B1C1215D4E4822965AC74B794A584191971A0BC80D84C494635B05` |
+| `outone`, patched | `87d08ed4a2ea4fae523073d790101c80b4aea72f` / `aafd0b565a8ede3dd64784377be3d0667e3b5ce5` | `1D40A6CF51AF3DD232C13B6D2F7C00795B5F4AF3B38A4964D297FAD622FD2CF8` |
+| `outtwo`, patched | the same | `69619F3AFF0B68CA17DD5F44CD880022594CB1894CC5FD5C4FCD9937C6F3265B` |
+
+The patch is 8 bytes a place on the finished library (board post 375): the two instructions of one packet swapped, so that `loop0` stands first and its start is not 4 bytes early. One place in `outone` (file offset `0x2f74`), two in `outtwo` (`0x30dc`, `0x31c8`). With it `out_proj`, which did not finish before (request 288 above), is exact. The source fix is in PowerML `1dedb36`.
+
+`recurtwo` and the timed recurrence cases were not run: the request was to stop at the first that does not finish.
