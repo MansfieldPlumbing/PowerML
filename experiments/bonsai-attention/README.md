@@ -350,3 +350,9 @@ On a phone the next layer's small tables are written over this one's while the m
 - The half as a line, 128 rows at a time: right in QEMU for all 16 layers. On a phone only layer 3 has run, and not with `-Deep`.
 - Another layer than 3.
 - Steps 3 and 4.
+
+## Four pairs on their way, 2027-01-02
+
+`-Pairs 4` on `New-AttentionCallLibrary.ps1` and `Test-AttentionCall.ps1` sets PSC's `AttentionLine.PairPlaces`: four pairs of a head's scores and reads are on their way at once instead of two, so the vector threads wait less for the matrix unit. It is meant for long prompts.
+It takes 425,984 more bytes of fast memory in the layer (8,355,840 of 8,388,608). Without the switch the libraries are the same bytes as before (`deepattnlayer` `C4AE05CE` at the highest clock, `deepattnline` `93A21935`). With it, QEMU gives the committed digests for the line with 0, 256, 1,024 and 1,920 positions before
+and for the layer with 0 and 1,024, and with the copies stopped every thread leaves. **It has not run on a phone**, so nothing is known about its time.

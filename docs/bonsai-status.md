@@ -2,7 +2,7 @@
 
 **Start here.** This is the one current page for running Ternary Bonsai 2.5 27B on the Hexagon chip of a OnePlus 11. If another file disagrees with it, this page is newer; fix whichever is wrong. Whoever changes the state updates this page in the same pull request.
 
-Last updated January 2, 2027, about 07:32 US Eastern.
+Last updated January 2, 2027, about 07:50 US Eastern.
 
 ## The goal
 
@@ -60,7 +60,7 @@ The times come from separate runs of 11 calls, each on a cool phone. They are no
 | --- | --- |
 | Where about 60 ms of each block of 128 tokens goes | Being looked into |
 | Writing whole answers, not only reading a prompt | Being worked on |
-| Attention on long prompts | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174), needs its phone run |
+| Attention on long prompts | Four pairs on their way, in `main` behind `-Pairs 4` ([PSC 178](https://github.com/MansfieldPlumbing/PSC/pull/178)), needs its phone run |
 | 256 tokens a call in the recurrent layers | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173), unfinished |
 
 ## The one next step
@@ -85,7 +85,7 @@ Make each call's files with `New-TablesFixture.ps1 ... -RowGroups 2 -Timed` and 
 ### After that
 
 1. The `layers` library at the highest clock, `11400744`, beside `832221B2`, both on the four-layer files, 11 calls each. Right: the same `wrong=` in both.
-2. PSC 174's attention layer with 1,024 tokens before it, beside `main`'s.
+2. The attention layer with four pairs of scores and reads on their way beside two, with 1,024 tokens before it. Build with `experiments/bonsai-attention/New-AttentionCallLibrary.ps1 ... -Line -Whole -Deep -Highest`, without and with `-Pairs 4`: `deepattnlayer` `C4AE05CE` (what the phone ran, 6.976 ms) and `356A04BF`. Fixtures: `New-AttentionCallFixture.ps1 ... -Line -Whole -Deep`, with digests for `-Past 0` and `-Past 1024 -Positions 2048`, then `-Timed` for the latter. Right: `rc=0 done=1`, and with digests `wrong=0` of 3,584 in all 11 calls.
 
 ## Open pull requests, in merge order
 
@@ -94,7 +94,7 @@ Several layers in one call (PSC 171, PowerML 149), the host for all 64 layers (P
 | Order | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
 | 1 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
-| 2 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
+| 2 | `AttentionLine.PairPlaces`, in `main` but off ([PSC 178](https://github.com/MansfieldPlumbing/PSC/pull/178)) | Attention with four pairs on their way | Its phone run, then 4 becomes the default |
 | 3 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 1, and a first whole run in QEMU |
 
 ## Folders on the development PC
