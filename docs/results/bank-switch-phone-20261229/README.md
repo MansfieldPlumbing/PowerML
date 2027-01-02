@@ -1,6 +1,6 @@
 # Bank switching on the phone: the logs of December 29, 2026
 
-**A record of a stopped experiment.** The code is not in main. It is at commit `ba2b64a` (tag `archive/fix/bank-switch-predicates-20261230`). The earlier qualification is in [bank-switch-qualification-20261230.md](../bank-switch-qualification-20261230.md).
+**A record of a stopped experiment.** The code is in [experiments/bank-switch](../../../experiments/bank-switch/), from commit `ba2b64a`. The earlier qualification is in [bank-switch-qualification-20261230.md](../bank-switch-qualification-20261230.md).
 
 The question was whether the phone can map the next weights while the matrix unit still works on the last ones, in one session. It was not answered: the first overlapping map came back in 1.264 ms, but the chip never acknowledged it, so the test stopped before a second swap.
 
