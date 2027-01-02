@@ -4,12 +4,12 @@
 class SliceRoom {
     [string] $Name; [long] $At; [long] $Bytes; [bool] $Early; [bool] $Late; [bool] $Unit; [string] $Lives
     # $Early: holds something while x becomes codes; $Late: and afterwards. $Unit: the matrix unit reads or writes it
-    SliceRoom([string] $name, [long] $bytes, [bool] $early, [bool] $late, [bool] $unit, [string] $lives) { $this.Name = $name; $this.At = -1; $this.Bytes = $bytes; $this.Early = $early; $this.Late = $late; $this.Unit = $unit; $this.Lives = $lives }
+    SliceRoom([string] $what, [long] $size, [bool] $before, [bool] $after, [bool] $matrix, [string] $until) { $this.Name = $what; $this.At = -1; $this.Bytes = $size; $this.Early = $before; $this.Late = $after; $this.Unit = $matrix; $this.Lives = $until }
 }
 class SliceMap {
     static [long] $Page = 4194304; static [long] $Fast = 8388608; static [long] $XBytes = 1310720
     [string] $Name; [int] $Groups; [int] $Rounds; [int] $Slots; [string] $Form; [int[]] $Numbers; [Collections.Generic.List[SliceRoom]] $Rooms
-    SliceMap([string] $name, [int] $groups) { $this.Name = $name; $this.Groups = $groups; $this.Rooms = [Collections.Generic.List[SliceRoom]]::new() }
+    SliceMap([string] $what, [int] $g) { $this.Name = $what; $this.Groups = $g; $this.Rooms = [Collections.Generic.List[SliceRoom]]::new() }
     static [long] Up([long] $n) { return ($n + 2047) -band -2048L }
     # $low from the bottom up, $high from the top down, both with what the unit names in one step; $live and then $free in between, and these may lie across the page. Then x for its norm, 64 rows a slot, where nothing stands yet.
     hidden [void] Place([SliceRoom[]] $low, [SliceRoom[]] $live, [SliceRoom[]] $free, [SliceRoom[]] $high) {
