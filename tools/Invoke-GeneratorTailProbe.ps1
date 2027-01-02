@@ -27,6 +27,7 @@ param(
     [switch] $CapturePcm,
     [switch] $AttributeBuffers,
     [switch] $SharedWorkspace,
+    [switch] $FeedProgress,
     [switch] $ResidentPayloads,
     [switch] $RequestLifetime,
     # Start the resident job listener (src/runspace/KokoroGeneratorTailProbe.ps1 Serve mode) instead of one job: wait
@@ -77,6 +78,7 @@ if ($Live -and ($GeneratorAssembly -or $RingFeed -or $Serve -or $Speech -or !$Co
 if ($Live) { $CapturePcm = $true } elseif ($FollowPitch) { throw 'Only the live generator follows the pitch.' }
 if ($HeartStyle -and !$StudentHeart) { throw 'Heart style requires StudentHeart' }
 if ($StreamDocument -and (!$Document -or !$PhoneStyle -or !$SharedWorkspace -or !$Silent)) { throw 'StreamDocument needs a silent phone-style document with shared workspace.' }
+if ($FeedProgress -and (!$SharedWorkspace -or !$ResidentPayloads -or !$CapturePcm -or !$Silent)) { throw 'Feed progress requires a silent shared resident capture.' }
 if ($PhoneStyle -and (!$HeartStyle -or !$Composition)) { throw 'Phone style needs HeartStyle and a composition' }
 if ($StudentHeart -and (!$GeneratorAssembly -or !$SharedWorkspace -or !$ResidentPayloads -or !$CapturePcm)) {
     throw 'Student Heart needs the managed resident generator, shared workspace and PCM capture.'
@@ -151,6 +153,7 @@ if ($CapturePcm) {
     if ($Serve -or $Speech) { throw 'CapturePcm requires a fixture invocation.' }
     [IO.File]::AppendAllText($spec, "CapturePcm=True`n")
 }
+if ($FeedProgress) { [IO.File]::AppendAllText($spec, "FeedProgress=$id`n") }
 if ($ExpectedPcmSHA256) { [IO.File]::AppendAllText($spec, "ExpectedPcmSHA256=$ExpectedPcmSHA256`n") }
 if ($Silent) { [IO.File]::AppendAllText($spec, "Silent=1`n") }
 if ($Live) { [IO.File]::AppendAllText($spec, "Live=True`nWorkers=$Workers`nComposition=$Composition`nLiveOrigin=$LiveOrigin`n$(if ($LivePlan) { "LivePlan=$LivePlan`n" })$(if ($FollowPitch) { "FollowPitch=True`n" })") }
@@ -283,6 +286,12 @@ try {
     while ($receipt -notmatch $ready -and $watch.Elapsed.TotalSeconds -lt $TimeoutSeconds)
     $receiptPath = Join-Path $emission "device-receipt-$Soc-$id.txt"
     [IO.File]::WriteAllText($receiptPath, $receipt)
+    if ($FeedProgress) {
+        $progress = (& $run @('shell', "if run-as $Package test -f $target/feed-progress-$id.txt; then run-as $Package cat $target/feed-progress-$id.txt; fi")) -join "`n"
+        $progressPath = Join-Path $emission "device-progress-$Soc-$id.txt"
+        [IO.File]::WriteAllText($progressPath, $progress)
+        "ProgressPath=$progressPath"
+    }
     $hash = [regex]::Match($receipt, '(?m)^OutputSHA256=([0-9A-F]{64})')
     if ($hash.Success) {
         $outputPath = Join-Path $emission "device-output-$Soc-$id.bin"
@@ -371,5 +380,6 @@ finally {
         "BackupRemoved=$(((& $run @('shell', "if run-as $Package test -e $backup; then echo yes; fi")) -join '').Trim() -cne 'yes')"
     }
     $null = & $run @('shell', "rm -rf $temp")
+    if ($FeedProgress) { $null = & $run @('shell', 'run-as', $Package, 'rm', '-f', "$target/feed-progress-$id.txt") }
 }
 } finally { $phoneMutex.ReleaseMutex(); $phoneMutex.Dispose() }

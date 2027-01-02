@@ -12,7 +12,13 @@ Each block's sum enters a tally that depends on the order, so a block that came 
 .EXAMPLE
 ./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c
 #>
-param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('c','sc','ubit','sbit')][string]$Load='c',[ValidateRange(1,5)][int]$Rounds=5,[switch]$BuildOnly,[string]$Again,[string]$Adb)
+param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[ValidateSet('c','sc','ubit','sbit')][string]$Load='c',[ValidateRange(1,5)][int]$Rounds=5,[switch]$BuildOnly,[string]$Again,[string]$Adb,[switch]$Busy,[string]$TwoBitFolder,[string]$SignedBitFolder)
+$ErrorActionPreference='Stop'
+if($Busy){
+    if($Again -or $Load -ne 'c'){ throw '-Busy uses its own complete set of loads and cannot use -Again or -Load.' }
+    & "$PSScriptRoot/New-FeedBusyProgram.ps1" -Out $Out -PowerML $PowerML -Rounds $Rounds -BuildOnly:$BuildOnly -Adb $Adb -TwoBitFolder $TwoBitFolder -SignedBitFolder $SignedBitFolder
+    return
+}
 $ErrorActionPreference='Stop'; $PowerML=(Resolve-Path -LiteralPath $PowerML).Path; $null=New-Item -ItemType Directory -Force -Path $Out; $Out=(Resolve-Path -LiteralPath $Out).Path
 . "$PSScriptRoot/LowBit.Common.ps1"
 [int]$block=1048576; [int]$blocks=64; [int]$page=4194304; $at=@{Requests=512;Records=1024;Region=$block}; [int]$words=32768
@@ -88,12 +94,33 @@ if(!$Again){
 else{ $folder=$Again; [byte[]]$got=[IO.File]::ReadAllBytes((Get-ChildItem "$Again/device-pcm*").FullName) }
 
 # ---- What came back
+Import-Module "$PSScriptRoot/Feed.Oracle.psm1" -Force
+[byte[]]$fixtureWeights=$null
+if(Test-Path -LiteralPath "$folder/weights.bin"){ $fixtureWeights=[IO.File]::ReadAllBytes("$folder/weights.bin") }
+elseif(!$Again){ throw 'The generated weight fixture is missing.' }
+else { Write-Warning 'Historical replay has no weights.bin; only the original seeded tally can be checked.' }
 $kept=@{}; $rows=for([int]$n=0;$n -lt $tasks.Count;$n++){ $task=$tasks[$n]; [int]$r=$at.Records+64*$n; [string]$same="$($task.Size) $($task.Stream) $($task.Blocks)"
-    if(!$kept.ContainsKey($same)){ $pair=$made[$names[$task.Size]]; [long]$tally=0; for([int]$b=0;$b -lt $task.Blocks;$b++){ [int[]]$four=$pieces[($task.Stream ? $b%$blocks : $b%2)]; [int]$ones=($four[0]+$four[1]+$four[2]+$four[3]); [long]$sum=$task.Tiles*8*($ones*$pair[1]+(4-$ones)*$pair[3]); $tally=($tally*3+(($sum -shr 11) -band 255)*0x01010101L) -band 0xFFFFFFFFL }; $kept[$same]=$tally }
+    if(!$kept.ContainsKey($same)){ $pair=$made[$names[$task.Size]]; [long]$tally=0; for([int]$b=0;$b -lt $task.Blocks;$b++){ [int[]]$four=$pieces[($task.Stream ? $b%$blocks : $b%2)]; [int]$ones=($four[0]+$four[1]+$four[2]+$four[3]); [long]$sum=$task.Tiles*8*($ones*$pair[1]+(4-$ones)*$pair[3]); $tally=($tally*3+(($sum -shr 11) -band 255)*0x01010101L) -band 0xFFFFFFFFL }
+        if($null -ne $fixtureWeights){
+            $decoded=Get-FeedExpectedTally -Load $Load -Weights $fixtureWeights -Size $task.Size -Tiles $task.Tiles -Blocks $task.Blocks -Stream ([bool]$task.Stream)
+            if($decoded -ne $tally){ throw "Packed fixture disagrees with the historical tally for $same." }
+        }; $kept[$same]=$tally }
     [double]$ticks=[BitConverter]::ToInt64($got,$r+8); [double]$cycles=[BitConverter]::ToInt64($got,$r+16); [double]$many=[double]$task.Tiles*$task.Passes*$task.Blocks; [double]$seconds=$ticks/19.2e6
     [pscustomobject]@{Key="$($task.Passes) $($task.Size) $($task.Stream)";Right=[BitConverter]::ToInt32($got,$r) -eq 1 -and [BitConverter]::ToInt32($got,$r+36) -eq $task.Blocks -and [BitConverter]::ToUInt32($got,$r+32) -eq $kept[$same];Blocks=$task.Blocks
         Rate=$many/$seconds/1e6;Cycles=$cycles/$many;Waited=100*[BitConverter]::ToInt64($got,$r+24)/$cycles;Read=$task.Stream*[double]$task.Blocks*$block/$seconds/1e9;Clock=$cycles/$seconds/1e6;Ms=1000*$seconds} }
 $rows|Export-Csv -LiteralPath "$folder/rows.csv"
+$hashes=@{}
+foreach($file in 'rows.csv','weights.bin','activations.bin','tables.bin','libkokoro_generator_tail_skel.so'){
+    $path=Join-Path $folder $file
+    if(Test-Path -LiteralPath $path){ $hashes[$file]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+}
+[pscustomobject]@{
+    Schema='PowerML.FeedResults/1'; Load=$Load; Rounds=$Rounds; Replay=[bool]$Again
+    ScriptSha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
+    OracleSha256=(Get-FileHash -LiteralPath "$PSScriptRoot/Feed.Oracle.psm1" -Algorithm SHA256).Hash
+    ResultSha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($got))
+    Files=$hashes
+}|Export-Clixml -LiteralPath "$folder/feed-results.clixml"
 "Tasks right: $(@($rows|Where-Object Right).Count) of $($rows.Count), $(($rows|Measure-Object Blocks -Sum).Sum) blocks, every block's sum in order. $Rounds rounds; a task took $([int]($rows|Measure-Object Ms -Minimum).Minimum) to $([int]($rows|Measure-Object Ms -Maximum).Maximum) ms"
 '{0,-12} {1,5}  {2,-12} {3,-24} {4,7}  {5,-20} {6,5}  {7}' -f 'load','rows','weights from','million multiplies/s','cycles','waited, % of time','GB/s','MHz'
 $middle={ param([double[]]$v) $v=$v|Sort-Object; $v[[int][Math]::Floor($v.Length/2)] }

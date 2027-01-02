@@ -111,3 +111,58 @@ It needs PowerShell 7.4 or later, PSC's main beside this checkout, the phone app
 ```
 
 `-Load` is `c`, `sc`, `ubit` or `sbit`; `New-LowBitProbe.ps1` also takes `n` and `sm`. For `Order` and `Time` it wants `-End 384` with `n`, `-End 896` with `sm` and `-End 0` with the 1-bit loads. `-BuildOnly` needs no phone. The runs here used PSC 967da68.
+
+### Check the baseline before measuring concurrent work
+
+The offline checks exercise packed tile decoding and the baseline gate with synthetic data. They need no phone.
+
+```powershell
+./Test-FeedOracle.ps1
+./Test-FeedBaselineGate.ps1
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c -BuildOnly
+```
+
+With an authorized SM8550 phone, run `New-FeedTest.ps1` separately with `-Load c` and `-Load sbit` and the default five rounds. Supply the two resulting folders to the gate.
+
+```powershell
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load c
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Load sbit
+./Test-FeedBaseline.ps1 -TwoBitFolder <feed-c-folder> -SignedBitFolder <feed-sbit-folder>
+```
+
+The gate checks all task results, five rounds per group, the 64-row streamed medians against 50/100/201/250 million HMX operations per second within 5%, and hashes of the recorded source and fixture files. One operation multiplies a 64-by-32 activation matrix by a 32-by-32 weight matrix. It checks CSV and recorded file consistency. It does not authenticate a device or establish a new hardware measurement. Fresh runs are required for the gate. Historical `-Again` replay remains available for inspection.
+
+### Concurrent feed experiment
+
+Test 1 uses a 64 MiB ring of 1 MiB weight blocks, with 64 activation rows per HMX operation. It tests c (2-bit) and sbit (1-bit), in that order. Each load runs A, C3 and C6 in order, with the requested rounds inside each mode. A streams weights alone. C3 and C6 add a copy worker targeting 3 and 6 GB/s of aggregate DDR reads plus writes.
+
+The separate verification pass checks every signed sum in all 64 source blocks against the CPU-derived reference table. The timed pass uses 2,048 blocks and records an ordered checksum from each sum shifted right by 11 bits. The PC checks the first captured block, checksum, completion and checked-element count. Ring initialization and exact verification are outside the timed HMX interval.
+
+Rates use millions of HMX operations per second, decimal GB/s for weight reads and aggregate DDR traffic, and MHz from cycles divided by elapsed time. The report pairs median and slowest rates with their wait percentage, traffic and clock. Each mode also reports the 1-bit to 2-bit median rate ratio. The gate requires active copy rates within 5% of target, copy coverage within 90–110% of the HMX interval and full-interval DDR rates within 10% of target. Failed checks stop the report.
+
+Run the offline fixture test and build from `yue2/phone-test`.
+
+```powershell
+./Test-FeedBusyFixture.ps1
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Busy -Rounds 1 -BuildOnly
+```
+
+For an authorized SM8550 run, first produce fresh five-round legacy `-Load c` and `-Load sbit` folders and pass the baseline gate above. Set `$two` and `$signed` to those folders. The busy command checks the baseline before running.
+
+```powershell
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Busy -Rounds 1 -TwoBitFolder $two -SignedBitFolder $signed
+```
+
+The one-round run has a 60-second host watchdog. A timeout fails the run. After a successful one-round run, use the same output directory for the five-round run.
+
+```powershell
+./New-FeedTest.ps1 -Out ../../build/low-bit -PowerML ../.. -Busy -Rounds 5 -TwoBitFolder $two -SignedBitFolder $signed
+```
+
+The host records task and phase progress during the run. To recheck a capture offline, set `$busyFolder` to the build folder and choose the matching round count.
+
+```powershell
+./Test-FeedBusyResults.ps1 -Folder $busyFolder -ResultPath (Join-Path $busyFolder 'capture.bin') -Rounds 5
+```
+
+The offline fixture test uses synthetic data to exercise arithmetic and reject corrupted sums, counters, pacing, overlap, receipts and truncated results. It does not measure hardware speed.

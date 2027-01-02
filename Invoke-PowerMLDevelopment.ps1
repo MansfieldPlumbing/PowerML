@@ -288,6 +288,7 @@ function Test-PowerMLCRuntime {
 $script:PowerMLLargeFiles = @{
     'student/percepts/pronunciation/readings.tsv' = 1567596       # the retained readings, as text that can be reviewed
     'student/melody/heart.bin' = 1066872                          # the learned melody, a current resource in PowerML.psd1
+    'student/voice-levels/packs.f32' = 3833856                     # the generator's levels of 52 voices, a current resource in PowerML.psd1
 }
 
 # No JSON that we provide (Pwsh-Development docs/SOURCE-DATA-CONTRACT.md): we read JSON others provide and never store, write or

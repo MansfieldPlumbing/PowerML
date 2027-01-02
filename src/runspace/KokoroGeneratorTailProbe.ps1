@@ -3,6 +3,36 @@
 # One unsigned-PD session, one handle; Runs invocations of method 2 (sc 0x02040100). Run 0's
 # whole output buffer is saved for host verification; every run's PCM must be identical.
 # The PCM is then played once through AAudio at 24 kHz mono.
+param([switch]$BindingsOnly)
+
+# The existing native search-path binding is shared with test harnesses that
+# own the entire process. It changes the process environment for its lifetime.
+function Set-KokoroNativeSearchPath {
+    param([Parameter(Mandatory)][object]$Abi, [Parameter(Mandatory)][string]$Search,
+          [scriptblock]$OnBound)
+    $marshal = [Runtime.InteropServices.Marshal]
+    $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so')
+    $valuePtr = [IntPtr]::Zero
+    try {
+        $setenv = & $Abi.BindExport $libc 'setenv' ([int]) ([Type[]]@([IntPtr], [IntPtr], [int]))
+        if ($OnBound) { & $OnBound }
+        $valuePtr = $marshal::StringToCoTaskMemUTF8($Search)
+        foreach ($name in 'ADSP_LIBRARY_PATH', 'DSP_LIBRARY_PATH') {
+            [Environment]::SetEnvironmentVariable($name, $Search)
+            $namePtr = $marshal::StringToCoTaskMemUTF8($name)
+            try {
+                if ($setenv.Invoke($namePtr, $valuePtr, 1) -ne 0) { throw 'DSP search path configuration failed' }
+            }
+            finally { $marshal::FreeCoTaskMem($namePtr) }
+        }
+    }
+    finally {
+        if ($valuePtr -ne [IntPtr]::Zero) { $marshal::FreeCoTaskMem($valuePtr) }
+        [Runtime.InteropServices.NativeLibrary]::Free($libc)
+    }
+}
+if ($BindingsOnly) { return }
+
 $activityHost = Get-Variable -Name Activity -ValueOnly -ErrorAction Ignore
 $hostFiles = if ($null -ne $activityHost) { $activityHost.FilesDir.AbsolutePath } else { $PSScriptRoot }
 $root = [IO.Path]::Combine($hostFiles, 'kokoro')
@@ -26,6 +56,8 @@ $managedResident = $false
 $sharedPayloads = [Collections.Generic.List[object]]::new()
 $managedProgram = $null
 $mappedWeights = $null
+$progressShell = $null
+$progressAsync = $null
 try {
     $kv = @{}; foreach ($l in [IO.File]::ReadAllLines([IO.Path]::Combine($dir, 'spec.txt'))) { $p = $l.Split('=', 2); if ($p.Count -eq 2) { $kv[$p[0]] = $p[1] } }
     # Silent: verify and time only; nothing reaches the speaker.
@@ -103,29 +135,8 @@ try {
     $lines.Add("Tiles=$tiles Runs=$runs Samples=$samples")
     $lines.Add('LibrarySHA256=' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($so))))
     $search = [IO.Path]::Combine($root, 'dsp') + ';/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp'
-    # Bionic stdlib.h: int setenv(const char*, const char*, int). UTF-8 buffers
-    # live through each call; the native binding also works in the NativeActivity host.
-    # https://android.googlesource.com/platform/bionic/+/3a5441c3474f2f4f5893504293aa33746f8847cb/libc/include/stdlib.h
     Write-KokoroProbeStage 'SearchPathBegin'
-    $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so')
-    $valuePtr = [IntPtr]::Zero
-    try {
-        $setenv = & $abi.BindExport $libc 'setenv' ([int]) ([Type[]]@([IntPtr], [IntPtr], [int]))
-        Write-KokoroProbeStage 'SetenvBound'
-        $valuePtr = $Marshal::StringToCoTaskMemUTF8($search)
-        foreach ($name in 'ADSP_LIBRARY_PATH', 'DSP_LIBRARY_PATH') {
-            [Environment]::SetEnvironmentVariable($name, $search)
-            $namePtr = $Marshal::StringToCoTaskMemUTF8($name)
-            try {
-                if ($setenv.Invoke($namePtr, $valuePtr, 1) -ne 0) { throw 'DSP search path configuration failed' }
-            }
-            finally { $Marshal::FreeCoTaskMem($namePtr) }
-        }
-    }
-    finally {
-        if ($valuePtr -ne [IntPtr]::Zero) { $Marshal::FreeCoTaskMem($valuePtr) }
-        [Runtime.InteropServices.NativeLibrary]::Free($libc)
-    }
+    Set-KokoroNativeSearchPath -Abi $abi -Search $search -OnBound { Write-KokoroProbeStage 'SetenvBound' }
     Write-KokoroProbeStage 'SearchPathReady'
     $native = [Runtime.InteropServices.NativeLibrary]::Load('libcdsprpc.so')
     Write-KokoroProbeStage 'RpcLibraryReady'
@@ -149,10 +160,13 @@ try {
     } catch { $lines.Add('DspInfo failed: ' + $_.Exception.Message) }
     Write-KokoroProbeStage 'SessionControlBegin'
     $rc = [int]$control.DynamicInvoke([object[]]@([uint32]2, $cfg, [uint32]8))
+    if ($kv.ContainsKey('FeedProgress')) { Write-KokoroProbeStage 'SessionControlReturned' }
     $lines.Add("UnsignedPdRc=$rc"); if ($rc -ne 0) { throw 'Unsigned PD configuration failed' }
     $uri = [Text.Encoding]::UTF8.GetBytes("file:///${libraryName}?kokoro_generator_tail_skel_handle_invoke&_modver=1.0&_dom=cdsp" + [char]0)
     $oa = [object[]]@((& $pin $uri), [uint64]0)
+    if ($kv.ContainsKey('FeedProgress')) { Write-KokoroProbeStage 'HandleOpenBegin' }
     $rc = [int]$open.DynamicInvoke($oa)
+    if ($kv.ContainsKey('FeedProgress')) { Write-KokoroProbeStage 'HandleOpenReturned' }
     $lines.Add("OpenRc=$rc"); if ($rc -ne 0) { throw 'Kernel library open failed' }
     $handle = [uint64]$oa[1]; $opened = $true
     # One job on an open handle: method 2 (sc 0x02040100) with the tile count, input, weights, tables and an output
@@ -752,10 +766,39 @@ try {
             $null = $ringShell.AddScript($ringFeeder).AddArgument($ringInput.Pointer).AddArgument($act).AddArgument([int]$kv.RingSlots).AddArgument([long]$kv.RingAt).AddArgument([long]$kv.RingSlotBytes).AddArgument([long]$kv.RingXBytes).AddArgument([long]$kv.RingSource).AddArgument([long]$kv.RingMailbox).AddArgument($ringSpans).AddArgument([long]$kv.RingPcmAt).AddArgument([long]$kv.RingPcmSlotBytes).AddArgument($ringPcm)
             $ringWorking = $ringShell.BeginInvoke()
         }
+        if ($kv.ContainsKey('FeedProgress')) {
+            if (!$useSharedWorkspace -or $run -ne 0 -or $outputBytes -lt 262152) { throw 'Feed progress needs one sufficiently large shared-workspace invocation.' }
+            if ([string]$kv.FeedProgress -notmatch '^[0-9a-f]{32}$') { throw 'Invalid feed progress identifier.' }
+            $progressFile = [IO.Path]::Combine($dir, "feed-progress-$($kv.FeedProgress).txt")
+            [IO.File]::WriteAllText($progressFile, "Host=InvokeReady`n")
+            $monitor = {
+                param([IntPtr]$Base, [string]$File)
+                $m = [Runtime.InteropServices.Marshal]
+                $at = [IntPtr]::Add($Base, 262144)
+                $last = 0
+                $clock = [Diagnostics.Stopwatch]::StartNew()
+                while ($clock.Elapsed.TotalSeconds -lt 600) {
+                    if ($m::ReadInt32($at, 4) -ne 0) { return }
+                    $word = $m::ReadInt32($at)
+                    if ($word -ne 0 -and $word -ne $last) {
+                        $task = $word -shr 3; $phase = $word -band 7
+                        [IO.File]::AppendAllText($File, "DspTask=$task Phase=$phase Word=$word`n")
+                        $last = $word
+                    }
+                    [Threading.Thread]::Sleep(25)
+                }
+                [IO.File]::AppendAllText($File, "Monitor=Deadline`n")
+            }
+            $progressShell = [PowerShell]::Create()
+            $null = $progressShell.AddScript($monitor.ToString()).AddArgument($workspace).AddArgument($progressFile)
+            $progressAsync = $progressShell.BeginInvoke()
+            Write-KokoroProbeStage 'InvokeBegin'
+        }
         $invokeEntry = $phaseClock.ElapsedTicks
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $rc = [int]$invoke.DynamicInvoke($invokeArguments)
         $sw.Stop()
+        if ($kv.ContainsKey('FeedProgress')) { Write-KokoroProbeStage 'InvokeReturned' }
         if ($ringFeed) {
             if (!$ringWorking.AsyncWaitHandle.WaitOne(15000)) { throw 'The ring feeder did not finish.' }
             $lines.Add("Run=$run $(@($ringShell.EndInvoke($ringWorking)) -join ' ') RingDone=$($Marshal::ReadInt32([IntPtr]::Add($ringInput.Pointer, [int]$kv.RingMailbox + 128))) RingLate=$($Marshal::ReadInt32([IntPtr]::Add($ringInput.Pointer, [int]$kv.RingMailbox + 132)))"); $ringShell.Dispose()
@@ -1118,18 +1161,40 @@ try {
 }
 catch { $lines.Add(('Error=' + $_.Exception.Message + ' ' + $_.ScriptStackTrace).Replace("`r", ' ').Replace("`n", ' ')) }
 finally {
+    # The monitor reads the uncached workspace. Stop and join it before any
+    # unmap/free, including when invocation or later processing throws.
+    $keepWorkspace = $false
+    if ($null -ne $progressShell) {
+        try {
+            $lastWord = 0
+            if ($workspace -ne [IntPtr]::Zero) {
+                $lastWord = $Marshal::ReadInt32([IntPtr]::Add($workspace, 262144))
+                $Marshal::WriteInt32([IntPtr]::Add($workspace, 262144), 4, 1)
+                [Threading.Thread]::MemoryBarrier()
+            }
+            if ($null -ne $progressAsync) {
+                if (!$progressAsync.AsyncWaitHandle.WaitOne(5000)) { $progressShell.Stop() }
+                $null = $progressShell.EndInvoke($progressAsync)
+            }
+            if ($lastWord -ne 0 -and $progressFile) { [IO.File]::AppendAllText($progressFile, "FinalWord=$lastWord`n") }
+        } catch { $passed = $false; $lines.Add('ProgressCleanupError=' + $_.Exception.Message) }
+        finally {
+            if ($null -ne $progressAsync -and !$progressAsync.IsCompleted) { $keepWorkspace = $true; $passed = $false }
+            else { $progressShell.Dispose() }
+        }
+    }
     if ($null -ne $stream -and $null -ne $audio) { try { $null = & $audio.Close $stream } catch { $lines.Add('CloseError=' + $_.Exception.Message) } }
-    foreach ($payload in $sharedPayloads) {
+    if (!$keepWorkspace) { foreach ($payload in $sharedPayloads) {
         try {
             $unmapRc = $payload.Unmap.Invoke(3,[uint64]$payload.RemoteAddress,[UIntPtr]::new([uint64]$payload.MappedBytes))
             $lines.Add("PayloadUnmapRc=$unmapRc")
             if ($unmapRc -eq 0) { $payload.Free.Invoke($payload.Pointer) } else { $passed=$false }
         }
         catch { $passed=$false; $lines.Add('PayloadCleanupError=' + $_.Exception.Message) }
-    }
+    } }
     if ($null -ne $mappedWeights) { $mappedWeights.Close() }
     if ($opened) { $null = $close.DynamicInvoke([object[]]@($handle)) }
-    if ($workspace -ne [IntPtr]::Zero -and $null -eq $streamWorkspace) { $freeWorkspace.Invoke($workspace) }
+    if (!$keepWorkspace -and $workspace -ne [IntPtr]::Zero -and $null -eq $streamWorkspace) { $freeWorkspace.Invoke($workspace) }
     if ($workspaceLibc -ne [IntPtr]::Zero) { [Runtime.InteropServices.NativeLibrary]::Free($workspaceLibc) }
     foreach ($g in $pins) { $g.Free() }
     foreach ($a in $allocations) { $Marshal::FreeHGlobal($a) }

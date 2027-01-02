@@ -34,11 +34,11 @@ function Save-LowBitLibrary([hashtable[]]$Job,[Collections.IDictionary]$Layout,[
     [IO.File]::WriteAllBytes("$Folder/libkokoro_generator_tail_skel.so",$library); [pscustomobject]$Layout|Export-Clixml -LiteralPath "$Folder/runner-layout.clixml"
     "Library $((Get-FileHash "$Folder/libkokoro_generator_tail_skel.so").Hash), $($library.Length) bytes, one word changed. PSC $($script:Psc.Commit)" }
 
-function Invoke-LowBitRun([string]$Folder,[string]$PowerML,[string]$Adb,[int]$Seconds=60){
+function Invoke-LowBitRun([string]$Folder,[string]$PowerML,[string]$Adb,[int]$Seconds=60,[bool]$FeedProgress=$false){
     # Runs a folder once. Gives what came back, or stops with what the runner said
     if(!$Adb){ Import-Module "$PowerML/tools/PowerML.Evaluator.psm1" -Force; $Adb=Get-PowerMLAdbClient }
     $said=[Collections.Generic.List[string]]::new()
-    try{ & "$PowerML/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $Folder -FixtureDirectory $Folder -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds $Seconds|ForEach-Object{ $said.Add([string]$_) } }catch{ $said.Add("The runner stopped: $($_.Exception.Message)") }
+    try{ & "$PowerML/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $Folder -FixtureDirectory $Folder -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds $Seconds -FeedProgress:$FeedProgress|ForEach-Object{ $said.Add([string]$_) } }catch{ $said.Add("The runner stopped: $($_.Exception.Message)") }
     [string]$text=$said -join "`n"; [IO.File]::WriteAllText("$Folder/runner.txt",$text); Write-Host "StartupRestored: $($text -match '(?m)^StartupRestored=True')"
     $path=[regex]::Match($text,'(?m)^PcmPath=(.+?)\s*$'); if(!$path.Success){ throw "No answer from the program. What the runner said:`n$text" }
     [byte[]]$bytes=[IO.File]::ReadAllBytes($path.Groups[1].Value); if([BitConverter]::ToInt32($bytes,44) -ne 1){ throw "It did not run to its end, stage $([BitConverter]::ToInt32($bytes,36)).`n$text" }
