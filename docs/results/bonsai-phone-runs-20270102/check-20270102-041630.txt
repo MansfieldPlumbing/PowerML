@@ -1,0 +1,4 @@
+tokencall 0 rc=-2147482611 done=0 wrong=0 of=2621440 call=-894576993772
+ticks 503 3583 3470 3474 3423 0 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+words byte16=0 byte64=0
+finished=check
