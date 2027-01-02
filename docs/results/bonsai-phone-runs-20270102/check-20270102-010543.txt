@@ -1,0 +1,12 @@
+lineone 0 rc=0 done=1 wrong=0 of=1536 call=51354
+lineone 1 rc=0 done=1 wrong=0 of=1536 call=50289
+lineone 2 rc=0 done=1 wrong=0 of=1536 call=51249
+lineone 3 rc=0 done=1 wrong=0 of=1536 call=51518
+lineone 4 rc=0 done=1 wrong=0 of=1536 call=51518
+lineone 5 rc=0 done=1 wrong=0 of=1536 call=51333
+lineone 6 rc=0 done=1 wrong=0 of=1536 call=51660
+lineone 7 rc=0 done=1 wrong=0 of=1536 call=51482
+lineone 8 rc=0 done=1 wrong=0 of=1536 call=51060
+lineone 9 rc=0 done=1 wrong=0 of=1536 call=50435
+lineone 10 rc=0 done=1 wrong=0 of=1536 call=50090
+finished=check
