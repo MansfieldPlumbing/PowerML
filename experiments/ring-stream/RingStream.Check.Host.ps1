@@ -88,6 +88,12 @@ try {
             [double]$d = 0; [double]$all = 0; [double]$joined = 0; for ([int]$i = 0; $i -lt $count; $i++) { [double]$v = $was[$i]; [double]$e = $is[$i] - $v; $d += $e * $e; $all += $v * $v; $v -= $x[$i]; $joined += $v * $v }
             Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'off_by {3}={0:0.000}% joined={1:0.000}% quit={2}', 100 * [Math]::Sqrt($d / $all), 100 * [Math]::Sqrt($d / $joined), [BitConverter]::ToInt32($record, 176), ($name.StartsWith('half') ? 'x1' : 'x2')))
         }
+        # several layers in one call (../bonsai-layers): for each layer at how many ticks it was through and x handed on, and its stages' ends within it; what emptying the recurrent states took, before the call's ticks; then x behind the last one against exact arithmetic
+        if ($name -eq 'layers') {
+            $each = [int[]]::new(1024); $M::Copy([IntPtr]::Add($out, 4096), $each, 0, 1024); [int]$ran = [BitConverter]::ToInt32($record, 48); Say "layers=$ran ends=$((0..([Math]::Max(1, $ran) - 1)).ForEach({ $each[(16 * $_)..(16 * $_ + 3)] -join ',' }) -join ' ') emptied=$([BitConverter]::ToInt32($record, 64)) quit=$([BitConverter]::ToInt32($record, 176))"
+            [int]$count = $got.Length / 4; $is = [int[]]::new($count); $was = [int[]]::new($count); [Buffer]::BlockCopy($got, 0, $is, 0, 4 * $count); [Buffer]::BlockCopy($expected, 0, $was, 0, 4 * $count); [double]$d = 0; [double]$all = 0; for ([int]$i = 0; $i -lt $count; $i++) { [double]$v = $was[$i]; [double]$e = $is[$i] - $v; $d += $e * $e; $all += $v * $v }
+            Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'off_by x={0:0.000}%', 100 * [Math]::Sqrt($d / $all)))
+        }
         # a kernel that reports its phases puts their ticks (19.2 MHz) into record words from 64 (New-MlphalfLibrary.ps1)
         if ($name -eq 'mlphalf') {
             [byte[]]$phases = [byte[]]::new(104); $M::Copy([IntPtr]::Add($out, 1024), $phases, 0, 104)
