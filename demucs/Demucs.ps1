@@ -1033,11 +1033,11 @@ class DemucsNative {
     static [DemucsNative] Open([IntPtr]$device){
         return [DemucsNative]::Open($device,$null)
     }
-    static [DemucsNative] Open([IntPtr]$device,[System.Threading.CancellationTokenSource]$cancellation){
+    static [DemucsNative] Open([IntPtr]$device,[System.Threading.CancellationTokenSource]$halt){
         if($device -eq [IntPtr]::Zero){throw [ArgumentException]::new('An explicitly selected D3D12 device is required')}
-        if($null -ne $cancellation -and $cancellation.IsCancellationRequested){throw [OperationCanceledException]::new()}
+        if($null -ne $halt -and $halt.IsCancellationRequested){throw [OperationCanceledException]::new()}
         [DemucsNative]$native=[DemucsNative]::new()
-        $native.Cancellation=$cancellation
+        $native.Cancellation=$halt
         $native.Compute=[PscD3D12Compute]::Open($device)
         return $native
     }
@@ -1631,8 +1631,8 @@ class DemucsModel {
 
     # The caller selects and owns the device. PSC retains it for this model's
     # lifetime. An explicit native model never falls back to the CPU layers.
-    static [DemucsModel] OpenNative([byte[]]$raw,[int]$threads,[IntPtr]$device,[System.Threading.CancellationTokenSource]$cancellation){
-        [DemucsNative]$context=[DemucsNative]::Open($device,$cancellation)
+    static [DemucsModel] OpenNative([byte[]]$raw,[int]$threads,[IntPtr]$device,[System.Threading.CancellationTokenSource]$halt){
+        [DemucsNative]$context=[DemucsNative]::Open($device,$halt)
         try{
             [DemucsModel]$model=[DemucsModel]::Open($raw,$threads)
             $model.Native=$context

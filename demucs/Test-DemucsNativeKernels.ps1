@@ -170,18 +170,18 @@ try{
         }
     }
     if($null -eq $native){[pscustomobject]@{Layer='OPS';Evidence='Host emission only'};return}
-    function Assert-Agreement([string]$Name,[float[]]$Reference,[float[]]$Actual){
-        if($Reference.Length -ne $Actual.Length){throw "$Name length mismatch"}
+    function Assert-Agreement([string]$Name,[float[]]$Wanted,[float[]]$Made){
+        if($Wanted.Length -ne $Made.Length){throw "$Name length mismatch"}
         [double]$power=0;[double]$errorPower=0
-        for($i=0;$i -lt $Reference.Length;$i++){
-            [double]$r=$Reference[$i];[double]$v=$Actual[$i]
+        for($i=0;$i -lt $Wanted.Length;$i++){
+            [double]$r=$Wanted[$i];[double]$v=$Made[$i]
             if(![double]::IsFinite($r) -or ![double]::IsFinite($v)){throw "$Name nonfinite at $i"}
             $power+=$r*$r;$errorPower+=($r-$v)*($r-$v)
         }
         $db=10*[Math]::Log10($power/[Math]::Max($errorPower,1e-300))
         if(![double]::IsFinite($db) -or $db -lt 90){throw "$Name $db dB, requires 90 dB"}
         [pscustomobject]@{Layer=$Name;Evidence='Synthetic real-device component parity';Adapter=$identity.Description;
-            Luid=$identity.Luid;AgreementDb=$db;Elements=$Reference.Length}
+            Luid=$identity.Luid;AgreementDb=$db;Elements=$Wanted.Length}
     }
     # More than 128 partial blocks exercises the second reduction pass.
     $values=[float[]]::new(3*17001)
