@@ -49,6 +49,28 @@ of a row. Each 64 rows must also come out as the same bytes whatever stands besi
 | 62 | 64 | 0.242 % | 0.414 % |
 | 63 | 64 | 0.241 % | 0.810 % |
 
+## Not run on a phone yet: one line of work, with the scales inside the weights
+
+[Line.Program.ps1](Line.Program.ps1), `-Line` in the scripts here. The form above reads the matrix unit's sums after every 128 inputs, because every 128 have a scale of their own, and each hand owns 16 rows, so all wait for
+the slowest. Here:
+
+- **The weights carry their scales.** The copies bring 2-bit codes and a byte of scale for each output and 128 inputs; a hand makes bytes of them (`UnpackKernels`, PSC), an odd number from 1 to 127 of the output's largest
+  scale with the weight's sign. Then the unit adds up all 5,120 inputs of gate and up before it is read, and 1,024 of down, whose codes have a step for each 1,024. That is 3,808 readings for 64 rows and not 65,280.
+- **A reading is three planes of bytes**, bits 4 to 27 of the sum. The PC refuses a layer in which a sum could be larger.
+- **No hand owns anything.** Two counters hand out the next tile to make and the next answer to finish. A hand that is free makes a tile if fewer than two are ahead of the unit, else it finishes the oldest answer, else it
+  makes a tile if there is room. Whoever adds the last strip to a piece's 16 rows turns them into codes.
+- **Every hand's time is kept**: record words 1,296 + 128 h and 1,300 + 128 h, its ticks of making tiles and of finishing answers. The rest of its time it waited.
+
+It changes the model a little: a scale is rounded to one of 64 steps of its output's largest. `Parts` in the test's table is what that alone does to what the layer adds, in double precision.
+
+| Layer | Rows | x2, relative RMS, the blocks | What it adds, off by | of that the rounded scales |
+| --- | --- | --- | --- | --- |
+| 3 | 64 and 128 | 0.104 %, 0.073 % | 1.15 %, 1.11 % | 0.63 %, 0.60 % |
+| 63 | 64 | 0.279 % | 0.58 % | 0.29 % |
+
+Fast memory with eight tiles as bytes: 5,103,616 bytes for 64 rows, 8,200,192 for 128. What it does to the model's answers is measured elsewhere, on a PC, with 1 to 127 steps and a small sample so far; with odd steps alone it
+isn't yet.
+
 ## Not run on a phone yet: the unit's thread in 15 packets
 
 The matrix unit takes about 33.5 ns for a set of 128 inputs in this program and 23.8 in a probe where it works alone. One thing that differs: with four hands at work each thread gets fewer packets a second, and two sets

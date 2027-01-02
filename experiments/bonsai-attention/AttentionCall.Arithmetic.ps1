@@ -48,6 +48,32 @@ class AttentionCallPlain {
             [AttentionCallPlain]::PutWord($made, $steps + 128 * $spans + 4 * $o, [int]($less -shr 8))
         }
     }
+    # the nearest odd number from 1 to 127
+    static [int] Part([double]$s, [double]$top) { [int]$half = [int][Math]::Floor(63.5 * $s / $top); return 2 * [Math]::Max(0, [Math]::Min(63, $half)) + 1 }
+    # the larger of the sums of an output's weights above and below 0, as bytes: what codes from 0 to 255 can make of them at most is 255 times that
+    static [long] Side([sbyte[]]$t, [double[]]$s, [double]$top, [int]$w, [int]$at, [int]$sets) { [long]$up = 0; [long]$down = 0; for ([int]$g = 0; $g -lt $sets; $g++) { [int]$part = [AttentionCallPlain]::Part($s[$at + $g], $top); for ([int]$i = 0; $i -lt 128; $i++) { [int]$one = [int]$t[$w + 128 * $g + $i]; if ($one -gt 0) { $up += $part } elseif ($one -lt 0) { $down += $part } } }; return [Math]::Max($up, $down) }
+    static [double[]] Tops([double[]]$s, [int]$across, [double[]]$made) { for ([int]$n = 0; $n -lt $made.Length; $n++) { [double]$most = 0.0; for ([int]$g = 0; $g -lt $across; $g++) { $most = [Math]::Max($most, $s[$n * $across + $g]) }; $made[$n] = $most }; return $made }
+    # the steps as they come out of whole parts of 127 of each output's largest
+    static [double[]] Parts([double[]]$s, [int]$across, [int]$first, [int]$last, [double[]]$made) {
+        for ([int]$n = $first; $n -lt $last; $n++) { [double]$most = 0.0; for ([int]$g = 0; $g -lt $across; $g++) { $most = [Math]::Max($most, $s[$n * $across + $g]) }; for ([int]$g = 0; $g -lt $across; $g++) { $made[$n * $across + $g] = [AttentionCallPlain]::Part($s[$n * $across + $g], $most) * $most / 127.0 } }
+        return $made
+    }
+    # The same tile for weights that the chip turns into bytes: the 2 bits as they are, and a set's step as an odd number of parts of its output's largest, 127, $top, its top bit set (PSC's UnpackKernels); output o of set g at $parts + 128 (g / 4) + 4 o + g % 4. Then for each
+    # $sets sets 256 bytes at $coefs: $top times $worth, a whole number below 65,536, and the seed, in sums times that over 4,096.
+    static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [double]$worth, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs) {
+        for ([int]$o = 0; $o -lt 32; $o++) {
+            [int]$n = $first + $o; [int]$c = [int][Math]::Round($top[$n] * $worth); if ($c -lt 1 -or $c -gt 65535) { throw 'A coefficient does not fit 16 bits.' }
+            for ([int]$from_ = 0; $from_ -lt $groups; $from_ += $sets) {
+                [long]$less = 0; [long]$size = 0
+                for ([int]$g = $from_; $g -lt $from_ + $sets; $g++) {
+                    [int]$part = [AttentionCallPlain]::Part($s[$n * $across + $from + $g], $top[$n]); $made[$parts + 128 * ($g -shr 2) + 4 * $o + ($g -band 3)] = [byte](128 -bor $part)
+                    [int]$all = [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g); $less -= [long](128 * $all) * [long]$part; $size += [long](128 * $part)
+                }
+                if ($size * 255 -ge 268435456 -and [AttentionCallPlain]::Side($t, $s, $top[$n], 128 * ($n * $across + $from + $from_), $n * $across + $from + $from_, $sets) * 255 -ge 134217728) { throw 'A sum may leave its 28 bits.' }
+                [int]$to = $coefs + 256 * [int]($from_ / $sets) + 4 * $o; [AttentionCallPlain]::PutWord($made, $to, $c); [AttentionCallPlain]::PutWord($made, $to + 128, [int](($less * [long]$c) -shr 12))
+            }
+        }
+    }
     # Where the low byte of number i of position p of head h stands in the cache, $room positions a head: chunks of 128 positions, 65,536 bytes of keys, then as many of values, as the matrix unit takes them as weights (PSC's PairKernels). 64 positions are 16,384
     # low bytes and then as many high ones, so that a block's keys are one piece; both bytes have a sign. Keys are whole numbers of 2^-9, values of 1 over $scale
     static [int] Key([int]$h, [int]$p, [int]$i, [int]$room) { [int]$q = $p -band 127; return 1024 * $room * $h + 131072 * ($p -shr 7) + 32768 * ($q -shr 6) + 2048 * ($i -shr 5) + 1024 * (($q -shr 5) -band 1) + 128 * (($i -band 31) -shr 2) + 4 * ($q -band 31) + ($i -band 3) }
