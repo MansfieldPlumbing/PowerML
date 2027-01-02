@@ -12,7 +12,7 @@ function New-TablesRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [ty
     # the filter's weights: 16 bits under one power of two
     $taps = & $numbers 'linear_attn.conv1d'; $most = [Linq.Enumerable]::Max([double[]]$taps.ForEach({ [Math]::Abs($_) })); $exponent = [Math]::ILogB($most * 32768 / 32767) + 1; & $word 16 ([int]$exponent); foreach ($at in 20, 24, 28) { & $word $at ([int]-24) }; & $word 124 ([int][TablesCall]::Magic)
     $all = Get-AttentionMatrices $file $number @('linear_attn.in_proj_qkv', 'linear_attn.in_proj_z') $P $threads -Weights; $n = 4
-    foreach ($name in 'linear_attn.in_proj_qkv', 'linear_attn.in_proj_z') { $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $b = & $bits $m.Top; $m.Worth = [Math]::ScaleB(1, $b); & $word $n ([Math]::ScaleB(1, 12 - $b) / 127); $n += 4 }
+    foreach ($name in 'linear_attn.in_proj_qkv', 'linear_attn.in_proj_z') { $m = $all[$name]; $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $b = & $bits $m.Top; $m.Words = [int[]]$m.Top.ForEach({ [Math]::Round([Math]::ScaleB($_, $b)) }); $m.Ones = [double[]]::new($m.Outputs); [Array]::Fill($m.Ones, 1.0); & $word $n ([Math]::ScaleB(1, 12 - $b) / 127); $n += 4 }
     # the tiles in the order in which they run
     $work = foreach ($i in 3..([TablesCall]::Tiles - 1)) {
         $m = $i + 29; $head = ($m -shr 5) - 1; $eighth = ($m -band 31) -shr 2; $part = $m -band 3; $at = [TablesCall]::Stream + ($i - 3) * [TablesCall]::PairBytes / 2
@@ -21,7 +21,23 @@ function New-TablesRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [ty
     $scales_ = [TablesCall]::Codes; $coefs_ = [TablesCall]::Codes + [TablesCall]::Scales; $work = @($work)
     0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel {
         $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; $T = $using:T; $C = $using:C; $scales = $using:scales_; $coefs = $using:coefs_; $none = [byte[]]::new(0)
-        for ($i = $_; $i -lt $work.Count; $i += $of) { $name, $first, $at = $work[$i]; $m = $all[$name]; $C::ByteTile($m.T, $m.S, $m.Top, $m.Worth, $m.Across, $first, 0, 40, 40, $given, $at, $at + $scales, $at + $coefs, $false, $none); $T::Less($given, $at, $at + $scales, $at + $coefs); if ($name -like '*qkv') { $T::Taps($using:taps, $first, 15 - $using:exponent, $given, $at + $coefs + 256) } }
+        for ($i = $_; $i -lt $work.Count; $i += $of) { $name, $first, $at = $work[$i]; $m = $all[$name]; $C::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Ones, $m.Across, $first, 0, 40, 40, $given, $at, $at + $scales, $at + $coefs, $false, $none); $T::Less($given, $at, $at + $scales, $at + $coefs); if ($name -like '*qkv') { $T::Taps($using:taps, $first, 15 - $using:exponent, $given, $at + $coefs + 256) } }
+    }
+    , $given
+}
+# What the program of out_proj is given (Out.Program.ps1). Outputs, units and offsets are as ../bonsai-feed/Feed.Layer.ps1 has them for down, whose sums of 1,024 inputs these are like
+function New-OutRecord($file, [int]$number, [type]$P, [type]$C, [int]$threads) {
+    if ($number % 4 -eq 3) { throw "Layer $number has full attention." }
+    $given = [byte[]]::new([OutCall]::Given()); $name = 'linear_attn.out_proj'; $m = (Get-AttentionMatrices $file $number @($name) $P $threads -Weights)[$name]; if ($m.Outputs -ne 5120 -or $m.Across -ne 48) { throw "$name has another shape." }
+    $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $far = 45; $long = [double[]]::new($m.Outputs)
+    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Lengths($m.T, $m.S, $m.Top, $m.Across, 8, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads), $using:long) }
+    $worth = 16383 / ($far * 32 * [Linq.Enumerable]::Max([double[]]$long)); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
+    for ($n = 0; $n -lt $m.Outputs; $n++) { $m.Words[$n] = [HalfKernels]::Word($m.Top[$n] * $worth, $far * 32 * $long[$n] / $m.Top[$n], $true); $m.Scales[$n] = [HalfKernels]::Scale($m.Words[$n]) }
+    [BitConverter]::GetBytes([BitConverter]::SingleToInt32Bits([float](1048576 / (127 * $worth)))).CopyTo($given, [OutCall]::Numbers); [BitConverter]::GetBytes([OutCall]::Magic).CopyTo($given, [OutCall]::Numbers + 124); [UnpackKernels]::Table().CopyTo($given, [OutCall]::Masks)
+    $sizes = [OutCall]::Jobs, [OutCall]::Stream, [OutCall]::JobBytes, [OutCall]::Codes, ([OutCall]::Codes + [OutCall]::Scales)
+    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel {
+        $m = $using:m; $given = $using:given; $C = $using:C; $none = [byte[]]::new(0); $jobs, $stream, $bytes, $parts, $tables = $using:sizes
+        for ($i = $_; $i -lt $jobs; $i += $using:threads) { $at = $stream + $i * $bytes; $C::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Scales, $m.Across, 32 * ($i % 160), ($i -lt 160 ? 0 : 24), 24, 8, $given, $at, $at + $parts, $at + $tables, $true, $none) }
     }
     , $given
 }

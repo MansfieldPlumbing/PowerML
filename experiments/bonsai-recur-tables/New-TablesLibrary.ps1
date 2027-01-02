@@ -12,17 +12,20 @@ the three rows that go out), from 4,096 the digests (128 bytes for each block of
 
 The first thread's ticks, record words from 1,024: until the hands may start, waiting for a tile as bytes, for a free place for sums, for codes, -, after the last tile, -, what isn't a wait, before and behind. Each hand's from 1,280, 128
 bytes apart: making tiles at 16, finishing them at 20, using blocks at 24.
+
+-OutProj: the matrix behind the recurrence instead (Out.Program.ps1), by way of New-OutoneLibrary.ps1 and New-OuttwoLibrary.ps1. Buffer 1: x, then the heads' numbers, 1,024 columns of all rows after another, then the words, the fourth what
+1 is worth in them, as a float. 2, from 4,096: what New-OutRecord makes. 4: the same record, digests of the codes and of x from 4,096, and x from 8,192. Each hand's ticks: making tiles, adding to x, and making codes.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 3)][int]$RowGroups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(4, 8)][int]$Tiles = 8, [ValidateSet(2, 4)][int]$Slots = 4, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [ValidateRange(1, 3)][int]$RowGroups = 1, [ValidateSet(16, 32)][int]$Places = 32, [ValidateSet(2, 4)][int]$Ring = 4, [ValidateSet(4, 8)][int]$Tiles = 8, [ValidateSet(2, 4)][int]$Slots = 4, [long]$VtcmBytes = 8388608, [switch]$OutProj)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
-$PowerML = $Base; $count = $RowGroups; $form_ = @{ Places = $Places; Ring = $Ring; Bytes = $Tiles; Slots = $Slots }; $called = "tables$(@('one', 'two', 'three')[$count - 1])"
+$PowerML = $Base; $count = $RowGroups; $form_ = @{ Places = $Places; Ring = $Ring; Bytes = $Tiles; Slots = $Slots }; $called = "$($OutProj ? 'out' : 'tables')$(@('one', 'two', 'three')[$count - 1])"
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
-foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs', 'Sums', 'Unpack', 'Loops', 'Taps') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
-. "$PSScriptRoot/Tables.Program.ps1"
-$made = New-TablesSteps -Groups $count @form_ -VtcmBytes $VtcmBytes; $given = 4096 + [TablesCall]::Given()
-$layout = [ordered]@{ Tiles = 1; InputBytes = $count * [TablesCall]::XBytes + 128 + [TablesCall]::KeptBytes; WeightBytes = $given; ParameterBytes = 4096; OutputBytes = $made.OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $made.OutputBytes / 2; ResidentPayloads = $true }
+foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs', 'Sums', 'Unpack', 'Short', 'Halves', 'Loops', 'Taps') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
+. "$PSScriptRoot/Tables.Program.ps1"; . "$PSScriptRoot/Out.Program.ps1"
+$made = $OutProj ? (New-OutSteps -Groups $count -Places ([Math]::Min($Places, 4)) -Ring $Ring -Bytes $Tiles -VtcmBytes $VtcmBytes) : (New-TablesSteps -Groups $count @form_ -VtcmBytes $VtcmBytes); $given = 4096 + ($OutProj ? [OutCall]::Given() : [TablesCall]::Given())
+$layout = [ordered]@{ Tiles = 1; InputBytes = $OutProj ? $count * ([OutCall]::XBytes + [OutCall]::EBytes) + 128 : $count * [TablesCall]::XBytes + 128 + [TablesCall]::KeptBytes; WeightBytes = $given; ParameterBytes = 4096; OutputBytes = $made.OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $made.OutputBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $made.Job $layout); $first = $front.IndexOf($made.Job[0]); for ($i = 0; $i -lt $made.Job.Length; $i++) { if (![object]::ReferenceEquals($front[$first + $i], $made.Job[$i])) { throw 'The wrapper changed the job steps.' } }
 # the routines' steps in packets, as PSC's own kernel test packs them
 $tail = [Collections.Generic.List[object]]::new()

@@ -47,6 +47,15 @@ layer 0, the first 64 and 128 rows of the reference's text:
 Two calls of 64 rows, the second with the first one's three last rows, give the same bytes as one call of 128. Copies that come late change nothing, and when they stop, every thread leaves and the call says so.
 For layers 1, 14, 30, 45 and 62 only the record was made: every coefficient fits. Their rows haven't been compared with anything, because the reference holds layers 0 and 3.
 
+## Behind the recurrence: out_proj
+
+[Out.Program.ps1](Out.Program.ps1) is the last ternary matrix of the attention half, 6,144 inputs by 5,120 outputs, in the same form and as a call of its own until the recurrence stands between the two. The heads' numbers come in with the
+inputs' signs already in them, 1,024 columns of all rows after another, as the recurrence makes them. Each 1,024 go through the transform in 16 bits and get a step for each row, the matrix unit gives their sums in 16 bits, and hands add them
+to x, as the feed-forward's line does for its last matrix ([bonsai-feed](../bonsai-feed/README.md)). A tile of 32 outputs is two jobs: first all 160 tiles with the first 3,072 inputs, which are there after eight of the sixteen key heads, then the
+rest. So half of it can run beside the recurrence. 320 jobs, 4,575,232 bytes of fast memory for 64 rows and 7,958,528 for 128, of which 1,572,864 for each 64 rows are the inputs.
+
+On the reference's exact inputs, layer 0, what it adds to x is 0.473 % from exact arithmetic for 64 rows and 0.464 % for 128; the limit was 1 %. Copies that come late change nothing. Not run on a phone yet.
+
 ## Run it
 
 ```powershell
@@ -54,5 +63,7 @@ For layers 1, 14, 30, 45 and 62 only the record was made: every coefficient fits
 ./experiments/bonsai-recur-tables/New-TablesFixture.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -RowGroups 2
 ./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/bonsai-recur-tables/layer0-2
 ```
+
+With `-OutProj` the first two do the same for out_proj; the folder is then `out-layer0-2`, the digests are in [Out.Expected.csv](Out.Expected.csv).
 
 With `-Timed` the fixture asks for no digests. `-Ahead` says how many tiles of bytes the hands keep ready, 4 without it. The digests are in [Tables.Expected.csv](Tables.Expected.csv).
