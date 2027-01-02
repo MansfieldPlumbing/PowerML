@@ -1,0 +1,31 @@
+    0.0 s  memory at the start: 11434 MiB free on the phone, the host has 240 MiB in hand
+    3.1 s  end is there, 338720768 bytes
+    5.3 s  front is there, 286065792 bytes
+   11.4 s  layers 0 to 3 are there, 413646848 bytes
+   17.2 s  layers 4 to 7 are there, 413646848 bytes
+   17.2 s  memory with the model in it: 8568 MiB free on the phone, the host has 1743 MiB in hand
+   17.4 s  child 0 has its session and its memory
+   17.5 s  child 1 has its session and its memory
+   17.5 s  memory with all children: 8557 MiB free on the phone, the host has 1741 MiB in hand
+   17.6 s  x behind layer 3, % off the reference in rows 31, 63, 95, 127: 0.40 0.46 0.32 0.45
+   17.7 s  prompt 0 pass 0: 128 tokens in 95.9 ms, 1335.1 tokens a second, likeliest 1076=4.98 82=4.83 75=4.66 77=4.65 299=4.64; medians, host, child, chip:
+  front: 1.925 1.635 0.240 ms
+  layers 0 to 3: 24.273 23.943 22.105 ms
+  layers 4 to 7: 25.298 24.646 21.910 ms
+  end: 19.412 18.711 16.459 ms
+   17.7 s  prompt 0 pass 1: 128 tokens in 71.7 ms, 1785.2 tokens a second, likeliest 1076=4.98 82=4.83 75=4.66 77=4.65 299=4.64; medians, host, child, chip:
+  front: 1.426 1.203 0.238 ms
+  layers 0 to 3: 25.663 25.050 22.345 ms
+  layers 4 to 7: 25.516 24.832 22.110 ms
+  end: 18.938 18.289 16.452 ms
+   18.7 s  prompt 1 pass 0: 2048 tokens in 908.2 ms, 2254.9 tokens a second, likeliest 220=4.71 12=4.68 82=4.59 1076=4.46 11=4.15; medians, host, child, chip:
+  front: 1.850 1.454 0.241 ms
+  layers 0 to 3: 26.594 26.226 24.251 ms
+  layers 4 to 7: 26.719 26.465 24.167 ms
+  end: 18.466 18.053 16.491 ms
+   19.7 s  prompt 1 pass 1: 2048 tokens in 912.1 ms, 2245.3 tokens a second, likeliest 220=4.71 12=4.68 82=4.59 1076=4.46 11=4.15; medians, host, child, chip:
+  front: 1.846 1.463 0.241 ms
+  layers 0 to 3: 27.299 26.812 24.207 ms
+  layers 4 to 7: 26.906 26.324 24.166 ms
+  end: 18.435 18.080 16.502 ms
+   19.7 s  finished=bonsai
