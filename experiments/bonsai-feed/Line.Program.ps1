@@ -43,7 +43,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $f = [LineCall]::Map($Groups, $Places, $Bytes, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [LineCall]::Jobs; $fours = 4 * $Groups; $items = [LineCall]::Batches * $fours; $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }
     $rooms = Get-LineStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $scales_ = $rooms + 32768; $worths_ = $scales_ + $fours * 4352; $standAt = Get-LineStacks $Groups 6; $longAt = Get-LineOutput $Groups
-    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Ahead = 272; Cleared = 704; Descriptors = 2048 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Engine = 1988; Why = 448; Ahead = 272; Cleared = 704; Descriptors = 2048 }
     # counters that several threads raise, and from Next on what the unit needs for 16 jobs, 32 bytes each, $share bytes into the output: tickets for the first codes, tiles to make and answers to finish; batches that are here; sets of 16 rows with first codes; and for each place, piece or block
     $c_ = @{ First = 0; Make = 128; Finish = 256; Arrived = 512; Coded = 640; Made = 768; Places = 896; Turned = 1024; Blocks = 1152; Strips = 1280; InBlock = 2432; Next = 3072 }
     # descriptors stand 128 bytes apart, a line of the second cache each: writing one must not write its neighbour back while the engine is about to mark that one done
@@ -80,14 +80,14 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     if ($Emulate) { foreach ($w in 0..4) { Label "stay$w"; Breathe; Get 2 23 ($w -eq 4 ? $w_.Fed : $w_.Hands + 128 * $w + 12); IfMoreThan 2 0 "went$w"; Goto "stay$w"; Label "went$w" }; Imm 2 1; Keep 2 23 $w_.Finish; Label 'engine_wait'; Breathe; Get 2 23 $w_.Finish; IfMoreThan 2 1 'engine_gone'; Goto 'engine_wait'; Label 'engine_gone' }
     else { foreach ($w in 0..4) { Get 0 23 ($w_.Threads + 4 * $w); Put 1 23 788; Import 'qurt_thread_join' } }
     if (!$Stall) { Spent ($w_.Ticks + 20) }; Lock $true; Closing
-    $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
+    $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 8); Call 'account'; Get 1 23 $w_.Quit; Imm 0 1; Imm 14 0; $script:k.R3('eq', 0, 1, 14); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_fine' }); Imm 0 2; Keep 0 23 44; $script:k.Leave(); Label 'fine'; Imm 0 1; Keep 0 23 44; $script:k.Leave()
 
     # ======== the feeder. r18 fast memory, r20 input, r21 given, r23 record, r26 the counters
     Label 'feeder_'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12; Put 26 23 $share
     foreach ($g in 0..($Groups - 1)) { Send ($d_.X + $g) { Put 10 20 ($g * [LineCall]::XBytes) } { Put 11 18 ($f.X + $g * [LineCall]::XBytes) } ([LineCall]::XBytes) }
     Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } ([LineCall]::SmallBytes)
     Imm 24 0; Imm 19 0; Put 1 21 ([LineCall]::Stream); Keep 1 23 $w_.AskAt; Call 'feeder'
-    if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }; Tell; Imm 1 1; Keep 1 23 $w_.Fed; if ($Emulate) { Imm 0 0; Imm 6 93; System 1 } else { Imm 0 0; Import 'qurt_thread_exit' }
+    Imm 0 0; if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }; Keep 0 23 $w_.Engine; Tell; Imm 1 1; Keep 1 23 $w_.Fed; if ($Emulate) { Imm 0 0; Imm 6 93; System 1 } else { Imm 0 0; Import 'qurt_thread_exit' }
 
     # ======== a hand. r18 fast memory, r19 its room, r21 given, r22 its words (12 gone; ticks 16 making tiles, 20 finishing answers), r23 record, r26 the counters
     Label 'hand'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Lock $true; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12; Put 26 23 $share
@@ -99,6 +99,15 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
 
     # ======== routines
     Add-SendPart; Add-SettlePart
+    # When a wait gave up, the ticks say why instead: tiles made or being made, answers finished or begun, batches here, how many jobs the place of the next batch's first tile last held, where the next copy would read from (from the record on),
+    # what the engine said at the end, and of the next batch's descriptor its length with the done bit, its successor and its source (from the record on); then how many 16 rows have all codes of the first block. Keeps r16 to r27.
+    Part 'account' 'Plain' {
+        $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Get 1 23 $w_.Quit; IfMoreThan 1 0 'gave_up'; $script:k.Op('dealloc-return'); Label 'gave_up'
+        Get 2 26 $c_.Arrived; And 3 2 ($d_.Tiles - 1); Left 3 3 7; Put 1 23 $w_.Descriptors; Sum 1 1 3; if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dcinva'; s = 1 }) }; Tell
+        Keep 2 23 ($w_.Ticks + 8); Get 3 26 $c_.Make; Keep 3 23 $w_.Ticks; Get 3 26 $c_.Finish; Keep 3 23 ($w_.Ticks + 4); Left 3 2 1; And 3 3 15; Left 3 3 2; Put 4 26 $c_.Made; Sum 3 3 4; Get 3 3 0; Keep 3 23 ($w_.Ticks + 12)
+        Get 3 23 $w_.AskAt; $script:k.R3('sub', 3, 3, 21); Keep 3 23 ($w_.Ticks + 16); Get 3 23 $w_.Engine; Keep 3 23 ($w_.Ticks + 20); Get 3 1 4; Keep 3 23 ($w_.Ticks + 24); Get 3 1 0; Keep 3 23 ($w_.Ticks + 28); Get 3 1 8; $script:k.R3('sub', 3, 3, 21); Keep 3 23 ($w_.Ticks + 32)
+        Get 3 26 $c_.Blocks; Keep 3 23 ($w_.Ticks + 36); $script:k.Op('dealloc-return')
+    }
     Add-ClaimParts
     # where things are for 16 rows: r24 the group, r20 which 16 of its 64, r25 both, 4 r24 + r20. r14 and r15 are lost
     function Near([int]$d, [long]$offset) { Get 14 19 $h_.Base; Put $d 14 $offset }
