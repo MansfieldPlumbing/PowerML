@@ -1,0 +1,238 @@
+Phone root test, 2026-12-31 00:22. PowerML c83aa0936fe60e3d414835f6681f64648cc204b3, PSC A017FEFEC1AE7BEB.
+CPH2451, SM8550, Android 17, security patch 2026-11-01, kernel 5.15.223-ga3039b28d0a9.
+Root: user 0, as it already was. SELinux: Enforcing, as u:r:su:s0.
+Memory: 15141 MB, 9843 MB free to use. The chip's library: /vendor/lib64/libcdsprpc.so.
+Heaps: qcom,adsp qcom,audio-ml qcom,cma-secure-cdsp qcom,demura qcom,display qcom,qseecom qcom,qseecom-ta qcom,secure-non-pixel qcom,secure-pixel qcom,secure-sp-modem qcom,secure-sp-tz qcom,sp-hlos qcom,system qcom,user-contig system. udmabuf: ls: /dev/udmabuf: No such file or directory, # CONFIG_UDMABUF is not set CONFIG_DMABUF_HEAPS=y CONFIG_DMABUF_HEAPS_DEFERRED_FREE=y CONFIG_DMABUF_HEAPS_PAGE_POOL=y # CONFIG_DMABUF_HEAPS_SYSTEM is not set # CONFIG_DMABUF_HEAPS_CMA is not set CONFIG_QCOM_DMABUF_HEAPS=m CONFIG_QCOM_DMABUF_HEAPS_SYSTEM=y CONFIG_QCOM_DMABUF_HEAPS_PAGE_POOL_REFILL=y CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_SECURE=y # CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED is not set CONFIG_QCOM_DMABUF_HEAPS_CMA=y CONFIG_QCOM_DMABUF_HEAPS_CARVEOUT=y CONFIG_QCOM_DMABUF_HEAPS_BITSTREAM_CONTIG=y # CONFIG_QCOM_DMABUF_HEAPS_TUI_CARVEOUT is not set CONFIG_ARCH_SUPPORTS_HUGETLBFS=y # CONFIG_HUGETLBFS is not set, at most  MB a buffer.
+Chip addresses: compute_cb3/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb1/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb17/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb15/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb8/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb13/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb6/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb11/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb4/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb2/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb18/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb16/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb9/qcom,iommu-dma-addr-pool 4000000098000000; compute_cb14/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb7/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb12/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb5/qcom,iommu-dma-addr-pool 6000000098000000; compute_cb10/qcom,iommu-dma-addr-pool 6000000098000000
+
+== swap-pages: this phone has no /dev/udmabuf.
+
+== swap-system: up to 11 pieces of 256 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+source=/dev/dma_heap/system fd=13
+piece=p0 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p1 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p2 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p3 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p4 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p5 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p6 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p7 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p8 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p9 bytes=268435456 rc=14 errno=0 at=0x0
+refused=yes bytes=268435456 rc=14 errno=0
+again=p0 rc=0 errno=0 at=0x20600000
+again=p0 from=389263.524439475 to=389263.524926454
+again=left rc=0 errno=0 at=0x20600000
+again=left from=389263.529197444 to=389263.532793902
+unmap=left rc=0
+read_mb=2560 wrong=0
+close_rc=0
+finished=yes
+-- kernel
+[32m[389263.506453] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[389263.507209] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-31 00:22:17.550  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-379a9823 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-379a9823;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-379a9823;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-379a9823/run-swap-system > run-swap-system.txt 2>&1; echo $?'
+12-31 00:22:17.628 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb4000076fb895410 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-31 00:22:17.628 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-swap-system.debugconfig
+12-31 00:22:17.629 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-swap-system.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-379a9823, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-31 00:22:17.629 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x766b271f78
+12-31 00:22:17.629 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-31 00:22:17.629 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-31 00:22:17.629 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-31 00:22:17.693 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-31 00:22:17.695 17933 17934 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-31 00:22:17.695 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-31 00:22:17.695 17933 17935 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-31 00:22:17.696 17933 17934 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0x6b274178 (idx 0)
+12-31 00:22:17.697 17933 17934 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0x6b274278 (idx 1)
+12-31 00:22:17.698 17933 17934 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-31 00:22:17.700 17933 17935 E run-swap-system: vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-swap-system.farf. adspmsgd enabled 
+12-31 00:22:17.700 17933 17936 V adsprpc : 21f87:6384: CDSP0: fastrpc_uthread_create done for tidQ 0x32f97, tidA 17936 (fr/7/17936), stack 0x00F41740 (size 16384), prio 192
+12-31 00:22:17.700 17933 17936 V adsprpc : 32b98:6384: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-31 00:22:17.701 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x78fee35000 pageSize 16
+12-31 00:22:17.704 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f760e000 flags 65535
+12-31 00:22:17.704 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f760e000 len 0x1000 flags 0x1000
+12-31 00:22:17.705 17933 17936 V adsprpc : 32b98:6384: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:8783 us, total_load_time:8757 us, total_needed_time:0 us, total_relocate_time:16 us ,total_fopen_time : 2802 us  total_mmap_pgsz_time 1680, total_mmap_seg_time 842 , total_unmap_ti
+12-31 00:22:17.705 17933 17936 V adsprpc : 32b98:6384: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-31 00:22:17.705 17933 17936 V adsprpc : 32b98:6384: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb7420
+12-31 00:22:17.705 17933 17936 V adsprpc : 32b98:6384: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-31 00:22:17.705 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb40000773b891b50 (remote handle 0xeb7420) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-31 00:22:17.730 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7657f0b000 pageSize 16
+12-31 00:22:17.731 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.731 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:17.776 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7647f0b000 pageSize 16
+12-31 00:22:17.777 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.777 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:17.834 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7637f0b000 pageSize 16
+12-31 00:22:17.835 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.835 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:17.879 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7627f0b000 pageSize 16
+12-31 00:22:17.880 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.880 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:17.921 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7617f0b000 pageSize 16
+12-31 00:22:17.921 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.922 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:17.959 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7607f0b000 pageSize 16
+12-31 00:22:17.960 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:17.960 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.101 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x75f7f0b000 pageSize 16
+12-31 00:22:18.102 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:18.102 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.219 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x75e7f0b000 pageSize 16
+12-31 00:22:18.220 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:18.220 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.322 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x75d7f0b000 pageSize 16
+12-31 00:22:18.323 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:18.323 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.458 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x18 of size 268435456 (vaddrin 0x75c7f0b000)
+12-31 00:22:18.458 17933 17933 E run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 24 addr 0x75c7f0b000 size 0x10000000 domain 3 flags 0 errno Success
+12-31 00:22:18.440 17933 17933 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-31 00:22:18.441 17933 17933 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-31 00:22:18.459 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7657f0b000 pageSize 16
+12-31 00:22:18.460 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:18.460 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.467 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x75c7f0b000 pageSize 16
+12-31 00:22:18.467 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:18.467 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:18.473 17933 17936 V adsprpc : 32b98:6384: CDSP0: Set loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-31 00:22:18.473 17933 17936 V adsprpc : 32b98:6384: CDSP0: PERF: unloading: ./libphone_reader_skel.so, dtor:0 us, total_unload_time_us: 6 us
+12-31 00:22:18.474 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f7678000 flags 65535
+12-31 00:22:18.474 17933 17936 V adsprpc : 21b84:6384: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f7678000 len 0x3000 flags 0x1000
+12-31 00:22:18.474 17933 17936 V adsprpc : 32b98:6384: CDSP0: open_mod_table_close: Module file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp closed
+12-31 00:22:18.474 17933 17936 V adsprpc : 32b98:6384: CDSP0: open_mod_table_close: unloaded libphone_reader_skel.so
+12-31 00:22:18.475 17933 17936 V adsprpc : 32b98:6384: CDSP0: Reset loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-31 00:22:18.475 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1628: remote_handle_close: closed handle 0xeb7420
+12-31 00:22:18.475 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2900: domain_deinit for domain 3: dev 4
+12-31 00:22:18.475 17933 17936 V adsprpc : 32b98:6384: CDSP0: fastrpc_uprocess_listener_exit: waking listener
+12-31 00:22:18.476 17933 17934 E run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb40000773b891210
+12-31 00:22:18.476 17933 17935 W run-swap-system: vendor/qcom/proprietary/adsprpc/src/log_config.c:368:Warning: file_watcher_thread received exit for domain 3, file run-swap-system.farf
+12-31 00:22:18.476 17933 17935 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/log_config.c:415: file_watcher_thread exiting for domain 3
+12-31 00:22:18.476 17933 17935 E run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle 0xb40000773b891210
+12-31 00:22:18.477 17933 17936 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/adspmsgd.c:91: adspmsgd_reader thread exiting for domain 3
+12-31 00:22:18.477 17933 17936 E run-swap-system: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x27 domain 3, handle 0xb40000773b891210
+12-31 00:22:18.477 17933 17933 I run-swap-system: vendor/qcom/proprietary/adsprpc/src/mod_table.c:789: open_mod_table_close: closed reverse module apps_std with handle 0x6b274278
+... and 3 more in swap-system-logcat.log
+
+== swap-qcom: up to 11 pieces of 256 MB
+uid=0
+unsigned_rc=0
+open_rc=0
+source=/dev/dma_heap/qcom,system fd=13
+piece=p0 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p1 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p2 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p3 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p4 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p5 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p6 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p7 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p8 bytes=268435456 rc=0 errno=0 at=0x20600000
+piece=p9 bytes=268435456 rc=14 errno=0 at=0x0
+refused=yes bytes=268435456 rc=14 errno=0
+again=p0 rc=0 errno=0 at=0x20600000
+again=p0 from=389265.272986037 to=389265.273554787
+again=left rc=0 errno=0 at=0x20600000
+again=left from=389265.278342599 to=389265.284318901
+unmap=left rc=0
+read_mb=2560 wrong=0
+close_rc=0
+finished=yes
+-- kernel
+[32m[389263.506453] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[389263.507209] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[389265.254836] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+[32m[389265.255737] [33mError[31m: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+-- phone's log
+12-31 00:22:19.586  4129  4129 I adbd    : adbd service requested 'shell,v2,raw:cd /data/local/tmp/powerml-379a9823 && ADSP_LIBRARY_PATH='/data/local/tmp/powerml-379a9823;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' DSP_LIBRARY_PATH='/data/local/tmp/powerml-379a9823;/vendor/lib/rfsa/adsp;/vendor/dsp/cdsp;/dsp' LD_LIBRARY_PATH=/vendor/lib64 timeout 120 /system/bin/linker64 /data/local/tmp/powerml-379a9823/run-swap-qcom > run-swap-qcom.txt 2>&1; echo $?'
+12-31 00:22:19.649 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/rpcmem_android.c:182: set up allocator 0xb400007e0b04ab90 for DMA buf heap system, ION heap system, heap mask 0x2000000, flags 0x1, legacy flags 0x1
+12-31 00:22:19.649 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:304: Reading configuration file: run-swap-qcom.debugconfig
+12-31 00:22:19.650 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_config.c:335: fastrpc_config_init: Couldn't find file run-swap-qcom.debugconfig, errno (No such file or directory) at /data/local/tmp/powerml-379a9823, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/lib/rfsa/adsp, /vendor/dsp/cdsp, /vendor/dsp, 
+12-31 00:22:19.650 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3900: fastrpc_apps_user_init done  with default domain:3 and &fastrpc_trace:0x7c8acaff78
+12-31 00:22:19.650 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:4014: multidsplib_env_init: libcdsprpc.so loaded
+12-31 00:22:19.650 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2573: remote_session_control Unsigned PD enable 1 request for domain 3
+12-31 00:22:19.651 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3306: Successfully opened /vendor/dsp/cdsp/fastrpc_shell_unsigned_3, domain 3
+12-31 00:22:19.676 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0, Debug Mode:N, CRC check:N, Unsigned:Y, Signed:N, Adapt QOS:N, PD dump: (Config:N, Debug:N), Perf: (Kernel:N, DSP:N), Iregion:N, QTF Tracing:N, UAF heap:N userPD initmem length:0x5
+12-31 00:22:19.678 17973 17974 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/listener_android.c:116: listener thread starting
+12-31 00:22:19.678 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_perf.c:273: fastrpc_perf_init: enabled systrace 0x0 and RPC traces (kernel 0, dsp 0) with frequency 1
+12-31 00:22:19.679 17973 17975 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/log_config.c:348: file_watcher_thread starting for domain 3
+12-31 00:22:19.680 17973 17974 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_mem opened with handle 0x8acb2178 (idx 0)
+12-31 00:22:19.681 17973 17974 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/mod_table.c:703: open_mod_table_open_from_static: reverse module apps_std opened with handle 0x8acb2278 (idx 1)
+12-31 00:22:19.682 17973 17974 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libphone_reader_skel.so
+12-31 00:22:19.683 17973 17975 E run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/log_config.c:195:Found run-swap-qcom.farf. adspmsgd enabled 
+12-31 00:22:19.683 17973 17976 V adsprpc : 26f8f:6404: CDSP0: qurt_vtlb_mmap:  unable to get ANON mapping, size 3000 
+12-31 00:22:19.684 17973 17976 V adsprpc : bf9b:6404: CDSP0: fastrpc_uthread_create done for tidQ 0x32f98, tidA 17976 (fr/7/17976), stack 0x00F41740 (size 16384), prio 192
+12-31 00:22:19.684 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x1000 fd -1 vaddr 0x7f1b349000 pageSize 16
+12-31 00:22:19.687 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f761c000 flags 65535
+12-31 00:22:19.687 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f761c000 len 0x1000 flags 0x1000
+12-31 00:22:19.688 17973 17976 V adsprpc : 26f8f:6404: CDSP0: PERF: name:./libphone_reader_skel.so, total_dlopen_time:8491 us, total_load_time:8466 us, total_needed_time:0 us, total_relocate_time:16 us ,total_fopen_time : 2926 us  total_mmap_pgsz_time 1267, total_mmap_seg_time 895 , total_unmap_ti
+12-31 00:22:19.688 17973 17976 V adsprpc : 26f8f:6404: CDSP0: Undefined symbol "phone_reader_skel_handle_invoke_uri"
+12-31 00:22:19.688 17973 17976 V adsprpc : 26f8f:6404: CDSP0: open_mod_table_open_dynamic: Module libphone_reader_skel.so opened with handle 0xeb7210
+12-31 00:22:19.688 17973 17976 V adsprpc : 26f8f:6404: CDSP0: Reset loading vote for libphone_reader_skel.so
+12-31 00:22:19.688 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb400007e3b03a490 (remote handle 0xeb7210) for file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp on domain 3 (spawn time 0 us, load time 0 us), num of open handles: 1
+12-31 00:22:19.717 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c7768d000 pageSize 16
+12-31 00:22:19.718 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.718 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.750 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c6768d000 pageSize 16
+12-31 00:22:19.751 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.751 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.778 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c5768d000 pageSize 16
+12-31 00:22:19.779 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.779 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.833 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c4768d000 pageSize 16
+12-31 00:22:19.834 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.834 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.892 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c3768d000 pageSize 16
+12-31 00:22:19.894 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.894 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.941 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c2768d000 pageSize 16
+12-31 00:22:19.943 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.943 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:19.981 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c1768d000 pageSize 16
+12-31 00:22:19.983 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:19.983 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:20.018 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c0768d000 pageSize 16
+12-31 00:22:20.019 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:20.019 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:20.067 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7bf768d000 pageSize 16
+12-31 00:22:20.068 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:20.068 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:20.189 17973 17973 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-31 00:22:20.206 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:606: Unsupported FASTRPC_IOCTL_MMAP_64 (err -1), falling back to FASTRPC_IOCTL_MMAP for fd 0x18 of size 268435456 (vaddrin 0x7be768d000)
+12-31 00:22:20.207 17973 17973 E run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_mem.c:615: Error 0xe: remote_mem_map failed to map buffer fd 24 addr 0x7be768d000 size 0x10000000 domain 3 flags 0 errno Success
+12-31 00:22:20.207 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7c7768d000 pageSize 16
+12-31 00:22:20.208 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:20.208 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:20.190 17973 17973 E         : Error: adsprpc (1339): linker64: fastrpc_mmap_create: dma_buf_map_attachment for fd 24 failed for len 0x10000000 on device soc:qcom,msm_fastrpc:qcom,msm_fastrpc_compute_cb2 ret -22
+12-31 00:22:20.218 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_map pgid 7 flags 0x0 fd -1 vaddr 0x7be768d000 pageSize 16
+12-31 00:22:20.219 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 20600000 flags 65535
+12-31 00:22:20.219 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x20600000 len 0x10000000 flags 0x0
+12-31 00:22:20.225 17973 17976 V adsprpc : 26f8f:6404: CDSP0: Set loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-31 00:22:20.226 17973 17976 V adsprpc : 26f8f:6404: CDSP0: PERF: unloading: ./libphone_reader_skel.so, dtor:0 us, total_unload_time_us: 6 us
+12-31 00:22:20.226 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap: uprocess pgid 7 fd -1 raddr 2f7614000 flags 65535
+12-31 00:22:20.226 17973 17976 V adsprpc : 13f9a:6404: CDSP0: adsp_process_group_mem_unmap found map for fd -1 buf 0x2f7614000 len 0x3000 flags 0x1000
+12-31 00:22:20.228 17973 17976 V adsprpc : 26f8f:6404: CDSP0: open_mod_table_close: Module file:///libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp closed
+12-31 00:22:20.228 17973 17976 V adsprpc : 26f8f:6404: CDSP0: open_mod_table_close: unloaded libphone_reader_skel.so
+12-31 00:22:20.228 17973 17976 V adsprpc : 26f8f:6404: CDSP0: Reset loading vote for libphone_reader_skel.so?phone_reader_skel_handle_invoke&_modver=1.0&_dom=cdsp
+12-31 00:22:20.228 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1628: remote_handle_close: closed handle 0xeb7210
+12-31 00:22:20.228 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:2900: domain_deinit for domain 3: dev 4
+12-31 00:22:20.229 17973 17976 V adsprpc : 26f8f:6404: CDSP0: fastrpc_uprocess_listener_exit: waking listener
+12-31 00:22:20.232 17973 17974 E run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x27 domain 3, handle 0xb400007e3b03a0d0
+12-31 00:22:20.233 17973 17975 W run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/log_config.c:368:Warning: file_watcher_thread received exit for domain 3, file run-swap-qcom.farf
+12-31 00:22:20.233 17973 17975 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/log_config.c:415: file_watcher_thread exiting for domain 3
+12-31 00:22:20.233 17973 17975 E run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x27 domain 3, handle 0xb400007e3b03a0d0
+12-31 00:22:20.234 17973 17976 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/adspmsgd.c:91: adspmsgd_reader thread exiting for domain 3
+12-31 00:22:20.235 17973 17976 E run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x27 domain 3, handle 0xb400007e3b03a0d0
+12-31 00:22:20.237 17973 17973 I run-swap-qcom: vendor/qcom/proprietary/adsprpc/src/mod_table.c:789: open_mod_table_close: closed reverse module apps_std with handle 0x8acb2278
+... and 3 more in swap-qcom-logcat.log
+
+== swap-plain: this phone has no /dev/dma_heap/system-uncached.
+
+== What it comes to
+swap-system: 9 pieces of 256 MB went in one after the other, 2304 MB in all, all read right. Then a new one was refused though none was in. A piece that was in before still went in, and after four earlier pieces were given back the refused one went in: unmapping alone does not free the room.
+swap-qcom: 9 pieces of 256 MB went in one after the other, 2304 MB in all, all read right. Then a new one was refused though none was in. A piece that was in before still went in, and after four earlier pieces were given back the refused one went in: unmapping alone does not free the room.
+
+Folder removed: True. Memory free to use now: 10001 MB.
