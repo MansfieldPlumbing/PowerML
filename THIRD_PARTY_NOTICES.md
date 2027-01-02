@@ -14,6 +14,9 @@ carry notices for the exact components it contains.
 | `htdemucs_6s` weights (Meta) | Not settled; likely CC BY-NC, by its author | Read by the code in `demucs/`. Not committed. |
 | Pwsh Android host (MansfieldPlumbing/Pwsh) | See `NOTICE` | Base APK and build functions, pinned by revision in `lib/manifest.json`. |
 | PSLowering (MansfieldPlumbing) | Pinned by commit in `lib/manifest.json` | Lowers the encoder and numeric kernels to IL at build time. |
+| Chatterbox Turbo (Resemble AI) | MIT, text below | The code in `chatterbox/` follows its design, layer names, constants and order of work. |
+| Chatterbox Turbo weights and sample voice (Resemble AI) | MIT, by its model page | Read by the code in `chatterbox/`. Downloaded by the user, not in the repository. |
+| Qwen3.5-4B weights and word list (Qwen team, Alibaba Cloud) | Apache 2.0 | Language model for `qwen/Qwen.ps1`. Downloaded by the user, not in the repository. |
 | Hexagon SDK toolchain (Qualcomm) | Qualcomm terms | Optional independent assembly check of emitted instructions during development. Not a build or runtime dependency. |
 
 ## Demucs
@@ -21,6 +24,30 @@ carry notices for the exact components it contains.
 > MIT License
 >
 > Copyright (c) Meta Platforms, Inc. and affiliates.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## Chatterbox
+
+> MIT License
+>
+> Copyright (c) 2025 Resemble AI
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

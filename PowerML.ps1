@@ -18,6 +18,115 @@ param(
     # The folder that holds the resources PowerML.psd1 names.
     [Alias('Assets')][string] $PowerMLAssets
 )
+
+# Exact gate scale decomposition and symmetric per-row activation quantization.
+class BonsaiGateQuantization {
+    # Strip trailing zero bits to find the largest exact common quantum.
+    static [int] Quartet([uint16[]] $scale, [uint16[]] $bias, [int] $at, [int[]] $coeff) {
+        [int[]] $mant = [int[]]::new(4)
+        [int[]] $power = [int[]]::new(4)
+        [int] $common = 100
+        for ([int] $j=0; $j -lt 4; $j++) {
+            [int] $bits = $scale[$at+$j]
+            if (($bits -band 0x8000) -ne 0 -or ($bits -band 0x7c00) -eq 0x7c00 -or
+                $bias[$at+$j] -ne ($bits -bxor 0x8000)) { throw 'Gate scale and bias are not exact opposites.' }
+            [int] $e = ($bits -shr 10) -band 31
+            [int] $m = $bits -band 1023
+            [int] $p = -24
+            if ($e -ne 0) { $m += 1024; $p = $e-25 }
+            if ($m -eq 0) { $mant[$j]=0; $power[$j]=0; continue }
+            while (($m -band 1) -eq 0) { $m=$m -shr 1; $p++ }
+            $mant[$j]=$m; $power[$j]=$p
+            if ($p -lt $common) { $common=$p }
+        }
+        if ($common -eq 100) { $common=0 }
+        for ([int] $j=0; $j -lt 4; $j++) {
+            [int] $shift=$power[$j]-$common
+            if ($mant[$j] -eq 0) { $coeff[$at+$j]=0; continue }
+            if ($shift -lt 0 -or $shift -gt 14 -or $mant[$j] -gt (32767 -shr $shift)) { throw 'Quartet does not fit exact INT16.' }
+            $coeff[$at+$j]=$mant[$j] -shl $shift
+        }
+        return $common
+    }
+
+    # Symmetric per-row quantization with peak/127 and ties to even.
+    static [double] Quantize([float[]] $input, [int] $start, [sbyte[]] $codes, [int] $to) {
+        [double] $peak=0
+        for ([int] $i=0; $i -lt 5120; $i++) {
+            $peak=[Math]::Max($peak,[Math]::Abs([double]$input[$start+$i]))
+        }
+        if (![double]::IsFinite($peak)) { throw 'Nonfinite gate activation.' }
+        if ($peak -eq 0) { [Array]::Clear($codes,$to,5120); return [double]0 }
+        [double] $step=$peak/127.0
+        for ([int] $i=0; $i -lt 5120; $i++) {
+            [double] $q=[Math]::Round([double]$input[$start+$i]/$step)
+            $codes[$to+$i]=[sbyte][Math]::Clamp($q,-127.0,127.0)
+        }
+        return $step
+    }
+}
+
+# A 64 by 32 gate projection tile in the resident kernel's native panel layout.
+class BonsaiGateResidentPayload {
+    static [byte[]] Prepare([float[]] $input,[byte[]] $weight,[uint16[]] $scale,[uint16[]] $bias) {
+        if ($input.Length -ne 327680 -or $weight.Length -ne 40960 -or $scale.Length -ne 1280 -or $bias.Length -ne 1280) { throw 'Invalid gate shape.' }
+        [byte[]] $data=[byte[]]::new(1001472); [int[]] $coeff=[int[]]::new(1280); [int[]] $power=[int[]]::new(320)
+        [int[]] $z=[int[]]::new(1280)
+        for ([int] $o=0; $o -lt 32; $o++) {
+            for ([int] $b=0; $b -lt 10; $b++) { $power[10*$o+$b]=[BonsaiGateQuantization]::Quartet($scale,$bias,40*$o+4*$b,$coeff) }
+            for ([int] $g=0; $g -lt 40; $g++) {
+                for ([int] $i=0; $i -lt 128; $i++) {
+                    [int] $j=128*$g+$i; [int] $c=($weight[1280*$o+($j -shr 2)] -shr (2*($j -band 3))) -band 3
+                    if ($c -gt 2) { throw 'Invalid ternary source.' }
+                    [int] $t=$c-1; $z[40*$o+$g]+=$t
+                    # Transpose four two-bit fields into the lane order consumed by
+                    # the HVX unpacker. No signed-byte weight expansion is staged.
+                    [int] $lane=128*(($i -band 31) -shr 2)+4*$o+($i -band 3)
+                    [int] $vector=$lane -shr 7
+                    [int] $at=327680+1024*$g+256*(($i -shr 5) -band 3)+128*($vector -shr 2)+($lane -band 127)
+                    $data[$at]=[byte]([int]$data[$at] -bor ($c -shl (2*($vector -band 3))))
+                }
+            }
+        }
+        [sbyte[]] $q=[sbyte[]]::new(5120)
+        for ([int] $r=0; $r -lt 64; $r++) {
+            [double] $step=[BonsaiGateQuantization]::Quantize($input,5120*$r,$q,0)
+            for ([int] $g=0; $g -lt 40; $g++) {
+                for ([int] $i=0; $i -lt 128; $i++) {
+                    [int] $at=8192*$g+2048*($i -shr 5)+128*($r -shr 2)+4*($i -band 31)+($r -band 3)
+                    $data[$at]=[byte]([int]$q[128*$g+$i]+128)
+                }
+            }
+            for ([int] $b=0; $b -lt 10; $b++) {
+                for ([int] $o=0; $o -lt 32; $o++) {
+                    [long] $seed=0
+                    for ([int] $j=0; $j -lt 4; $j++) { $seed-=128L*$coeff[40*$o+4*$b+$j]*$z[40*$o+4*$b+$j] }
+                    if ($seed -lt [int]::MinValue -or $seed -gt [int]::MaxValue) { throw 'Gate seed overflow.' }
+                    [int] $at=663552+8192*$b+4*(32*$r+$o)
+                    [BitConverter]::GetBytes([int]$seed).CopyTo($data,$at)
+                    [float] $factor=[float]($step*[Math]::Pow(2.0,[double]$power[10*$o+$b]))
+                    [BitConverter]::GetBytes($factor).CopyTo($data,745472+8192*$b+4*(32*$r+$o))
+                }
+            }
+        }
+        for ([int] $b=0; $b -lt 10; $b++) {
+            for ([int] $o=0; $o -lt 32; $o++) {
+                for ([int] $j=0; $j -lt 4; $j++) {
+                    [int] $at=655360+256*$b+128*($j -shr 1)+2*(2*$o+($j -band 1))
+                    [BitConverter]::GetBytes([int16]$coeff[40*$o+4*$b+$j]).CopyTo($data,$at)
+                }
+            }
+        }
+        # HMX column tables: shift by 0 for low byte and 8 for high byte.
+        for ([int] $plane=0; $plane -lt 2; $plane++) {
+            for ([int] $o=0; $o -lt 32; $o++) {
+                [BitConverter]::GetBytes([int]((24-8*$plane) -shl 10)).CopyTo($data,999424+256*$plane+4*$o)
+            }
+        }
+        return $data
+    }
+}
+
 function New-HeartGeneratorInput {
     # SM8550 resident ABI. Neutral biased halfwords, zero Q16 pitch padding,
     # then the noise seed and scale. PackHeart overwrites the valid ticks.
@@ -8891,6 +9000,204 @@ function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition =
     New-KokoroSystem $manifest $root ([IO.Path]::GetFullPath($Assets)) $Source (Get-FileHash -LiteralPath $Source).Hash $all $cache $packed
 }
 # END KOKORO
+
+# Bonsai gate composition. PSC owns scheduling, matrix construction, DMA and execution.
+class BonsaiGateNativePlan {
+    [hashtable]$Layout
+    [object]$Runner
+    [object]$Plan
+    [byte[]]$Given
+    [object[]]$Steps
+    [object]$Code
+    [string[]]$Names
+    [long]$VtcmBytes
+    [bool]$DiagnosticReadback
+}
+
+class BonsaiGateNativeLibrary {
+    [BonsaiGateNativePlan]$Composition
+    [object]$Library
+}
+
+function New-BonsaiGateRescaleSteps {
+    $k=[StepList, HexagonExecution]::new('rescale'); $k.Imm(4,2048); $k.Loop(0,4,'values')
+    $k.Load('load',5,0,0); $k.R2('conv-w2sf',5,5); $k.Load('load',6,1,0)
+    $k.R3('sfmpy',5,5,6); $k.Load('load',7,2,0); $k.R3('sfadd',7,7,5)
+    $k.Store('store',7,2,0); for([int]$r=0;$r -lt 3;$r++){ $k.I('addi',$r,$r,4) }
+    $k.Op('endloop0'); $k.Op('return'); $k.Steps.ToArray()
+}
+
+function New-BonsaiGateUnpackSteps {
+    $k=[StepList, HexagonExecution]::new('gate_unpack')
+    $k.Imm(9,0x03030303); $k.R2('vsplat',0,9)
+    $k.Imm(9,0x01010101); $k.R2('vsplat',1,9)
+    $k.Imm(9,0x00800080); $k.R2('vsplat',2,9)
+    $k.R3('vxor',3,3,3); $k.Imm(4,2); $k.Imm(5,16); $k.Imm(6,2); $k.Imm(7,4); $k.Imm(8,6)
+    $k.Loop(1,5,'blocks'); $k.Loop(0,4,'pairs')
+    $k.Load('vload',4,0,0)
+    for([int]$j=0;$j -lt 4;$j++){
+        if($j -eq 0){$k.R3('vand',5,4,0)}
+        else{$k.R3('vlsr-uw',5,4,5+$j); $k.R3('vand',5,5,0)}
+        $k.R3('vor',5,5,2); $k.R3('vsub-h',5,5,1); $k.R3('vxor',5,5,2)
+        $k.Store('vstore',5,1,128*$j)
+    }
+    $k.I('addi',0,0,128); $k.I('addi',1,1,512); $k.Op('endloop0')
+    for([int]$j=0;$j -lt 8;$j++){$k.Store('vstore',3,1,128*$j)}
+    $k.I('addi',1,1,1024); $k.Op('endloop1'); $k.Op('return'); $k.Steps.ToArray()
+}
+
+# Read and write spans are triples of memory number, byte offset and byte length.
+function New-BonsaiGateCall {
+    param([int]$Unit,[long]$Routine,[int[]]$Mem,[long[]]$Values,[long[]]$Reads,[long[]]$Writes,[double]$Cost)
+    $r=[ProgramSpan[], HexagonExecution]::new($Reads.Length/3)
+    $w=[ProgramSpan[], HexagonExecution]::new($Writes.Length/3)
+    for([int]$i=0;$i -lt $r.Length;$i++){
+        $r[$i]=[ProgramSpan, HexagonExecution]::new([int]$Reads[3*$i],$Reads[3*$i+1],$Reads[3*$i+2])
+    }
+    for([int]$i=0;$i -lt $w.Length;$i++){
+        $w[$i]=[ProgramSpan, HexagonExecution]::new([int]$Writes[3*$i],$Writes[3*$i+1],$Writes[3*$i+2])
+    }
+    return [ProgramCall, HexagonExecution]::new([ProgramUnit, HexagonExecution]$Unit,$Routine,$Mem,$Values,$r,$w,$Cost)
+}
+
+function Add-BonsaiGateCopy {
+    param([Collections.Generic.List[object]]$Calls,[int]$From,[long]$Src,[int]$To,[long]$Dest,[int]$Length)
+    $call=(New-BonsaiGateCall 1 3 ([int[]]@($To,$From,0,0,0,0)) ([long[]]@($Dest,$Src,$Length,0,0,0)) ([long[]]@($From,$Src,$Length)) ([long[]]@($To,$Dest,$Length)) 4)
+    $Calls.Add($call)
+}
+
+function New-BonsaiGateMark {
+    param([int]$Offset)
+    $b=[byte[]]::new(32)
+    [BitConverter]::GetBytes($Offset).CopyTo($b,8)
+    return $b
+}
+
+function New-BonsaiGateResidentPlan {
+    param([Reflection.Assembly]$Hexagon,[HexagonCatalog, Hexagon]$Catalog,[hashtable[]]$Front,[long]$OldVtcm,[bool]$DiagnosticReadback)
+    $layout=@{Activation=0;Weight=32768;Low=65536;High=73728;Folds=81920;
+        Scales=90112;Output=98304;Coefficients=106496;Steps=106752;Table=108544;Packed=110592;Bytes=131072;
+        GivenPayload=131072;PayloadBytes=1001472;ReadbackLow=0;ReadbackFolds=163840;
+        ReadbackOutput=0;ReadbackWeights=253952;ReadbackBytes=8192}
+    if($DiagnosticReadback){$layout['ReadbackOutput']=245760;$layout['ReadbackBytes']=581632}
+    $stores=[HexagonStore[], Hexagon]@([HexagonStore, Hexagon]::KeepWrap,[HexagonStore, Hexagon]::Wrap)
+    $sums=[HexagonSum[], Hexagon]@([HexagonSum, Hexagon]::Create([int[]]@(0),[int[]]@(0),[int[]]@(0,1),$stores))
+    $spec=[HexagonMatrixKernel, Hexagon]::Create(4,1,[HexagonTap, Hexagon]::Line(1,1,0),$sums,1,8192L,[HexagonWalk, Hexagon]::Stream)
+    $spec.OutputHalves=1
+    $matrix=[HexagonMatrixBuilder, Hexagon]::Build($Catalog,'gate_matrix',$spec)
+    $matrixBody=[HexagonStep[], Hexagon]::new($matrix.Length+1)
+    [Array]::Copy($matrix,0,$matrixBody,0,$matrix.Length-1)
+    $matrixBody[$matrix.Length-1]=[HexagonStep, Hexagon]::FromTable($Catalog,@{Op='syncht'},0)
+    $matrixBody[$matrix.Length]=$matrix[$matrix.Length-1]
+    $kernels=[object[]]::new(5); $kernels[0]=$matrixBody
+    $options=[HexagonPacketOptions, Hexagon]::Create(4,15,$true)
+    $kernels[1]=[HexagonPackets, Hexagon]::Group($Catalog,[HexagonStep, Hexagon]::FromTables($Catalog,[TernaryKernels, HexagonExecution]::TwinSteps('gate_twins')),$options)
+    $kernels[2]=[HexagonPackets, Hexagon]::Group($Catalog,[HexagonStep, Hexagon]::FromTables($Catalog,[TernaryKernels, HexagonExecution]::AddSteps('gate_add')),$options)
+    $kernels[3]=[HexagonPackets, Hexagon]::Group($Catalog,[HexagonStep, Hexagon]::FromTables($Catalog,[hashtable[]](New-BonsaiGateRescaleSteps)),$options)
+    $kernels[4]=[HexagonPackets, Hexagon]::Group($Catalog,[HexagonStep, Hexagon]::FromTables($Catalog,[hashtable[]](New-BonsaiGateUnpackSteps)),$options)
+    [string[]]$names=@('mark','wait','tell','copy','matrix','twins','add','rescale','unpack')
+    $calls=[Collections.Generic.List[object]]::new()
+    [long]$payload=131072
+    Add-BonsaiGateCopy $calls 1 ($payload+999424) 3 108544 512
+    Add-BonsaiGateCopy $calls 1 ($payload+991232) 3 98304 8192
+    for([int]$b=0;$b -lt 10;$b++){
+        Add-BonsaiGateCopy $calls 1 ($payload+32768*$b) 3 0 32768
+        Add-BonsaiGateCopy $calls 1 ($payload+327680+4096*$b) 3 110592 4096
+        $calls.Add((New-BonsaiGateCall 2 8 ([int[]]@(3,3)) ([long[]]@(110592,32768)) ([long[]]@(3,110592,4096)) ([long[]]@(3,32768,32768)) 4))
+        Add-BonsaiGateCopy $calls 1 ($payload+655360+256*$b) 3 106496 256
+        Add-BonsaiGateCopy $calls 1 ($payload+663552+8192*$b) 3 81920 8192
+        Add-BonsaiGateCopy $calls 1 ($payload+745472+8192*$b) 3 90112 8192
+        for([int]$j=0;$j -lt 4;$j++){
+            [long]$lo=65536+2048*$j; [long]$hi=73728+2048*$j
+            [long]$a=8192*$j; [long]$w=32768+8192*$j
+            $calls.Add((New-BonsaiGateCall 0 4 ([int[]]@(3,3,3,3,0,3)) ([long[]]@($a,$a,$w,108544,1,$lo)) ([long[]]@(3,$a,8192,3,$w,8192,3,108544,512)) ([long[]]@(3,$lo,2048,3,$hi,2048)) 10))
+        }
+        $calls.Add((New-BonsaiGateCall 2 5 ([int[]]@(3,3,0)) ([long[]]@(106496,106752,2)) ([long[]]@(3,106496,256)) ([long[]]@(3,106752,512)) 1))
+        $calls.Add((New-BonsaiGateCall 2 6 ([int[]]@(3,3,3,3,0)) ([long[]]@(65536,73728,106752,81920,1)) ([long[]]@(3,65536,8192,3,73728,8192,3,106752,512,3,81920,8192)) ([long[]]@(3,81920,8192)) 3))
+        $calls.Add((New-BonsaiGateCall 2 7 ([int[]]@(3,3,3)) ([long[]]@(81920,90112,98304)) ([long[]]@(3,81920,8192,3,90112,8192,3,98304,8192)) ([long[]]@(3,98304,8192)) 10))
+        if($DiagnosticReadback){
+            Add-BonsaiGateCopy $calls 3 65536 2 (8192*$b) 8192
+            Add-BonsaiGateCopy $calls 3 73728 2 (81920+8192*$b) 8192
+            Add-BonsaiGateCopy $calls 3 81920 2 (163840+8192*$b) 8192
+            Add-BonsaiGateCopy $calls 3 32768 2 (253952+32768*$b) 32768
+        }
+    }
+    Add-BonsaiGateCopy $calls 3 98304 2 $layout['ReadbackOutput'] 8192
+    $plan=[ProgramPlan, HexagonExecution]::Create([ProgramCall[], HexagonExecution]$calls.ToArray(),4,128)
+    $encoded=$plan.Encode(1,2)
+    $stream=[IO.MemoryStream]::new(); $at=[long[]]::new(6); $count=[int[]]::new(6); [int]$marks=0
+    for([int]$t=0;$t -lt 6;$t++){
+        $buf=$encoded[$t]
+        for([int]$i=0;$i -lt $buf.Length;$i+=32){
+            [int]$routine=[BitConverter]::ToInt32($buf,$i+4)
+            if($routine -eq 1 -or $routine -eq 2){
+                [BitConverter]::GetBytes([uint32]5).CopyTo($buf,$i)
+                [BitConverter]::GetBytes([int]([BitConverter]::ToInt32($buf,$i+8)+128)).CopyTo($buf,$i+8)
+            }
+        }
+        $marked=[IO.MemoryStream]::new()
+        $mark=(New-BonsaiGateMark 0); $marked.Write($mark,0,32)
+        for([int]$i=0;$i -lt $buf.Length;$i+=32){
+            [int]$routine=[BitConverter]::ToInt32($buf,$i+4)
+            if($routine -eq 4){
+                if($t -ne 0){throw 'Matrix call scheduled on a nonmatrix thread.'}
+                $mark=(New-BonsaiGateMark (16+16*$marks)); $marked.Write($mark,0,32)
+            }
+            $marked.Write($buf,$i,32)
+            if($routine -eq 4){$mark=(New-BonsaiGateMark (24+16*$marks));$marked.Write($mark,0,32);$marks++}
+        }
+        $mark=(New-BonsaiGateMark 8);$marked.Write($mark,0,32)
+        $bytes=$marked.ToArray();$marked.Dispose();$at[$t]=$stream.Length;$count[$t]=$bytes.Length/32
+        $stream.Write($bytes,0,$bytes.Length)
+    }
+    if($marks -ne 40 -or $stream.Length -gt 131072){throw 'Invalid matrix marks or payload overlap.'}
+    $phase=[StepPhase, HexagonExecution]::new($at,$count,1,$plan.Turn)
+    $runner=[StepRunner, HexagonExecution]::new(6,[StepPhase[], HexagonExecution]@($phase),768,[long]$layout['ReadbackBytes'],@{Patience=([long][StepRunner, HexagonExecution]::Second*120L)})
+    $given=[byte[]]::new(1132544);$stream.ToArray().CopyTo($given,0);$stream.Dispose()
+    [string]$errorText=$runner.Check($names,$given); if($errorText.Length -ne 0){throw $errorText}
+    [int]$end=-1
+    for([int]$i=0;$i -lt $Front.Length;$i++){
+        if([string]$Front[$i]['Op'] -eq 'label' -and [string]$Front[$i]['Name'] -eq 'connected_job'){$end=$i;break}
+    }
+    if($end -lt 0){throw 'Missing resource wrapper anchor.'}
+    $frontSteps=[Collections.Generic.List[hashtable]]::new()
+    $minimum=[long[]]@(4,4,$given.Length,4,($runner.Small+128))
+    [int]$request=0;[int]$check=0
+    for([int]$i=0;$i -lt $end;$i++){
+        $x=[hashtable]$Front[$i].Clone()
+        if([string]$x['Op'] -eq 'lo' -and [int]$x['x'] -eq 1 -and $i -ge 2 -and [string]$Front[$i-1]['Op'] -eq 'load' -and [int]$Front[$i-1]['s'] -eq 3){
+            [int]$n=([int]$Front[$i-1]['Offset']-4) -shr 3;[long]$v=$minimum[$n]-1;$x['i']=$v -band 65535
+            $Front[$i+1]=[hashtable]$Front[$i+1].Clone();$Front[$i+1]['i']=$v -shr 16
+        } elseif([string]$x['Op'] -eq 'lo' -and $i+1 -lt $end -and [string]$Front[$i+1]['Op'] -eq 'hi' -and [int]$Front[$i+1]['x'] -eq [int]$x['x']){
+            [long]$v=[long]$x['i'] -bor ([long]$Front[$i+1]['i'] -shl 16);[long]$new=-1
+            if([int]$x['x'] -eq 1 -and $v -eq $OldVtcm){$new=131072;$request++}
+            elseif([int]$x['x'] -eq 15 -and $v -eq $OldVtcm-1){$new=131071;$check++}
+            if($new -ge 0){$x['i']=$new -band 65535;$Front[$i+1]=[hashtable]$Front[$i+1].Clone();$Front[$i+1]['i']=$new -shr 16}
+        }
+        $frontSteps.Add($x)
+    }
+    if($request -ne 1 -or $check -ne 1){throw 'VTCM wrapper anchors changed.'}
+    $frontSteps.AddRange($runner.Job())
+    $linked=$runner.Link($Hexagon,$Catalog,$frontSteps.ToArray(),$names,$kernels,$given)
+    $result=[BonsaiGateNativePlan]::new()
+    $result.Layout=$layout;$result.Runner=$runner;$result.Plan=$plan;$result.Given=$given
+    $result.Steps=[object[]]$linked[0];$result.Code=$linked[1];$result.Names=$names
+    $result.VtcmBytes=131072;$result.DiagnosticReadback=$DiagnosticReadback
+    return $result
+}
+
+function New-BonsaiGateResidentLibrary {
+    param([Reflection.Assembly]$Hexagon,[HexagonCatalog, Hexagon]$Catalog,[hashtable[]]$Front,[long]$OldVtcm,[bool]$DiagnosticReadback)
+    [BonsaiGateNativePlan]$composition=(New-BonsaiGateResidentPlan $Hexagon $Catalog $Front $OldVtcm $DiagnosticReadback)
+    for([int]$i=0;$i -lt $composition.Steps.Length;$i++){
+        $step=[HexagonStep, Hexagon]$composition.Steps[$i];$op=$Catalog.All[$step.Op].Name
+        if($op -eq 'hi' -and ($step.i -lt 0 -or $step.i -gt 65535)){throw 'Invalid high immediate.'}
+    }
+    $library=[HexagonLibrary, Hexagon]::Create($Catalog,[HexagonTarget, Hexagon]::V73(),'libbonsai_gate_skel.so','bonsai_gate_skel_handle_invoke',[HexagonStep[], Hexagon]$composition.Steps)
+    $result=[BonsaiGateNativeLibrary]::new();$result.Composition=$composition;$result.Library=$library
+    return $result
+}
+
 
 if ($PowerMLMode -cne 'Library') {
     # A module of its own holds everything, so the objects keep working after this script returns.

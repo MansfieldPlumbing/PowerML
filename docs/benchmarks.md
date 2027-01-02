@@ -76,9 +76,9 @@ This generator uses integer arithmetic with rounded activations. It is not bit-e
 
 | Model | Number | Boundary | Verdict |
 | --- | --- | --- | --- |
-| Chatterbox Turbo | 102× | Vocoder only, 5.12 s, best of 5 runs. The final inverse transform ran on the PC and isn't in the time | One session. The median is 50.5 ms, 101×. [Raw log](https://github.com/MansfieldPlumbing/PowerML/blob/fa24cf4/docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/phone-chatterbox-result.txt) |
-| Chatterbox Turbo | About 21 s for 7 s of speech | End to end on four cloud CPU cores, so RTF 3 | From pull request 18. No raw log found |
-| Demucs v4, six stems | 15× | 5.85 s of new music a step, 16-bit samples to stems, best of 5 runs | One session, on an older build patched by hand. The median is 390.4 ms, 15.0×. The current source has only run in a simulator. [Raw log](https://github.com/MansfieldPlumbing/PowerML/blob/fa24cf4/docs/results/phone-page-fix-sm8550-20261225/demucs/phone-whole-result.txt) |
+| Chatterbox Turbo | 102× | Vocoder only, 5.12 s, best of 5 runs. The final inverse transform ran on the PC and isn't in the time | One session, on an older build patched by hand. The median is 50.5 ms, 101×. [Raw log](results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/phone-chatterbox-result.txt) |
+| Chatterbox Turbo | 33.7 s for 27.3 s of speech | Text to sound on four shared cloud CPU cores, RTF 1.23, after the weights are open | One run on a noisy machine. [Results](results/chatterbox-cpu-20261229.md) |
+| Demucs v4, six stems | 15× | 5.85 s of new music a step, 16-bit samples to stems, best of 5 runs | One session, on an older build patched by hand. The median is 390.4 ms, 15.0×. The current source has only run in a simulator. [Raw log](results/phone-page-fix-sm8550-20261225/demucs/phone-whole-result.txt) |
 | Demucs v4, six stems | About 1.0 s for 7.8 s of music | DirectML on a Radeon Pro V340L held at 300 MHz | From pull request 16. The card gave wrong answers at higher clocks |
 | YuE2 writer, 4-bit | 54.1 tokens a second on a 30 s song, 31.6 near the end of a full one | Token writer only, no sound. Playback needs 25 | **Not traced.** Quoted in notes; the phone log isn't in this repository |
 | 2-bit and 1-bit weights on HMX | 201 and 250 million multiplies a second at 64 rows | Matrix unit only, no model | Holds. Medians of 5 rounds, about 3 million outputs checked, none wrong. [Source](../yue2/phone-test/low-bit/README.md) |
