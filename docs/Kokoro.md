@@ -135,6 +135,8 @@ The generator refines the sound in 24 small steps, called residual pairs. `-Pair
 
 Both ran in one session on a warm phone, today's build first. Text to sound has not been measured with this option. [Method and hashes](results/generator-leave-out-pairs-sm8550-20261224.md).
 
+Each voice speaks with one steady set of levels, in `student/voice-levels`: Heart and `af_alloy` have a file each, and the other 52 a row each in `packs.f32`, at Heart's loudness. [What changed on 2027-01-02, not yet heard](results/voice-changes-20270102.md).
+
 ## Development
 
 ```powershell
