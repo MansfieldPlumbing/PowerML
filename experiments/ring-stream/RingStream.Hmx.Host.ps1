@@ -1,7 +1,7 @@
 #requires -Version 7.4
 # Runs on the phone, inside PowerML's runner (-HostScript): the long matrix run of New-HmxRunLibrary.ps1 with 1, 32, 64 and 128 rows, 128 in both orders.
 # The weights are random 2-bit codes (the time does not depend on their values); activations are random bytes, zero in the rows a case leaves out.
-# For each case one cold call and then warm ones; the answer keeps the record and the sums of tiles 0, 47 and 95 of the last call. Arguments: Warm.
+# For each case one cold call and then warm ones; the answer keeps the record and the sums of the first, a middle and the last tile of the last call. Arguments: Warm, Tiles.
 param([hashtable]$Phone)
 $ErrorActionPreference = 'Stop'
 $M = [Runtime.InteropServices.Marshal]; $native = $Phone.Native; $abi = $Phone.Abi
@@ -9,7 +9,7 @@ $want = @{}; foreach ($pair in $Phone.Arguments.Split(';', [StringSplitOptions]:
 $progress = [IO.Path]::Combine($Phone.Directory, 'ring-stream-progress.txt'); [IO.File]::WriteAllText($progress, ''); $lines = [Collections.Generic.List[string]]::new()
 function Say([string]$text) { $lines.Add($text); [IO.File]::AppendAllText($progress, "$text`n") }
 $allocate = & $abi.BindExport $native 'rpcmem_alloc' ([IntPtr]) ([Type[]]@([int], [uint32], [int])); $release = & $abi.BindExport $native 'rpcmem_free' ([void]) ([Type[]]@([IntPtr])); $toFile = & $abi.BindExport $native 'rpcmem_to_fd' ([int]) ([Type[]]@([IntPtr]))
-[int]$tiles = 96; [int]$tileWeights = 40960; [int]$groupBytes = 327680
+[int]$tiles = $want.Tiles ? [int]$want.Tiles : 96; [int]$tileWeights = 40960; [int]$groupBytes = 327680
 try {
     $block = $M::AllocHGlobal(16); $M::WriteInt32($block, 0, 3); $M::WriteInt32($block, 4, 1)
     [int]$code = $Phone.Control.DynamicInvoke([object[]]@([uint32]2, $block, [uint32]8)); if ($code) { throw "Unsigned code was refused, code $code." }
@@ -49,7 +49,7 @@ try {
             Say "pass=$tag $pass rc=$code done=$([BitConverter]::ToInt32($record, 44)) stage=$([BitConverter]::ToInt32($record, 36)) power=$([BitConverter]::ToInt32($record, 16)) repeats=$repeats groups=$groups ticks=$([BitConverter]::ToInt64($record, 96)) cycles=$([BitConverter]::ToInt64($record, 104)) call=$([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0))"
             if ($code) { break }
         }
-        foreach ($t in 0, 47, 95) {
+        foreach ($t in 0, ($tiles / 2 - 1), ($tiles - 1)) {
             [byte[]]$sums = [byte[]]::new(8192 * $groups); $M::Copy([IntPtr]::Add($out, 4096 + $t * 8192 * $groups), $sums, 0, 8192 * $groups)
             Say "sums=$tag $t $([Convert]::ToBase64String($sums))"
         }

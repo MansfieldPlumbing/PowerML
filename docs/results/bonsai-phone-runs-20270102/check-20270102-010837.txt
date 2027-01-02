@@ -1,0 +1,12 @@
+deeplineone 0 rc=0 done=1 wrong=0 of=1536 call=50868
+deeplineone 1 rc=0 done=1 wrong=0 of=1536 call=49478
+deeplineone 2 rc=0 done=1 wrong=0 of=1536 call=49488
+deeplineone 3 rc=0 done=1 wrong=0 of=1536 call=51233
+deeplineone 4 rc=0 done=1 wrong=0 of=1536 call=50884
+deeplineone 5 rc=0 done=1 wrong=0 of=1536 call=50511
+deeplineone 6 rc=0 done=1 wrong=0 of=1536 call=51189
+deeplineone 7 rc=0 done=1 wrong=0 of=1536 call=51331
+deeplineone 8 rc=0 done=1 wrong=0 of=1536 call=51425
+deeplineone 9 rc=0 done=1 wrong=0 of=1536 call=51087
+deeplineone 10 rc=0 done=1 wrong=0 of=1536 call=51157
+finished=check

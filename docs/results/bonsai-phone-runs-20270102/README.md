@@ -106,3 +106,25 @@ Run with `Invoke-RingStream.ps1 -Library`, which builds no phone library; the ho
 The patch is 8 bytes a place on the finished library (board post 375): the two instructions of one packet swapped, so that `loop0` stands first and its start is not 4 bytes early. One place in `outone` (file offset `0x2f74`), two in `outtwo` (`0x30dc`, `0x31c8`). With it `out_proj`, which did not finish before (request 288 above), is exact. The source fix is in PowerML `1dedb36`.
 
 `recurtwo` and the timed recurrence cases were not run: the request was to stop at the first that does not finish.
+
+## Repaired libraries, 01:05 to 01:16 on January 2
+
+Finished libraries again, nothing built. Every run: 11 calls, `rc=0 done=1`, 53 of 53 files restored. Battery 29.4 to 30.2 C, thermal status 0, `nsp0` 37 to 45 C, phone idle for about an hour.
+
+**Feed-forward lines of `2a3afc298ba4135612a2fd44e7226f5d81e431ae` / PSC `82079ea40d926c5347a2bb996cd63a0a145e5051` (board post 385).** The same two instructions swapped as for `out_proj`. All exact, `wrong=0` of 1,536. The stop at tile 392 is gone. Runs in the order of the raw files `010543` to `011224`.
+
+| Library, patched | Rows | With digests | Timed (128 rows: ahead 6) | SHA-256 after the patch | File offsets |
+|---|---|---|---|---|---|
+| `lineone` | 64 | 2.674 ms (1.64 us a bite) | 2.562 ms (1.57) | `B54E420E4F8C635A155815208FF7EF0E66A81BD7DBF0127FBC262AF1A8DE9BC9` | `0x37fc` |
+| `deeplineone` | 64 | 2.671 ms (1.64) | 2.661 ms (1.63) | `EEA24684DB8013F527B3564725B26B70A46C1D7BC93F6D7A8CACBC31FD4CF3AA` | `0x3844` |
+| `linetwo` | 128 | 4.137 ms (2.53) | 3.928 ms (2.41) | `711C852DF69EC509680B04C3255949927F0C8C2A209328E2C1B695F5040B229F` | `0x3988`, `0x3a5c` |
+| `deeplinetwo` | 128 | 3.847 ms (2.36) | 3.604 ms (2.21) | `6D87E98F75AF31398582A3F76110C8E310F656242B15956A0BAC77A2C271410C` | `0x39d0`, `0x3ad8` |
+
+**The recurrence, 64 rows (board post 405).** `recurone` of `03006630` / `48007882` with 14 instruction words changed: the addresses of x and the work area, which were 256 bytes off a 2,048-byte line. SHA-256 after: `DF2921769F263B70B833B186F81FD0FDD4E4B8FEFB0B999D83BECFDEF31ED3F6`.
+
+| Raw file `check-20270102-` | Case | Result | Time |
+|---|---|---|---|
+| `011402` | with digests | `done=1 quit=0`, off exact arithmetic by 0.243 % (heads) and 0.322 % (tables), as in QEMU | 2.033 ms |
+| `011500` | timed | the same | 1.850 ms |
+
+`wrong=` is large on these lines and means nothing: the answer holds floats. `recurtwo` was not run: its addresses have the same fault.
