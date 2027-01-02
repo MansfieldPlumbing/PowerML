@@ -6,7 +6,7 @@
 # A tile is 32 outputs by 40 sets of 128 inputs for gate and up, and by four or five pieces of eight sets for down, whose codes have a step for each piece. Every sum leaves the unit once a tile, or once a piece for down.
 class LineCall {
     static [int] $XBytes = 1310720; static [int] $CodeBytes = 327680; static [int] $PieceBytes = 65536; static [int] $Digests = 3; static [int] $Rooms = 9; static [int] $Jobs = 1728; static [int] $Batches = 456
-    static [int] $SmallBytes = 53248; static [int] $JobsAt = 53248; static [int] $BatchesAt = 61440; static [int] $Stream = 69632; static [int] $Masks = 256
+    static [int] $SmallBytes = 53248; static [int] $JobsAt = 53248; static [int] $BatchesAt = 61440; static [int] $Stream = 69632; static [int] $Masks = 256; static [int] $Signed = 640
     # a grain: eight sets of a tile. 2-bit weights, scales, then bytes as the matrix unit takes them. Behind a tile's grains its output table for the low plane of its sums, 256 bytes, for down one a piece; in fast memory the high plane's is
     # behind each. Planes: 64 rows by 32 outputs in 16 bits
     static [int] $Codes = 8192; static [int] $Scales = 256; static [int] $GrainBytes = 32768; static [int] $TileBytes = 163840; static [int] $Planes = 4096; static [int] $Tables = 2560
@@ -39,7 +39,7 @@ function Get-LineStream { $end = [LineCall]::Stream; foreach ($one in [LineCall]
 function Get-LineStacks([int]$Groups, [int]$n) { 8192 + $Groups * [LineCall]::XBytes + 8192 * $n }
 function Get-LineOutput([int]$Groups) { (Get-LineStacks $Groups 7) + 32768 + 4 * $Groups * (4352 + 640) }
 
-function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Clocks, [switch]$Stall, [switch]$Late, [switch]$Touch, [long]$VtcmBytes = 8388608) {
+function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Clocks, [switch]$Stall, [switch]$Late, [switch]$Touch, [switch]$Deep, [long]$VtcmBytes = 8388608) {
     $f = [LineCall]::Map($Groups, $Places, $Bytes, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [LineCall]::Jobs; $fours = 4 * $Groups; $items = [LineCall]::Batches * $fours; $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }
     $rooms = Get-LineStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $scales_ = $rooms + 32768; $worths_ = $scales_ + $fours * 4352; $standAt = Get-LineStacks $Groups 6; $longAt = Get-LineOutput $Groups
@@ -132,7 +132,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         # r24 the tile, r25 its grains, r27 its coefficients' number, r20 a job's bytes
         Label 'making'; Clock; Keep 12 19 $h_.Began; Left 1 16 2; Put 2 21 ([LineCall]::JobsAt); Sum 1 1 2; Get 22 1 0; Imm 25 5; Imm 27 1; Imm 20 ([LineCall]::JobBytes(0)); Right 1 22 24; IfMoreThan 1 0 'make_down'; Goto 'make_known'
         Label 'make_down'; Mov 25 1; Mov 27 1; Times 20 1 ([LineCall]::JobBytes(1)); Label 'make_known'; And 1 17 ($Ring - 1); Times 24 1 $f.RingBytes; Sum 24 24 18; And 1 16 1; $script:k.R3('mpyi', 1, 1, 20); Sum 24 24 1
-        Mov 0 24; Times 1 25 ([LineCall]::Codes); Sum 1 1 24; And 3 16 ($Bytes - 1); Times 3 3 ([LineCall]::TileBytes); Put 4 18 $f.Bytes; Sum 3 3 4; Put 2 18 ($f.Small + [LineCall]::Masks); Mov 5 25; Call 'make'
+        Mov 0 24; Times 1 25 ([LineCall]::Codes); Sum 1 1 24; if ($Deep) { And 3 16 ($Bytes - 2); And 2 16 1; Left 2 2 10 } else { And 3 16 ($Bytes - 1) }; Times 3 3 ([LineCall]::TileBytes); Put 4 18 $f.Bytes; Sum 3 3 4; if ($Deep) { Sum 3 3 2 }; Put 2 18 ($f.Small + ($Deep ? [LineCall]::Signed : [LineCall]::Masks)); Mov 5 25; Call 'make'
         # the unit's output tables, the low planes' as they come and the high planes' behind them, 8 places further down. The hands' part of the words goes where the answers will need it, because the tile's place is used again before:
         # the rest of each output's scale, twice, and for down how much finer its numbers are
         Times 1 25 ([LineCall]::Codes + [LineCall]::Scales); Sum 1 1 24; And 2 16 ($Bytes - 1); Times 2 2 ([LineCall]::Tables); Put 3 18 $f.Tables; Sum 2 2 3; Imm 4 ([HalfKernels]::Above()); $script:k.R2('vsplat', 2, 4); Imm 4 31744; $script:k.R2('vsplat', 3, 4)
@@ -175,15 +175,17 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         $script:k.Leave()
     }
     # what stays in registers from job to job; whatever waits takes some of them
-    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 896; Imm 28 0 } }
+    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 ($Deep ? 2047 : 896); Imm 28 0 } }
     # The matrix unit's jobs, a tile at a time for all rows. r16 jobs done, r19 jobs that the feeder has cleared, as last seen. Nothing else is looked up or worked out here: the unit stands still meanwhile.
     # That a job's sums are there is told while the next job runs, because the unit would stand still until then; before the thread waits, it tells. Waits are timed by what was missing; with $Clocks also each job.
+    # With $Deep a turn is two jobs, two tiles side by side.
+    $also = $Deep ? 1 : 0
     Part 'matrix' 'Group' {
         $script:k.Enter(); Imm 16 0; Imm 19 0; Put 1 18 ($f.Planes + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }
-        Label 'job'; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
-        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; IfMore 19 16 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants
-        Label 'cleared'; if ($Clocks) { Since; Constants }; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(8, 28)) { Get $one[0] 1 $one[1] }
-        ByteTiles; Keep 9 23 $w_.Ends; Mov 16 16 1; if ($Clocks) { Spent ($w_.Ticks + 16) }; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
+        Label 'job'; Mov 15 16 $also; IfMore 19 15 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 15 'cleared'
+        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; Mov 15 16 $also; IfMore 19 15 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants
+        Label 'cleared'; if ($Clocks) { Since; Constants }; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(8, 28)) { Get $one[0] 1 $one[1] }; if ($Deep) { Get 20 1 36 }
+        if ($Deep) { DeepTiles ([LineCall]::Tables) } else { ByteTiles }; Keep ($Deep ? 20 : 9) 23 $w_.Ends; Mov 16 16 (1 + $also); if ($Clocks) { Spent ($w_.Ticks + 16) }; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
     # Copies, and the jobs that may begin: a job's tile must be bytes, its batch's place free, and its codes there. r24 batches asked for, r19 batches here, r17 jobs cleared, r22 the next one's word, r27 how often nothing moved
     Part 'feeder' 'Group' {
@@ -218,7 +220,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Add-StandParts
         Add-ByteStandParts
     }
-    $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + [UnpackKernels]::Unpack('make') })
+    $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + ($Deep ? [TightKernels]::Unpack('make', $false, $true, $true) : [UnpackKernels]::Unpack('make')) })
     foreach ($one in @('row_norm', 'RowNorm', 'Short'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     foreach ($one in @('add_four', 4), @('add_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [HalfKernels]::Add($one[0], $one[1], 2, 20480) }) }
     $script:parts.Add(@{ Name = 'silu'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_silu' }) + [HalfKernels]::Silu('silu', 4096) })
