@@ -2,7 +2,7 @@
 
 **Start here.** This is the one current page for running Ternary Bonsai 2.5 27B on the Hexagon chip of a OnePlus 11. If another file disagrees with it, this page is newer; fix whichever is wrong. Whoever changes the state updates this page in the same pull request.
 
-Last updated January 2, 2027, about 06:40 US Eastern.
+Last updated January 2, 2027, about 06:40 US Eastern. The whole-model run had not started.
 
 ## The goal
 
@@ -28,10 +28,9 @@ OnePlus 11, 128 tokens unless said. Records: [phone runs of January 2](results/b
 
 The times come from separate runs of 11 calls, each on a cool phone. They are not a long run.
 
-### Reported, not yet in this repository
+### The first part of the whole-model run
 
-- Eight layers in two processes passed on January 2: layer 3 was 0.32 to 0.46 % off (below the 1 % limit) and the log ended `finished=bonsai`. This is part 1 of the run below, made with a corrected diagnostic.
-- **Open:** what that diagnostic corrected, and whether part 2 needs the same change. The files are only on the laptop. Settle this before part 2.
+Eight layers in two processes passed on the phone on January 2: `x` behind layer 3 was 0.32 to 0.46 % off (the limit is 1 %) and the log ended `finished=bonsai`. It is not a run of the model: its next words and speed mean nothing. The record is in [PowerML 153](https://github.com/MansfieldPlumbing/PowerML/pull/153) (`docs/results/bonsai-phone-diagnostic-20270102`).
 
 ### Only in the simulator (QEMU)
 
@@ -46,13 +45,13 @@ About 350 tokens a second for all 64 layers with the ends, at the start of a pro
 
 ## The one next step
 
-**Run all 64 layers on the phone** (part 2 of the first whole-model run), after the open point above is settled. The [host's README](https://github.com/MansfieldPlumbing/PowerML/blob/feat/bonsai-host-20270102/experiments/bonsai-host/README.md) has it from cold.
+**Run all 64 layers on the phone** (part 2 of the first whole-model run). The [host's README](https://github.com/MansfieldPlumbing/PowerML/blob/feat/bonsai-host-20270102/experiments/bonsai-host/README.md) has it from cold.
 
-Use these commits, whatever has merged since. Other commits can build another `layers` library, which would first have to be right by itself.
+Use these commits, whatever has merged since. The PowerML commit holds a one-line fix that part 1 needed (`[void]` before `[BonsaiHost]::Main`), so a folder made without it stops with `Cannot convert the "BonsaiHost" value`. Other commits can build another `layers` library, which would first have to be right by itself.
 
 | Repository | Branch | Commit |
 | --- | --- | --- |
-| PowerML | `feat/bonsai-host-20270102` | `2bb860b` |
+| PowerML | `feat/bonsai-host-20270102` | `af0aac885` |
 | PSC | `feat/bonsai-host-base3-20270102` | `239724d` (`PSC.ps1` SHA-256 starts `91546F4B`) |
 
 On the PC, make the folder. It prints its own digest:
@@ -82,13 +81,14 @@ It needs about 9.4 GB of free memory on the phone and the checkpoint in the app'
 
 ## Open pull requests, in merge order
 
+[PSC 171](https://github.com/MansfieldPlumbing/PSC/pull/171) and [PowerML 149](https://github.com/MansfieldPlumbing/PowerML/pull/149) (several layers in one call) are merged.
+
 | Order | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
-| 1 | [PSC 171](https://github.com/MansfieldPlumbing/PSC/pull/171), then [PowerML 149](https://github.com/MansfieldPlumbing/PowerML/pull/149) | Several layers in one call | Nothing: checks are green |
-| 2 | [PSC 168](https://github.com/MansfieldPlumbing/PSC/pull/168), then [PowerML 144](https://github.com/MansfieldPlumbing/PowerML/pull/144) | The host for all 64 layers | Order 1 |
-| 3 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages | Order 1, and its phone runs. It changes today's library |
-| 4 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
-| 5 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 3, and a first whole run in QEMU |
+| 1 | [PSC 168](https://github.com/MansfieldPlumbing/PSC/pull/168), then [PowerML 144](https://github.com/MansfieldPlumbing/PowerML/pull/144) | The host for all 64 layers | Merging `main` in and building the folder once |
+| 2 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
+| 3 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
+| 4 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 2, and a first whole run in QEMU |
 
 ## Folders on the development PC
 
@@ -98,7 +98,7 @@ By name only, since this repository is public. Don't move or delete any of them 
 | --- | --- |
 | `PowerML-attn69-20270101` | The checkout the phone runs were made from, with the built libraries |
 | `PowerML-layer-reference-20261231` | The Bonsai weights and reference values; no other copy of the weights was found beside it |
-| `PowerML-bonsai-phone-diagnostic-20270102` | The corrected eight-layer diagnostic and its logs. **Not pushed** |
+| `PowerML-bonsai-phone-diagnostic-20270102` | Where the eight-layer run was made. Its fix is in PowerML 144 and its logs in PowerML 153 |
 | `PSC-vtcm256-proof-20270102` | A check that a 256-token recurrent stage fits in the chip's 8 MiB (8,155,136 bytes). A packing check only. **Not pushed** |
 
 ## Rules
