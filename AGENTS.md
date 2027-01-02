@@ -1,5 +1,14 @@
 # PowerML — AGENTS.md
 
+## No interpreted builds
+
+**Scott refuses interpreted builds. Nothing of ours builds or runs through the PowerShell interpreter: not a builder, not a kernel script, not an on-chip program, not a fixture maker. PSC compiles it first.**
+
+- Compile each one once, keep the result by the SHA-256 of its source and of `PSC.ps1`, and compile again only what changed.
+- Compile time is no reason to leave something as a script. Neither is "it is only 2 seconds" or "it is only an experiment".
+- The one bootstrap: `PSC.ps1` runs as a script to compile. It compiles, and does nothing else that way.
+- A script here that still runs interpreted is a fault to fix, not a pattern to copy. Do not write a new one. If you cannot compile what you need, say so to Scott and stop.
+
 ## Before you write a Hexagon builder, look here
 
 The fast path exists. **Build the library once and send the work as data.** Don't write a builder that is already here, and don't build a new library for each variant.
@@ -90,7 +99,7 @@ Treat physical resources as complementary capabilities, not fixed workload categ
 - Seek original SafeTensors weights before converting another distribution. Establish the meaning, provenance and precision of extracted data; a lossy repack of quantized weights is not the original model.
 - Define native packing, calibration, scaling, alignment, residency and state according to the computation and hardware. Verify the representation against its source values and intended numerical behavior. Do not let a file format dictate execution.
 - All implementation source, including experiments and tests, must be typed PowerShell under PSC's STS contract. No C, C++, C#, Python, Add-Type, foreign executable strings, external compilers or ML runtimes.
-- **No runtime interpretation.** Compile all executable behavior through PSC before invocation, including dynamic or modified source, scriptblocks, ASTs, bytecode, IL, operators and graphs. No eval, interpreter, interpreted fallback or second execution engine. Native APIs, typed data processing, compiled dispatch and PSC compilation before invocation are not interpretation. A compiled wrapper around an interpreter is still prohibited. Existing authorized build bootstrap is migration debt, not runtime acceptance.
+- **No runtime interpretation.** Compile all executable behavior through PSC before invocation, including dynamic or modified source, scriptblocks, ASTs, bytecode, IL, operators and graphs. No eval, interpreter, interpreted fallback or second execution engine. Native APIs, typed data processing, compiled dispatch and PSC compilation before invocation are not interpretation. A compiled wrapper around an interpreter is still prohibited. This covers builds: see "No interpreted builds" at the top.
 - External tools may be studied or used as explicitly authorized independent test oracles, out of the production path. Extend PSC for genuinely missing general-purpose facilities; do not create a second compiler or interpreter.
 
 ## 6. Computational mutability and composition
