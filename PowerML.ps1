@@ -3173,7 +3173,30 @@ function Read-StudentReadings([string] $Text) {
             'S' { $result.Meaning["$($c[1])`t$($c[2])`t$($c[3])"] = [double]$c[4] }
         }
     }
+    Set-StudentFullVowels $result.Words
     $result
+}
+# Moby marks a noun by moving the stress and leaves the verb's sounds as they were. That is right for import, but not where the vowel is a weak e
+# that ends its syllable: a detail is DEE-tail, never DIH-tail. Such a row takes the sounds of another reading stressed in the same place, or else
+# the long vowel. Where the other reading gives the i a stress of its own, as in guillotine, it is full already and stays.
+function Set-StudentFullVowels($Words) {
+    $vowels = 'AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'
+    foreach ($word in $Words.Keys) {
+        $letter = $word.IndexOfAny([char[]]'aeiouy'); if ($letter -lt 0 -or $letter + 2 -ge $word.Length -or $word[$letter] -cne [char]'e' -or $word[$letter + 1] -ceq $word[$letter + 2]) { continue }; $rows = $Words[$word]
+        foreach ($row in $rows) {
+            $mark = $row.Phones.IndexOf('ˈɪ', [StringComparison]::Ordinal); if ($mark -lt 0 -or $mark + 3 -ge $row.Phones.Length -or !$row.Roles[0]) { continue }
+            $next = $mark + 3; if ([int]$row.Phones[$next] -eq 0x2CC) { $next++ }; if ($vowels.IndexOf($row.Phones[$mark + 2]) -ge 0 -or $next -ge $row.Phones.Length -or $vowels.IndexOf($row.Phones[$next]) -lt 0) { continue }
+            # The same place in a reading that is stressed later: its marks there would come before this vowel.
+            $weak = $false; $other = $null
+            foreach ($r in $rows) {
+                if ([object]::ReferenceEquals($r, $row)) { continue }; $at = $r.Phones.IndexOf([char]0x2C8)
+                if ($at -eq $mark) { if ([int]$r.Phones[$mark + 1] -ne 0x26A -and (!$other -or $r.Senses -gt $other.Senses)) { $other = $r } }
+                elseif ($at -gt $mark -and $r.Phones[$mark] -cin [char]0x26A, [char]'i') { $weak = $true }
+            }
+            if (!$weak) { continue }
+            if ($other) { $row.Phones = $other.Phones } else { $full = $row.Phones.ToCharArray(); $full[$mark + 1] = [char]'i'; $row.Phones = [string]::new($full) }
+        }
+    }
 }
 
 function Split-StudentWords([string] $Text) {
@@ -4823,6 +4846,9 @@ function Open-StudentWordParts($Frontend, [type] $Lexicon, [type] $Kernel, [stri
                 if ($rule) { $sound = $Learned.Read($lower); if ($sound.IndexOfAny('AIOWYaeiouæɑɐɒɔəɚɛɜɪʊʌᵻ'.ToCharArray()) -lt 0) { continue } } else { $sound = $word ? $word.Sound : $was }
                 if ($known) { $sound = Select-StudentStressed (@($sound) + @($was) + @($token.Alternatives)) ([int]$book.Substring(0, 1)) ([int]$book.Substring(1)) }
                 elseif ($law) { $sound = Select-StudentStressed (@($sound) + @($was) + @($token.Alternatives)) (Measure-StudentStress $sound)[1] $law }
+                # Janeway is one name and not Jane and way. The dictionary gives names that end like it one stress: Conway, Galway, Milford, Clemson, Appleton
+                # (40 of 41), where a thing keeps two: doorway, archway.
+                if ($word -and $word.Second -and [char]::IsUpper($token.Word[0]) -and $word.Second.Text -cin 'way', 'ford', 'son', 'ton') { $sound = $sound.Replace('ˌɔɹd', 'əɹd').Replace('ˌʌn', 'ən').Replace('ˌ', '') }
                 $spoken = ConvertTo-StudentSpoken $sound $was; if (!$word -and $spoken -ceq $was) { continue }
             }
             if (([string]$result.KokoroPhones).Substring($token.EmissionStart, $was.Length) -cne $was) { continue }
@@ -9238,6 +9264,7 @@ function New-KokoroSystem($Manifest, [string] $Root, [string] $Assets, [string] 
     $made | Add-Member ScriptMethod Open { param([string] $Name) , (Read-PowerMLResource $this $Name) }
     $made | Add-Member ScriptMethod Where { param([string] $Name) Get-PowerMLPath $this $this.Manifest.Resources[$Name] }
     $made | Add-Member ScriptMethod Parts { Get-PowerMLParts $this }
+    $made | Add-Member ScriptMethod Choices { Get-KokoroChoices $this }
     $made
 }
 
@@ -9246,6 +9273,17 @@ function Get-PowerMLParts($System) {
     $here = { param($needs) $gone = @(foreach ($n in $needs) { if ((Test-PowerMLResource $System $n) -cne 'Here') { $n } }); $gone.Count ? "missing $($gone -join ', ')" : 'here' }
     foreach ($stage in $System.Manifest.Stages.Keys | Sort-Object) { foreach ($name in $System.Manifest.Stages[$stage].Keys | Sort-Object) { $a = $System.Manifest.Stages[$stage][$name]; [pscustomobject]@{ Stage = $stage; Name = $name; Status = $a.Status; Resources = & $here $a.Needs; InUse = $System.Composition[$stage] -ceq $name; Open = $a.Open } } }
     foreach ($name in $System.Manifest.Voices.Keys | Sort-Object) { $a = $System.Manifest.Voices[$name]; [pscustomobject]@{ Stage = 'Voice'; Name = $name; Status = $a.Status; Resources = & $here @($a.Resource).Where({ $_ }); InUse = $System.Composition.Voice -ceq $name; Open = $a.Open } }
+}
+
+# The voices an app offers, Heart first: those with levels of their own, accepted by ear and here. Name is what Select-Kokoro and Voices take.
+# GainDb is for the phone generator's sound only; the CPU generator measures its own levels and needs none.
+function Get-KokoroChoices($System) {
+    [pscustomobject]@{ Name = 'Heart'; Label = 'Heart'; GainDb = 0.0; InUse = $System.Composition.Voice -ceq 'Heart' }
+    $packs = $System.Manifest.VoicePacks
+    foreach ($name in $packs.Calibrated.Keys | Sort-Object) {
+        $own = $packs.Calibrated[$name]; if (!$own['Heard'] -or !($packs.Levels.ContainsKey($name) -or $name -cin $packs.LevelRows) -or (Test-PowerMLResource $System "Pack:$name") -cne 'Here') { continue }
+        [pscustomobject]@{ Name = $name; Label = $own.Label; GainDb = [double]$own.GainDb; InUse = $System.Composition.Voice -ceq $name }
+    }
 }
 
 function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition = 'Preferred') {
@@ -9263,6 +9301,11 @@ function Open-Kokoro([string] $Source, [string] $Assets, [string] $Composition =
     if (!$manifest.Compositions.ContainsKey($Composition)) { throw "No composition $Composition. There are $(@($manifest.Compositions.Keys | Sort-Object) -join ', ')." }
     foreach ($name in $manifest.VoicePacks.Levels.Keys) { $manifest.Resources["VoiceLevels:$name"] = @{ Pack = $true; In = 'Repository'; File = "student/voice-levels/$name.f32"; SHA256 = $manifest.VoicePacks.Levels[$name]; Kind = 'Relationship' } }
     foreach ($name in $manifest.VoicePacks.SHA256.Keys) { $manifest.Resources["Pack:$name"] = @{ In = 'Assets'; File = "$($manifest.VoicePacks.Folder)/$name.pt"; SHA256 = $manifest.VoicePacks.SHA256[$name]; Kind = 'Voice' }; $manifest.Voices[$name] = @{ Form = 'Pack'; Resource = "Pack:$name"; Status = $manifest.VoicePacks.Status; About = "Kokoro $name"; Open = $manifest.VoicePacks.Open } }
+    foreach ($name in $manifest.VoicePacks.Calibrated.Keys) {
+        $own = $manifest.VoicePacks.Calibrated[$name]; if (!$manifest.VoicePacks.SHA256.ContainsKey($name)) { throw "PowerML.psd1 describes $name, which is no voice pack." }
+        $manifest.VoicePacks.Height[$name] = $own.Height
+        if ($own['Heard']) { $manifest.Voices[$name].Status = 'Candidate'; $manifest.Voices[$name].Open = $own.Open }
+    }
     $all = [ordered]@{}; foreach ($s in 'Pronunciation', 'Timing', 'Pitch', 'Field', 'Voice', 'Generator', 'Gestures') { $all[$s] = $manifest.Compositions[$Composition][$s] }
     New-KokoroSystem $manifest $root ([IO.Path]::GetFullPath($Assets)) $Source (Get-FileHash -LiteralPath $Source).Hash $all $cache $packed
 }

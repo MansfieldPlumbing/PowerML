@@ -59,6 +59,8 @@ function Import-Demucs([int] $wide) {
     if (-not $wide) { $wide = if ([System.Runtime.Intrinsics.Vector512]::IsHardwareAccelerated) { 512 } elseif ([System.Runtime.Intrinsics.Vector256]::IsHardwareAccelerated) { 256 } else { 128 } }
     $file = Join-Path $PSScriptRoot "bin/Demucs$wide.dll"
     if (-not (Test-Path -LiteralPath $file)) { $file = & (Join-Path $PSScriptRoot 'Build-Demucs.ps1') -Wide $wide }
+    $compute = Join-Path (Split-Path $file) 'D3D12Compute.dll'
+    if (Test-Path -LiteralPath $compute) { $null = [Reflection.Assembly]::LoadFrom($compute) }
     $null = [Reflection.Assembly]::LoadFrom($file)
 }
 

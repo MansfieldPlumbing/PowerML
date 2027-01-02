@@ -1,7 +1,7 @@
 # Runs the one-call layer's steps in QEMU's user mode: dot-source after PSC's kernel test's beginning (Get-Code's $catalog, $step, $packets, $option, $layoutOf, $encoder, $encoding) and AttentionCall.Program.ps1.
 function ConvertTo-CallSteps([object]$made, [object[]]$job) {
     $all = [Collections.Generic.List[object]]::new(); $all.AddRange($step::FromTables($catalog, $job))
-    foreach ($part in $made.Parts) { $list = $step::FromTables($catalog, [object[]]$part.Steps); if ($part.Mode -eq 'Group') { $list = $packets::Group($catalog, $list, $option::Create(4, 63, $true)) }; $all.AddRange($list) }
+    foreach ($part in $made.Parts) { $own = [object[]]$part.Steps; if ($part.Mode -eq 'Lanes') { $own = [object[]][FloatStand]::Lower([hashtable[]]$own) }; $list = $step::FromTables($catalog, $own); if ($part.Mode -ne 'Plain') { $list = $packets::Group($catalog, $list, $option::Create(4, 63, $true)) }; $all.AddRange($list) }
     $typed = [Array]::CreateInstance($step, $all.Count); $all.ToArray().CopyTo($typed, 0); , $typed
 }
 # Any program of that form: r18 fast memory, r20 the input, r21 what was given, from a page in, r23 the output. Returns the first $Kept bytes of the output and what was given from $BackAt on.
