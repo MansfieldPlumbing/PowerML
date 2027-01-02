@@ -53,6 +53,11 @@ try {
             $busy = if ($t[3] -gt 0) { 100.0 * $t[4] / $t[3] } else { 0 }
             Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'phases_ms acts_wait={0:0.00} setup={2:0.00} loop={3:0.00} multiply={4:0.00} busy_share={5:0.0}% wait_weights={6:0.00} wait_planes={7:0.00} wait_codes={8:0.00} drain={9:0.00} inner={10:0.00},{11:0.00},{12:0.00},{13:0.00} fold={14:0.00},{15:0.00},{16:0.00},{17:0.00}', $t[0], $t[1], $t[2], $t[3], $t[4], $busy, $t[5], $t[6], $t[7], $t[8], $t[9], $t[10], $t[11], $t[12], $t[13], $t[14], $t[15], $t[16]) + " residual_ms=$(([BitConverter]::ToUInt32($phases, 68) / 19200.0).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture)) timed_out=$([BitConverter]::ToInt32($record, 176)) weight_looks_again=$([BitConverter]::ToUInt32($phases, 4))" + [string]::Format([Globalization.CultureInfo]::InvariantCulture, ' join={0:0.00},{1:0.00},{2:0.00},{3:0.00} row={4:0.00},{5:0.00},{6:0.00},{7:0.00}', [object[]]$t[18..25]))
         }
+        # the attention programs' matrix thread: ticks (19.2 MHz) from record byte 1,024, in AttentionCall.Program.ps1's order; the tenth and last is the runner's edge
+        if ($name -like 'attn*') {
+            [byte[]]$words = [byte[]]::new(44); $M::Copy([IntPtr]::Add($out, 1024), $words, 0, 44); $t = (0..10).ForEach({ [BitConverter]::ToUInt32($words, 4 * $_) / 19200.0 }); $call = ([BitConverter]::ToInt64($record, 8) - [BitConverter]::ToInt64($record, 0)) / 19200.0
+            Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'ms call={11:0.00} first_copies={0:0.00} weights={1:0.00} free_place={2:0.00} codes={3:0.00} multiplying={4:0.00} end={5:0.00} scores_reads={6:0.00} between={7:0.00} before_first={8:0.00} after_last={9:0.00} edge={10:0.00} busy_share={12:0.0}%', [object[]]($t + $call + (100 * $t[4] / [Math]::Max($call, 0.001)))))
+        }
         if ($code) { break }
     }
     $null = $Phone.Close.DynamicInvoke([object[]]@($handle))

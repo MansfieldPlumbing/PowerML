@@ -15,16 +15,16 @@ from 4,096 the digests (128 bytes a step and hand, 512 a step), from 45,056 x2, 
 The first thread's ticks, record words from 1,024: until everything that is needed first is in fast memory, waiting for weights, for a free place for planes, for codes, multiplying, and after
 the last tile.
 #>
-param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Runner, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'
 $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $env:POWERML_PSC = (Resolve-Path -LiteralPath $PscPath).Path
-$PowerML = $Base; $part_ = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part_]
+$PowerML = $Base; $part_ = $Feed ? 'feed' : $Half ? 'half' : 'whole'; $called = $Runner ? 'attnrun' : @{ whole = 'attncall'; half = 'attnhalf'; feed = 'attnfeed' }[$part_]
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
 foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
 . "$PSScriptRoot/AttentionCall.Program.ps1"
 if ([AttentionCall]::Fast().End -gt $VtcmBytes) { throw 'The parts do not fit in fast memory.' }
-$made = New-AttentionCallSteps -Which $part_; $given = 4096 + 4096 + (Get-AttentionCallStream $part_) + 4 * [AttentionCall]::ChunkBytes
+$made = New-AttentionCallSteps -Which $part_ -Runner:$Runner; $given = 4096 + 4096 + (Get-AttentionCallStream $part_) + 4 * [AttentionCall]::ChunkBytes
 $layout = [ordered]@{ Tiles = 1; InputBytes = [AttentionCall]::XBytes + 128 + 16384; WeightBytes = $given; ParameterBytes = 4096; OutputBytes = $made.OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $made.OutputBytes / 2; ResidentPayloads = $true }
 $front = @(Get-LowBitFront $made.Job $layout); $first = $front.IndexOf($made.Job[0]); for ($i = 0; $i -lt $made.Job.Length; $i++) { if (![object]::ReferenceEquals($front[$first + $i], $made.Job[$i])) { throw 'The wrapper changed the job steps.' } }
 # the routines' steps in packets, as PSC's own kernel test packs them

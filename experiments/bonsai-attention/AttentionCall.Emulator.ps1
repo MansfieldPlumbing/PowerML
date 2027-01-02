@@ -31,10 +31,11 @@ function Invoke-CallSteps([object]$made, [byte[]]$in, [byte[]]$given, [string]$F
     } finally { Remove-Item -LiteralPath $file -ErrorAction Ignore }
     $script:codeBytes = $code.Length; $script:ranSeconds = $clock.Elapsed.TotalSeconds; , $said.ToArray()
 }
-function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = 'whole', [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Everything) {
-    $made = New-AttentionCallSteps -Emulate -Which $Which -Stall:$Stall -Late:$Late; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, [AttentionCall]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }; $backAt = $Everything ? 0 : $cacheAt   # -Everything: all that was given comes back, not only this layer's cache
+function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = 'whole', [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Everything, [switch]$Runner) {
+    $made = New-AttentionCallSteps -Emulate -Which $Which -Stall:$Stall -Late:$Late -Runner:$Runner; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, [AttentionCall]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }; $backAt = $Everything ? 0 : $cacheAt   # -Everything: all that was given comes back, not only this layer's cache
     $all = Invoke-CallSteps $made $in $given $Folder $Qemu (Get-AttentionCallStacks 0) $backAt $Seconds $Noise; $codeBytes = $script:codeBytes
     $first = Get-AttentionCallStacks 0; if ($all.Length -ne $first + $given.Length - $backAt) { throw "The program wrote $($all.Length) bytes." }
     $d = 512 * [AttentionCall]::Digests; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
-    [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $script:ranSeconds; CodeBytes = $codeBytes }
+    $cut = { param($at, $length) $part = [byte[]]::new($length); [Array]::Copy($all, $at, $part, 0, $length); , $part }   # a range index over 200 MB runs out of memory
+    [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = (& $cut 0 4096); Digests = (& $cut 4096 $d); X = (& $cut (4096 + $d) ($first - 4096 - $d)); Cache = (& $cut $first ($all.Length - $first)); Seconds = $script:ranSeconds; CodeBytes = $codeBytes }
 }
