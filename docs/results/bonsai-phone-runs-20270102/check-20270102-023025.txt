@@ -1,0 +1,23 @@
+deepattnline 0 rc=0 done=1 wrong=0 of=2048 call=43776
+ticks 1204 7576 10920 0 0 4291 2646 16474 693 6 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 1 rc=0 done=1 wrong=0 of=2048 call=44292
+ticks 1210 6603 12471 0 0 4212 2734 16332 758 6 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 2 rc=0 done=1 wrong=0 of=2048 call=44376
+ticks 1240 8099 11156 0 0 4174 2735 16254 743 7 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 3 rc=0 done=1 wrong=0 of=2048 call=45044
+ticks 1230 8180 11439 0 0 4242 2524 16654 802 8 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 4 rc=0 done=1 wrong=0 of=2048 call=44608
+ticks 1229 7858 11626 0 0 4272 2566 16302 781 6 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 5 rc=0 done=1 wrong=0 of=2048 call=44723
+ticks 1228 6851 12788 0 0 4246 2553 16308 777 5 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 6 rc=0 done=1 wrong=0 of=2048 call=44562
+ticks 1211 8162 11348 0 0 4237 2511 16330 788 7 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 7 rc=0 done=1 wrong=0 of=2048 call=45143
+ticks 1231 7893 11955 0 0 4294 2549 16442 802 7 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 8 rc=0 done=1 wrong=0 of=2048 call=45490
+ticks 1203 7610 12755 0 0 4293 2563 16198 896 8 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 9 rc=0 done=1 wrong=0 of=2048 call=44347
+ticks 1234 8981 10175 0 0 4229 2536 16437 780 6 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnline 10 rc=0 done=1 wrong=0 of=2048 call=44627
+ticks 1215 7362 12004 0 0 4284 2727 16270 785 7 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+finished=check

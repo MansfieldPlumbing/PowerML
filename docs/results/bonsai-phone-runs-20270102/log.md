@@ -449,3 +449,17 @@ Medians of the raw files' ticks lines, 19.2 MHz. For `deeplinetwo`: 0 start, 1 t
 | `022631` | `deeplinetwo` | pause 255, with digests | 1141 | 13652 | 9835 | 551 | 0 | 4655 | 0 | 41271 | 700 | 28732 / 29505 / 0 |
 | `022734` | `deeplinetwo` | pause 255, timed, ahead 6 | 1150 | 9482 | 12423 | 543 | 0 | 1567 | 0 | 41394 | 703 | 28715 / 29648 / 0 |
 | `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | 1154 | 9101 | 14029 | 604 | 0 | 1594 | 0 | 41814 | 728 | 29752 / 30386 / 0 |
+
+## The attention line with 64 outputs a pass, and 256 rows, 02:30 to 02:38 on January 2 (board posts 452, 449)
+
+Medians of the raw files' ticks lines, 19.2 MHz. Columns as above; for `deepattnline` column 6 is scores and reads, and the hands' words are counts of chunks, not ticks.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `023025` | `deepattnline` | 0 before, with digests | 1228 | 7858 | 11626 | 0 | 0 | 4246 | 2563 | 16330 | 781 | 0 / 48 / 48 |
+| `023138` | `deepattnline` | 1,920 before, with digests | 1272 | 6230 | 58624 | 0 | 0 | 4290 | 37768 | 18009 | 782 | 0 / 768 / 768 |
+| `023237` | `deepattnline` | 0 before, timed | 1230 | 7625 | 11481 | 0 | 0 | 1712 | 2550 | 16475 | 778 | 0 / 48 / 48 |
+| `023335` | `deepattnline` | 1,920 before, timed | 1240 | 6044 | 58525 | 0 | 0 | 1703 | 37666 | 17977 | 806 | 0 / 768 / 768 |
+| `023520` | `slicesfour` | with digests | 2158 | 12030 | 20220 | 1175 | 0 | 32808 | 0 | 78747 | 769 | 30552 / 62296 / 0 |
+| `023636` | `slicesfour` | timed | 2155 | 11883 | 20149 | 1184 | 0 | 850 | 0 | 78595 | 622 | 30526 / 62104 / 0 |
+| `023739` | `slicesfour` | timed, tiles 6 ahead | 2154 | 7959 | 22314 | 1178 | 0 | 822 | 0 | 78746 | 637 | 30668 / 62498 / 0 |
