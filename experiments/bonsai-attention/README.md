@@ -103,6 +103,19 @@ The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % of
 ./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case line, linephone, linelate, linestall
 ```
 
+## The whole layer as two lines in one call, 2027-01-02
+
+`New-AttentionCallLibrary.ps1 -Line -Whole -Deep` puts the feed-forward half's line behind the attention half's in one call, `x` to `x2` for 128 rows (PSC's `AttentionLayer.Program.ps1`). `x1` stays in fast memory between the two: the second half's map goes around it, so nothing is copied out and in, and no cache has to be cleaned.
+
+**It has run in QEMU only.** Layer 3, keys and values before it from the reference, `x2` against exact arithmetic:
+
+| Positions before | `x2`, relative RMS | worst number over its row's largest | what the layer adds |
+| --- | --- | --- | --- |
+| 0 and 64 | 0.184 %, 0.164 % | 0.14 %, 0.13 % | 0.49 %, 0.46 % |
+| 1,024 and 1,088 | 0.141 %, 0.130 % | 0.16 %, 0.17 % | 0.38 %, 0.36 % |
+
+`Test-AttentionCall.ps1 -Case layer, layerphone -Deep` runs it, about a minute a call.
+
 ## The layer in one call, 2027-01-01
 
 `AttentionCall.Program.ps1` ties all of it together: `x` goes in, `x2` comes out, 64 rows, one call, with the cache of earlier keys and values read and written on the way. `-Half` stops at `x1`.
