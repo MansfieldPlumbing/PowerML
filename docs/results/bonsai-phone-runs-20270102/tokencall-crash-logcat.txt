@@ -1,0 +1,18 @@
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: ############################### Process on cDSP0 CRASHED!!!!!!! ########################################
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: --------------------- Crash Details are furnished below ------------------------------------
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Process "/frpc/f0415cd0 plumbing.kokoro" crashed in thread "" due to precise exception occurrence
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Crashed Shared Object "./libbg_tokencall_skel.so" load address : 0x20000000 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: fastrpc_shell_unsigned_3 load address : D00000  and size : 130CE4 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Fault PC   :    0x20001D64 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: LR         :    0x20001D0C 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: SP         :    0x20384FE8 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Bad VA     :    0xD6 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: FP         :    0x20384FF8 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: SSR        :    0x1970321 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Error code :    0x2101 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Call trace : 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: [<20001D64>] bg_tokencall_skel_handle_invoke+0xD64:     (./libbg_tokencall_skel.so) 
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: ----------------------------- End of Crash Report --------------------------------------------------
+01-02 04:41:18.532  1957  2166 V adsprpc : 3c787:01: CDSP0: Please refer to Hexagon SDK documentation "<HEXAGON_SDK_ROOT>/docs/tools/debug.html" for debugging the user PD exceptions.
+01-02 04:41:18.563 27634 27634 E dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f1010, method 3 on domain 3 (sc 0x3020100) (errno Success)
+01-02 04:41:18.603 27634 27673 E dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1408: Error 0x8000040d: remote_handle64_invoke failed for handle 0xb4000074d27f23d0, method 3 on domain 3 (sc 0x3000000) (errno Success)

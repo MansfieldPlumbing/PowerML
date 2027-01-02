@@ -296,3 +296,39 @@ Where a hand's time goes in the recurrence, ticks, medians of 11 (the `laps=` li
 | 1 | 2333 | 1007 | 214 | 555 | 1803 | 3136 | 1186 | 390 | 1545 | 1783 |
 | 2 | 2328 | 868 | 174 | 260 | 2277 | 3064 | 1135 | 356 | 1742 | 1767 |
 | 3 | 2164 | 806 | 170 | 454 | 2316 | 2894 | 1090 | 341 | 1317 | 1653 |
+
+## The model's two ends, the feed-forward transform on the matrix unit, cached factors, 04:16 to 04:43 on January 2 (board posts 485 to 499)
+
+The first runs ever of the model's front (128 tokens to the first layer's x) and of its end (x after the last layer to the 20 likeliest words). Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 that the posts name matched, of libraries and of fixtures. Run with `Invoke-RingStream.ps1 -Library`; the check host was the one of PowerML `7f3d4dc`. 53 of 53 files restored after each of these runs, thermal status 0, battery 31.2 to 32.9 C.
+
+- PSC `9a8e022`, PowerML `4321321`: `tokencall` `91DFA0040C0E4D82ACD967A99C300F9C0E1F441636944AE2946F09E2AA04CE5B`, `endcall` `CC3E0E3CBEC51FD7A0CBE7810BA43CE6579A1B2D9787A6A867E8E9F98437A343`, and with pauses of 255 `52CE3D2ECED3431BADC4A32756D1998A8F77CD9DB0FEF3CD20868F50C58F9EF0`.
+- PSC `0f548ad`, PowerML `3fa4adc`: `turnlinetwo` `9CC1F662E1B20F456B0663411666F4698FB67B77D8B17288FE6828DA9FEFCB06`, `deeplinetwo` `F026EEAD6DFB86D4FE67ED40A19A750A258E645BB2F6C001D08960E2754E71B9`, `deepattnlayer` `14E95E6B00F45917254EE6FED3E2ABCC3F5D7F26C50D434D795BDDD9A9911B3F`.
+- PSC `7f62124`, PowerML `a1c4fec`: `recurtwo` `03D415B6A9904372779C7B8F465106900809584508362BB045978F7E7B6C8CB0`.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `041630` | `tokencall` `91DFA004` | 128 tokens | **DSP crash**, `rc=0x8000040D`, all of x right | none |
+| `043955` | `tokencall` `91DFA004` | the same again | **DSP crash**, the same | none |
+| `041833` | `endcall` `CC3E0E3C` | 1 row, digests | exact | 25.143 ms |
+| `042042` | `endcall` `CC3E0E3C` | 1 row, timed | exact | 24.917 ms |
+| `042240` | `endcall` `CC3E0E3C` | 4 rows, digests | exact | 25.535 ms |
+| `042449` | `endcall` `CC3E0E3C` | 4 rows, timed | exact | 25.468 ms |
+| `042652` | `endcall` `52CE3D2E` | pause 255, 4 rows, timed | exact | 16.846 ms |
+| `042851` | `turnlinetwo` `9CC1F662` | digests | **wrong**: 1,024 of 1,536 bytes, every call | 3.487 ms |
+| `044153` | `turnlinetwo` `9CC1F662` | the same again, with x2 | **wrong**, the same | 3.456 ms |
+| `043006` | `deeplinetwo` `F026EEAD` | digests | exact | 3.441 ms |
+| `043114` | `deeplinetwo` `F026EEAD` | timed | exact | 3.260 ms |
+| `043237` | `deeplinetwo` `BD791A52` | timed, beside it | exact | 3.551 ms |
+| `043352` | `deepattnlayer` `14E95E6B` | 0 before, digests | exact | 5.374 ms |
+| `043510` | `deepattnlayer` `14E95E6B` | 1,024 before, digests | exact | 7.587 ms |
+| `043631` | `deepattnlayer` `14E95E6B` | 0 before, timed | exact | 5.084 ms |
+| `043755` | `deepattnlayer` `14E95E6B` | 1,024 before, timed | exact | 7.226 ms |
+| `044309` | `recurtwo` `03D415B6` | with the clock, timed | right: heads 0.270 %, tables 0.455 % off | 1.779 ms |
+
+Exact: 11 calls of 11, `rc=0 done=1 wrong=0`. The timed fixtures of the feed-forward line and the attention layer compare zeros, so their rightness comes from the run with digests; the end's timed ones compare the lists.
+
+**The front.** All 2,621,440 bytes of x were right, and then the process on the DSP died. The phone's log ([tokencall-crash-logcat.txt](tokencall-crash-logcat.txt)) has the address, `0x1D64` in the library: each hand works out the address of its last word in r1, gives up its vector unit by the system call `0x55`, and stores through r1, which that call does not keep. QEMU had no such call, so it showed nothing there. Repaired in `039C0F21` (board post 515).
+
+**The transform on the matrix unit** is wrong on the phone although QEMU had it right. Digests 16 to 47 differ, 0 to 15 are right. Of the first four rows of x2 (in `check-20270102-044153.txt` as `x2_base64`, int32 in parts of 2^-20), held against the reference, what was added to x1 is off by 1.2, 207, 204 and 8.1 %. It was no faster with digests either, 3.487 ms against 3.441, and the form is given up (posts 514 and 524).
+
+**The check host broke three runs**, `044427`, `044638` and `045118` (`layertwo` `05AFD718`): no result, the app stopped with signal 6. The phone's log has an `AccessViolationException` in the app and nothing from the DSP. The layer leaves the places of its second and third record in bytes 64 and 68 of the first, and when the call returns `PhoneWrapper.ps1` writes its clock over bytes 64 to 79; the host took a clock value for a place and read there. The same line also used `$from` as its loop's variable, which is where the answer begins. Renaming that alone did not help (`045118`); with the place checked too, the same library ran and was right. Both repairs are in this record's pull request. The library's own runs are in the next section.
