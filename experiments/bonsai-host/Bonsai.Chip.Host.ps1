@@ -1,6 +1,6 @@
 #requires -Version 7.4
 # Runs on the phone, inside PowerML's runner (-HostScript). It only loads what PSC compiled (New-BonsaiHost.ps1), binds the C functions, and starts BonsaiHost.Main, which does everything else.
-# Arguments: Passes, Threads, Positions, Keep (the files stay in files/bonsai/chip unless this is 0), Readers, Layers and Stretches. Prompts stand as token numbers in bonsai-tokens-<n>.txt and the reference's x in x-<layer>.f32, beside this file.
+# Arguments: Passes, Threads, Positions, ByBlock (1: a line for every block with every layer's time), Keep (the files stay in files/bonsai/chip unless this is 0), Readers, Layers and Stretches. Prompts stand as token numbers in bonsai-tokens-<n>.txt and the reference's x in x-<layer>.f32, beside this file.
 param([hashtable]$Phone)
 $ErrorActionPreference = 'Stop'; $M = [Runtime.InteropServices.Marshal]; $dir = $Phone.Directory; $progress = [IO.Path]::Combine($dir, 'ring-stream-progress.txt'); [IO.File]::WriteAllText($progress, ''); $lines = [Collections.Generic.List[string]]::new()
 $say = [Action[string]] { param([string]$text) $lines.Add($text); [IO.File]::AppendAllText($progress, "$text`n") }
