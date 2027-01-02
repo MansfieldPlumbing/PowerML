@@ -8,7 +8,9 @@ Plain arithmetic, no model. Give it 16-bit WAV files:
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc bass.abc -Beat drums.txt
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Song song.wav -Clip clip.wav -ClipStart 48 -ClipSeconds 27
     ./Read-Stem.ps1 -Bass bass.wav -Other other.wav -Drums drums.wav -Abc riff.abc -FirstBar 37 -Bars 16 -Lift 36
-    ./Read-Stem.ps1 -Take take.wav -Against riff.abc
+    ./Read-Stem.ps1 -Restyle riff.abc -As Bossa -Abc bossa.abc
+    ./Read-Stem.ps1 -Restyle riff.abc -As Bossa -Abc croon.abc -Croon -Pace 126
+    ./Read-Stem.ps1 -Take take.wav -Against bossa.abc
     ./Read-Stem.ps1 -Practice 16
 
 1. Tempo and beat: loudness jumps in the drums, and the tempo whose clicks line up with them best.
@@ -30,6 +32,10 @@ Three octaves up, -Lift 36, puts a bass in their usual range.
 -Clip plays a stretch of the untouched song (-Song), then the score alone with plain bass and drum sounds. No stem is heard. Putting
 the score in place of one stem sounds bad: the real part's overtones are still in the other stems, and their damage is laid bare.
 -FirstBar and -Bars write only those bars to -Abc.
+-Restyle writes the tune again in another style. Bossa puts its notes on the five hits of the bossa clave, gives the chords their sevenths,
+lets passing notes in and turns a repeated last note into the chord's seventh or ninth.
+With -Croon the tune is a four-bar intro, then a singer gets a melody of their own over the chords, eight syllables and then six in every
+four bars, and the tune answers at the end of each. -Pace sets another tempo.
 -Take asks whether a recording plays a score, in any octave. It needs no separated stems: at each note it asks whether the written
 name is the strongest of the twelve. "Fight Back" against its own score gets 90%, and 1 to 3% when the score is moved off by a semitone or more.
 -Practice makes that many drum patterns with known answers, reads them and counts what it got right.
@@ -52,7 +58,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Read')][string] $Drums,
     [Parameter(ParameterSetName = 'Read')][string] $Other,
     [Parameter(ParameterSetName = 'Read')][string] $Song,
-    [Parameter(ParameterSetName = 'Read')][string] $Abc,
+    [Parameter(ParameterSetName = 'Read')][Parameter(Mandatory, ParameterSetName = 'Restyle')][string] $Abc,
     [Parameter(ParameterSetName = 'Read')][string] $Beat,
     [Parameter(ParameterSetName = 'Read')][string] $Clip,
     [Parameter(ParameterSetName = 'Read')][double] $ClipStart = 0,
@@ -62,7 +68,11 @@ param(
     [Parameter(ParameterSetName = 'Read')][int] $Bars = 0,
     [Parameter(Mandatory, ParameterSetName = 'Practice')][int] $Practice,
     [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Take,
-    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Against
+    [Parameter(Mandatory, ParameterSetName = 'Follow')][string] $Against,
+    [Parameter(Mandatory, ParameterSetName = 'Restyle')][string] $Restyle,
+    [Parameter(Mandatory, ParameterSetName = 'Restyle')][ValidateSet('Bossa')][string] $As,
+    [Parameter(ParameterSetName = 'Restyle')][switch] $Croon,
+    [Parameter(ParameterSetName = 'Restyle')][int] $Pace = 0
 )
 $ErrorActionPreference = 'Stop'
 
@@ -781,7 +791,19 @@ class StemScore {
         return $out
     }
     static [string] Write([System.Collections.Generic.List[StemNote]] $notes, [StemGrid] $grid, [int] $lift) {
-        [int] $key = [StemScore]::Key($notes); [int] $bars = 0; if ($notes.Count -gt 0) { [StemNote] $final = $notes[$notes.Count - 1]; $bars = [int][Math]::Ceiling(($final.From + $final.Length) / 16.0) }
+        [int] $key = [StemScore]::Key($notes); return [StemScore]::Page($notes, [int][Math]::Round($grid.Tempo), $lift, $key, [StemScore]::Chords($notes, $key, [StemScore]::Size($notes)))
+    }
+    static [int] Size([System.Collections.Generic.List[StemNote]] $notes) { if ($notes.Count -eq 0) { return 0 }; [StemNote] $final = $notes[$notes.Count - 1]; return [int][Math]::Ceiling(($final.From + $final.Length) / 16.0) }
+    static [string] Page([System.Collections.Generic.List[StemNote]] $notes, [int] $tempo, [int] $lift, [int] $key, [string[]] $chords) { return [StemScore]::Page([System.Collections.Generic.List[StemNote]]::new(), $notes, $tempo, $lift, $key, $chords) }
+    # a sung part and an instrument. Where nobody sings yet it is an intro
+    static [string] Page([System.Collections.Generic.List[StemNote]] $sung, [System.Collections.Generic.List[StemNote]] $notes, [int] $tempo, [int] $lift, [int] $key, [string[]] $chords) {
+        [int] $bars = $chords.Length; [string[]] $text = [StemScore]::Lines($notes, $lift, $key, $bars); [string[]] $words = [StemScore]::Lines($sung, 0, $key, $bars); [int] $enter = -1; if ($sung.Count -gt 0) { [StemNote] $opening = $sung[0]; $enter = [int][Math]::Floor($opening.From / 64.0) * 4 }
+        [string] $label = 'interlude'; if ($enter -gt 0) { $label = 'intro' } elseif ($enter -eq 0) { $label = 'verse' }; [Text.StringBuilder] $out = [Text.StringBuilder]::new()
+        $null = $out.Append("X:1`nT:`nM:4/4`nL:1/16`nQ:1/4=$tempo`nV: Vocal clef=treble name=`"Vocal Melody`" snm=`"Vocal`"`nV: Ins clef=treble name=`"Ins Melody`" snm=`"Inst.`"`nK:$([StemScore]::Sharps[$key].TrimStart([char]94))$(if ([StemScore]::Sharps[$key].Length -eq 2) { '#' })m`n% $label`n")
+        for ([int] $b = 0; $b -lt $bars; $b += 4) { if ($b -gt 0 -and $b -eq $enter) { $null = $out.Append("% verse`n") }; [int] $n = [Math]::Min(4, $bars - $b); [string] $top = ''; for ([int] $k = 0; $k -lt $n; $k++) { $top += '"' + $chords[$b + $k] + '"' + $words[$b + $k] }; $null = $out.Append("V: Vocal`n" + $top + "`nV: Ins`n" + [string]::Join('', $text, $b, $n) + "`n") }
+        return $out.ToString()
+    }
+    static [string[]] Lines([System.Collections.Generic.List[StemNote]] $notes, [int] $lift, [int] $key, [int] $bars) {
         [string[]] $text = [string[]]::new($bars); [int] $i = 0; [int] $at = 0
         for ([int] $b = 0; $b -lt $bars; $b++) {
             [Text.StringBuilder] $line = [Text.StringBuilder]::new(); [System.Collections.Generic.Dictionary[string, string]] $signs = [System.Collections.Generic.Dictionary[string, string]]::new(); [int] $end = 16 * ($b + 1)
@@ -796,10 +818,7 @@ class StemScore {
             }
             $text[$b] = $line.ToString() + '|'
         }
-        [Text.StringBuilder] $out = [Text.StringBuilder]::new(); [string[]] $chords = [StemScore]::Chords($notes, $key, $bars)
-        $null = $out.Append("X:1`nT:`nM:4/4`nL:1/16`nQ:1/4=$([int][Math]::Round($grid.Tempo))`nV: Vocal clef=treble name=`"Vocal Melody`" snm=`"Vocal`"`nV: Ins clef=treble name=`"Ins Melody`" snm=`"Inst.`"`nK:$([StemScore]::Sharps[$key].TrimStart([char]94))$(if ([StemScore]::Sharps[$key].Length -eq 2) { '#' })m`n% interlude`n")
-        for ([int] $b = 0; $b -lt $bars; $b += 4) { [int] $n = [Math]::Min(4, $bars - $b); [string] $rests = ''; for ([int] $k = 0; $k -lt $n; $k++) { $rests += '"' + $chords[$b + $k] + '"z16|' }; $null = $out.Append("V: Vocal`n" + $rests + "`nV: Ins`n" + [string]::Join('', $text, $b, $n) + "`n") }
-        return $out.ToString()
+        return $text
     }
 
     # read the ABC back, so what is graded and played is the text itself
@@ -847,6 +866,97 @@ class StemScore {
                     [double] $t = $c * $cs - $s * $sn; $s = $s * $cs + $c * $sn; $c = $t; $amp *= $fade
                 }
             }
+        }
+        return $out
+    }
+}
+
+# The same tune in another style, by rule. A style is a rhythm of hits over two bars, and which sevenths its chords take
+class StemStyle {
+    [int[]] $Hits; [int] $Longest; [int] $Kept = 0; [int] $Turned = 0; [int] $Added = 0; [int] $Dropped = 0; [int] $Moved = 0
+    StemStyle([int[]] $twoBars, [int] $hold) { $this.Hits = $twoBars; $this.Longest = $hold }
+    # bossa nova's clave: 1, the and of 2, 4, then 2 and the and of 3
+    static [StemStyle] Bossa() { return [StemStyle]::new([int[]]@(0, 6, 12, 20, 26), 6) }
+
+    # minor chords take a minor seventh and major ones a major seventh. In a minor key the fourth and the fifth become dominant sevenths,
+    # unless the tune itself has their minor third in that bar
+    static [string[]] Sevenths([string[]] $plain, [System.Collections.Generic.List[StemNote]] $notes, [int] $key) {
+        [string[]] $names = @('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'); [string[]] $out = [string[]]::new($plain.Length)
+        for ([int] $b = 0; $b -lt $plain.Length; $b++) {
+            [string] $name = $plain[$b].TrimEnd([char]109); [int] $root = [Array]::IndexOf($names, $name); [int] $step = ($root - $key + 12) % 12; [bool] $minor = $plain[$b].EndsWith('m')
+            if ($step -eq 5 -or $step -eq 7) { $minor = $false; foreach ($note in $notes) { if ($note.From -lt 16 * $b + 16 -and $note.From + $note.Length -gt 16 * $b -and $note.Midi % 12 -eq ($root + 3) % 12) { $minor = $true } } }
+            if ($minor) { $out[$b] = $name + 'm7' } elseif ($step -eq 5 -or $step -eq 7 -or $step -eq 10) { $out[$b] = $name + '7' } else { $out[$b] = $name + 'maj7' }
+        }
+        return $out
+    }
+    # the note of that name closest to another note
+    static [int] Close([int] $class, [int] $midi) { [int] $up = ($class - $midi % 12 + 12) % 12; if ($up -gt 6) { $up -= 12 }; return $midi + $up }
+    # the scale note nearest the middle of two, or one scale step under them when they are the same or neighbours
+    static [int] Between([int] $a, [int] $b, [int] $key) {
+        if ([Math]::Abs($a - $b) -lt 3) { [int] $x = [Math]::Min($a, $b) - 1; while (![StemScore]::InKey($x, $key)) { $x-- }; return $x }
+        [int] $mid = [int][Math]::Floor(($a + $b) / 2.0); if ([StemScore]::InKey($mid, $key)) { return $mid }; return $mid + 1
+    }
+
+    # two bars at a time. The tune's notes go to the hits, in order, as near as they can. The shortest are left out if there are too many
+    # and passing notes take the hits left over. A note struck twice in a row turns into the chord's seventh or ninth on the last hit
+    [System.Collections.Generic.List[StemNote]] Restyle([System.Collections.Generic.List[StemNote]] $notes, [string[]] $chords, [int] $key) {
+        [System.Collections.Generic.List[StemNote]] $out = [System.Collections.Generic.List[StemNote]]::new(); [string[]] $names = @('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'); [int] $n = $this.Hits.Length
+        for ([int] $cell = 0; 2 * $cell -lt $chords.Length; $cell++) {
+            [int] $at = 32 * $cell; [System.Collections.Generic.List[StemNote]] $here = [System.Collections.Generic.List[StemNote]]::new(); foreach ($note in $notes) { if ($note.From -ge $at -and $note.From -lt $at + 32) { $here.Add($note) } }
+            if ($here.Count -eq 0) { continue }
+            while ($here.Count -gt $n) { [int] $least = 1; for ([int] $i = 1; $i -lt $here.Count; $i++) { if ($here[$i].Length -lt $here[$least].Length) { $least = $i } }; $here.RemoveAt($least); $this.Dropped++ }
+            [int[]] $spot = [int[]]::new($here.Count); [int[]] $try = [int[]]::new($here.Count); [int] $cheap = 1000000
+            # every way to choose the hits in order, few enough to try them all
+            for ([int] $mask = 0; $mask -lt (1 -shl $n); $mask++) {
+                [int] $k = 0; [int] $cost = 0; for ([int] $h = 0; $h -lt $n; $h++) { if (($mask -shr $h) -band 1) { if ($k -lt $here.Count) { $try[$k] = $h; [int] $d = $here[$k].From - $at - $this.Hits[$h]; $cost += $d * $d }; $k++ } }
+                if ($k -eq $here.Count -and $cost -lt $cheap) { $cheap = $cost; for ([int] $i = 0; $i -lt $k; $i++) { $spot[$i] = $try[$i] } }
+            }
+            [int[]] $pitch = [int[]]::new($n); [int] $next = 0
+            for ([int] $i = 0; $i -lt $here.Count; $i++) { $pitch[$spot[$i]] = $here[$i].Midi; if ($here[$i].From - $at -ne $this.Hits[$spot[$i]]) { $this.Moved++ } }
+            [int] $last = $spot[$here.Count - 1]
+            for ([int] $h = 0; $h -lt $n; $h++) {
+                [int] $midi = $pitch[$h]
+                if ($midi -eq 0) {
+                    [int] $before = 0; for ([int] $j = $h - 1; $j -ge 0; $j--) { if ($pitch[$j] -gt 0) { $before = $pitch[$j]; break } }; [int] $after = 0; for ([int] $j = $h + 1; $j -lt $n; $j++) { if ($pitch[$j] -gt 0) { $after = $pitch[$j]; break } }
+                    if ($before -eq 0) { $before = $after }; if ($after -eq 0) { $after = $before }; $midi = [StemStyle]::Between($before, $after, $key); $this.Added++
+                }
+                elseif ($h -eq $last -and $h -gt 0 -and $h -eq $n - 1 -and $pitch[$h - 1] % 12 -eq $midi % 12) {
+                    [string] $chord = $chords[[Math]::Min($chords.Length - 1, 2 * $cell + [int][Math]::Floor($this.Hits[$h] / 16.0))]; [string] $root = $chord.Substring(0, 1); if ($chord.Length -gt 1 -and $chord[1] -eq [char]35) { $root = $chord.Substring(0, 2) }
+                    [int] $colour = 2; if ($cell % 2 -eq 0) { $colour = 10; if ($chord.EndsWith('maj7')) { $colour = 11 } }; $midi = [StemStyle]::Close(([Array]::IndexOf($names, $root) + $colour) % 12, $midi); $this.Turned++
+                }
+                else { $this.Kept++ }
+                $next = 32; if ($h + 1 -lt $n) { $next = $this.Hits[$h + 1] }; $out.Add([StemNote]::new($midi, $at + $this.Hits[$h], [Math]::Min($this.Longest, $next - $this.Hits[$h])))
+            }
+        }
+        return $out
+    }
+
+    # a tune to sing over the chords, for words that go eight syllables and then six, weak and strong in turn, every four bars.
+    # The strong ones land on the clave's hits and take the chord note nearest a line that rises and comes to rest, the third time higher.
+    # The weak ones come an eighth before, a scale step from the note they lead to
+    static [System.Collections.Generic.List[StemNote]] Croon([string[]] $chords, [int] $key, [int] $firstBar) {
+        [System.Collections.Generic.List[StemNote]] $out = [System.Collections.Generic.List[StemNote]]::new(); [string[]] $names = @('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')
+        [int[]] $weak = @(4, 10, 18, 24, 36, 42, 46); [int[]] $strong = @(6, 12, 20, 26, 38, 44, 48); [int[]] $hold = @(4, 6, 4, 8, 4, 2, 6); [int[]] $line = @(3, 7, 5, 2, 5, 2, 0); [int] $home = 60 + $key; if ($key -gt 5) { $home -= 12 }
+        for ([int] $b = $firstBar; $b + 4 -le $chords.Length; $b += 4) {
+            [int] $high = 0; if (($b - $firstBar) % 16 -eq 8) { $high = 3 }; [int] $was = 0
+            for ([int] $i = 0; $i -lt 7; $i++) {
+                [string] $chord = $chords[$b + [int][Math]::Floor($strong[$i] / 16.0)]; [string] $root = $chord.Substring(0, 1); if ($chord.Length -gt 1 -and $chord[1] -eq [char]35) { $root = $chord.Substring(0, 2) }; [int] $third = 4; [int] $seventh = 10
+                if ($chord.Substring($root.Length).StartsWith('maj')) { $seventh = 11 } elseif ($chord.Substring($root.Length).StartsWith('m')) { $third = 3 }
+                [int] $aim = $home + $line[$i] + $high; if ($i -eq 6) { $aim = $home }; [int] $midi = 0; [int] $far = 99
+                foreach ($d in [int[]]@(0, $third, 7, $seventh, 2)) { [int] $x = [StemStyle]::Close(([Array]::IndexOf($names, $root) + $d) % 12, $aim); [int] $away = [Math]::Abs($x - $aim); if ($x -eq $was) { $away += 3 }; if ($away -lt $far) { $far = $away; $midi = $x } }
+                [int] $lead = $midi - 1; if ($was -gt $midi) { $lead = $midi + 1 }; while (![StemScore]::InKey($lead, $key)) { if ($was -gt $midi) { $lead++ } else { $lead-- } }
+                $out.Add([StemNote]::new($lead, 16 * $b + $weak[$i], 2)); $out.Add([StemNote]::new($midi, 16 * $b + $strong[$i], $hold[$i])); $was = $midi
+            }
+        }
+        return $out
+    }
+    # the instrument plays the tune by itself for the first bars, and after that only its last three notes and the next one, when the singer is done
+    static [System.Collections.Generic.List[StemNote]] Answer([System.Collections.Generic.List[StemNote]] $tune, [int] $firstBar, [int] $bars) {
+        [System.Collections.Generic.List[StemNote]] $out = [System.Collections.Generic.List[StemNote]]::new(); [int] $end = 16 * $firstBar
+        foreach ($note in $tune) { if ($note.From -lt $end) { $out.Add([StemNote]::new($note.Midi, $note.From, [Math]::Min($note.Length, $end - $note.From))) } }
+        for ([int] $b = $firstBar; $b -lt $bars; $b += 4) {
+            [int] $from = 16 * ($b - $firstBar); [System.Collections.Generic.List[StemNote]] $here = [System.Collections.Generic.List[StemNote]]::new(); foreach ($note in $tune) { if ($note.From -ge $from -and $note.From -lt $from + 64) { $here.Add($note) } }; if ($here.Count -lt 3) { continue }
+            [StemNote] $one = $here[0]; $out.Add([StemNote]::new($one.Midi, 16 * $b, 4)); for ([int] $i = 0; $i -lt 3; $i++) { [StemNote] $late = $here[$here.Count - 3 + $i]; $out.Add([StemNote]::new($late.Midi, 16 * $b + 54 + 4 * $i, [Math]::Min(4, 10 - 4 * $i))) }
         }
         return $out
     }
@@ -901,6 +1011,15 @@ function Test-Take([string] $Take, [string] $Against) {
 }
 if ($Practice -gt 0) { Test-Practice $Practice; return }
 if ($Take) { Test-Take $Take $Against; return }
+if ($Restyle) {
+    $text = [IO.File]::ReadAllText((Resolve-Path $Restyle).Path); $tune = [StemScore]::Read($text, 0); $key = [StemScore]::Key($tune); $style = [StemStyle]::Bossa()
+    $chords = [StemStyle]::Sevenths([StemScore]::Chords($tune, $key, [StemScore]::Size($tune)), $tune, $key); $new = $style.Restyle($tune, $chords, $key)
+    if (!$Pace) { $Pace = [int]([regex]::Match($text, 'Q:1/4=(\d+)').Groups[1].Value) }
+    if ($Croon) { $all = [string[]]($chords[0..3] + $chords); $page = [StemScore]::Page([StemStyle]::Croon($all, $key, 4), [StemStyle]::Answer($new, 4, $all.Length), $Pace, 0, $key, $all) } else { $page = [StemScore]::Page($new, $Pace, 0, $key, $chords) }
+    [IO.File]::WriteAllText((Get-FullPath $Abc), $page)
+    "$As`: $($tune.Count) notes became $($new.Count). $($style.Kept) kept their pitch, $($style.Moved) moved in time, $($style.Turned) turned into a seventh or ninth, $($style.Added) passing notes added, $($style.Dropped) left out"
+    return
+}
 
 $clock = [Diagnostics.Stopwatch]::StartNew(); $marks = [System.Collections.Generic.List[string]]::new()
 $drum = [StemSound]::Read((Resolve-Path $Drums).Path); $real = [StemSound]::Read((Resolve-Path $Bass).Path); $smear = $null; $both = $real
