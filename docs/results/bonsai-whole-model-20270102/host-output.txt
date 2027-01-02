@@ -1,0 +1,60 @@
+    0.0 s  memory at the start: 11439 MiB free on the phone, the host has 239 MiB in hand
+    3.1 s  end is there, 338720768 bytes
+    5.3 s  front is there, 286065792 bytes
+   28.4 s  layers 0 to 15 are there, 1654525952 bytes
+   51.8 s  layers 16 to 31 are there, 1654525952 bytes
+   76.0 s  layers 32 to 47 are there, 1654525952 bytes
+  100.1 s  layers 48 to 63 are there, 1654525952 bytes
+  100.1 s  memory with the model in it: 3818 MiB free on the phone, the host has 1928 MiB in hand
+  100.4 s  child 0 has its session and its memory
+  100.6 s  child 1 has its session and its memory
+  100.9 s  child 2 has its session and its memory
+  101.1 s  child 3 has its session and its memory
+  101.1 s  memory with all children: 3694 MiB free on the phone, the host has 1930 MiB in hand
+  101.5 s  x behind layer 15, % off the reference in rows 31, 63, 95, 127: 0.89 0.61 0.54 0.64
+  101.5 s  x behind layer 31, % off the reference in rows 31, 63, 95, 127: 1.34 1.18 1.39 1.46
+  101.5 s  x behind layer 47, % off the reference in rows 31, 63, 95, 127: 1.29 1.46 1.99 1.42
+  101.5 s  x behind layer 63, % off the reference in rows 31, 63, 95, 127: 0.97 1.14 1.41 1.17
+  101.5 s  prompt 0 pass 0: 128 tokens in 398.4 ms, 321.3 tokens a second, likeliest 369=16.56 279=14.94 1503=14.66 635=14.11 1000=13.94; medians, host, child, chip:
+  front: 1.843 1.601 0.239 ms
+  layers 0 to 15: 90.839 90.169 86.176 ms
+  layers 16 to 31: 89.211 88.137 83.575 ms
+  layers 32 to 47: 91.054 89.980 83.778 ms
+  layers 48 to 63: 92.853 91.907 87.624 ms
+  end: 17.507 17.359 16.368 ms
+  101.9 s  prompt 0 pass 1: 128 tokens in 389.2 ms, 328.9 tokens a second, likeliest 369=16.56 279=14.94 1503=14.66 635=14.11 1000=13.94; medians, host, child, chip:
+  front: 1.330 1.173 0.239 ms
+  layers 0 to 15: 92.154 91.649 88.070 ms
+  layers 16 to 31: 91.150 90.563 87.574 ms
+  layers 32 to 47: 92.279 91.458 87.290 ms
+  layers 48 to 63: 92.629 91.443 88.075 ms
+  end: 19.147 18.418 16.509 ms
+  102.3 s  prompt 0 pass 2: 128 tokens in 401.1 ms, 319.2 tokens a second, likeliest 369=16.56 279=14.94 1503=14.66 635=14.11 1000=13.94; medians, host, child, chip:
+  front: 1.384 1.108 0.233 ms
+  layers 0 to 15: 91.175 90.605 87.946 ms
+  layers 16 to 31: 94.578 93.877 89.702 ms
+  layers 32 to 47: 97.329 96.491 92.519 ms
+  layers 48 to 63: 98.199 97.082 92.737 ms
+  end: 18.153 17.511 16.465 ms
+  109.6 s  prompt 1 pass 0: 2048 tokens in 7148.5 ms, 286.5 tokens a second, likeliest 91=22.68 29=12.27 27=12.17 248046=12.01 58=11.84; medians, host, child, chip:
+  front: 2.031 1.589 0.255 ms
+  layers 0 to 15: 112.700 111.994 109.637 ms
+  layers 16 to 31: 112.930 112.479 109.703 ms
+  layers 32 to 47: 112.930 112.313 109.758 ms
+  layers 48 to 63: 113.836 113.122 110.816 ms
+  end: 18.072 17.697 16.491 ms
+  117.0 s  prompt 1 pass 1: 2048 tokens in 7316.5 ms, 279.9 tokens a second, likeliest 91=22.68 29=12.27 27=12.17 248046=12.01 58=11.84; medians, host, child, chip:
+  front: 2.217 1.618 0.256 ms
+  layers 0 to 15: 114.201 113.876 112.177 ms
+  layers 16 to 31: 114.139 113.773 111.299 ms
+  layers 32 to 47: 114.225 113.766 110.974 ms
+  layers 48 to 63: 115.608 115.179 112.454 ms
+  end: 18.725 18.021 16.514 ms
+  124.4 s  prompt 1 pass 2: 2048 tokens in 7356.2 ms, 278.4 tokens a second, likeliest 91=22.68 29=12.27 27=12.17 248046=12.01 58=11.84; medians, host, child, chip:
+  front: 1.940 1.487 0.256 ms
+  layers 0 to 15: 114.760 114.184 112.581 ms
+  layers 16 to 31: 114.591 114.136 111.461 ms
+  layers 32 to 47: 116.257 115.296 112.514 ms
+  layers 48 to 63: 115.457 115.049 112.648 ms
+  end: 18.183 17.761 16.557 ms
+  124.4 s  finished=bonsai
