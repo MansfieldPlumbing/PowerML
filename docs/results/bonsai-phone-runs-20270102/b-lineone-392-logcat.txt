@@ -1,0 +1,7 @@
+01-01 23:05:57.892 31569 31569 E dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3325: Error 0xd: open_shell failed for domain 3 search paths used are /dsp/, /ven
+01-01 23:05:57.894  1957  2142 I cdsprpcd: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:984: Successfully opened file /vendor/dsp/cdsp/fastrpc_shell_unsigned_3
+01-01 23:05:57.917 31569 31569 I dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3409: Created user PD on domain 3, debug_trace 0x0, enabled attr=> RPC timeout:0,
+01-01 23:05:57.923 31569 31614 I dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/apps_std_imp.c:1004: Successfully opened file libbg_lineone_skel.so
+01-01 23:05:57.930 31569 31569 I dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1602: remote_handle64_open: Successfully opened handle 0xb4000074d27f6c90 (remote
+01-01 23:06:48.742 31569 31569 I dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:1628: remote_handle_close: closed handle 0xeb7210
+01-01 23:06:48.743 31569 31614 E dev.mansfieldplumbing.kokoro: vendor/qcom/proprietary/adsprpc/src/fastrpc_apps_user.c:3826: exit_thread current process1 thread exit nErr = 0x8000040d domain 3, handle
