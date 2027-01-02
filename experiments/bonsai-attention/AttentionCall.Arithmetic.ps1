@@ -19,11 +19,12 @@ class AttentionCallPlain {
     }
     # The 128 weights of output o in one set of inputs, 2 bits each; their sum
     static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at) { return [AttentionCallPlain]::Set($t, $w, $o, $made, $at, $false, $false) }
-    # $turned: the inputs stand in the order of PSC's ShortKernels::Column; $minus: with the other sign
+    # $turned: the inputs stand in the order of PSC's ShortKernels::Column; $minus: with the other sign. The formula is the Column of PSC up to aafd0b56; whoever builds with another PSC sets Order to its 128 values
+    static [int[]] $Order
     static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at, [bool]$turned, [bool]$minus) {
         [int]$all = 0
         for ([int]$i = 0; $i -lt 128; $i++) {
-            [int]$from = $i; if ($turned) { $from = 64 * ($i -band 1) + 32 * (($i -shr 1) -band 1) + ($i -shr 2) }; [int]$one = [int]$t[$w + $from]; if ($minus) { $one = -$one }; $all += $one
+            [int]$from = $i; if ($turned) { $from = 64 * ($i -band 1) + 32 * (($i -shr 1) -band 1) + ($i -shr 2); if ($null -ne [AttentionCallPlain]::Order) { $from = [AttentionCallPlain]::Order[$i] } }; [int]$one = [int]$t[$w + $from]; if ($minus) { $one = -$one }; $all += $one
             [int]$place = 512 * ($i -shr 4) + 16 * $o + 4 * ($i -band 3) + (($i -band 15) -shr 2); [int]$b = $at + ($place -shr 2)
             $made[$b] = [byte]([int]$made[$b] -bor (($one -band 3) -shl (2 * ($place -band 3))))
         }

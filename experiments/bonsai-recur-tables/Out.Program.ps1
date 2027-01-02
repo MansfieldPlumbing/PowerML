@@ -7,7 +7,7 @@
 class OutCall {
     static [int] $Magic = 0x4C54554F; static [int] $XBytes = 1310720; static [int] $EBytes = 1572864; static [int] $CodeBytes = 393216; static [int] $PieceBytes = 65536; static [int] $Jobs = 320; static [int] $Batches = 160; static [int] $Digests = 2
     # what is given: numbers, a table for the 2 bits, then the jobs: 2-bit weights, scales, and for each 1,024 inputs the matrix unit's output table for the low one of two planes
-    static [int] $Numbers = 0; static [int] $Masks = 256; static [int] $SmallBytes = 4096; static [int] $Stream = 4096; static [int] $Codes = 24576; static [int] $Scales = 768; static [int] $JobBytes = 26112
+    static [int] $Numbers = 0; static [int] $Masks = 256; static [int] $Short = 1024; static [int] $SmallBytes = 4096; static [int] $Stream = 4096; static [int] $Codes = 24576; static [int] $Scales = 768; static [int] $JobBytes = 26112
     # in fast memory: a job's weights as bytes, its output tables, and 64 rows of a batch's sums
     static [int] $TileBytes = 98304; static [int] $Tables = 1536; static [int] $SumBytes = 24576
     static [int] Given() { return [OutCall]::Stream + [OutCall]::Jobs * [OutCall]::JobBytes }
@@ -21,7 +21,8 @@ class OutCall {
 function Get-OutStacks([int]$Groups, [int]$n) { 8192 + $Groups * [OutCall]::XBytes + 8192 * $n }
 function Get-OutOutput([int]$Groups) { ((Get-OutStacks $Groups 7) + 20480 + 128 + 4 * $Groups * 640 + 4095) -band -4096 }
 
-function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608) {
+function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [ValidateSet(2, 4, 8)][int]$Places = 4, [ValidateSet(4, 8)][int]$Bytes = 8, [ValidateSet(2, 4, 8)][int]$Ring = 4, [switch]$Stall, [switch]$Late, [long]$VtcmBytes = 8388608, [long]$Behind = 0) {
+    # -Behind, for a call that the tables' line has begun (Half.Program.ps1): the heads' numbers stand that many bytes from the record, in 2^-23, and the input is x and then the words
     $f = [OutCall]::Map($Groups, $Places, $Bytes, $Ring); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes jobs and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [OutCall]::Jobs; $fours = 4 * $Groups; $items = [OutCall]::Batches * $fours; $log = [int][Math]::Log2($fours)
     $rooms = Get-OutStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $worths_ = $steps_ + 128; $standAt = Get-OutStacks $Groups 6; $longAt = Get-OutOutput $Groups
@@ -41,7 +42,7 @@ function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0); Put 26 23 $share
     Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Fed, $w_.Why, $w_.Cleared; 0..3 | ForEach-Object { foreach ($o in 12, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
     Mov 1 26; Imm 2 1024; $script:k.Loop(0, 2, 'wipe'); Keep 0 1 0; Mov 1 1 4; $script:k.Op('endloop0')
-    Put 1 20 ($Groups * ([OutCall]::XBytes + [OutCall]::EBytes)); foreach ($one in @(4, 'Wants'), @(8, 'Layer')) { Get 3 1 $one[0]; Keep 3 23 $w_[$one[1]] }; Get 5 1 12; IfMoreThan 5 0 'told'; Imm 5 4; Label 'told'; Keep 5 23 $w_.Ahead; Get 2 1 16; Put 1 23 $steps_; foreach ($i in 0..15) { Keep 2 1 (4 * $i) }
+    Put 1 20 ($Groups * ([OutCall]::XBytes + ($Behind ? 0 : [OutCall]::EBytes))); foreach ($one in @(4, 'Wants'), @(8, 'Layer')) { Get 3 1 $one[0]; Keep 3 23 $w_[$one[1]] }; Get 5 1 12; IfMoreThan 5 0 'told'; Imm 5 4; Label 'told'; Keep 5 23 $w_.Ahead; if ($Behind) { Imm 2 ([BitConverter]::SingleToInt32Bits([float][Math]::ScaleB(1, -23))) } else { Get 2 1 16 }; Put 1 23 $steps_; foreach ($i in 0..15) { Keep 2 1 (4 * $i) }
     Put 21 21 4096; Get 5 21 ([OutCall]::Numbers + 124); IfIs 5 ([OutCall]::Magic) 'known'; Imm 0 3; Keep 0 23 44; $script:k.Leave(); Label 'known'
     if ($Emulate) { Imm 0 0x50F00; Put 1 23 (Get-OutStacks $Groups 5); foreach ($r in 2..5) { Imm $r 0 }; Imm 6 220; System 1; Mov 1 0; IfMoreThan 1 0 'engine_made'; Goto 'engine'; Label 'engine_made' }
     Lock $false
@@ -64,7 +65,7 @@ function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [
     # ======== the feeder. r18 fast memory, r20 input, r21 given, r23 record, r26 the counters
     Label 'feeder_'; $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 16 }); Mov 16 0; Get 18 16 0; Get 21 16 4; Get 23 16 8; Get 20 16 12; Put 26 23 $share
     foreach ($g in 0..($Groups - 1)) { Send ($d_.X + $g) { Put 10 20 ($g * [OutCall]::XBytes) } { Put 11 18 ($f.X + $g * [OutCall]::XBytes) } ([OutCall]::XBytes) }
-    foreach ($g in 0..($Groups - 1)) { Send ($d_.E + $g) { Put 10 20 ($Groups * [OutCall]::XBytes + $g * [OutCall]::EBytes) } { Put 11 18 ($f.E + $g * [OutCall]::EBytes) } ([OutCall]::EBytes) }
+    foreach ($g in 0..($Groups - 1)) { Send ($d_.E + $g) { if ($Behind) { Put 10 23 ($Behind + $g * [OutCall]::EBytes) } else { Put 10 20 ($Groups * [OutCall]::XBytes + $g * [OutCall]::EBytes) } } { Put 11 18 ($f.E + $g * [OutCall]::EBytes) } ([OutCall]::EBytes) }
     Send $d_.Small { Mov 10 21 } { Put 11 18 $f.Small } ([OutCall]::SmallBytes)
     Imm 24 0; Imm 19 0; Put 1 21 ([OutCall]::Stream); Keep 1 23 $w_.AskAt; Call 'feeder'
     if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmwait'; d = 0 }) }; Tell; Imm 1 1; Keep 1 23 $w_.Fed; if ($Emulate) { Imm 0 0; Imm 6 93; System 1 } else { Imm 0 0; Import 'qurt_thread_exit' }
@@ -199,7 +200,7 @@ function New-OutSteps([switch]$Emulate, [ValidateRange(1, 2)][int]$Groups = 1, [
     # 16 rows of 1,024: the transform in 16 bits. The codes' order within 128 is ShortKernels::Column's, and the weights have it too. r0 the first row, int32   r2 where its rows stand in the first tile   r3 steps   r4 what 1 is worth in each row
     Part 'codes_1024' 'Group' {
         $script:k.Enter(); Mov 24 0; Mov 26 2; Mov 27 3; Mov 17 4; Imm 16 0
-        Label 'halves'; Mov 0 24; Get 1 17 0; Mov 2 27; And 3 16 3; Left 3 3 10; Near 4 $fast_.Codes; Sum 3 3 4; Near 4 $fast_.Turned; Call 'row_short'; And 1 16 3; IfIs 1 3 'halves_tile'; Goto 'halves_on'
+        Label 'halves'; Mov 0 24; Get 1 17 0; Mov 2 27; And 3 16 3; Left 3 3 10; Near 4 $fast_.Codes; Sum 3 3 4; Near 4 $fast_.Turned; Put 5 21 ([OutCall]::Short); Call 'row_short'; And 1 16 3; IfIs 1 3 'halves_tile'; Goto 'halves_on'
         Label 'halves_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 8; Imm 3 1024; Call 'tile_codes'; Mov 26 26 128; Label 'halves_on'; Put 24 24 4096; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'halves_done'; Goto 'halves'; Label 'halves_done'; $script:k.Leave()
     }
     Add-DigestParts

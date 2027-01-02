@@ -56,6 +56,12 @@ try {
                 Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'off_by heads={0:0.000}% tables={1:0.000}%', 100 * [Math]::Sqrt($d / $all), 100 * [Math]::Sqrt($d2 / $all2)))
             }
         }
+        # the recurrence with out_proj behind it (../bonsai-recur-tables/Half.Program.ps1): x1, int32, held against exact arithmetic as how far off it is, and what was added to x likewise
+        if ($name.StartsWith('half') -and ($pass -eq 0 -or $pass -eq [int]$want.Warm)) {
+            [int]$count = $got.Length / 4; $is = [int[]]::new($count); $was = [int[]]::new($count); $x = [int[]]::new($count); [Buffer]::BlockCopy($got, 0, $is, 0, 4 * $count); [Buffer]::BlockCopy($expected, 0, $was, 0, 4 * $count); [Buffer]::BlockCopy($rows, 0, $x, 0, 4 * $count)
+            [double]$d = 0; [double]$all = 0; [double]$joined = 0; for ([int]$i = 0; $i -lt $count; $i++) { [double]$v = $was[$i]; [double]$e = $is[$i] - $v; $d += $e * $e; $all += $v * $v; $v -= $x[$i]; $joined += $v * $v }
+            Say ([string]::Format([Globalization.CultureInfo]::InvariantCulture, 'off_by x1={0:0.000}% joined={1:0.000}% quit={2}', 100 * [Math]::Sqrt($d / $all), 100 * [Math]::Sqrt($d / $joined), [BitConverter]::ToInt32($record, 176)))
+        }
         # a kernel that reports its phases puts their ticks (19.2 MHz) into record words from 64 (New-MlphalfLibrary.ps1)
         if ($name -eq 'mlphalf') {
             [byte[]]$phases = [byte[]]::new(104); $M::Copy([IntPtr]::Add($out, 1024), $phases, 0, 104)

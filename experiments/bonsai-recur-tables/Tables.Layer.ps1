@@ -33,7 +33,9 @@ function New-TablesRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [ty
 # What the program of out_proj is given (Out.Program.ps1). Outputs, units and offsets are as ../bonsai-feed/Feed.Layer.ps1 has them for down, whose sums of 1,024 inputs these are like
 function New-OutRecord($file, [int]$number, [type]$P, [type]$C, [int]$threads) {
     if ($number % 4 -eq 3) { throw "Layer $number has full attention." }
-    $given = [byte[]]::new([OutCall]::Given()); $name = 'linear_attn.out_proj'; $m = (Get-AttentionMatrices $file $number @($name) $P $threads -Weights)[$name]; if ($m.Outputs -ne 5120 -or $m.Across -ne 48) { throw "$name has another shape." }
+    $given = [byte[]]::new([OutCall]::Given()); [ShortKernels]::Table().CopyTo($given, [OutCall]::Short)
+    # the codes' order is the PSC's that builds the program, for this record only
+    $C::Order = [int[]]@(0..127 | ForEach-Object { [ShortKernels]::Column($_) }); $name = 'linear_attn.out_proj'; $m = (Get-AttentionMatrices $file $number @($name) $P $threads -Weights)[$name]; if ($m.Outputs -ne 5120 -or $m.Across -ne 48) { throw "$name has another shape." }
     $m.Top = [double[]]::new($m.Outputs); $null = $C::Tops($m.S, $m.Across, $m.Top); $far = 45; $long = [double[]]::new($m.Outputs)
     0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $m = $using:m; ($using:C)::Lengths($m.T, $m.S, $m.Top, $m.Across, 8, [int]($m.Outputs * $_ / $using:threads), [int]($m.Outputs * ($_ + 1) / $using:threads), $using:long) }
     $worth = 16383 / ($far * 32 * [Linq.Enumerable]::Max([double[]]$long)); $m.Words = [int[]]::new($m.Outputs); $m.Scales = [double[]]::new($m.Outputs)
@@ -44,5 +46,6 @@ function New-OutRecord($file, [int]$number, [type]$P, [type]$C, [int]$threads) {
         $m = $using:m; $given = $using:given; $C = $using:C; $none = [byte[]]::new(0); $jobs, $stream, $bytes, $parts, $tables = $using:sizes
         for ($i = $_; $i -lt $jobs; $i += $using:threads) { $at = $stream + $i * $bytes; $C::ByteTile($m.T, $m.S, $m.Top, $m.Words, $m.Scales, $m.Across, 32 * ($i % 160), ($i -lt 160 ? 0 : 24), 24, 8, $given, $at, $at + $parts, $at + $tables, $true, $none) }
     }
+    $C::Order = $null
     , $given
 }

@@ -75,6 +75,32 @@ One more thing to know: main/duet's line with 16-bit sums (board 265, 293, 320) 
 
 Ideas that are not needed yet: the tables by DMA and not by vector copies; main/duet's newer row kernels for the codes.
 
+## Step 3's first half is done (2027-01-02, second/code)
+
+`Half.Program.ps1` is the attention half in one call: the tables' line with its recurrence, then out_proj on what it left, x in and x1 out. In QEMU with `-Touch` (the phone's own recurrence steps), layer 0, PSC 48007882, limit 1 %:
+
+| rows | added to x | x1 |
+|---|---|---|
+| 64, from empty tables | 0.491 % | 0.487 % |
+| 64, with what the first call gave back | 0.464 % | 0.461 % |
+| 128 | 0.477 % | 0.474 % |
+
+Libraries (PSC.ps1 85813F05, not run on a phone): halfone 02F56E8486F2061A2EF88B505BF9BD73EB3E1D04D6E5E1C7F8BBD1453FE6FC67, halftwo 33CA8E11F2B39C9B802BBB087258201EF60CC6B1EF894B04A34BB417D838A746. recurone is unchanged by this (7F5728E0...).
+
+```powershell
+./experiments/bonsai-recur-tables/Test-Tables.ps1 -Weights <weights> -Values <values> -Psc <PSC.ps1> -Half -Touch -RowGroups 1, 2
+./experiments/bonsai-recur-tables/New-TablesFixture.ps1 -Weights <weights> -Values <values> -Psc <PSC.ps1> -RowGroups 1 -Half
+./experiments/ring-stream/Invoke-RingStream.ps1 -Check build/bonsai-recur-tables/half-layer0-1
+```
+
+The phone's line is `off_by x1=… joined=… quit=…`; expected under 0.5 %. The call's ticks are both parts together.
+
+Two things that the join turned up:
+
+- **out_proj did not run with the newer PSC**: it ended with a segmentation fault in QEMU, on the committed 87d08ed4 program too. `ShortKernels::RowShort` now takes `ShortKernels::Table()` in r5 and the order of `ShortKernels::Column` is another. out_proj's record now carries the table and is ordered by the PSC that builds; `Out.Expected.csv` is new (x1 0.468 and 0.460 %, before 0.470 and 0.464). `../bonsai-feed/Line.Program.ps1` calls `row_short` without r5 too, on the branches that were here on 2027-01-02, so it needs the same before it is built with PSC main. 87d08ed4 with PSC aafd0b56 still runs as it did.
+- In one library a conditional branch does not reach from some routines to their program, so those go by a call (`Add-HalfBridges`).
+
+Not done: out_proj's first half beside the recurrence (its first 160 jobs use only what is ready early), 64 outputs a pass, and the 1.75-bit weights. Whether the copies that fetch the heads see what the threads have just written is something only a phone shows.
 ## Commands for the waiting phone runs
 
 Never run the switch that puts DMA descriptors into fast memory, on any phone: the OnePlus restarted in its one run.
