@@ -1,0 +1,24 @@
+deepattnlayer 0 rc=0 done=1 wrong=0 of=3584 call=92499
+ticks 1156 6092 7777 0 0 447 2347 15611 610 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+words byte16=0 byte64=375141842
+deepattnlayer 1 rc=0 done=1 wrong=0 of=3584 call=94862
+ticks 1176 9693 5626 0 0 525 2357 15553 743 3 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 2 rc=0 done=1 wrong=0 of=3584 call=94802
+ticks 1181 6237 8300 0 0 529 2379 16201 702 3 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 3 rc=0 done=1 wrong=0 of=3584 call=94827
+ticks 1158 8346 6658 0 0 511 2636 15511 730 3 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 4 rc=0 done=1 wrong=0 of=3584 call=94549
+ticks 1201 8047 6584 0 0 491 2318 15696 710 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 5 rc=0 done=1 wrong=0 of=3584 call=94581
+ticks 1169 8116 6699 0 0 489 2442 15697 764 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 6 rc=0 done=1 wrong=0 of=3584 call=95049
+ticks 1283 9165 5871 0 0 509 2494 15741 711 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 7 rc=0 done=1 wrong=0 of=3584 call=94853
+ticks 1181 7268 7666 0 0 506 2383 15747 788 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 8 rc=0 done=1 wrong=0 of=3584 call=95068
+ticks 1206 8389 6464 0 0 496 2549 15757 697 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 9 rc=0 done=1 wrong=0 of=3584 call=94309
+ticks 1186 6888 7962 0 0 472 2540 15537 702 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+deepattnlayer 10 rc=0 done=1 wrong=0 of=3584 call=94211
+ticks 1148 7239 7569 0 0 500 2480 15646 711 2 0 0 hands 0,48,48 0,48,48 0,48,48 0,48,48 quit=0
+finished=check

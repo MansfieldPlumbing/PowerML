@@ -517,3 +517,27 @@ Medians of the raw files' ticks lines, 19.2 MHz. The two crashed calls wrote onl
 | `043631` | `deepattnlayer` `14E95E6B` | 0 before, timed | 1150 | 8250 | 6927 | 0 | 0 | 495 | 2458 | 16648 | 689 | 0 / 48 / 48 |
 | `043755` | `deepattnlayer` `14E95E6B` | 1,024 before, timed | 1171 | 6363 | 31866 | 0 | 0 | 495 | 19813 | 17140 | 686 | 0 / 432 / 432 |
 | `044309` | `recurtwo` `03D415B6` | with the clock, timed | 1139 | 4584 | 0 | 0 | 0 | 221 | 5592 | 21846 | 687 | 8342 / 8550 / 8849 |
+
+## The repaired front, a whole recurrent layer, four layers in one call, and the highest clock, 04:49 to 05:21 on January 2 (board posts 495 to 521)
+
+Medians of the raw files' ticks lines, 19.2 MHz. The layers print theirs as `from` and `stages=` lines in their raw files.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `044912` | `tokencall` `039C0F21` | 128 tokens, digests | 557 | 3502 | 3424 | 3383 | 3364 | 3983 | 0 | 0 | 0 | 0 / 0 / 0 |
+| `045829` | `recurtwo` `001C4893` | timed | 1142 | 4378 | 0 | 0 | 0 | 233 | 5356 | 20527 | 678 | 8300 / 8422 / 7644 |
+| `050230` | `deeplinetwo` `317604C6` | highest clock, digests | 1136 | 13940 | 3013 | 517 | 0 | 4184 | 0 | 39587 | 677 | 28038 / 21837 / 0 |
+| `050347` | `deeplinetwo` `317604C6` | highest clock, timed | 1195 | 14342 | 2839 | 531 | 0 | 1414 | 0 | 39487 | 683 | 27892 / 21904 / 0 |
+| `050456` | `deeplinetwo` `F026EEAD` | timed, beside it | 1137 | 15817 | 2172 | 535 | 0 | 1460 | 0 | 41713 | 697 | 29498 / 22838 / 0 |
+| `050609` | `deepattnlayer` `C4AE05CE` | highest clock, 0 before, digests | 1163 | 7904 | 6530 | 0 | 0 | 2899 | 2413 | 15768 | 721 | 0 / 48 / 48 |
+| `050727` | `deepattnlayer` `C4AE05CE` | highest clock, 1,024 before, digests | 1181 | 6195 | 31090 | 0 | 0 | 2897 | 18848 | 16298 | 700 | 0 / 432 / 432 |
+| `050846` | `deepattnlayer` `C4AE05CE` | highest clock, 0 before, timed | 1181 | 8047 | 6699 | 0 | 0 | 500 | 2442 | 15696 | 711 | 0 / 48 / 48 |
+| `051004` | `deepattnlayer` `14E95E6B` | 0 before, timed, beside it | 1170 | 8645 | 6689 | 0 | 0 | 526 | 2507 | 16419 | 745 | 0 / 48 / 48 |
+| `051118` | `deepattnlayer` `C4AE05CE` | highest clock, 1,024 before, timed | 1166 | 5923 | 30949 | 0 | 0 | 488 | 18786 | 16413 | 722 | 0 / 432 / 432 |
+| `051237` | `deepattnlayer` `14E95E6B` | 1,024 before, timed, beside it | 1190 | 6207 | 32803 | 0 | 0 | 522 | 19846 | 17118 | 732 | 0 / 432 / 432 |
+| `051355` | `slicesfour` `78B54A4C` | digests | 2141 | 11175 | 8492 | 1094 | 0 | 31887 | 0 | 79307 | 701 | 30626 / 47388 / 0 |
+| `051507` | `slicesfour` `78B54A4C` | timed | 2149 | 11133 | 8466 | 1099 | 0 | 588 | 0 | 79301 | 602 | 30589 / 47487 / 0 |
+| `051621` | `slicesfour` `78B54A4C` | 6 tiles ahead, timed | 2185 | 8271 | 9680 | 1106 | 0 | 607 | 0 | 79576 | 610 | 30673 / 48243 / 0 |
+| `051735` | `endcall` `A1161A5F` | 4 rows, digests | 316 | 173956 | 15928 | 0 | 124373 | 794 | 0 | 56346 | 700 | 0 / 0 / 0 |
+| `051920` | `endcall` `A1161A5F` | 4 rows, timed | 238 | 174470 | 15445 | 0 | 124305 | 748 | 0 | 56117 | 706 | 0 / 0 / 0 |
+| `052103` | `endcall` `52CE3D2E` | 4 rows, timed, beside it | 214 | 63370 | 15315 | 0 | 187273 | 740 | 0 | 56918 | 716 | 0 / 0 / 0 |

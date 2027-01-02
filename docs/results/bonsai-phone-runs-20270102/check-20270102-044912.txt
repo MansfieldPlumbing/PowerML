@@ -1,0 +1,24 @@
+tokencall 0 rc=0 done=1 wrong=0 of=2621440 call=4579
+ticks 513 3637 3511 3513 3520 4066 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+words byte16=0 byte64=226856446
+tokencall 1 rc=0 done=1 wrong=0 of=2621440 call=4545
+ticks 559 3513 3439 3383 3364 3985 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 2 rc=0 done=1 wrong=0 of=2621440 call=4574
+ticks 608 3502 3398 3384 3389 3966 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 3 rc=0 done=1 wrong=0 of=2621440 call=4538
+ticks 555 3496 3424 3391 3361 3983 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 4 rc=0 done=1 wrong=0 of=2621440 call=4599
+ticks 556 3517 3429 3394 3390 4043 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 5 rc=0 done=1 wrong=0 of=2621440 call=4514
+ticks 557 3479 3408 3370 3398 3957 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 6 rc=0 done=1 wrong=0 of=2621440 call=4560
+ticks 553 3492 3414 3361 3357 4007 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 7 rc=0 done=1 wrong=0 of=2621440 call=4576
+ticks 543 3502 3425 3357 3355 4033 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 8 rc=0 done=1 wrong=0 of=2621440 call=4552
+ticks 571 3514 3431 3426 3417 3981 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 9 rc=0 done=1 wrong=0 of=2621440 call=4508
+ticks 560 3505 3420 3367 3350 3948 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+tokencall 10 rc=0 done=1 wrong=0 of=2621440 call=4530
+ticks 560 3496 3410 3344 3364 3970 0 0 0 0 0 0 hands 0,0,0 0,0,0 0,0,0 0,0,0 quit=0
+finished=check
