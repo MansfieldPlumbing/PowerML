@@ -436,3 +436,16 @@ Runs, hashes and times are in README.md. The raw files hold a `ticks` line a cal
 | `021034` | 0 | timed | 2.199 | 1247 | 5118 | 6801 | 0 | 1711 | 2568 | 23948 | 752 |
 | `021141` | 1,024 | timed | 4.534 | 1290 | 3282 | 33465 | 0 | 1775 | 21441 | 24894 | 785 |
 | `021236` | 1,920 | timed | 6.507 | 1265 | 3357 | 54514 | 0 | 1734 | 37745 | 25428 | 793 |
+
+## The joined recurrent half, and longer pauses, 02:21 to 02:29 on January 2 (board posts 453, 451)
+
+Medians of the raw files' ticks lines, 19.2 MHz. For `deeplinetwo`: 0 start, 1 tile not bytes yet, 2 no free place, 3 codes missing, 5 end, 7 between timed waits, 8 before the first; a hand's words are making tiles, finishing answers, and 0.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `022319` | `deeplinetwo` | pause 8, timed, ahead 6 | 1226 | 9605 | 13797 | 610 | 0 | 1607 | 0 | 41938 | 757 | 29781 / 30507 / 0 |
+| `022421` | `deeplinetwo` | pause 96, with digests | 1138 | 12674 | 10686 | 561 | 0 | 4729 | 0 | 41704 | 725 | 29030 / 29745 / 0 |
+| `022525` | `deeplinetwo` | pause 96, timed, ahead 6 | 1187 | 9100 | 12890 | 566 | 0 | 1553 | 0 | 41852 | 716 | 28932 / 30058 / 0 |
+| `022631` | `deeplinetwo` | pause 255, with digests | 1141 | 13652 | 9835 | 551 | 0 | 4655 | 0 | 41271 | 700 | 28732 / 29505 / 0 |
+| `022734` | `deeplinetwo` | pause 255, timed, ahead 6 | 1150 | 9482 | 12423 | 543 | 0 | 1567 | 0 | 41394 | 703 | 28715 / 29648 / 0 |
+| `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | 1154 | 9101 | 14029 | 604 | 0 | 1594 | 0 | 41814 | 728 | 29752 / 30386 / 0 |

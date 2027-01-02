@@ -152,3 +152,22 @@ The same eight runs were made again at 01:43 to 01:51 with the unit's and the ha
 | `021236` | 1,920 | timed | exact | 6.507 ms |
 
 What the unit's thread waited for is at the end of `log.md`.
+
+## The joined recurrent half, and longer pauses, 02:21 to 02:29 on January 2 (board posts 453, 451)
+
+Made on the PC by builders that PSC compiled (`PSC.ps1` `91546F4B`); every SHA-256 named in the request matched. Run with `Invoke-RingStream.ps1 -Library`, 53 of 53 files restored after each run, thermal status 0. Battery 29.7 to 29.9 C.
+
+- `halftwo` `B2CCFD8F169B107297DD449C7872EBFEF6FBF6134AC55F11B367CA2DF8C4FDC0`: the recurrence of layer 0 with `out_proj` behind it in one call, 128 rows (PSC `33288753`, PowerML `89d858fa`, whose check host printed the `stages` and `off_by` lines).
+- `deeplinetwo` with the waiting threads standing still longer between two looks (PSC `3cc82c5`, PowerML `027cf2b`): pause 96 is `52E642CA0090D8FA9BBCA4DBE344AD9F849DAF43950F3841C6C14EE188B8A7AC`, pause 255 `BD791A52ED2771DB99AFDF4D1E925FEF3289CC0EE39D88F2BD6289E7D2F380A4`. Pause 8 is today's `6D87E98F`.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `022129` | `halftwo` | with digests | **wrong**: x1 4.1 to 4.5 % off, 0.474 % in QEMU | 4.701 ms (says nothing on a wrong answer) |
+| `022319` | `deeplinetwo` | pause 8, timed, ahead 6 | exact | 3.606 ms |
+| `022421` | `deeplinetwo` | pause 96, with digests | exact | 3.770 ms |
+| `022525` | `deeplinetwo` | pause 96, timed, ahead 6 | exact | 3.533 ms |
+| `022631` | `deeplinetwo` | pause 255, with digests | exact | 3.747 ms |
+| `022734` | `deeplinetwo` | pause 255, timed, ahead 6 | exact | 3.504 ms |
+| `022840` | `deeplinetwo` | pause 8 again, timed, ahead 6 | exact | 3.597 ms |
+
+`halftwo` finishes (`rc=0 done=1 last=2 quit=0`), but the number of wrong bytes changes from call to call with the same input, where `recurone` and `recurtwo` alone gave the same number in all eleven calls. So timing or the cache is the suspect, not the arithmetic; the cause is not proved. Its timed case and the whole layer (`layertwo`) were not run: the request was to stop at the first that is wrong. A pause of 255 makes the line about 2.7 % faster.
