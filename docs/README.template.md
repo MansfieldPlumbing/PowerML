@@ -10,28 +10,31 @@ PowerML expresses model arithmetic in typed PowerShell and compiles it through [
 
 Speech is the furthest along. The other models are at different stages, and the table says which.
 
-> **Status:** research software. There is no app to download yet. Two models in the main branch run from start to finish: the speech model, and Chatterbox on a PC.
+> **Status:** research software. There is no app to download yet. The speech model runs from text to sound on a phone. On a PC's processor, Chatterbox, Demucs, Qwen3.5-4B and Ternary Bonsai 2.5 27B run from start to finish too.
 
 ## What runs today
 
-Checked against the recorded results on December 27, 2026. "Runs" means there is a record of it running on that hardware. A simulator doesn't count as a phone.
+Checked against the recorded results on January 1, 2027. "Runs" means there is a record of it running on that hardware. A simulator doesn't count as a phone.
 
 | Model | Where | What ran | Speed | What's missing | Code |
 | --- | --- | --- | --- | --- | --- |
 | **Kokoroku**, text to speech | OnePlus 11 | Text to sound, any length | Generator alone: [214.5× real time](docs/results/generator-leave-out-pairs-sm8550-20261224.md), median of 15 runs; slowest 199.5× | A more expressive reading voice, and an app | Main branch |
 | **Demucs v4**, splits a song into six stems | OnePlus 11 | One passage | [5.85 s of music in 384 ms](docs/results/phone-page-fix-sm8550-20261225/demucs/README.md), best of 5 turns in one run | That was an older build, patched by hand. The [current source](demucs/hexagon/README.md), with one command to test it, has only run in a simulator | Main branch |
 | | PC processor | Whole songs, with [one command and a mixer page](demucs/README.md) | A 3:16 song in 64 s on four threads of a 2.3 GHz Xeon | A graphics card | Main branch |
-| | PC graphics card, Radeon Pro V340L | Test music in 7.8 s pieces, on DirectML | [About 1.0 s for 7.8 s of music](https://github.com/MansfieldPlumbing/PowerML/pull/16) | A check on another card. This one was timed at 300 MHz and gave wrong answers at higher clocks | Pull request 16 |
+| | PC graphics card, Radeon Pro V340L | Test music in 7.8 s pieces, on DirectML | [About 1.0 s for 7.8 s of music](demucs/directml/README.md) | A check on another card. This one was timed at 300 MHz and gave wrong answers at higher clocks | Main branch, kept to compare with |
 | **Chatterbox Turbo**, speech in a cloned voice | OnePlus 11 | The last stage only (the vocoder), on one built-in sentence | [5.12 s of speech in 50.2 ms](docs/results/phone-page-fix-sm8550-20261225/chatterbox-vocoder/README.md), best of 5 turns in one run | That was an older build too, patched by hand. The [current build](chatterbox/hexagon/README.md) takes any sentence, and has only run in a simulator. The stages before it run on the PC, and so does the final inverse transform | Main branch |
 | | PC processor | A recording and any text to sound | [27 s of speech in 34 s](chatterbox/README.md) on four shared 2.6 GHz server cores | Faster than real time there. Windows has only been tried on [GitHub's machines](.github/workflows/chatterbox.yml) | [Main branch](chatterbox/README.md) |
-| **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](https://github.com/MansfieldPlumbing/PowerML/pull/17) on a real card. Nothing for the phone is in this repository | Pull request 17 |
-| **YuE2**, music | OnePlus 11 | A test of how fast the chip reads memory, which limits this model | [About 50 GB/s](yue2/phone-test/README.md). No music speed recorded here | A song made on the phone. [These scripts](yue2/song-handoff/HANDOFF.md) make whole songs on a computer's processor | Main branch; tests only on the phone |
+| **Stable Diffusion 1.5**, pictures | PC graphics card, DirectML | Each network by itself, on Microsoft's software renderer | None recorded | [A finished picture](stable-diffusion/README.md) on a real card. Nothing for the phone is in this repository | Main branch, kept to compare with |
+| **YuE2**, music | OnePlus 11 | The token writer at 4 bits, every token as expected | [54 tokens a second](yue2/phone-test/README.md) in a 30 s song, 31.6 near the end of a long one. Playing as it writes needs 25 | The half that turns tokens into sound. [These scripts](yue2/song-handoff/HANDOFF.md) make whole songs on a computer's processor, and [a page with settings](yue2/knobs/README.md) makes short ones | Main branch |
+| **Ternary Bonsai 2.5 27B**, text | PC processor | A prompt in, text out, with [the same numbers as Apple's MLX](docs/results/bonsai-2.5-27b-text-20261230.md) | About 2 tokens a second on four cloud cores | Speed | Main branch, `qwen/Qwen.ps1` |
+| | OnePlus 11 | Parts on the Hexagon chip, each exact: one [full attention layer](experiments/bonsai-attention/README.md), the [feed-forward half](experiments/bonsai-feed/README.md) that all 64 layers share, and the pieces of a [recurrent layer](experiments/ring-stream/README.md) | 64 rows: 6.7 ms the attention layer, 3.6 ms the feed-forward half | The whole model on the chip. Work on it is under way | Main branch, `experiments` |
+| **Qwen3.5-4B**, text | PC processor | A prompt in, text out, [checked against the original](docs/results/qwen3.5-4b-first-text-20261228.md) | About 4.6 tokens a second on four cloud threads, one run | The phone | Main branch, `qwen/Qwen.ps1` |
 
 "Generator alone" is the part that turns prepared speech data into sound. It leaves out reading the text. Text to sound has been timed too, one run per build, and those runs are in the [speed history](docs/results/speed-history.md).
 
 ## Try the speech model
 
-You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases), which is a preview release.
+You need Windows x64 and [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases).
 
 ```powershell
 git clone https://github.com/MansfieldPlumbing/PowerML.git
@@ -100,5 +103,7 @@ The code is under the [Apache License 2.0](LICENSE). Model weights have their ow
 | Chatterbox Turbo | By Resemble AI, [listed as MIT](https://huggingface.co/ResembleAI/chatterbox-turbo). The original adds an inaudible watermark to its speech; this version doesn't |
 | Stable Diffusion 1.5 | CreativeML OpenRAIL-M, which forbids some uses |
 | YuE2 | By M-A-P, CC BY-NC 4.0: **non-commercial only** |
+| Ternary Bonsai 2.5 27B | By Prism ML, Apache 2.0 |
+| Qwen3.5-4B | By the Qwen team at Alibaba Cloud, Apache 2.0 |
 
 See [`NOTICE`](NOTICE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). PowerML is an independent project, not a product of Qualcomm or of the models' authors.

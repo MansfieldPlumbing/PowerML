@@ -43,7 +43,7 @@ One path was followed through each model: weights in, layout, kernels, fast-memo
 
 Fix 1 changes the libraries of four models, so each needs its simulator check again, and the phone after that. Kokoro isn't touched by any of these.
 
-**Where they stand, Dec 31 2026.** Fix 1 is written: `StepRunner` in PSC (`transfer/hexagon-kernels/Runner.ps1`) and `src/jobs/PowerML.StepJob.ps1` here. All four models give the same bytes as before in the simulator. None of them has run on a phone in that form, so main keeps the versions that have. For fix 3 the phone answered the first question, below. The kernels that fix 7 lacked are written, below. The others haven't started.
+**Where they stand, Jan 1 2027.** Fix 1 is written: `StepRunner` in PSC, and `src/jobs/PowerML.StepJob.ps1` on the branch `step-runner` here. All four models give the same bytes as before in the simulator. None of the four has run on a phone in that form, so main keeps the versions that have. `StepRunner` itself has: one Bonsai projection on six threads ([experiments/bonsai-resident](../experiments/bonsai-resident/README.md)). PSC's `Programs.ps1`, `Runner.ps1` and `Ternary.ps1`, named on this page, are now compiled types of its `HexagonExecution` faculty. For fix 3 the phone answered the first question, below. The kernels that fix 7 lacked are written, below. The others haven't started.
 
 ## Drop
 

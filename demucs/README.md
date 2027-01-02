@@ -16,7 +16,7 @@ pwsh -ExecutionPolicy Bypass -File .\Split-Song.ps1 song.mp3
 
 On Windows you can also drop songs on `Split-Song.cmd`.
 
-The download on the release page holds the compiled part, in `bin`. In a clone of this repository, the first run compiles it, which takes about a minute and PowerShell 7.7, a [preview release](https://github.com/PowerShell/PowerShell/releases) for now.
+The download on the release page holds the compiled part, in `bin`. In a clone of this repository, the first run compiles it, which takes about a minute and [PowerShell 7.7](https://github.com/PowerShell/PowerShell/releases).
 
 Beside the song you get a folder called `song stems`, with six WAV files and `Mixer.html`. The page opens when the first seconds are ready and keeps up while the rest is split. Later, just open it again: it needs no network and nothing installed.
 
