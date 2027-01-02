@@ -234,3 +234,37 @@ Where the time goes in `layertwo`, timed, medians: the recurrence ends after 3.1
 `wrong=0` in a timed case only says that no digests were written, as meant; the arithmetic is checked by the cases with digests.
 
 Timed, the attention half ends after 2.11 ms with 0 positions before and after 4.42 ms with 1,024 (medians of the `stages=` lines). The feed-forward half behind it takes 3.63 ms both times.
+
+## How long the hands' kernels take beside the matrix unit, 02:54 to 02:59 on January 2 (board post 455)
+
+`feedclock` of layer 3, 128 rows: each kernel timed with one, two and four vector threads at it, once with the matrix unit multiplying beside them and once with it standing still. Two builds: pause 8 `D44E0EFA1EF1B1EAFEEFAC58D23DAA17FBA44952EBE5A14FF87695C6D8A3D893` and pause 255 `FF81AE68C66DCA0153B951E9A05181F2D56238CF668DFCCBA8B10DAC2E3781CF` (PSC `7cd9d06`, `PSC.ps1` `91546F4B`; PowerML `ea607ba`). Made by builders that PSC compiled; both SHA-256 matched the request. Run with main's `Invoke-RingStream.ps1 -Library`, 11 calls each, `rc=0 done=1`, 53 of 53 files restored after each run, thermal status 0, battery 31.0 to 31.1 C. For the run only, the check host also printed the 144 numbers from output byte 4,096 on, a `clock` line a case.
+
+| Raw file `check-20270102-` | Library | Case | Result | Time |
+|---|---|---|---|---|
+| `025449` | `feedclock` | pause 8, unit working | done | 6.820 ms for the whole list |
+| `025602` | `feedclock` | pause 8, unit still | done | 5.520 ms for the whole list |
+| `025714` | `feedclock` | pause 255, unit working | done | 6.702 ms for the whole list |
+| `025827` | `feedclock` | pause 255, unit still | done | 5.116 ms for the whole list |
+
+`wrong=` in the raw files is 167 or 168 of 1,536 and says nothing here: a clock has no expected answer.
+
+Ticks of 19.2 MHz for one measurement (the calls in it in brackets), medians of 11 per thread, then the mean of the threads that run. Each cell is one / two / four threads.
+
+| Case | Pause 8, unit working | Pause 8, unit still | Pause 255, unit working | Pause 255, unit still |
+|---|---|---|---|---|
+| make (24) | 1929 / 1822 / 2011 | 1294 / 1144 / 1216 | 1822 / 1689 / 1850 | 1144 / 1005 / 1136 |
+| silu (64) | 1251 / 1176 / 1175 | 827 / 805 / 864 | 1178 / 1093 / 1113 | 799 / 766 / 795 |
+| codes_1024 (12) | 3202 / 3064 / 3017 | 2262 / 2318 / 2353 | 2952 / 2846 / 2907 | 2148 / 2065 / 2218 |
+| add_five (24) | 636 / 616 / 676 | 445 / 468 / 548 | 630 / 598 / 668 | 436 / 461 / 547 |
+| stores (24) | 1767 / 1709 / 1821 | 1066 / 1190 / 1263 | 1547 / 1510 / 1660 | 901 / 884 / 1117 |
+| loads (24) | 1759 / 1706 / 1805 | 1190 / 1270 / 1432 | 1568 / 1563 / 1666 | 902 / 898 / 1296 |
+| looks (24) | 1138 / 1188 / 1380 | 1160 / 1276 / 1426 | 871 / 934 / 1360 | 884 / 882 / 1308 |
+| sums (24) | 665 / 677 / 916 | 678 / 765 / 951 | 458 / 510 / 914 | 465 / 462 / 866 |
+| scalars (24) | 1075 / 1071 / 1183 | 929 / 1106 / 1254 | 597 / 673 / 1102 | 614 / 600 / 1088 |
+| back_fast (8) | 13372 / 13344 / 13235 | 10223 / 10499 / 10404 | 13785 / 13522 / 13135 | 9979 / 10080 / 10381 |
+| back_cached (8) | 5822 / 6055 / 6036 | 5768 / 5970 / 6032 | 5687 / 5938 / 6026 | 5692 / 5952 / 5963 |
+| one_fast (8) | 9073 / 9068 / 9208 | 6428 / 6699 / 6663 | 9216 / 9160 / 9178 | 6295 / 6499 / 6670 |
+
+With four threads, the working matrix unit slows only what touches fast memory: `make` by 65 %, `silu` 36, `codes_1024` 28, `add_five` 23 (pause 8). Look-ups, sums, scalar steps and the cached stack stay within 6 %. A number back from the vector unit takes 67 ns through fast memory and 31 ns through the cached stack, with four threads and the unit working.
+
+Single threads of one case differ by up to some 40 % in places, so a difference of a few percent here proves little.
