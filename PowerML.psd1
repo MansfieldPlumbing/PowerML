@@ -191,10 +191,10 @@
         LearnerKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-ratchet/build/StudentLearner.dll'; Kind = 'Realization'; SHA256 = '69CAE3A53E3BFC2ED1517F321382DFFE7D35801C1C49E83E0F8D71D484E4C437'
             Source = 'StudentRule and StudentLearner in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
-        SmallDecoderKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentSmallDecoder.dll'; Kind = 'Realization'; SHA256 = 'F68D60DA070EB4729B6C97423ABD5113D12F97FBA4007DB4A04D1F52275BE61A'
+        SmallDecoderKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentSmallDecoder.dll'; Kind = 'Realization'; SHA256 = 'C9C256FB0913207C6B877AFFB7A49AD0A6D50E2964A5305DD0A4C3A16276F8D7'
             Source = 'StudentSmallDecoder in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
-        TextKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentTextOperation.dll'; Kind = 'Realization'; SHA256 = 'E1D429DDA8682FE30829693636BDAE92C9A1A0AEE23B93E53D6B143FFF369460'
+        TextKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentTextOperation.dll'; Kind = 'Realization'; SHA256 = '9D317025040B0C67A9BE9CB78BCB21F0346338DBB50CBB835E53CE35DA24B9BC'
             Source = 'StudentTextOperation in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         DecoderFidelity = @{ In = 'Assets'; File = 'small-decoder/HeartDecoderFidelity.bin'; Kind = 'Machinery'; SHA256 = '441987B791F00F61B125E7CF81032AE22D96DE8B83DDA02395FF1508039388B3'
@@ -218,10 +218,10 @@
         SpellerKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentSpeller.dll'; Kind = 'Realization'; SHA256 = 'E9D8E980BABD73D832C96C08474A7B8F59AF3FED09CFF15C9DD6B34D2AAFE526'
             Source = 'StudentSpelling and StudentSpeller in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
-        CurvesKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentCurves.dll'; Kind = 'Realization'; SHA256 = 'E2B05C5DF49AD54B9B47BCA7994A7B4BFD2AED342AC642081F567C8C821E7297'
+        CurvesKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentCurves.dll'; Kind = 'Realization'; SHA256 = '6CC120B2DAAC675792CC635731386A56704CFB4393EECBC1423C94F6AC492494'
             Source = 'StudentCurves in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
-        MelodyKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentMelody.dll'; Kind = 'Realization'; SHA256 = '536700BA7789EB92B8D54FB4145448FE53D79E216F2F67B0FAE74A96A2D4E067'
+        MelodyKernel = @{ Pack = $true; In = 'Assets'; File = 'front-end-speed/build/StudentMelody.dll'; Kind = 'Realization'; SHA256 = '7D273587658B2F5CF403809ED24B0638C16CF9D86DAAD3E801D0D48C7D7322D0'
             Source = 'StudentMelody in PowerML.ps1, compiled by PSC'
             Producer = 'student/Build-StudentAcousticField.ps1' }
         Melody = @{ Pack = $true; In = 'Repository'; File = 'student/melody/heart.bin'; Kind = 'Relationship'; SHA256 = 'B1F87FD5C65C27EA33408E429101FACA57B47A897DD1E6AA57FB97F7C82C9473'
