@@ -10,6 +10,7 @@ The fast path exists. **Build the library once and send the work as data.** Don'
 | Run a model, a layer or a new input | One library, and lists of 32-byte steps in the data file. PSC's `ProgramPlan` shares the steps among the threads and `StepRunner` walks them ([how](https://github.com/MansfieldPlumbing/PSC/blob/main/transfer/hexagon-kernels/README.md#many-calls-as-one-program)) |
 | See it done | `chatterbox/hexagon/New-VocoderJob.ps1`: a new sentence fills places in the data, and nothing is built again. `yue2/phone-test/New-WriterProgram.ps1` writes the lists, `New-WriterTest.ps1` the library. `demucs/hexagon` and `mage/phone-test` do the same. All four put the phone wrapper around `StepRunner` with `New-PowerMLStepJob` (`src/jobs/PowerML.StepJob.ps1`) |
 | Load PSC's compiled tools | `Import-PowerMLPsc` in `src/hexagon/PowerML.Psc.ps1`. It builds them once for each `PSC.ps1` and keeps them in `build/psc`. Then `Import-PowerMLExecution` in `src/hexagon/PowerML.Execution.ps1`, before PSC's kernel scripts: they need it since December 31 |
+| Build many Bonsai libraries | `experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc <PSC.ps1>`, once after each pull. It builds all of PSC's parts ahead, about two minutes on a four-core Linux machine; a library takes 2 seconds after that |
 | A new vector or matrix kernel | PSC's `transfer/hexagon-kernels` first. Most exist |
 
 - **These are data, not new libraries:** rows in a block, which layer, tiles ahead, timed or not. A new kernel or another division of the threads is a new library.
