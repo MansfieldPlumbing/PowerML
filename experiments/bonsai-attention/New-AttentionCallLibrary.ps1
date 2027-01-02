@@ -15,7 +15,7 @@ from 4,096 the digests (128 bytes a step and hand, 512 a step), from 45,056 x2, 
 The first thread's ticks, record words from 1,024: until everything that is needed first is in fast memory, waiting for weights, for a free place for planes, for codes, multiplying, and after
 the last tile.
 #>
-param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Line, [switch]$Whole, [switch]$Deep, [ValidateRange(1, 255)][int]$Pause = 8, [long]$VtcmBytes = 8388608)
+param([Parameter(Mandatory)][string]$Out, [string]$Base, [Parameter(Mandatory)][string]$PscPath, [switch]$Half, [switch]$Feed, [switch]$Line, [switch]$Whole, [switch]$Deep, [ValidateRange(1, 255)][int]$Pause = 255, [long]$VtcmBytes = 8388608)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force -Path $Out; $Out = (Resolve-Path -LiteralPath $Out).Path; $null = & "$(Split-Path (Resolve-Path -LiteralPath $PscPath).Path)/transfer/hexagon-kernels/bonsai/New-ProgramAssembly.ps1" -Psc $PscPath -OutputDirectory "$PSScriptRoot/../../build/bonsai-programs"; $clock = [Diagnostics.Stopwatch]::StartNew()
 if ($Line -and $Whole) {
