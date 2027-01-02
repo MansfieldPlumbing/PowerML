@@ -54,9 +54,17 @@ Vector packets for a block of 64 rows, one thread, all in memory that answers at
 | added to `x`, second norm, codes | 477,652 |
 | SiLU, times, codes | 1,766,052 |
 
+## Nothing runs as a script, 2027-01-02
+
+PSC compiles the programs, the makers of fixtures, the QEMU runner and the exact arithmetic (PSC's `transfer/hexagon-kernels/bonsai`); the scripts here only call them. After the faculties (`../ring-stream/Use-BuiltFaculties.ps1`, once for a PSC.ps1) the first library takes a minute and the first test two
+on a 4-core Linux machine, then a library 0.3 s and a fixture 1 to 3 s. The bytes are the scripts': the library `attncall` 51D18268 with PSC.ps1 A41FF567, `attnline` 64CF90BA, ten fixtures, and every committed digest that was run again (eight calls of layer 3).
+
+Still scripts, for `../bonsai-column-first`, `../bonsai-ends`, `../bonsai-weight-pack` and `Test-Attention.ps1`, which stand on them: `AttentionCall.Program.ps1`, `.Steps.ps1`, `.Emulator.ps1` and `.Layer.ps1`. They go when those are compiled. The comparison with the separate kernels' bytes (`-Keep`) went with
+the scripts; the digests that it confirmed are the committed ones.
+
 ## The half as a line, 2027-01-02
 
-`AttentionLine.Program.ps1` is the attention half, `x` to `x1`, for 128 rows in one call, in the form of the feed-forward half's line (../bonsai-feed/README.md): hands turn 2-bit weights into bytes with their scales inside, the matrix unit adds up
+`AttentionLine.Program.ps1`, in PSC's `transfer/hexagon-kernels/bonsai`, is the attention half, `x` to `x1`, for 128 rows in one call, in the form of the feed-forward half's line (../bonsai-feed/README.md): hands turn 2-bit weights into bytes with their scales inside, the matrix unit adds up
 whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits. Queries, keys, values and gates are made from those without going through 32 bits. A block is one chunk of the kept keys and values, so it starts at a multiple of 128.
 
 **It has run in QEMU only.** There, layer 3, three calls in a row on what the program itself left, against exact arithmetic; limits as above, set before:
@@ -66,6 +74,14 @@ whole rows of inputs, or 1,024 for the last matrix, and its sums come in 16 bits
 | 0 and 64 | 0.146 %, 0.140 % | 0.15 %, 0.17 % | 0.41 %, 0.41 % |
 | 128 and 192 | 0.126 %, 0.137 % | 0.16 %, 0.20 % | 0.36 %, 0.40 % |
 | 256 and 320 | 0.123 %, 0.136 % | 0.16 %, 0.22 % | 0.35 %, 0.40 % |
+
+The same with keys and values from the reference before it, as a phone run has them (`-Case linephone`), and each held against the exact layer on those:
+
+| Positions before | `x1`, relative RMS | worst number over its row's largest | what the half adds |
+| --- | --- | --- | --- |
+| 256 and 320 | 0.104 %, 0.113 % | 0.17 %, 0.16 % | 0.30 %, 0.33 % |
+| 1,024 and 1,088 | 0.098 %, 0.106 % | 0.18 %, 0.19 % | 0.28 %, 0.31 % |
+| 1,920 and 1,984 | 0.096 %, 0.105 % | 0.15 %, 0.23 % | 0.27 %, 0.31 % |
 
 The older program has 0.12 % there. What part of the scales' 8 bits that is, and what of the 16-bit sums, hasn't been taken apart. Packets of a head's numbers, by count: 34 instead of 98 for a query or key, 54 instead of 112 for a gate.
 
@@ -83,8 +99,8 @@ The other fifteen layers pass in the same three calls: `x1` is 0.11 to 0.34 % of
 It works in QEMU, and its form at 4848ac1c, layer 3 alone, on a phone: "On the phone", below.
 
 ```powershell
-./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Pass Run -AttentionOnly -Keep build/bonsai-attention/keep
-./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Keep build/bonsai-attention/keep
+./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Pass Run -AttentionOnly
+./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Case half, whole, phone
 ```
 
 | Whole run | `x1` or `x2` from exact arithmetic (limits 3 %, 10 %) | And |
@@ -298,9 +314,7 @@ cache where the block is the second half of its chunk. After that pass it waits 
 Beside what a plain call is told, from byte 1,310,752 of the input: how many layers, then each further one's number and its cache's page. With more than one layer at most 127 positions may come before, because older chunks aren't streamed.
 All caches have the same room. Record word 180 names the first layer only, and the digests are the last layer's.
 
-```powershell
-./experiments/bonsai-attention/Test-AttentionCall.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -Layer 3,7 -Case run, late
-```
+This form is a script only and isn't compiled, so no library may be built from it yet. Its test was `-Case run, late -Layer 3,7` of `Test-AttentionCall.ps1` as it stood at 3e135575; the compiled test doesn't have it.
 
 Layers 3 and 7, and 3, 7 and 11, with 0 and 64 positions before: `x2` and every cache are the bytes of one plain call each. With 3 and 7, also while the copying thread pauses.
 

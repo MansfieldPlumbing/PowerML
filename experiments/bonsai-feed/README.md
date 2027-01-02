@@ -51,7 +51,7 @@ of a row. Each 64 rows must also come out as the same bytes whatever stands besi
 
 ## One line of work, with the scales inside the weights
 
-[Line.Program.ps1](Line.Program.ps1), `-Line` in the scripts here. The form above reads the matrix unit's sums after every 128 inputs, because every 128 have a scale of their own, and each hand owns 16 rows, so all wait for
+The program is PSC's `transfer/hexagon-kernels/bonsai/FeedLine.Program.ps1`. The form above reads the matrix unit's sums after every 128 inputs, because every 128 have a scale of their own, and each hand owns 16 rows, so all wait for
 the slowest. Here:
 
 - **The weights carry their scales.** The copies bring 2-bit codes and a byte of scale for each output and 128 inputs; a hand makes bytes of them (`UnpackKernels`, PSC), an odd number from 1 to 127 of the output's largest
@@ -90,22 +90,25 @@ On the OnePlus 11, layer 3, 2027-01-02, by the session that holds the phone, ele
 | the line, the unit's thread looks after the copies (d1e8f7fa) | 3.85 ms, 2.36 us | 5.76 ms, 3.53 us |
 | the line with the feeder (c6f0f833) | 3.04 ms, 1.86 us | 4.85 ms, 2.97 us |
 | down's transform in 16 bits, six tiles ahead (bc6c93cf) | 2.87 ms, 1.76 us | 4.35 ms, 2.67 us |
+| totals in 16 bits, 32 outputs a pass (B54E420E, 711C852D) | 2.56 ms, 1.57 us | 3.93 ms, 2.41 us |
+| totals in 16 bits, 64 outputs a pass (EEA24684, 6D87E98F) | 2.66 ms, 1.63 us | 3.60 ms, 2.21 us |
 
 Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. With four, six and eight tiles ahead bc6c93cf takes 4.38, 4.35 and 4.39 ms.
 
 **64 outputs a pass, `-Deep`** (also `New-DeeplineoneLibrary.ps1` and `New-DeeplinetwoLibrary.ps1`). The unit takes two tiles at once, whose bytes the hands write side by side and in two's complement (`TightKernels`, PSC, 38 packets for 128 inputs of a tile where the other form takes 33). Copies,
-tiles in memory, jobs and answers stay as they are, and in QEMU the digests are the same, byte for byte (layer 3, 64 rows; 128 rows with `-Touch` only). A probe of the unit alone took 1.13 us a bite on the phone in this form and 1.49 in the other. The line itself has not run there in this form.
+tiles in memory, jobs and answers stay as they are, and in QEMU the digests are the same, byte for byte (layer 3, 64 rows; 128 rows with `-Touch` only). A probe of the unit alone took 1.13 us a bite on the phone in this form and 1.49 in the other. The line itself gains at 128 rows only: 2.21 against 2.41.
 
-**The totals in 16 bits have not given a right answer on a phone yet.** What is known on 2027-01-02:
-- Every library of this line built before 710dd6b5 holds a loop start that doesn't stand first in its packet. The processor takes one only there; QEMU refuses such a packet outright, but its stand-in for the matrix unit never runs it, so the line was right in
-  QEMU and died on the phone. The step that made it is in `Line.Steps.ps1` and repaired there, and PSC refuses such a packet since its pull request 147. `out_proj` of the recurrent layers had the same fault and is exact on the phone since the same repair
-  (`docs/results/bonsai-phone-runs-20270102`). Not proven yet: that the repair is all this line needs. Its four libraries with the repair made in the finished file wait for the phone.
-- 128 rows had one more fault before that, a read at address 0: the address of the unit's output table stood in a register that every comparison with a number overwrites. Fixed, and `Test-Feed.ps1 -Line -Touch` now runs the phone's own steps around the unit,
-  with loads and stores in place of its words; the old form dies there.
-- 64 rows stood still after 392 of 1,728 tiles, each time. That may be the loop start too; the phone will say.
-- The form with 64 outputs a pass (`-Deep`) and the attention half as a line have never run on a phone.
+**The totals in 16 bits are exact on the phone, January 2, 2027** (layer 3, four libraries, with digests and timed: 11 of 11 calls right in all eight runs). Every library of this line built before PowerML 710dd6b5 and PSC #147 held a loop start that didn't stand first in its packet. The processor takes one only there. QEMU refuses such a packet outright, but its stand-in for the matrix unit never runs it, so the line was right in the simulator and stopped after 392 of 1,728 tiles on the phone. PSC refuses to pack one now. The attention half as a line has not run on a phone with the repair.
 
-The programs of this folder and of `../bonsai-attention` are still scripts that a build would have to interpret, which AGENTS.md forbids. So nothing is built from them until they are typed classes that PSC compiles; that is under way, one file after the other.
+**The builders are compiled, January 2, 2027.** The attention call and the line are typed classes in PSC now, `transfer/hexagon-kernels/bonsai`. `New-FeedLibrary.ps1` and `../bonsai-attention/New-AttentionCallLibrary.ps1` have PSC compile them, with the kernels and the phone wrapper, once for each
+state of the sources and of PSC.ps1: 58 s on a 4-core Linux machine, and then 0.3 s a library.
+
+- **The bytes are the same.** PSC.ps1 F3088FA0 gives `lineone` B54E420E, `linetwo` 711C852D, `deeplineone` EEA24684 and `deeplinetwo` 6D87E98F, the files that were repaired by hand. The attention call, packed by PSC.ps1 A41FF567, gives 51D18268, the file the scripts made that day.
+- **On the phone** (OnePlus 11, layer 3, January 2, all eight runs exact, 11 of 11 calls each): 1.57 µs a bite at 64 rows (2.562 ms), 2.41 at 128 rows (3.928 ms), and 2.21 with 64 outputs a pass (3.604 ms). Before: 1.76 and 2.67.
+- **Not run on a phone:** the attention call as PSC.ps1 F3088FA0 packs it, and any layer but 3.
+- **The attention half as a line** is compiled too: 64CF90BA, again the repaired file. It has not run on a phone with the repair.
+- **Fixtures and the QEMU tests are compiled too**: a fixture takes 1 to 3 s, and ten of them are the scripts' byte for byte (layers 3, 43 and 63). Every committed digest of the line comes out again.
+- **Still scripts**, so nothing is built from them: the form before the line (`Feed.Program.ps1`, `Feed.Layer.ps1`), which `../bonsai-column-first` stands on. The line's script files are gone; its history has them up to b4e001d4.
 
 ## The unit's thread in 15 packets
 
