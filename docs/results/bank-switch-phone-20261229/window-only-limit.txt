@@ -1,0 +1,38 @@
+Experiment=BankSwitch
+Started=2026-12-30T02:04:09.4278197Z
+UnsignedPdRc=0
+OpenRc=0
+AllocatedBank=0 StartMiB=0 Bytes=134217728 AllocationMs=3.950 PopulateMs=133.514 AvailableBefore=9772003328
+AllocatedBank=1 StartMiB=0 Bytes=134217728 AllocationMs=0.544 PopulateMs=101.486 AvailableBefore=9634430976
+AllocatedBank=2 StartMiB=0 Bytes=134217728 AllocationMs=0.573 PopulateMs=112.551 AvailableBefore=9500409856
+AllocatedBank=3 StartMiB=0 Bytes=134217728 AllocationMs=0.647 PopulateMs=116.476 AvailableBefore=9364705280
+StageTargetMiB=512 ResidentAllocatedBytes=536870912 AllocationMs=5.714 PopulateMs=464.026
+FirstAccessMs=10.763 FirstAccessTicks=110728 ResourceTicks=1244,15,27,46,26,919
+WrongIndexRejected=True
+LogicalAliasAndRebindVerified=True ActiveRebindRejected=True
+ControlInvoke Count=401 MedianMs=6.296 P95Ms=6.621 MaxMs=7.057
+WindowSwitch Count=400 MedianMs=1.732 P95Ms=3.739 MaxMs=9.475
+FourBankCycles=100 CompletedSwitches=400
+TraversalTargetMiB=512 VerifiedBytes=536870912 MappingMode=Window ComputeAndValidationMs=5855.933 WallMs=5857.061
+AllocatedBank=0 StartMiB=128 Bytes=134217728 AllocationMs=11.920 PopulateMs=105.124 AvailableBefore=9212731392
+AllocatedBank=1 StartMiB=128 Bytes=134217728 AllocationMs=5.766 PopulateMs=73.741 AvailableBefore=9077669888
+AllocatedBank=2 StartMiB=128 Bytes=134217728 AllocationMs=5.458 PopulateMs=75.188 AvailableBefore=8940638208
+AllocatedBank=3 StartMiB=128 Bytes=134217728 AllocationMs=4.640 PopulateMs=59.553 AvailableBefore=8804921344
+StageTargetMiB=1024 ResidentAllocatedBytes=1073741824 AllocationMs=27.785 PopulateMs=313.606
+TraversalTargetMiB=1024 VerifiedBytes=1073741824 MappingMode=Window ComputeAndValidationMs=12484.659 WallMs=12484.674
+AllocatedBank=0 StartMiB=256 Bytes=268435456 AllocationMs=27.946 PopulateMs=160.181 AvailableBefore=8684662784
+AllocatedBank=1 StartMiB=256 Bytes=268435456 AllocationMs=9.303 PopulateMs=160.994 AvailableBefore=8408592384
+AllocatedBank=2 StartMiB=256 Bytes=268435456 AllocationMs=11.375 PopulateMs=161.465 AvailableBefore=8137658368
+AllocatedBank=3 StartMiB=256 Bytes=268435456 AllocationMs=11.329 PopulateMs=160.777 AvailableBefore=7866707968
+StageTargetMiB=2048 ResidentAllocatedBytes=2147483648 AllocationMs=59.953 PopulateMs=643.418
+TraversalTargetMiB=2048 VerifiedBytes=2147483648 MappingMode=Window ComputeAndValidationMs=23291.315 WallMs=23291.355
+AllocatedBank=0 StartMiB=512 Bytes=268435456 AllocationMs=33.515 PopulateMs=175.699 AvailableBefore=7581769728
+AllocatedBank=1 StartMiB=512 Bytes=268435456 AllocationMs=11.386 PopulateMs=145.310 AvailableBefore=7311085568
+AllocatedBank=2 StartMiB=512 Bytes=268435456 AllocationMs=10.701 PopulateMs=157.511 AvailableBefore=7028781056
+AllocatedBank=3 StartMiB=512 Bytes=268435456 AllocationMs=13.646 PopulateMs=157.617 AvailableBefore=6756130816
+StageTargetMiB=3072 ResidentAllocatedBytes=3221225472 AllocationMs=69.248 PopulateMs=636.138
+BackingCleanupCount=16 BackingCleanupFailures=0
+Error=DSP map failed rc=14 bank=1 chunk=512.
+UnmapDomain=3 Rc=0
+CloseRc=0
+Passed=False

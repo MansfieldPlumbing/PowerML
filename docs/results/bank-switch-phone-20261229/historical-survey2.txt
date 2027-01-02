@@ -1,0 +1,111 @@
+OwnerSHA256=B4A6B455702684652CCCF7B46258B29E653538904359A58FD4931CF3EF286B3F
+SM8550
+CPH2451
+OnePlus/CPH2449EEA/OP594DL1:16/TP1A.220905.001/T.R4T3.3b5d87c-159204d-16035e1:user/release-keys
+17
+2026-11-01
+5.15.223-ga3039b28d0a9
+MemTotal:       15504312 kB
+MemAvailable:   10158688 kB
+SwapFree:         814552 kB
+Thermal Status: 0
+Artifact=Probe.ps1 SHA256=BCF69EDD1D7D604E518FAF36D57C20CBAC72D82E5F70BFAEF77BCBEE50C83D78
+Artifact=Start.ps1 SHA256=DE474006006B2B950F28B4AAFA59E237CDC860E8110FFDC311342E69786D59FE
+Artifact=BankSwitch.Reference.ps1 SHA256=E123C144915F6A835DB7F7E84F5A0A776B20632182A64DC7A7C6509A0A2C8BAC
+Artifact=BankSwitch.Session.ps1 SHA256=6F5EFC5DD69955696D2EA77E6D1521A4284253AAA37F65CBD4965F55A6DEB51B
+Artifact=BankSwitch.Mapping.ps1 SHA256=A2CB2E8483F7F0B4AFA42127B02D8F981866E967E185B92E11D92841A146AE4A
+Artifact=sessions.txt SHA256=6B86B273FF34FCE19D6B804EFF5A3F5747ADA4EAA22F1D49C01E52DDB7875B4B
+Artifact=blocks.txt SHA256=A68B412C4282555F15546CF6E1FC42893B7E07F271557CEB021821098DD66C1B
+Artifact=Native.Binding.psm1 SHA256=3A40D110642CEE44137036BB714D0D45EEEB131764EF40101E58BAC6A3A3AC81
+Artifact=libbank_switch_probe_skel.so SHA256=B29283818B82468C688BE99FE0B1A57DC88ED82081858498F2E7AD13B985F0DC
+Artifact=digest.txt SHA256=6B86B273FF34FCE19D6B804EFF5A3F5747ADA4EAA22F1D49C01E52DDB7875B4B
+Artifact=reference.bin SHA256=936F6A41A6353244F36A8712B20EF9B51ED0F74BED5982A2718C57E5E8D53C11
+Artifact=window.txt SHA256=51E8EA280B44E16934D4D611901F3D3AFC41789840ACDFF81942C2F65009CD52
+Artifact=multi.txt SHA256=5FECEB66FFC86F38D952786C6D696C79C2DBC239DD4E91B46729D73A27FB57E9
+Artifact=targets.txt SHA256=81FBD56D75DFE7B8EDAE80A2E5C831C907662A7AEF23B562EBFAAC52631BC5FF
+Artifact=survey.txt SHA256=6B86B273FF34FCE19D6B804EFF5A3F5747ADA4EAA22F1D49C01E52DDB7875B4B
+Artifact=copy.txt SHA256=5FECEB66FFC86F38D952786C6D696C79C2DBC239DD4E91B46729D73A27FB57E9
+Artifact=BankSwitch.ScaleReference.ps1 SHA256=4E885C68B90E0739D51E9EF8B5EB7B58F03854DFE5941C944D7DC546AFD9A6F3
+Artifact=BankSwitch.Mapper.ps1 SHA256=8385EA92CF6BD3150D9E27E36AF49C075442F40D1E5365BA63A2167A5810C39D
+Artifact=BankSwitch.Windows.ps1 SHA256=A89A79D75192F8FB0098708FAAAACC1C140E5EE2AD2EB0694C75B156C5CCB134
+Experiment=BankSwitch
+Started=2026-12-30T02:49:21.5234038Z
+UnsignedPdRc=0
+OpenRc=0
+AllocatedBank=0 StartMiB=0 Bytes=134217728 AllocationMs=4.482 PopulateMs=133.364 AvailableBefore=10273484800
+AllocatedBank=1 StartMiB=0 Bytes=134217728 AllocationMs=0.546 PopulateMs=103.712 AvailableBefore=10137202688
+AllocatedBank=2 StartMiB=0 Bytes=134217728 AllocationMs=0.564 PopulateMs=94.686 AvailableBefore=10002665472
+AllocatedBank=3 StartMiB=0 Bytes=134217728 AllocationMs=0.389 PopulateMs=97.786 AvailableBefore=9867993088
+StageTargetMiB=512 ResidentAllocatedBytes=536870912 AllocationMs=5.981 PopulateMs=429.547
+FirstAccessMs=9.840 FirstAccessTicks=110800 ResourceTicks=1150,13,23,52,24,1012
+WrongIndexRejected=True
+LogicalAliasAndRebindVerified=True ActiveRebindRejected=True
+ControlInvoke Count=401 MedianMs=6.196 P95Ms=6.636 MaxMs=6.939
+WindowSwitch Count=400 MedianMs=1.841 P95Ms=3.653 MaxMs=9.235
+FourBankCycles=100 CompletedSwitches=400
+SimultaneousMap Bank=0 StartMiB=0 Bytes=134217728 Address=543162368 MapMs=0.669
+SimultaneousMap Bank=1 StartMiB=0 Bytes=134217728 Address=677380096 MapMs=0.486
+SimultaneousMap Bank=2 StartMiB=0 Bytes=134217728 Address=811597824 MapMs=0.473
+SimultaneousMap Bank=3 StartMiB=0 Bytes=134217728 Address=945815552 MapMs=0.565
+TraversalTargetMiB=512 VerifiedBytes=536870912 MappingMode=Simultaneous ComputeAndValidationMs=5674.559 WallMs=5683.791
+AllocatedBank=0 StartMiB=128 Bytes=134217728 AllocationMs=1.402 PopulateMs=97.389 AvailableBefore=9727705088
+AllocatedBank=1 StartMiB=128 Bytes=134217728 AllocationMs=2.283 PopulateMs=62.133 AvailableBefore=9593483264
+AllocatedBank=2 StartMiB=128 Bytes=134217728 AllocationMs=5.918 PopulateMs=72.559 AvailableBefore=9458749440
+AllocatedBank=3 StartMiB=128 Bytes=134217728 AllocationMs=5.147 PopulateMs=67.726 AvailableBefore=9323532288
+StageTargetMiB=1024 ResidentAllocatedBytes=1073741824 AllocationMs=14.749 PopulateMs=299.806
+SimultaneousMap Bank=0 StartMiB=0 Bytes=134217728 Address=543162368 MapMs=0.456
+SimultaneousMap Bank=1 StartMiB=0 Bytes=134217728 Address=677380096 MapMs=0.276
+SimultaneousMap Bank=2 StartMiB=0 Bytes=134217728 Address=811597824 MapMs=0.317
+SimultaneousMap Bank=3 StartMiB=0 Bytes=134217728 Address=945815552 MapMs=0.332
+SimultaneousMap Bank=0 StartMiB=128 Bytes=134217728 Address=1080033280 MapMs=0.671
+SimultaneousMap Bank=1 StartMiB=128 Bytes=134217728 Address=1214251008 MapMs=0.966
+SimultaneousMap Bank=2 StartMiB=128 Bytes=134217728 Address=1348468736 MapMs=1.718
+SimultaneousMap Bank=3 StartMiB=128 Bytes=134217728 Address=1482686464 MapMs=1.771
+TraversalTargetMiB=1024 VerifiedBytes=1073741824 MappingMode=Simultaneous ComputeAndValidationMs=12286.554 WallMs=12293.527
+AllocatedBank=0 StartMiB=256 Bytes=268435456 AllocationMs=24.483 PopulateMs=160.755 AvailableBefore=9189371904
+AllocatedBank=1 StartMiB=256 Bytes=268435456 AllocationMs=10.265 PopulateMs=160.448 AvailableBefore=8910184448
+AllocatedBank=2 StartMiB=256 Bytes=268435456 AllocationMs=9.726 PopulateMs=161.076 AvailableBefore=8639238144
+AllocatedBank=3 StartMiB=256 Bytes=268435456 AllocationMs=9.918 PopulateMs=163.243 AvailableBefore=8368156672
+StageTargetMiB=2048 ResidentAllocatedBytes=2147483648 AllocationMs=54.392 PopulateMs=645.522
+SimultaneousMap Bank=0 StartMiB=0 Bytes=134217728 Address=543162368 MapMs=0.475
+SimultaneousMap Bank=1 StartMiB=0 Bytes=134217728 Address=677380096 MapMs=0.294
+SimultaneousMap Bank=2 StartMiB=0 Bytes=134217728 Address=811597824 MapMs=0.311
+SimultaneousMap Bank=3 StartMiB=0 Bytes=134217728 Address=945815552 MapMs=0.339
+SimultaneousMap Bank=0 StartMiB=128 Bytes=134217728 Address=1080033280 MapMs=0.342
+SimultaneousMap Bank=1 StartMiB=128 Bytes=134217728 Address=1214251008 MapMs=0.605
+SimultaneousMap Bank=2 StartMiB=128 Bytes=134217728 Address=1348468736 MapMs=0.907
+SimultaneousMap Bank=3 StartMiB=128 Bytes=134217728 Address=1482686464 MapMs=0.856
+SimultaneousMap Bank=0 StartMiB=256 Bytes=268435456 Address=1616904192 MapMs=3.385
+SimultaneousMap Bank=1 StartMiB=256 Bytes=268435456 Address=1885339648 MapMs=3.429
+SimultaneousMap Bank=2 StartMiB=256 Bytes=268435456 Address=2153775104 MapMs=2.668
+SimultaneousMap Bank=3 StartMiB=256 Bytes=268435456 Address=2422210560 MapMs=2.619
+TraversalTargetMiB=2048 VerifiedBytes=2147483648 MappingMode=Simultaneous ComputeAndValidationMs=25964.925 WallMs=25981.834
+TraversedSourceBytes=2147483648 AllocatedSourceBytes=2147483648 TraversalInvocations=3584 TraversalMapCount=24 InitialPopulationBytes=2147483648 RemapSwitchCopyBytes=0 DdrToVtcmBytes=4605345792 TotalInvocations=4392 TotalMaps=428 TotalUnmaps=428
+Invoke Count=3584 MedianMs=6.749 P95Ms=6.950 MaxMs=7.709
+Map Count=24 MedianMs=0.585 P95Ms=3.385 MaxMs=3.429
+Unmap Count=24 MedianMs=0.921 P95Ms=2.581 MaxMs=2.598
+Resource=VtcmHmxAcquire Count=4391 MedianMs=0.024 P95Ms=0.031 MaxMs=0.060
+Resource=HvxLock Count=4391 MedianMs=0.001 P95Ms=0.001 MaxMs=0.002
+Resource=HmxLock Count=4391 MedianMs=0.001 P95Ms=0.001 MaxMs=0.002
+Resource=HmxUnlock Count=4391 MedianMs=0.002 P95Ms=0.003 MaxMs=0.005
+Resource=HvxUnlock Count=4391 MedianMs=0.001 P95Ms=0.002 MaxMs=0.003
+Resource=VtcmHmxRelease Count=4391 MedianMs=0.039 P95Ms=0.048 MaxMs=0.059
+TotalWallMs=54602.363
+LogicalId=0 Completed=1399 LastTicks=113044
+LogicalId=1 Completed=996 LastTicks=113148
+LogicalId=2 Completed=996 LastTicks=111759
+LogicalId=3 Completed=996 LastTicks=111973
+LogicalId=4 Completed=3 LastTicks=110794
+LogicalId=5 Completed=1 LastTicks=109317
+BackingCleanupCount=12 BackingCleanupFailures=0
+UnmapDomain=3 Rc=0
+CloseRc=0
+Passed=True
+After=MemTotal:       15504312 kB
+After=MemAvailable:   10084556 kB
+After=SwapFree:         841916 kB
+After=Thermal Status: 0
+HealthSamples=27 MinimumAvailableKiB=7875956 MaxThermalStatus=0
+AppPathsAfter=clear
+OwnerRetained=True
+CleanupFailed=False
