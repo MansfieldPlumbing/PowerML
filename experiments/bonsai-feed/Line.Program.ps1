@@ -1,5 +1,5 @@
 # The feed-forward half as one line of work: copies bring 2-bit weights, hands turn them into bytes with each group's scale inside, the matrix unit adds up whole rows, hands finish the answers. README.md.
-# Dot-source it after Feed.Program.ps1, where PSC's HexagonExecution faculty and its kernels (Rows, Folds, Heads, Pairs, Sums, Unpack) are loaded.
+# Dot-source it after Feed.Program.ps1, where PSC's HexagonExecution faculty and its kernels (Rows, Folds, Heads, Pairs, Sums, Unpack, Short) are loaded.
 #
 # Six threads, as in yue2/phone-test's memory probe: the first has the matrix unit and nothing else, a feeder asks for copies and says what the unit may begin, four hands have the vector units.
 # x1 comes in and x2 goes out, whole numbers of 2^-20. No hand owns rows or tiles. There are two counters, the next tile to make and the next answer to finish, and a hand that is free takes what the matrix unit needs soonest.
@@ -42,11 +42,11 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $f = [LineCall]::Map($Groups, $Places, $Bytes, $Ring); $s = [FeedCall]::Small(); if ($f.End -gt $VtcmBytes) { throw "$Groups times 64 rows, $Places places, $Bytes tiles and $Ring batches take $($f.End) bytes of fast memory." }
     $jobs = [LineCall]::Jobs; $fours = 4 * $Groups; $items = [LineCall]::Batches * $fours; $number = @{}; $at = 0; foreach ($name in [FeedCall]::Numbers) { $number[$name] = $s.Numbers + 4 * $at++ }
     $rooms = Get-LineStacks $Groups 7; $share = $rooms + 16384; $steps_ = $share + 4096; $scales_ = $rooms + 32768; $worths_ = $scales_ + $fours * 4352; $standAt = Get-LineStacks $Groups 6; $longAt = Get-LineOutput $Groups
-    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Cleared = 704; Descriptors = 2048 }
+    $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Ahead = 272; Cleared = 704; Descriptors = 2048 }
     # counters that several threads raise, and from Next on what the unit needs for 16 jobs, 32 bytes each, $share bytes into the output: tickets for the first codes, tiles to make and answers to finish; batches that are here; sets of 16 rows with first codes; and for each place, piece or block
     $c_ = @{ First = 0; Make = 128; Finish = 256; Arrived = 512; Coded = 640; Made = 768; Places = 896; Turned = 1024; Blocks = 1152; Strips = 1280; InBlock = 2432; Next = 3072 }
     $d_ = @{ Tiles = 2 * $Ring; X = 2 * $Ring; Small = 2 * $Ring + $Groups }
-    $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Base = 2056; Began = 2060; Look = 2068 }; $fast_ = @{ Turned = 0; Codes = 20480 }
+    $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Base = 2056; Began = 2060; Look = 2068; Ahead = 2072 }; $fast_ = @{ Turned = 0; Codes = 20480 }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
     . "$PSScriptRoot/../bonsai-attention/AttentionCall.Steps.ps1"
     function And([int]$d, [int]$a, [int]$v) { Imm 14 $v; $script:k.R3('and', $d, $a, 14) }
@@ -57,7 +57,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $script:k.Steps.Add(@{ Op = 'label'; Name = 'connected_job' }); $script:k.Enter(); $script:k.Steps.Add(@{ Op = 'hwticks'; d = 0 }); $script:k.Store('store-d', 0, 23, 0); Put 26 23 $share
     Imm 0 0; foreach ($o in @(44; 0..9 | ForEach-Object { $w_.Ticks + 4 * $_ }; $w_.Quit, $w_.Started, $w_.Tail, $w_.Head, $w_.Finish, $w_.Multiplied, $w_.Given, $w_.Fed, $w_.Why, $w_.Cleared; 0..3 | ForEach-Object { foreach ($o in 12, 16, 20, 24) { $w_.Hands + 128 * $_ + $o } })) { Keep 0 23 $o }
     Mov 1 26; Imm 2 1024; $script:k.Loop(0, 2, 'wipe'); Keep 0 1 0; Mov 1 1 4; $script:k.Op('endloop0')
-    Put 1 20 ($Groups * [LineCall]::XBytes); Get 3 1 4; Keep 3 23 $w_.Wants; Get 4 1 8; Keep 4 23 $w_.Layer; Put 21 21 4096; Get 5 21 0; IfIs 5 ([FeedCall]::Arena) 'arena'; Goto 'other'
+    Put 1 20 ($Groups * [LineCall]::XBytes); Get 3 1 4; Keep 3 23 $w_.Wants; Get 4 1 8; Keep 4 23 $w_.Layer; Get 5 1 12; IfMoreThan 5 0 'told'; Imm 5 4; Label 'told'; Keep 5 23 $w_.Ahead; Put 21 21 4096; Get 5 21 0; IfIs 5 ([FeedCall]::Arena) 'arena'; Goto 'other'
     Label 'arena'; Get 6 21 12; Mov 7 21 128; Label 'seek'; IfMoreThan 6 0 'entry'; Goto 'other'; Label 'entry'; Get 5 7 0; $script:k.R3('eq', 0, 5, 4); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_found' }); Mov 7 7 32; Mov 6 6 -1; Goto 'seek'
     Label 'other'; Imm 0 3; Keep 0 23 44; $script:k.Leave()
     Label 'found'; Get 5 7 20; IfIs 5 ([LineCall]::Stream) 'known'; Goto 'other'; Label 'known'; Get 5 7 8; Sum 21 21 5
@@ -119,10 +119,10 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Worth 1 0; Worth 2 1; Number 3 'InnerUnit'; foreach ($i in 0..15) { Get 4 1 (4 * $i); $script:k.R3('sfmpy', 4, 4, 4); $script:k.R3('sfmpy', 4, 4, 3); Keep 4 2 (4 * $i) }
         Tell; Bump $c_.Coded; Goto 'starting'; Label 'started'; $script:k.Leave()
     }
-    # What next? The matrix unit must not run dry, so first a tile, if fewer than two are ahead of it; then the oldest answer; then a tile if there is room. r27 how often nothing was there
+    # What next? The matrix unit must not run dry, so first a tile, if fewer than the input's fourth word are ahead of it (4, where that says 0), the ones being made included; then the oldest answer; then a tile if there is room. r27 how often nothing was there
     Part 'line' 'Group' {
-        $script:k.Enter(); Label 'next'; Imm 27 0
-        Label 'look'; Get 2 23 $w_.Multiplied; Get 3 26 $c_.Make; Mov 2 2 2; IfMore 2 3 'short'; Goto 'enough'; Label 'short'; Call 'make_one'; IfMoreThan 1 0 'made_one'
+        $script:k.Enter(); Get 2 23 $w_.Ahead; Keep 2 19 $h_.Ahead; Label 'next'; Imm 27 0
+        Label 'look'; Get 2 23 $w_.Multiplied; Get 3 26 $c_.Make; Get 1 19 $h_.Ahead; Sum 2 2 1; IfMore 2 3 'short'; Goto 'enough'; Label 'short'; Call 'make_one'; IfMoreThan 1 0 'made_one'
         Label 'enough'; Call 'finish_one'; IfMoreThan 1 0 'finished_one'; Call 'make_one'; IfMoreThan 1 0 'made_one'
         Get 2 26 $c_.Finish; IfMoreThan 2 ($items - 1) 'line_done'; Get 7 23 $w_.Quit; IfMoreThan 7 0 'leave'
         if (!$Emulate -or $Stall) { Mov 27 27 1; Imm 14 ($Stall ? 300000 : 33554432); $script:k.R3('gt', 0, 14, 27); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_patient' }); Imm 7 99; Keep 7 23 $w_.Quit; Label 'patient' }; Breathe; Goto 'look'
@@ -154,8 +154,8 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Near 0 $f.Sums; Imm 1 1024; Scales 2; Rows 3 $f.Product 4096; Right 4 27 8; Left 4 4 9; Sum 3 3 4; And 4 27 1; Times 4 4 ($Groups * 262144); Sum 3 3 4; Imm 4 4096; Put 5 18 ($f.Small + $s.Silu); Call 'silu_rows'
         Tell; And 1 17 ($Places - 1); Left 1 1 2; Put 0 26 $c_.Places; Sum 0 0 1; Call 'bump'; And 16 27 255; Left 1 16 6; Put 0 26 $c_.Strips; Sum 0 0 1; Left 1 25 2; Sum 0 0 1; Call 'bump'; IfIs 1 8 'turn'; Goto 'finished'
         # the last strip of a piece: 16 rows of 1,024 to codes, piece r16 in place r17
-        Label 'turn'; Mov 17 16; IfMoreThan 17 8 'past_eight'; Goto 'placed'; Label 'past_eight'; Mov 17 17 -9; Label 'placed'; Rows 0 $f.Product 4096; And 1 16 1; Times 1 1 ($Groups * 262144); Sum 0 0 1; Left 1 16 11; Put 2 18 ($f.Small + $s.Inner); Sum 1 1 2
-        Coded 2 $f.Inner ([LineCall]::Rooms * [LineCall]::PieceBytes); Left 3 17 16; Sum 2 2 3; Left 4 17 6; Pieces 3; Sum 3 3 4; Worth 4 1; Number 5 'Inner'; Call 'codes_1024'; Tell; Left 1 16 2; Put 0 26 $c_.Turned; Sum 0 0 1; Call 'bump'
+        Label 'turn'; Mov 17 16; IfMoreThan 17 8 'past_eight'; Goto 'placed'; Label 'past_eight'; Mov 17 17 -9; Label 'placed'; Rows 0 $f.Product 4096; And 1 16 1; Times 1 1 ($Groups * 262144); Sum 0 0 1
+        Coded 2 $f.Inner ([LineCall]::Rooms * [LineCall]::PieceBytes); Left 3 17 16; Sum 2 2 3; Left 4 17 6; Pieces 3; Sum 3 3 4; Worth 4 1; Call 'codes_1024'; Tell; Left 1 16 2; Put 0 26 $c_.Turned; Sum 0 0 1; Call 'bump'
         foreach ($b in 0..3) {
             $from, $many = [FeedCall]::Blocks()[$b]; if ($b -lt 3) { IfMoreThan 16 ($from + $many - 1) "behind$b" }
             Put 0 26 ($c_.InBlock + 64 * $b); Left 1 25 2; Sum 0 0 1; Call 'bump'; IfIs 1 $many "whole$b"; Goto 'finished'; Label "whole$b"
@@ -233,16 +233,19 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
         Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
     }
-    # 16 rows to the matrix unit's codes, as in Feed.Program.ps1. r0 the first of them, int32   r1 gains   r2 where its rows stand in the first tile   r3 steps   r4 what 1 is worth in each row   r5 the gains' top
-    foreach ($one in @(5120, 1), @(1024, 0)) {
-        $width, $normed = $one
-        Part "codes_$width" 'Plain' {
-            $script:k.Enter(); Mov 24 0; Mov 25 1; Mov 26 2; Mov 27 3; Mov 17 4; Put 2 19 $h_.Times; Imm 1 ($width / 64); Keep 1 2 0; $script:k.Float(1, 1e-6); Keep 1 2 8; $script:k.Float(1, 1 / $width); Keep 1 2 12; Keep 5 2 16; Imm 1 $normed; Keep 1 2 20
-            Put 3 19 $h_.Record; Imm 1 ($width / 128); Keep 1 3 0; Mov 1 2 24; Keep 1 3 4; Imm 16 0
-            Label "row$width"; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 4; Put 5 19 $h_.Record; Keep 27 5 8; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; Imm 4 3; $script:k.R3('and', 4, 16, 4); Times 4 4 $width; Near 6 $fast_.Codes; Sum 4 4 6; Call 'row_through'
-            Imm 1 3; $script:k.R3('and', 1, 16, 1); IfIs 1 3 "tile$width"; Goto "on$width"; Label "tile$width"; Near 0 $fast_.Codes; Mov 1 26; Imm 2 ($width / 128); Imm 3 $width; Call 'tile_codes'; Mov 26 26 128
-            Label "on$width"; Put 24 24 (4 * $width); Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 "coded$width"; Goto "row$width"; Label "coded$width"; $script:k.Leave()
-        }
+    # 16 rows of x to the matrix unit's codes, as in Feed.Program.ps1. r0 the first of them, int32   r1 gains   r2 where its rows stand in the first tile   r3 steps   r4 what 1 is worth in each row   r5 the gains' top
+    Part 'codes_5120' 'Plain' {
+        $script:k.Enter(); Mov 24 0; Mov 25 1; Mov 26 2; Mov 27 3; Mov 17 4; Put 2 19 $h_.Times; Imm 1 80; Keep 1 2 0; $script:k.Float(1, 1e-6); Keep 1 2 8; $script:k.Float(1, 1 / 5120); Keep 1 2 12; Keep 5 2 16; Imm 1 1; Keep 1 2 20
+        Put 3 19 $h_.Record; Imm 1 40; Keep 1 3 0; Mov 1 2 24; Keep 1 3 4; Imm 16 0
+        Label 'row'; Get 1 17 0; Put 2 19 $h_.Times; Keep 1 2 4; Put 5 19 $h_.Record; Keep 27 5 8; Mov 0 24; Mov 1 25; Near 3 $fast_.Turned; Imm 4 3; $script:k.R3('and', 4, 16, 4); Times 4 4 5120; Near 6 $fast_.Codes; Sum 4 4 6; Call 'row_through'
+        Imm 1 3; $script:k.R3('and', 1, 16, 1); IfIs 1 3 'row_tile'; Goto 'row_on'; Label 'row_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 40; Imm 3 5120; Call 'tile_codes'; Mov 26 26 128
+        Label 'row_on'; Put 24 24 20480; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'rows_done'; Goto 'row'; Label 'rows_done'; $script:k.Leave()
+    }
+    # 16 rows of 1,024 of gate times up, whose signs up's weights already have: the transform in 16 bits. The codes' order within 128 is ShortKernels::Column's, and down's weights have it too. r0 the first row   r2, r3, r4 as above
+    Part 'codes_1024' 'Group' {
+        $script:k.Enter(); Mov 24 0; Mov 26 2; Mov 27 3; Mov 17 4; Imm 16 0
+        Label 'halves'; Mov 0 24; Get 1 17 0; Mov 2 27; And 3 16 3; Left 3 3 10; Near 4 $fast_.Codes; Sum 3 3 4; Near 4 $fast_.Turned; Call 'row_short'; And 1 16 3; IfIs 1 3 'halves_tile'; Goto 'halves_on'
+        Label 'halves_tile'; Near 0 $fast_.Codes; Mov 1 26; Imm 2 8; Imm 3 1024; Call 'tile_codes'; Mov 26 26 128; Label 'halves_on'; Put 24 24 4096; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'halves_done'; Goto 'halves'; Label 'halves_done'; $script:k.Leave()
     }
     Add-DigestParts
     if ($Emulate) {
@@ -264,7 +267,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         }
     }
     $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + [UnpackKernels]::Unpack('make') })
-    foreach ($one in @('row_through', 'RowThrough', 'Head'), @('tile_codes', 'TileCodes', 'Head'), @('silu_scales', 'SiluScales', 'Gate'), @('silu_rows', 'SiluRows', 'Gate'), @('piece_scales', 'PieceScales', 'Fold')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
+    foreach ($one in @('row_through', 'RowThrough', 'Head'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('silu_scales', 'SiluScales', 'Gate'), @('silu_rows', 'SiluRows', 'Gate'), @('piece_scales', 'PieceScales', 'Fold')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     foreach ($one in @('fold_four', 4), @('fold_five', 5)) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [SumKernels]::Pieces($one[0], $one[1], 20480) }) }
     $script:parts.Add(@{ Name = 'fold'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_fold' }) + [SumKernels]::Spans('fold', 1, 1024) })
     [pscustomobject]@{ Job = $script:k.Steps.ToArray(); Parts = $script:parts.ToArray(); Wired = $script:wired.ToArray(); Multiplies = $script:multiplies; OutputBytes = (Get-LineOutput $Groups) + ($Emulate ? 16384 : 0); VtcmUsed = $f.End }

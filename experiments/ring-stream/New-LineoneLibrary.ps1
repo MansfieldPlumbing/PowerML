@@ -1,4 +1,4 @@
 #requires -Version 7.4
-# Lets Invoke-RingStream.ps1 -Check build the feed-forward half for 64 rows as one line of work, ../bonsai-feed/New-FeedLibrary.ps1. Not run on a phone yet.
+# Lets Invoke-RingStream.ps1 -Check build the feed-forward half for 64 rows as one line of work, ../bonsai-feed/New-FeedLibrary.ps1. Exact on the OnePlus 11 for layer 3 (c6f0f833).
 param([Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Base, [Parameter(Mandatory)][string]$PscPath)
 & "$PSScriptRoot/../bonsai-feed/New-FeedLibrary.ps1" -Out $Out -Base $Base -PscPath $PscPath -RowGroups 1 -Line

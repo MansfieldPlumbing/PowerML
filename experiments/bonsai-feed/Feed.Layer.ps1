@@ -49,7 +49,9 @@ function New-LineRecord($file, [int]$number, [type]$P, [type]$A, [type]$C, [int]
     $order = [FeedCall]::Order(); $at = [LineCall]::Stream; $i = 0; $work = [Collections.Generic.List[object]]::new()
     foreach ($job in $jobs) { $pieces = $job -shr 24; $one = $order[$i]; $sets = $pieces ? 8 * $pieces : 40; $i += $pieces ? $pieces : 1; $work.Add(@("mlp.$($one[0])_proj", $one[1], $one[2], $sets, ($pieces ? 8 : 40), $at, ($at + 1024 * $sets), ($at + 1056 * $sets))); $at += [LineCall]::JobBytes($pieces) }
     if ($i -ne $order.Length) { throw 'The jobs and the order differ.' }
-    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::ByteTile($m.T, $m.S, $m.Top, $m.Worth, $m.Across, $one[1], $one[2], $one[3], $one[4], $given, $one[5], $one[6], $one[7]) } }
+    # the signs of down's inputs go into up's weights, and down's inputs stand in the order in which the 16-bit transform leaves them
+    $all['mlp.up_proj'].Signs = $file.Find('signs.17408').Bytes(0, 17408); $all['mlp.gate_proj'].Signs = $all['mlp.down_proj'].Signs = [byte[]]::new(0)
+    0..($threads - 1) | ForEach-Object -ThrottleLimit $threads -Parallel { $work = $using:work; $of = $using:threads; $given = $using:given; $all = $using:all; for ($i = $_; $i -lt $work.Count; $i += $of) { $one = $work[$i]; $m = $all[$one[0]]; ($using:C)::ByteTile($m.T, $m.S, $m.Top, $m.Worth, $m.Across, $one[1], $one[2], $one[3], $one[4], $given, $one[5], $one[6], $one[7], ($one[0] -eq 'mlp.down_proj'), [byte[]]$m.Signs) } }
     , $given
 }
 # The first 4,096 bytes of an arena that holds these layers one behind the other, as ../bonsai-weight-pack/BonsaiPack.ps1 writes them

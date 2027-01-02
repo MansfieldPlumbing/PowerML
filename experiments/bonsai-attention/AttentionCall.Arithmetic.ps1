@@ -18,10 +18,12 @@ class AttentionCallPlain {
         }
     }
     # The 128 weights of output o in one set of inputs, 2 bits each; their sum
-    static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at) {
+    static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at) { return [AttentionCallPlain]::Set($t, $w, $o, $made, $at, $false, $false) }
+    # $turned: the inputs stand in the order of PSC's ShortKernels::Column; $minus: with the other sign
+    static [int] Set([sbyte[]]$t, [int]$w, [int]$o, [byte[]]$made, [int]$at, [bool]$turned, [bool]$minus) {
         [int]$all = 0
         for ([int]$i = 0; $i -lt 128; $i++) {
-            [int]$one = [int]$t[$w + $i]; $all += $one
+            [int]$from = $i; if ($turned) { $from = 64 * ($i -band 1) + 32 * (($i -shr 1) -band 1) + ($i -shr 2) }; [int]$one = [int]$t[$w + $from]; if ($minus) { $one = -$one }; $all += $one
             [int]$place = 512 * ($i -shr 4) + 16 * $o + 4 * ($i -band 3) + (($i -band 15) -shr 2); [int]$b = $at + ($place -shr 2)
             $made[$b] = [byte]([int]$made[$b] -bor (($one -band 3) -shl (2 * ($place -band 3))))
         }
@@ -59,15 +61,16 @@ class AttentionCallPlain {
         return $made
     }
     # The same tile for weights that the chip turns into bytes: the 2 bits as they are, and a set's step as an odd number of parts of its output's largest, 127, $top, its top bit set (PSC's UnpackKernels); output o of set g at $parts + 128 (g / 4) + 4 o + g % 4. Then for each
+    # $signs, if there are any, turns the outputs whose byte there is above 127, and $turned is Set's.
     # $sets sets 256 bytes at $coefs: $top times $worth, a whole number below 65,536, and the seed, in sums times that over 4,096.
-    static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [double]$worth, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs) {
+    static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [double]$worth, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs, [bool]$turned, [byte[]]$signs) {
         for ([int]$o = 0; $o -lt 32; $o++) {
             [int]$n = $first + $o; [int]$c = [int][Math]::Round($top[$n] * $worth); if ($c -lt 1 -or $c -gt 65535) { throw 'A coefficient does not fit 16 bits.' }
             for ([int]$from_ = 0; $from_ -lt $groups; $from_ += $sets) {
                 [long]$less = 0; [long]$size = 0
                 for ([int]$g = $from_; $g -lt $from_ + $sets; $g++) {
                     [int]$part = [AttentionCallPlain]::Part($s[$n * $across + $from + $g], $top[$n]); $made[$parts + 128 * ($g -shr 2) + 4 * $o + ($g -band 3)] = [byte](128 -bor $part)
-                    [int]$all = [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g); $less -= [long](128 * $all) * [long]$part; $size += [long](128 * $part)
+                    [int]$all = [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g, $turned, ($signs.Length -gt 0 -and $signs[$n] -gt 127)); $less -= [long](128 * $all) * [long]$part; $size += [long](128 * $part)
                 }
                 if ($size * 255 -ge 268435456 -and [AttentionCallPlain]::Side($t, $s, $top[$n], 128 * ($n * $across + $from + $from_), $n * $across + $from + $from_, $sets) * 255 -ge 134217728) { throw 'A sum may leave its 28 bits.' }
                 [int]$to = $coefs + 256 * [int]($from_ / $sets) + 4 * $o; [AttentionCallPlain]::PutWord($made, $to, $c); [AttentionCallPlain]::PutWord($made, $to + 128, [int](($less * [long]$c) -shr 12))

@@ -49,7 +49,7 @@ of a row. Each 64 rows must also come out as the same bytes whatever stands besi
 | 62 | 64 | 0.242 % | 0.414 % |
 | 63 | 64 | 0.241 % | 0.810 % |
 
-## Not run on a phone yet: one line of work, with the scales inside the weights
+## One line of work, with the scales inside the weights
 
 [Line.Program.ps1](Line.Program.ps1), `-Line` in the scripts here. The form above reads the matrix unit's sums after every 128 inputs, because every 128 have a scale of their own, and each hand owns 16 rows, so all wait for
 the slowest. Here:
@@ -57,19 +57,33 @@ the slowest. Here:
 - **The weights carry their scales.** The copies bring 2-bit codes and a byte of scale for each output and 128 inputs; a hand makes bytes of them (`UnpackKernels`, PSC), an odd number from 1 to 127 of the output's largest
   scale with the weight's sign. Then the unit adds up all 5,120 inputs of gate and up before it is read, and 1,024 of down, whose codes have a step for each 1,024. That is 3,808 readings for 64 rows and not 65,280.
 - **A reading is three planes of bytes**, bits 4 to 27 of the sum. The PC refuses a layer in which a sum could be larger.
-- **No hand owns anything.** Two counters hand out the next tile to make and the next answer to finish. A hand that is free makes a tile if fewer than two are ahead of the unit, else it finishes the oldest answer, else it
-  makes a tile if there is room. Whoever adds the last strip to a piece's 16 rows turns them into codes.
+- **No hand owns anything.** Two counters hand out the next tile to make and the next answer to finish. A hand that is free makes a tile if too few are ahead of the unit, else it finishes the oldest answer, else it
+  makes a tile if there is room. Too few is fewer than the input's fourth word after x1 says, and 4 where that is 0 (`-Ahead` of the fixture); the ones being made count. Whoever adds the last strip to a piece's 16 rows turns them into codes.
+- **The unit's thread only multiplies.** A sixth thread, the feeder, asks for all copies, looks at the descriptors, which stay in main memory, and writes down what the next job needs once it is all there.
+- **Down's 1,024 inputs go through the transform in 16 bits** (`ShortKernels`, PSC), about 420 packets a row and not 700. Up's rows already carry the signs of down's inputs, and down's inputs stand in the order that the
+  transform leaves.
 - **Every hand's time is kept**: record words 1,296 + 128 h and 1,300 + 128 h, its ticks of making tiles and of finishing answers. The rest of its time it waited.
 
 It changes the model a little: a scale is rounded to one of 64 steps of its output's largest. `Parts` in the test's table is what that alone does to what the layer adds, in double precision.
 
 | Layer | Rows | x2, relative RMS, the blocks | What it adds, off by | of that the rounded scales |
 | --- | --- | --- | --- | --- |
-| 3 | 64 and 128 | 0.104 %, 0.073 % | 1.15 %, 1.11 % | 0.63 %, 0.60 % |
-| 63 | 64 | 0.279 % | 0.58 % | 0.29 % |
+| 3 | 64 and 128 | 0.104 %, 0.074 % | 1.15 %, 1.11 % | 0.63 %, 0.60 % |
+| 63 | 64 | 0.280 % | 0.58 % | 0.29 % |
 
-Fast memory with eight tiles as bytes: 5,103,616 bytes for 64 rows, 8,200,192 for 128. What it does to the model's answers is measured elsewhere, on a PC, with 1 to 127 steps and a small sample so far; with odd steps alone it
-isn't yet.
+Fast memory with eight tiles as bytes: 5,103,616 bytes for 64 rows, 8,200,192 for 128. What it does to the model's answers, on a PC, 4 texts of 1,024 tokens: 99.15 % the same next word as the exact model with the odd
+steps, 99.27 % with the form above.
+
+On the OnePlus 11, layer 3, 2027-01-02, by the session that holds the phone, eleven calls a case, every one exact. Medians without digests; a bite is 32 outputs by 5,120 inputs for all rows, and a call has 1,632 of them:
+
+| Form | 64 rows | 128 rows |
+| --- | --- | --- |
+| sums read after every 128 inputs (f2daa83a) | 3.61 ms, 2.21 us a bite | 6.16 ms, 3.77 us |
+| the line, the unit's thread looks after the copies (d1e8f7fa) | 3.85 ms, 2.36 us | 5.76 ms, 3.53 us |
+| the line with the feeder (c6f0f833) | 3.04 ms, 1.86 us | 4.85 ms, 2.97 us |
+
+Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. The transform in 16 bits and more tiles ahead came
+after that and have not run on a phone yet.
 
 ## Not run on a phone yet: the unit's thread in 15 packets
 
