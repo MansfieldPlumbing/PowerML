@@ -71,6 +71,9 @@ param(
     # How long handing 64 rows from arena to arena takes, three arenas in three processes (New-Handover.ps1, RingStream.Handover.Host.ps1): -Forms 0 a call a turn, 1 one call with a part of fast memory each, 2 one
     # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
     [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
+    # The whole of Bonsai 2.5 27B from tokens to the next word: the host's arguments, such as 'Layers:8;Stretches:2;Passes:2', or 'Passes:3' for all 64 layers. Nothing is built here. -Stage is a finished folder of New-BonsaiStage.ps1
+    # (experiments/bonsai-host), whose stage.txt names every file with its SHA-256, and -StageSha256 is stage.txt's own. 'Keep:1' leaves 7.2 GB of layers' files on the phone, for the phone's owner to say.
+    [ValidatePattern('^[A-Za-z]+:[0-9]+(;[A-Za-z]+:[0-9]+)*$')][string]$Bonsai, [string]$Stage, [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$StageSha256,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -111,7 +114,11 @@ function Assert-Built([string]$File, [string]$Sha256) {
     if ($Sha256 -and $found_ -ine $Sha256) { throw "$File has SHA-256 $found_, not $Sha256." }
     "built: $File SHA256=$found_"
 }
-if ($Library -or $LibrarySha256 -or $EmissionSha256 -or $FixtureSha256) {
+if ($Bonsai) {
+    if (!($Stage -and $StageSha256) -or $Library -or $Check) { throw '-Bonsai, -Stage and -StageSha256 go together, without -Check and -Library.' }
+    $Stage = (Resolve-Path -LiteralPath $Stage).Path; Assert-Built "$Stage/stage.txt" $StageSha256; Assert-Built "$emission/libkokoro_generator_tail_skel.so" $EmissionSha256
+}
+elseif ($Library -or $LibrarySha256 -or $EmissionSha256 -or $FixtureSha256) {
     if (!($Check -and $Library -and $LibrarySha256)) { throw '-Check, -Library and -LibrarySha256 go together.' }
     foreach ($one in 'Handles', 'Read', 'Gate', 'Hmx', 'Mlp', 'Joined', 'Row', 'Handover', 'Whole', 'Serial', 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections', 'OutProj') {
         if ($PSBoundParameters.ContainsKey($one)) { throw "-$one builds a library; it does not go with -Library." }
@@ -125,7 +132,7 @@ if ($Library -or $LibrarySha256 -or $EmissionSha256 -or $FixtureSha256) {
     [int]$at_ = 0; foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { Assert-Built "$Check/check-$part" ($digests.Length ? $digests[$at_++] : '') }
 }
 else { & "$PSScriptRoot/New-RingStreamLibrary.ps1" @build }
-$stage = @{}
+$staged = @{}
 if ($Read) {
     # L2 bypass at the source on and off, under the wrapper's votes and with the highest core and bus votes added; then destination bypass off, and CPU-cached buffers
     $most = 'HvxPower,CoreMax,HmxPower,BusMax,SleepDisabled'; $lines = @()
@@ -136,21 +143,21 @@ if ($Read) {
     # a long run is one number of engines, the better one
     if ($Passes -gt 20) { $engines = '2' }
     & "$PSScriptRoot/New-RingStreamLibrary.ps1" -Out "$work/library-read" -Base $base -PscPath $Psc -Dma -Tag $ReadVariant -DmaHi $hi -Votes $votes
-    $stage["kokoro/dsp/libbg_rd_${ReadVariant}_skel.so"] = "$work/library-read/libbg_rd_${ReadVariant}_skel.so"; $lines = @("$ReadVariant $flags $engines")
-    [IO.File]::WriteAllLines("$work/library-read/read-variants.txt", [string[]]$lines); $stage['kokoro/generator-tail/read-variants.txt'] = "$work/library-read/read-variants.txt"
+    $staged["kokoro/dsp/libbg_rd_${ReadVariant}_skel.so"] = "$work/library-read/libbg_rd_${ReadVariant}_skel.so"; $lines = @("$ReadVariant $flags $engines")
+    [IO.File]::WriteAllLines("$work/library-read/read-variants.txt", [string[]]$lines); $staged['kokoro/generator-tail/read-variants.txt'] = "$work/library-read/read-variants.txt"
 }
 if ($Gate) {
     $job = 'RingStream.Gate.Host.ps1'; $run = @('gate'); $Handles = $true
     if (!(Test-Path -LiteralPath "$work/gatelib/variants.txt")) { & "$PSScriptRoot/New-GateTimingLibraries.ps1" -Out "$work/gatelib" -Gate "$work/gate" -PscPath $Psc -Production $Gate }
-    $stage['kokoro/generator-tail/gate-variants.txt'] = "$work/gatelib/variants.txt"
-    foreach ($line in [IO.File]::ReadAllLines("$work/gatelib/variants.txt")) { $tag = $line.Split(' ')[0]; $stage["kokoro/dsp/libbg_${tag}_skel.so"] = "$work/gatelib/libbg_${tag}_skel.so"; $stage["kokoro/generator-tail/gate-given-$tag.bin"] = "$work/gatelib/given-$tag.bin" }
+    $staged['kokoro/generator-tail/gate-variants.txt'] = "$work/gatelib/variants.txt"
+    foreach ($line in [IO.File]::ReadAllLines("$work/gatelib/variants.txt")) { $tag = $line.Split(' ')[0]; $staged["kokoro/dsp/libbg_${tag}_skel.so"] = "$work/gatelib/libbg_${tag}_skel.so"; $staged["kokoro/generator-tail/gate-given-$tag.bin"] = "$work/gatelib/given-$tag.bin" }
 }
 if ($Hmx) {
     $job = 'RingStream.Hmx.Host.ps1'; $run = @('hmx'); $Handles = $true
     # a third of the tiles, and everything closer together, where fast memory is 4 MiB
     $tiles = $Vtcm -lt 8388608 ? 32 : 96; $small = $tiles -eq 32 ? @{ Tiles = 32; ActAt = 1310720; TablesAt = 1966080; PlanesAt = 2097152; VtcmBytes = $Vtcm } : @{}; $folder = "$work/hmx$($tiles -eq 32 ? '-small' : '')"
     & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out $folder -Base $base -PscPath $Psc @small
-    $stage['kokoro/dsp/libbg_hmx_skel.so'] = "$folder/libbg_hmx_skel.so"
+    $staged['kokoro/dsp/libbg_hmx_skel.so'] = "$folder/libbg_hmx_skel.so"
     $reference = "$work/HmxRunPlain-$((Get-FileHash "$PSScriptRoot/HmxRun.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
     if (!(Test-Path -LiteralPath $reference)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/HmxRun.Arithmetic.ps1" -OutputPath $reference -Deterministic -ClassName HmxRunPlain }
 }
@@ -163,8 +170,8 @@ if ($Mlp) {
     [int]$most = [math]::Min($MostGroups, [math]::Floor(($Vtcm - $actAt - 4096) / (2048 * $depth + $held * 8192)))
     & "$PSScriptRoot/New-HmxRunLibrary.ps1" -Out "$work/mlplib-$Slice" -Base $base -PscPath $Psc -Tiles $tiles -Depth $depth -Groups $most -VtcmBytes $Vtcm -ActAt $actAt -TablesAt ($actAt + $most * 2048 * $depth) -PlanesAt ($Vtcm - $held * $most * 8192) -LibraryName mlp -Dma:$Dma
     [IO.File]::WriteAllText("$Mlp/mlp-$Slice-run.txt", "$tiles $depth $most")
-    $stage['kokoro/dsp/libbg_mlp_skel.so'] = "$work/mlplib-$Slice/libbg_mlp_skel.so"
-    foreach ($part in 'weights.bin', 'acts.bin', 'run.txt') { $stage["kokoro/generator-tail/mlp-$part"] = "$Mlp/mlp-$Slice-$part" }
+    $staged['kokoro/dsp/libbg_mlp_skel.so'] = "$work/mlplib-$Slice/libbg_mlp_skel.so"
+    foreach ($part in 'weights.bin', 'acts.bin', 'run.txt') { $staged["kokoro/generator-tail/mlp-$part"] = "$Mlp/mlp-$Slice-$part" }
 }
 if ($Joined) {
     $job = 'RingStream.Joined.Host.ps1'; $run = @('joined'); $Handles = $true; $Joined = (Resolve-Path -LiteralPath $Joined).Path
@@ -172,14 +179,14 @@ if ($Joined) {
     $shape = [IO.File]::ReadAllText("$Joined/jn-run.txt").Split(' '); $size = @{ Tiles = [int]$shape[0]; Pairs = [int]$shape[1] }
     if ($shape.Length -gt 2) { $size.Depth = [int]$shape[2]; $size.ActAt = [Math]::Max(131072, 512 * $size.Depth); $size.TablesAt = $size.ActAt + 2048 * $size.Depth; $size.PlanesAt = $size.TablesAt + 65536 }
     & "$PSScriptRoot/New-JoinedLibrary.ps1" -Out "$work/joinedlib" -Base $base -PscPath $Psc @size
-    $stage['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
-    foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $stage["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
+    $staged['kokoro/dsp/libbg_joined_skel.so'] = "$work/joinedlib/libbg_joined_skel.so"
+    foreach ($part in 'weights.bin', 'tables.bin', 'acts.bin', 'expected.bin', 'run.txt') { $staged["kokoro/generator-tail/jn-$part"] = "$Joined/jn-$part" }
 }
 if ($Row) {
     $job = 'RingStream.Row.Host.ps1'; $run = @('row'); $Handles = $true; $Row = (Resolve-Path -LiteralPath $Row).Path
     & "$PSScriptRoot/New-RowLibrary.ps1" -Out "$work/rowlib" -Base $base -PscPath $Psc
-    $stage['kokoro/dsp/libbg_row_skel.so'] = "$work/rowlib/libbg_row_skel.so"
-    foreach ($part in 'in', 'tables', 'expected', 'found') { $stage["kokoro/generator-tail/row-$part.bin"] = "$Row/row-$part.bin" }
+    $staged['kokoro/dsp/libbg_row_skel.so'] = "$work/rowlib/libbg_row_skel.so"
+    foreach ($part in 'in', 'tables', 'expected', 'found') { $staged["kokoro/generator-tail/row-$part.bin"] = "$Row/row-$part.bin" }
 }
 if ($Check) {
     $Check = (Resolve-Path -LiteralPath $Check).Path; $name = [IO.File]::ReadAllText("$Check/check-run.txt").Split(' ')[0]; if ($name -cnotmatch '^[a-z]+$') { throw 'check-run.txt does not name a library.' }
@@ -190,27 +197,38 @@ if ($Check) {
     foreach ($one_ in 'TwoPlaces', 'PlainAdd', 'VectorJoin', 'OldRoles', 'ScalarJoin', 'Projections', 'OutProj') { if ($PSBoundParameters[$one_]) { if ($name -ne 'mlphalf') { throw "-$one_ is for mlphalf only." }; $serially[$one_] = $true } }
     if ($Library) {
         if ((Split-Path -Leaf $Library) -cne "libbg_${name}_skel.so") { throw "The fixture is for libbg_${name}_skel.so." }
-        $stage["kokoro/dsp/libbg_${name}_skel.so"] = $Library
+        $staged["kokoro/dsp/libbg_${name}_skel.so"] = $Library
     }
     else {
         & "$PSScriptRoot/New-$((Get-Culture).TextInfo.ToTitleCase($name))Library.ps1" -Out "$work/${name}lib" -Base $base -PscPath $Psc @serially @fast
-        $stage["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
+        $staged["kokoro/dsp/libbg_${name}_skel.so"] = "$work/${name}lib/libbg_${name}_skel.so"
     }
-    foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $stage["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
+    foreach ($part in 'run.txt', 'in.bin', 'tables.bin', 'expected.bin') { $staged["kokoro/generator-tail/check-$part"] = "$Check/check-$part" }
 }
 if ($Handover) {
     $job = 'RingStream.Handover.Host.ps1'; $run = @('handover'); $Handles = $true; if ($Turns * $Hands * 128 -gt 2097152) { throw 'The baton has room for 16,384 turns in all.' }
     & "$PSScriptRoot/New-Handover.ps1" -Out "$work/hand" -Base $base -PscPath $Psc
-    foreach ($one in 'hand', 'handpart') { $stage["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; foreach ($one in 'hand-child', 'libhand-calls.so') { $stage["kokoro/generator-tail/$one"] = "$work/hand/$one" }
+    foreach ($one in 'hand', 'handpart') { $staged["kokoro/dsp/libbg_${one}_skel.so"] = "$work/hand/libbg_${one}_skel.so" }; foreach ($one in 'hand-child', 'libhand-calls.so') { $staged["kokoro/generator-tail/$one"] = "$work/hand/$one" }
 }
 if ($Whole) {
-    $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $stage = @{}
+    $job = 'RingStream.Block.Host.ps1'; $run = @('block'); $staged = @{}
     $pairs = [IO.File]::ReadAllText("$Joined/jb-run.txt").Split(' ')
     & "$PSScriptRoot/New-JoinedBlockLibrary.ps1" -Out "$work/blocklib" -Base $base -PscPath $Psc -Pairs ([int]$pairs[0]) -DownPairs ([int]$pairs[1]) -Which $Which
-    $stage['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
-    foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $stage["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
+    $staged['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
+    foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $staged["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
 }
-$stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
+$needs = 4096; $seconds = 300
+if ($Bonsai) {
+    $job = 'Bonsai.Chip.Host.ps1'; $run = @('bonsai'); $Handles = $true; $seconds = 600
+    foreach ($line in [IO.File]::ReadAllLines("$Stage/stage.txt")) {
+        if ($line -cnotmatch '^([0-9A-F]{64}) (kokoro/(?:dsp|generator-tail))/([A-Za-z0-9._-]+)$' -or $Matches[3].StartsWith('.')) { throw "stage.txt has a line that this runner doesn't know: $line" }
+        Assert-Built "$Stage/$($Matches[3])" $Matches[1]; $staged["$($Matches[2])/$($Matches[3])"] = "$Stage/$($Matches[3])"
+    }
+    if (!$staged.ContainsKey("kokoro/generator-tail/$job")) { throw "The stage has no $job." }
+    # weights and states in shared memory, 104 MB a layer and 0.6 GB for the two ends, and 2 GB for the host while it makes them
+    $layers = 64; if ($Bonsai -match '(^|;)Layers:(\d+)') { $layers = [int]$Matches[2] }; $needs = [Math]::Max(4096, 2700 + 104 * $layers)
+}
+else { $staged["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job" }
 # The PC's arithmetic, compiled by PSC
 $plain = "$work/RingPlain-$((Get-FileHash "$PSScriptRoot/RingStream.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
 if (!(Test-Path -LiteralPath $plain)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/RingStream.Arithmetic.ps1" -OutputPath $plain -Deterministic -ClassName RingPlain }
@@ -245,7 +263,7 @@ function Assert-Phone {
     if ($CloudPort) { $null = & $ask 'input keyevent KEYCODE_WAKEUP' }
     $s = Get-PhoneState
     if ($s.ThermalStatus -ne 0 -or $s.BatteryC -gt 41) { throw "The phone is warm: thermal status $($s.ThermalStatus), battery $($s.BatteryC) C." }
-    if ($s.AvailableMB -lt 4096) { throw "Memory is low: $($s.AvailableMB) MiB." }
+    if ($s.AvailableMB -lt $needs) { throw "Memory is low: $($s.AvailableMB) MiB, and $needs are needed." }
     if (!$s.Awake -or (!$CloudPort -and $s.IdleSeconds -lt 120)) { throw "The phone may be in use or asleep: awake $($s.Awake), idle $($s.IdleSeconds) s." }
     if (& $ask "pidof $app || true") { throw 'The app is running.' }
 }
@@ -271,7 +289,7 @@ foreach ($path in $before.Keys) {
 "inventory: $($before.Count) files, $($saved.Count) copied to the PC"
 
 $pool = $null; $results = [Collections.Generic.List[string]]::new(); $mine = "files/kokoro/generator-tail/$job", 'files/kokoro/generator-tail/ring-stream-progress.txt', 'files/kokoro/generator-tail/ring-stream.bin'
-$mine += @($stage.Keys | ForEach-Object { "files/$_" })
+$mine += @($staged.Keys | ForEach-Object { "files/$_" })
 try {
     foreach ($mode in $run) {
         Assert-Phone; "== $mode"; Show-State "before $mode"
@@ -283,11 +301,12 @@ try {
         if ($Handover) { $arguments = "Arenas:$Hands;Turns:$Turns;Bytes:1310720;Forms:$Forms" }
         if ($Hmx) { $arguments += ";Tiles:$tiles" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
+        if ($Bonsai) { $arguments = $Bonsai }
         $log = '/data/local/tmp/ring-stream-temps.txt'
-        if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
+        if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt $($Bonsai ? 540 : 90) ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {
-            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc $Soc @named -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
-                -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
+            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc $Soc @named -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds $seconds `
+                -HostScript $job -HostArguments $arguments -StageFiles $staged | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
         if ($Temps) {
@@ -309,7 +328,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Row -or $Check -or $Handover) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Row -or $Check -or $Handover -or $Bonsai) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" -Tiles $size.Tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference -Tiles $tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }
