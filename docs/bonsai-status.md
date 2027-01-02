@@ -86,6 +86,7 @@ It needs about 9.4 GB of free memory on the phone and the checkpoint in the app'
 | Order | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
 | 1 | [PSC 168](https://github.com/MansfieldPlumbing/PSC/pull/168), then [PowerML 144](https://github.com/MansfieldPlumbing/PowerML/pull/144) | The host for all 64 layers | Merging `main` in and building the folder once |
+| | [PSC 176](https://github.com/MansfieldPlumbing/PSC/pull/176), then the kept-files PowerML pull request | The layers' files stay on the phone and are read at start, not made (about 100 s of the whole-model run) | Two phone starts: the first makes and keeps them, the second reads them |
 | 2 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
 | 3 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
 | 4 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 2, and a first whole run in QEMU |
