@@ -1,0 +1,1331 @@
+TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.75, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.734, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.745, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.728, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=35.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.734, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.734, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.728, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.723, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.717, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.717, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.723, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.717, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.712, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.701, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=35.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.701, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=35.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.701, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.695, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.69, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=35.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.69, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.69, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.69, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.684, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.673, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.668, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.668, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.668, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.662, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=41.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.668, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=43.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.662, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=46.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.657, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=48.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.668, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.662, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.673, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.5, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.706, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.728, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.5, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.75, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=51.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.796, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=51.3, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.86, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=50.9, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.906, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=51.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=32.969, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.027, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.095, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.147, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.21, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=53.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.278, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=53.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.341, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=51.7, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.409, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.482, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.544, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.595, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.679, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.1, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.735, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.808, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.885, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=52.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=33.955, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.019, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.066, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.135, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.193, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.268, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.332, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.384, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.447, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.51, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=53.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.567, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=53.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.63, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.681, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.744, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.795, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.865, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.906, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=34.972, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.043, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=27.9, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.096, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.143, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.22, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.267, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.319, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.36, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.407, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.453, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.512, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.553, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.611, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.663, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.692, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.749, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.795, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.842, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.884, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.932, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=35.992, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.028, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.052, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.1, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.166, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.202, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.256, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.291, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.333, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.393, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.428, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.47, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.505, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.1, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.553, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.594, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.629, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.659, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.694, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.747, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.782, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.805, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.84, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.87, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.901, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.943, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.968, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.993, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.6, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.029, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.06, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.108, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.102, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=55.2, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.151, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=54.4, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.2, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=74.9, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.224, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=78.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.3, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.242, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.297, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.321, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=78.9, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.369, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.43, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.9, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.478, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.568, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.5, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.634, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.724, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.5, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.783, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.861, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=78.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=37.934, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.003, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.5, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.102, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.171, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=79.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.251, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.1, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.4, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.325, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.9, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.405, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=81.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.466, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=80.9, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.522, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=81.7, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.589, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=65.5, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.5, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.638, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=58.0, mType=9, mName=nsp0, mStatus=0}
+	TemperatureThreshold{mType=2, mName=battery, mHotThrottlingThresholds=[NaN, NaN, NaN, 80.0, NaN, NaN, 90.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=3, mName=skin, mHotThrottlingThresholds=[NaN, 48.0, 49.0, 50.0, 60.0, 61.0, 95.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	TemperatureThreshold{mType=9, mName=nsp0, mHotThrottlingThresholds=[NaN, NaN, NaN, 100.0, NaN, NaN, 115.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}
+	Temperature{mValue=28.6, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=38.711, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=39.678, mType=3, mName=skin, mStatus=0}
+	Temperature{mValue=56.0, mType=9, mName=nsp0, mStatus=0}
+	Temperature{mValue=56.8, mType=9, mName=nsp0, mStatus=0}
