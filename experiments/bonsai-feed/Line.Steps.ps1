@@ -25,6 +25,11 @@ function Add-CodesParts([long]$shorts) {
         Label 'halves_tile'; Near 0 ($fast_.Codes1 ?? $fast_.Codes); Mov 1 26; Imm 2 8; Imm 3 1024; Call 'tile_codes'; Mov 26 26 128; Label 'halves_on'; Put 24 24 4096; Mov 17 17 4; Mov 27 27 4; Mov 16 16 1; IfMoreThan 16 15 'halves_done'; Goto 'halves'; Label 'halves_done'; $script:k.Leave()
     }
 }
+# The start of a loop of $count turns. With $table it also steps that table's address on, in the loop start's packet and behind it: a loop starts in slot 3 alone, so its start has to stand first in a packet
+function Around([int]$count, [string]$name, [int]$table) {
+    if (!$table) { $script:k.Loop(0, $count, $name); return }
+    $script:k.Steps.Add(@{ Op = 'loop0-r'; s = $count; Label = "call_$name"; Pack = 1 }); Mov $table $table 256; Label $name
+}
 # for each 64 rows: r2 times, r0 pairs of sets add up, and the sums go out as two planes of bytes with the output's scale in them, by the tables at r8, because every comparison with a number loses r14. Keeps r16 to r25
 # With $Touch the phone's own steps run in QEMU, and each of the unit's reads and writes the first vector of what it is given: a wrong address or a wait that never ends shows, the numbers mean nothing
 function ByteTiles {
@@ -38,14 +43,15 @@ function ByteTiles {
     }
     # Written as weight.n; New-FeedLibrary.ps1 makes weight.sm of it, whose bytes 00 to 7F are 0 to 127 and 80 to FF -1 to -128. Every step of an address stands in the packet of the instruction that used it
     function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
-    function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { if ($Touch) { foreach ($one in @(10, 2048), @(12, 1024)) { $script:k.Load('vload', 0, $one[0], 0); Mov $one[0] $one[0] $one[1] } } else { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }) }; $script:multiplies++ }; $script:k.Op('endloop0') }
-    function Table { if ($Touch) { $script:k.Load('vload', 0, 7, 0); Mov 7 7 256; return }; $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = 7 }); With 7 256 }
+    function Adds([int]$count, [string]$name, [int]$table) { Around $count $name $table; foreach ($b in 0..7) { if ($Touch) { foreach ($one in @(10, 2048), @(12, 1024)) { $script:k.Load('vload', 0, $one[0], 0); Mov $one[0] $one[0] $one[1] } } else { With 10 2048; With 12 1024; $script:k.Steps.Add(@{ Op = 'mxmpy-w4a8-cm'; s = 10; t = 11; u = 12; v = 13 }) }; $script:multiplies++ }; $script:k.Op('endloop0') }
+    function Take([int]$r) { if ($Touch) { $script:k.Load('vload', 0, $r, 0) } else { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = $r }) } }
+    function Table { Take 7; if ($Touch) { Mov 7 7 256 } else { With 7 256 } }
     function Read { if ($Touch) { $script:k.Store('vstore', 0, 9, 0); Mov 9 9 2048; Table; $script:k.Store('vstore', 0, 9, 0); Mov 9 9 2048; return }; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = 9; t = 28 }); Table; With 9 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-sat-ub'; s = 9; t = 28 }) }
     Mov 4 12; Mov 3 9; Mov 6 0; Mov 7 8; Table
     # eight sets, then the job before is told, and the rest of the first sum
     Mov 10 27; Imm 0 4; Adds 0 'byte_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Mov 0 6 -4; IfMoreThan 0 0 'byte_more'; Goto 'byte_read'; Label 'byte_more'; Adds 0 'byte_rest'; Label 'byte_read'; Read
-    Mov 1 2 -1; IfMoreThan 1 0 'byte_spans'; Goto 'byte_done'; Label 'byte_spans'; $script:k.Loop(1, 1, 'byte_span'); Table; Adds 6 'byte_adds'; Read; $script:k.Op('endloop1'); Label 'byte_done'
-    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 8; $script:k.Loop(1, 2, "byte_span$g"); Table; Adds 6 "byte_adds$g"; Read; $script:k.Op('endloop1') }
+    Mov 1 2 -1; IfMoreThan 1 0 'byte_spans'; Goto 'byte_done'; Label 'byte_spans'; $script:k.Loop(1, 1, 'byte_span'); Take 7; Adds 6 'byte_adds' 7; Read; $script:k.Op('endloop1'); Label 'byte_done'
+    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 7 8; $script:k.Loop(1, 2, "byte_span$g"); Take 7; Adds 6 "byte_adds$g" 7; Read; $script:k.Op('endloop1') }
 }
 # The same for two tiles at once, 64 outputs a pass, whose bytes are in two's complement and stand 1,024 by 1,024 in turn. r12, r9 and r8 are the first tile's as above, r20 is where the second one's sums go; its output tables stand $apart
 # behind the first one's. A store that doesn't keep the sums goes on to the next 32 outputs. Loses r20 to r22.
@@ -62,13 +68,14 @@ function DeepTiles([int]$apart) {
         }; Put 7 23 $longAt; Get 20 7 28; return
     }
     function With([int]$r, [int]$by) { $script:k.Steps.Add(@{ Op = 'addi'; d = $r; s = $r; i = $by; Pack = 1 }) }
-    function Adds([int]$count, [string]$name) { $script:k.Loop(0, $count, $name); foreach ($b in 0..7) { if ($Touch) { foreach ($r in 10, 12) { $script:k.Load('vload', 0, $r, 0); Mov $r $r 2048 } } else { With 10 2048; With 12 2048; $script:k.Steps.Add(@{ Op = 'hmx-pair'; Act = 'act-ub-cm'; s = 10; t = 11; Wt = 'wt-b-deep'; u = 12; v = 13 }) } }; $script:k.Op('endloop0') }
-    function Table([int]$r) { if ($Touch) { $script:k.Load('vload', 0, $r, 0); Mov $r $r 256; return }; $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = $r }); With $r 256 }
+    function Adds([int]$count, [string]$name, [int]$table) { Around $count $name $table; foreach ($b in 0..7) { if ($Touch) { foreach ($r in 10, 12) { $script:k.Load('vload', 0, $r, 0); Mov $r $r 2048 } } else { With 10 2048; With 12 2048; $script:k.Steps.Add(@{ Op = 'hmx-pair'; Act = 'act-ub-cm'; s = 10; t = 11; Wt = 'wt-b-deep'; u = 12; v = 13 }) } }; $script:k.Op('endloop0') }
+    function Take([int]$r) { if ($Touch) { $script:k.Load('vload', 0, $r, 0) } else { $script:k.Steps.Add(@{ Op = 'bias-mxmem2'; s = $r }) } }
+    function Table([int]$r) { Take $r; if ($Touch) { Mov $r $r 256 } else { With $r 256 } }
     function Read { foreach ($one in @(9, 7), @(20, 22)) { $to, $by = $one; if ($to -eq 20) { Table $by }; if ($Touch) { $script:k.Store('vstore', 0, $to, 0); Mov $to $to 2048; Table $by; $script:k.Store('vstore', 0, $to, 0); Mov $to $to 2048; continue }; With $to 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-retain-ub'; s = $to; t = 28 }); Table $by; With $to 2048; $script:k.Steps.Add(@{ Op = 'mxmem-after-sat-ub'; s = $to; t = 28 }) } }
     Mov 4 12; Mov 3 9; Mov 21 20; Mov 6 0; Mov 7 8; Put 22 8 $apart; Table 7
     Mov 10 27; Imm 0 4; Adds 0 'deep_first'; Get 1 23 $w_.Ends; Get 0 1 -2048; Get 0 1 -4096; Tell; Keep 16 23 $w_.Multiplied; Mov 0 6 -4; IfMoreThan 0 0 'deep_more'; Goto 'deep_read'; Label 'deep_more'; Adds 0 'deep_rest'; Label 'deep_read'; Read
-    Mov 1 2 -1; IfMoreThan 1 0 'deep_spans'; Goto 'deep_done'; Label 'deep_spans'; $script:k.Loop(1, 1, 'deep_span'); Table 7; Adds 6 'deep_adds'; Read; $script:k.Op('endloop1'); Label 'deep_done'
-    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Sum 21 21 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 20 21; Mov 7 8; Put 22 8 $apart; $script:k.Loop(1, 2, "deep_span$g"); Table 7; Adds 6 "deep_adds$g"; Read; $script:k.Op('endloop1') }
+    Mov 1 2 -1; IfMoreThan 1 0 'deep_spans'; Goto 'deep_done'; Label 'deep_spans'; $script:k.Loop(1, 1, 'deep_span'); Take 7; Adds 6 'deep_adds' 7; Read; $script:k.Op('endloop1'); Label 'deep_done'
+    for ($g = 1; $g -lt $Groups; $g++) { Sum 27 27 25; Sum 3 3 5; Sum 21 21 5; Mov 10 27; Mov 12 4; Mov 9 3; Mov 20 21; Mov 7 8; Put 22 8 $apart; $script:k.Loop(1, 2, "deep_span$g"); Take 7; Adds 6 "deep_adds$g" 7; Read; $script:k.Op('endloop1') }
 }
 function Add-ByteStandParts {
     # the matrix unit's stand-in for bytes, as Add-LongStandParts': 16 times four rows of 32 int32 at 128 behind $longAt
