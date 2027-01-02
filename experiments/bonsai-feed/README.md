@@ -105,7 +105,10 @@ tiles in memory, jobs and answers stay as they are, and in QEMU the digests are 
 - 64 rows stood still after 392 of 1,728 tiles, each time. That may be the loop start too; the phone will say.
 - The form with 64 outputs a pass (`-Deep`) and the attention half as a line have never run on a phone.
 
-The programs of this folder and of `../bonsai-attention` are still scripts that a build would have to interpret, which AGENTS.md forbids. So nothing is built from them until they are typed classes that PSC compiles; that is under way, one file after the other.
+**The builder is compiled.** `../bonsai-attention/New-ProgramAssembly.ps1` has PSC compile the programs (`StepProgram.ps1`, `LineProgram.ps1`, `Line.Program.ps1`, `../bonsai-attention/AttentionCall.Program.ps1`) into one assembly, kept by the SHA-256 of its
+sources and of PSC.ps1: about a minute the first time on a 4-core Linux machine with PSC's kernels and the phone wrapper, and then a library takes 0.3 s. Checked by the bytes: this line in its four forms gives the finished files that were repaired by hand
+(`lineone` B54E420E..., `linetwo` 711C852D..., `deeplineone` EEA24684..., `deeplinetwo` 6D87E98F..., PSC.ps1 F3088FA0), and the attention call, packed by the PSC.ps1 of 2027-01-01 (A41FF567), gives 51D18268..., the file that was built then. Still scripts, so nothing is
+built from them: the form before the line (`Feed.Program.ps1`), the attention half as a line, and the makers of fixtures and the QEMU tests.
 
 ## The unit's thread in 15 packets
 

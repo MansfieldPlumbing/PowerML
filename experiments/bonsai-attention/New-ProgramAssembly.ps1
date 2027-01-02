@@ -19,5 +19,5 @@ $null = New-Item -ItemType Directory -Force -Path $OutputDirectory; $OutputDirec
 $known = @('NativeEncoding', 'ElfEncoding', 'Hexagon', 'HexagonExecution' | ForEach-Object { Join-Path $FacultyDirectory "$_.dll" })
 $known += & "$kernels/New-KernelAssembly.ps1" -Psc $Psc -FacultyDirectory $FacultyDirectory -OutputDirectory $OutputDirectory
 $known += & "$PSScriptRoot/../../src/hexagon/New-PhoneWrapperAssembly.ps1" -Psc $Psc -FacultyDirectory $FacultyDirectory -OutputDirectory $OutputDirectory
-$made = & "$kernels/New-TypedAssembly.ps1" -Psc $Psc -Name $Name -Source (@('StepProgram', 'AttentionCall.Program', 'ProgramLibrary' | ForEach-Object { "$PSScriptRoot/$_.ps1" }) + $Source) -Reference $known -OutputDirectory $OutputDirectory
+$made = & "$kernels/New-TypedAssembly.ps1" -Psc $Psc -Name $Name -Source (@('StepProgram', 'AttentionCall.Program', '../bonsai-feed/LineProgram', '../bonsai-feed/FeedCall', '../bonsai-feed/Line.Program', 'ProgramLibrary' | ForEach-Object { "$PSScriptRoot/$_.ps1" }) + $Source) -Reference $known -OutputDirectory $OutputDirectory
 foreach ($one in $known + $made) { [void][Reflection.Assembly]::LoadFrom($one) }; $made
