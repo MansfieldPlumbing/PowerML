@@ -24,7 +24,7 @@
 /student/gestures/*.f32 binary
 /student/gestures/*.wav binary
 /student/gestures/hesitations*.psd1 -text
-/student/heart-levels.f32 binary
+/student/voice-levels/*.f32 binary
 /assets/** binary
 /mage/phone-test/layer.br binary
 /student/heart-generator-sites.txt text eol=lf

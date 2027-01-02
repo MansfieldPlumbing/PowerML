@@ -101,4 +101,5 @@ uv.lock
 !/student/percepts/timing/context.bin
 !/student/voice-levels/Heart.f32
 !/student/voice-levels/af_alloy.f32
+!/student/voice-levels/packs.f32
 !/student/voice-levels/pitch.f32
