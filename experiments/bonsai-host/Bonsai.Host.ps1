@@ -4,8 +4,7 @@
 # A child process (Arena.ps1) for each stretch of layers, because one process gets about 2.4 GB of the chip's addresses, and one piece of shared memory ends below 2 GiB. The front goes with the first stretch and the end with the last one.
 # x never is copied between them: a stretch leaves it, with the block's words and the angles behind it, at byte 16,384 of its output, and that place is the next one's input.
 class BonsaiHost {
-    static [int] $Layers = 64; static [int] $Rows = 128
-    [string]$Folder; [string]$Weights; [int]$Positions = 2048; [int]$Threads = 4; [int]$Stretches = 4; [string]$Kept = ''; [Action[string]]$Say; [HostCalls]$Calls; [Diagnostics.Stopwatch]$Clock = [Diagnostics.Stopwatch]::StartNew()
+    [int]$Layers = 64; [string]$Folder; [string]$Weights; [int]$Positions = 2048; [int]$Threads = 4; [int]$Stretches = 4; [string]$Kept = ''; [Action[string]]$Say; [HostCalls]$Calls; [Diagnostics.Stopwatch]$Clock = [Diagnostics.Stopwatch]::StartNew()
     # how a child is started: the program, what comes before its file, and its environment; and the libraries where it finds C and FastRPC
     [string]$Program; [string[]]$Before; [string[]]$About; [string]$System = 'libc.so'; [string]$Driver = 'libcdsprpc.so'
     [Arena[]]$Arenas; [ArenaCall]$Front; [ArenaCall[]]$Middle; [ArenaCall]$End; [SharedMemory]$FrontIn; [SharedMemory]$FrontOut; [SharedMemory[]]$Outs; [SharedMemory]$EndIn; [SharedMemory]$EndOut; [SharedMemory]$Nothing
@@ -17,11 +16,11 @@ class BonsaiHost {
         if (![IO.File]::Exists('/proc/meminfo')) { return }; [string]$free = ''; [string]$own = ''; foreach ($line in [IO.File]::ReadAllLines('/proc/meminfo')) { if ($line.StartsWith('MemAvailable:', [StringComparison]::Ordinal)) { $free = [BonsaiHost]::Kilobytes($line) } }; foreach ($line in [IO.File]::ReadAllLines('/proc/self/status')) { if ($line.StartsWith('VmRSS:', [StringComparison]::Ordinal)) { $own = [BonsaiHost]::Kilobytes($line) } }
         $this.Tell("memory ${when}: $free MiB free on the phone, the host has $own MiB in hand")
     }
-    static [string] Kilobytes([string]$line) { [string]$digits = ''; foreach ($c in $line.ToCharArray()) { if ([char]::IsDigit($c)) { $digits += $c } }; return [string][long]([long]::Parse($digits) / 1024) }
+    static [string] Kilobytes([string]$line) { [string]$digits = ''; [char[]]$all = $line.ToCharArray(); for ([int]$n = 0; $n -lt $all.Length; $n++) { if ([char]::IsDigit($all[$n])) { $digits += $line.Substring($n, 1) } }; return [string][long]([long]::Parse($digits) / 1024) }
 
     # ---- The files. Each is made on the phone from the checkpoint, or read if the host kept it the last time
-    [int] First([int]$stretch) { return [int]([BonsaiHost]::Layers / $this.Stretches) * $stretch }
-    [int] Many() { return [int]([BonsaiHost]::Layers / $this.Stretches) }
+    [int] First([int]$stretch) { return $this.Many() * $stretch }
+    [int] Many() { return [int]($this.Layers / $this.Stretches) }
     [long] OutputBytes() { return [LayersCall]::OutputsAt + [Math]::Max([LayersCall]::OutputBytes(0, $false), [LayersCall]::OutputBytes(1, $false)) }
     # the 4,096 bytes in front of what is given: the libraries' wrapper reads them
     hidden [void] Head([SharedMemory]$m) { $m.Write(0, [byte[]]::new(4096), 0, 4096); $m.PutWord(0, 1); $m.PutWord(4, 1) }
@@ -83,7 +82,7 @@ class BonsaiHost {
             if (!$b -and $expected) { $this.Compare($expected) }
         }
         [byte[]]$row = $this.Outs[$this.Stretches - 1].Read([LayersCall]::XAt + 20480 * ($rest - 1), 20480); $this.EndIn.Write(0, $row, 0, 20480); $this.End.Run(); $this.Note($this.End); [double]$took = [Diagnostics.Stopwatch]::GetElapsedTime($from).TotalMilliseconds
-        [byte[]]$said = $this.EndOut.Read([EndCall]::Lists, 1056); [double]$unit = [BitConverter]::ToSingle($said, 1024); $this.Likeliest = [int[]]::new(20); $this.Logits = [double[]]::new(20); for ([int]$q = 0; $q -lt 20; $q++) { [long]$key = [BitConverter]::ToInt64($said, 8 * $q); $this.Likeliest[$q] = [EndKernels]::KeyPlace($key); $this.Logits[$q] = [EndKernels]::KeySum($key) * $unit }; return $took
+        [byte[]]$said = $this.EndOut.Read([EndCall]::Lists, 1056); [double]$unit = [BitConverter]::ToSingle($said, 1024); $this.Likeliest = [int[]]::new(20); $this.Logits = [double[]]::new(20); for ([int]$q = 0; $q -lt 20; $q++) { [long]$key = [BitConverter]::ToInt64($said, 8 * $q); if (!$key) { $this.Likeliest[$q] = -1; continue }; $this.Likeliest[$q] = [EndKernels]::KeyPlace($key); $this.Logits[$q] = [EndKernels]::KeySum($key) * $unit }; return $took
     }
     hidden [void] Note([ArenaCall]$one) { $this.Times.Add([double[]]@($one.Milliseconds, $one.Child, $one.Chip)) }
     # x behind each stretch against the reference's, 128 rows of 5,120 floats, where the folder has them: x-15.f32 for what stands behind layer 15
@@ -100,15 +99,16 @@ class BonsaiHost {
             for ([int]$w = 0; $w -lt 3; $w++) { [Collections.Generic.List[double]]$all = [Collections.Generic.List[double]]::new(); if ($k -eq $each) { $all.Add($this.Times[$this.Times.Count - 1][$w]) } else { for ([int]$n = $k; $n -lt $this.Times.Count - 1; $n += $each) { $all.Add($this.Times[$n][$w]) } }; $all.Sort(); $made += " $([BonsaiHost]::Number($all[[int][Math]::Floor($all.Count / 2)], '0.000'))" }; $made += ' ms'
         }; return $made
     }
-    # What the runner's script calls. $want: Tokens, a file with token numbers, one to a line; Passes; Keep, where files may stay; Expected, a folder
-    static [void] Main([string]$folder, [string]$weights, [Collections.IDictionary]$want, [HostCalls]$calls, [Action[string]]$say, [string]$program, [string[]]$before, [string[]]$about) {
-        [BonsaiHost]$h = [BonsaiHost]::new($folder, $weights, $calls, $say); $h.Program = $program; $h.Before = $before; $h.About = $about; if ($want['System']) { $h.System = [string]$want['System'] }; if ($want['Driver']) { $h.Driver = [string]$want['Driver'] }; if ($want['Threads']) { $h.Threads = [int]$want['Threads'] }; if ($want['Positions']) { $h.Positions = [int]$want['Positions'] }; if ($want['Keep']) { $h.Kept = [string]$want['Keep'] }
+    static [int[]] Tokens([string]$path) { [Collections.Generic.List[int]]$all = [Collections.Generic.List[int]]::new(); foreach ($one in [IO.File]::ReadAllText($path).Split([char[]]@([char]32, [char]10, [char]13), [StringSplitOptions]::RemoveEmptyEntries)) { $all.Add([int]::Parse($one)) }; return $all.ToArray() }
+    # What the runner's script calls. $want: Tokens, files with token numbers, a comma between two files; Passes of each; Keep, where files may stay; Expected, a folder
+    static [BonsaiHost] Main([string]$folder, [string]$weights, [Collections.IDictionary]$want, [HostCalls]$calls, [Action[string]]$say, [string]$program, [string[]]$before, [string[]]$about) {
+        [BonsaiHost]$h = [BonsaiHost]::new($folder, $weights, $calls, $say); $h.Program = $program; $h.Before = $before; $h.About = $about; if ($want['System']) { $h.System = [string]$want['System'] }; if ($want['Driver']) { $h.Driver = [string]$want['Driver'] }; if ($want['Threads']) { $h.Threads = [int]$want['Threads'] }; if ($want['Positions']) { $h.Positions = [int]$want['Positions'] }; if ($want['Layers']) { $h.Layers = [int]$want['Layers'] }; if ($want['Stretches']) { $h.Stretches = [int]$want['Stretches'] }; if ($h.Layers % (4 * $h.Stretches)) { throw 'A stretch has whole groups of four layers.' }; if ($want['Keep']) { $h.Kept = [string]$want['Keep'] }
         try {
-            $h.Memory('at the start'); [Collections.Generic.List[int]]$tokens = [Collections.Generic.List[int]]::new(); foreach ($line in [IO.File]::ReadAllLines([string]$want['Tokens'])) { if ($line.Trim()) { $tokens.Add([int]::Parse($line.Trim())) } }; $h.Open(); [int]$passes = 1; if ($want['Passes']) { $passes = [int]$want['Passes'] }; [int[]]$all = $tokens.ToArray()
-            for ([int]$p = 0; $p -lt $passes; $p++) {
-                [string]$expected = ''; if (!$p -and $want['Expected']) { $expected = [string]$want['Expected'] }; [double]$took = $h.Read($all, $expected); [string]$likely = ''; for ([int]$q = 0; $q -lt 5; $q++) { $likely += " $($h.Likeliest[$q])=$([BonsaiHost]::Number($h.Logits[$q], '0.00'))" }
-                $h.Tell("pass ${p}: $($all.Length) tokens in $([BonsaiHost]::Number($took, '0.0')) ms, $([BonsaiHost]::Number(1000 * $all.Length / $took, '0.0')) tokens a second, likeliest$likely; host, child, chip:$($h.Medians())")
-            }; $h.Tell('finished=bonsai')
-        } finally { $h.Close() }
+            $h.Memory('at the start'); [string[]]$files = ([string]$want['Tokens']).Split(','); [int[][]]$prompts = [int[][]]::new($files.Length); for ([int]$f = 0; $f -lt $files.Length; $f++) { $prompts[$f] = [BonsaiHost]::Tokens($files[$f]) }; $h.Open(); [int]$passes = 1; if ($want['Passes']) { $passes = [int]$want['Passes'] }
+            for ([int]$f = 0; $f -lt $files.Length; $f++) { for ([int]$p = 0; $p -lt $passes; $p++) {
+                [string]$expected = ''; if (!$f -and !$p -and $want['Expected']) { $expected = [string]$want['Expected'] }; [int]$many_ = $prompts[$f].Length; [double]$took = $h.Read($prompts[$f], $expected); [string]$likely = ''; for ([int]$q = 0; $q -lt 5; $q++) { $likely += " $($h.Likeliest[$q])=$([BonsaiHost]::Number($h.Logits[$q], '0.00'))" }
+                $h.Tell("prompt $f pass ${p}: $many_ tokens in $([BonsaiHost]::Number($took, '0.0')) ms, $([BonsaiHost]::Number(1000 * $many_ / $took, '0.0')) tokens a second, likeliest$likely; medians, host, child, chip:$($h.Medians())")
+            } }; $h.Tell('finished=bonsai')
+        } finally { $h.Close() }; return $h
     }
 }

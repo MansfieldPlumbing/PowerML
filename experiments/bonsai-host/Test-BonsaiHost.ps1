@@ -1,0 +1,28 @@
+#requires -Version 7.4
+<#
+.SYNOPSIS
+Runs the phone's host on a Linux computer: the same assembly, the same children under qemu-aarch64, the real files of some layers, and a stand-in for FastRPC. It shows that memory, file numbers, children and the order of calls are right; it multiplies nothing.
+.DESCRIPTION
+The stand-in (Arena.Stand.ps1) hands x on and adds 1 to its first number, so behind the last stretch that number says how many stretches ran. Needs qemu-aarch64 and an arm64 C library (Debian: qemu-user, libc6-arm64-cross). With -Layers 8 about a minute.
+.EXAMPLE
+./experiments/bonsai-host/Test-BonsaiHost.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
+#>
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Psc, [ValidateSet(4, 8, 16, 32, 64)][int]$Layers = 8, [ValidateSet(1, 2, 4)][int]$Stretches = 2, [int]$Tokens = 300, [string]$Keep, [string]$Arm64 = '/usr/aarch64-linux-gnu/lib', [int]$Threads = [Math]::Min(8, [Environment]::ProcessorCount))
+$ErrorActionPreference = 'Stop'; $root = (Resolve-Path "$PSScriptRoot/../..").Path; $out = "$root/build/bonsai-host"; $made = & "$PSScriptRoot/New-BonsaiHost.ps1" -Psc $Psc -Out $out; foreach ($one in [IO.File]::ReadAllLines("$out/assemblies.txt")) { [void][Reflection.Assembly]::LoadFrom("$out/$one") }
+$work = (New-Item -ItemType Directory -Force -Path "$root/build/bonsai-host-test").FullName; $known = @('NativeEncoding', 'ElfEncoding' | ForEach-Object { [AppDomain]::CurrentDomain.GetAssemblies().Where({ $_.GetName().Name -eq $_ }) })
+$tool = & "$(Split-Path (Resolve-Path -LiteralPath $Psc).Path)/transfer/hexagon-kernels/New-TypedAssembly.ps1" -Psc $Psc -Name ArenaStand -Source "$PSScriptRoot/Arena.Program.ps1", "$PSScriptRoot/Arena.Stand.ps1" -Reference "$out/NativeEncoding.dll", "$out/ElfEncoding.dll" -OutputDirectory "$root/build/bonsai-programs"
+$stand = [Reflection.Assembly]::LoadFrom($tool).GetType('ArenaStand'); [IO.File]::WriteAllBytes("$work/libstand.so", $stand::Library()); foreach ($two in @('libc.so', 'libc.so.6'), @('libdl.so', 'libdl.so.2')) { Copy-Item -LiteralPath "$Arm64/$($two[1])" -Destination "$work/$($two[0])" -Force }
+# the computer's own kernel calls, and shared memory from it in place of FastRPC's
+$abi = [scriptblock]::Create([IO.File]::ReadAllText("$root/src/runspace/Native.Binding.psm1")).InvokeReturnAsIs(); $libc = [Runtime.InteropServices.NativeLibrary]::Load('libc.so.6'); $bind = { param([string]$name, [Type]$gives, [Type[]]$takes) & $abi.BindExport $libc $name $gives $takes }
+$memory = & $bind 'memfd_create' ([int]) @([IntPtr], [int]); $length = & $bind 'ftruncate' ([int]) @([int], [long]); $map = & $bind 'mmap' ([IntPtr]) @([IntPtr], [long], [int], [int], [int], [long]); $files = [Collections.Generic.Dictionary[IntPtr, int]]::new(); $text = [Runtime.InteropServices.Marshal]::StringToHGlobalAnsi('bonsai')
+$allocate = [Func[int, uint32, int, IntPtr]] { param([int]$heap, [uint32]$flags, [int]$bytes) $fd = $memory.Invoke($text, 0); if ($fd -lt 0 -or $length.Invoke($fd, $bytes)) { return [IntPtr]::Zero }; $at = $map.Invoke([IntPtr]::Zero, $bytes, 3, 1, $fd, 0); $files[$at] = $fd; $at }
+$calls = @{ allocate = $allocate; number = [Func[IntPtr, int]] { param([IntPtr]$at) $files[$at] }; socketpair = & $bind 'socketpair' ([int]) @([int], [int], [int], [IntPtr]); dup3 = & $bind 'dup3' ([int]) @([int], [int], [int]); close = & $bind 'close' ([int]) @([int]); sendmsg = & $bind 'sendmsg' ([IntPtr]) @([int], [IntPtr], [int]); read = & $bind 'read' ([IntPtr]) @([int], [IntPtr], [IntPtr]) }
+$random = [Random]::new(7); [IO.File]::WriteAllLines("$work/tokens.txt", [string[]](1..$Tokens | ForEach-Object { $random.Next(248320) })); $said = [Collections.Generic.List[string]]::new(); $say = [Action[string]] { param([string]$line) $said.Add($line); Write-Host $line }
+$want = @{ Tokens = "$work/tokens.txt"; Layers = $Layers; Stretches = $Stretches; Threads = $Threads; Passes = 2; Driver = 'libstand.so'; Positions = 2048 }; if ($Keep) { $want.Keep = (New-Item -ItemType Directory -Force -Path $Keep).FullName }
+$model = (Resolve-Path -LiteralPath "$Weights/bonsai-2.5-27b-ptq1_0-from-gguf.safetensors").Path
+try { $ran = [BonsaiHost]::Main($work, $model, $want, [HostCalls]::new($calls), $say, 'qemu-aarch64', [string[]]@('-E', "LD_LIBRARY_PATH=$work", "$Arm64/ld-linux-aarch64.so.1", '--library-path', "${work}:$Arm64", "$out/arena"), [string[]]@()) } catch { $one = $_.Exception; while ($one.InnerException) { $one = $one.InnerException }; throw "$($one.Message) $($one.StackTrace)" }
+if (!$said[$said.Count - 1].EndsWith('finished=bonsai')) { throw 'The host did not get to its end.' }
+# what came through: how many stretches added their 1 to x's first number; the last block's first token, to which the front's stand-in added 1; and that block's words behind x
+$all = [int[]][IO.File]::ReadAllLines("$work/tokens.txt"); $last = 128 * [Math]::Floor(($Tokens - 1) / 128); $x = $ran.Outs[$Stretches - 1]; $words = 16384 + 2621440; $rest = $Tokens - $last
+foreach ($one in @('stretches that ran', 16384, $Stretches), @('the last block''s first token', (16384 + 12288), ($all[$last] + 1)), @('positions before it', $words, $last), @('rows that count', ($words + 24), ($rest -eq 128 ? 0 : $rest))) { $is = $x.Word($one[1]); if ($is -ne $one[2]) { throw "$($one[0]): $is and not $($one[2])." } }
+"All checks passed: $Stretches children, $([Math]::Ceiling($Tokens / 128)) blocks, twice. FastRPC and the chip are stand-ins; nothing was multiplied."
