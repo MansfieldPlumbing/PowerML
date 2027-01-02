@@ -60,12 +60,24 @@ class AttentionCallPlain {
         for ([int]$n = $first; $n -lt $last; $n++) { [double]$most = 0.0; for ([int]$g = 0; $g -lt $across; $g++) { $most = [Math]::Max($most, $s[$n * $across + $g]) }; for ([int]$g = 0; $g -lt $across; $g++) { $made[$n * $across + $g] = [AttentionCallPlain]::Part($s[$n * $across + $g], $most) * $most / 127.0 } }
         return $made
     }
+    # The length of each row of byte weights, times its output's largest step, the largest over pieces of $sets sets: by Cauchy and Schwarz no sum of its products is larger than that times the length of the codes
+    static [void] Lengths([sbyte[]]$t, [double[]]$s, [double[]]$top, [int]$across, [int]$sets, [int]$first, [int]$last, [double[]]$made) {
+        for ([int]$n = $first; $n -lt $last; $n++) {
+            [double]$most = 0.0
+            for ([int]$from = 0; $from -lt $across; $from += $sets) {
+                [double]$all = 0.0; for ([int]$g = $from; $g -lt $from + $sets -and $g -lt $across; $g++) { [int]$some = 0; for ([int]$i = 128 * ($n * $across + $g); $i -lt 128 * ($n * $across + $g + 1); $i++) { if ($t[$i] -ne 0) { $some++ } }; [double]$part = [AttentionCallPlain]::Part($s[$n * $across + $g], $top[$n]); $all += $some * $part * $part }
+                $most = [Math]::Max($most, [Math]::Sqrt($all) * $top[$n])
+            }
+            $made[$n] = $most
+        }
+    }
     # The same tile for weights that the chip turns into bytes: the 2 bits as they are, and a set's step as an odd number of parts of its output's largest, 127, $top, its top bit set (PSC's UnpackKernels); output o of set g at $parts + 128 (g / 4) + 4 o + g % 4. Then for each
     # $signs, if there are any, turns the outputs whose byte there is above 127, and $turned is Set's.
-    # $sets sets 256 bytes at $coefs: $top times $worth, a whole number below 65,536, and the seed, in sums times that over 4,096.
-    static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [double]$worth, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs, [bool]$turned, [byte[]]$signs) {
+    # $sets sets 256 bytes at $coefs, the matrix unit's output table for the low one of two planes: words $words[output], whose table's scale is $scales[output], and offsets that take off what the codes' 128 added and put the sum in the middle
+    # of 16 bits, with a half so that what is cut off is rounded
+    static [void] ByteTile([sbyte[]]$t, [double[]]$s, [double[]]$top, [int[]]$words, [double[]]$scales, [int]$across, [int]$first, [int]$from, [int]$groups, [int]$sets, [byte[]]$made, [int]$at, [int]$parts, [int]$coefs, [bool]$turned, [byte[]]$signs) {
         for ([int]$o = 0; $o -lt 32; $o++) {
-            [int]$n = $first + $o; [int]$c = [int][Math]::Round($top[$n] * $worth); if ($c -lt 1 -or $c -gt 65535) { throw 'A coefficient does not fit 16 bits.' }
+            [int]$n = $first + $o
             for ([int]$from_ = 0; $from_ -lt $groups; $from_ += $sets) {
                 [long]$less = 0; [long]$size = 0
                 for ([int]$g = $from_; $g -lt $from_ + $sets; $g++) {
@@ -73,7 +85,7 @@ class AttentionCallPlain {
                     [int]$all = [AttentionCallPlain]::Set($t, 128 * ($n * $across + $from + $g), $o, $made, $at + 1024 * $g, $turned, ($signs.Length -gt 0 -and $signs[$n] -gt 127)); $less -= [long](128 * $all) * [long]$part; $size += [long](128 * $part)
                 }
                 if ($size * 255 -ge 268435456 -and [AttentionCallPlain]::Side($t, $s, $top[$n], 128 * ($n * $across + $from + $from_), $n * $across + $from + $from_, $sets) * 255 -ge 134217728) { throw 'A sum may leave its 28 bits.' }
-                [int]$to = $coefs + 256 * [int]($from_ / $sets) + 4 * $o; [AttentionCallPlain]::PutWord($made, $to, $c); [AttentionCallPlain]::PutWord($made, $to + 128, [int](($less * [long]$c) -shr 12))
+                [int]$to = $coefs + 256 * [int]($from_ / $sets) + 4 * $o; [double]$offset = [Math]::Round(32768.5 / $scales[$n] + $less); if ([Math]::Abs($offset) -ge 268435456.0) { throw 'An offset does not fit.' }; [AttentionCallPlain]::PutWord($made, $to, $words[$n]); [AttentionCallPlain]::PutWord($made, $to + 128, [int]$offset)
             }
         }
     }

@@ -18,7 +18,7 @@ $Base = (Resolve-Path -LiteralPath $Base).Path; $null = New-Item -ItemType Direc
 $PowerML = $Base; $count = $RowGroups; $places_ = $Places ? $Places : $count -gt 2 ? 2 : 4; $ring_ = $Ring; $line_ = [bool]$Line; $tiles_ = $Tiles; $called = "$($line_ ? 'line' : 'feed')$(@('one', 'two', 'three', 'four')[$count - 1])"
 . "$Base/Invoke-HexagonDevelopment.ps1"; . "$Base/src/jobs/PowerML.ResBlockRun.ps1"; . "$Base/src/jobs/PowerML.ResidentPayload.ps1"; . "$Base/yue2/phone-test/LowBit.Common.ps1"
 . "$PSScriptRoot/../ring-stream/RingStream.Faculty.ps1"; Import-HexagonExecution $Out
-foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs', 'Sums', 'Unpack', 'Short') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
+foreach ($part in 'Kernels', 'Rows', 'Folds', 'Heads', 'Pairs', 'Sums', 'Unpack', 'Short', 'Halves') { $path = Join-Path (Split-Path $env:POWERML_PSC) "transfer/hexagon-kernels/$part.ps1"; if (!(Test-Path -LiteralPath $path)) { throw "This PSC has no $part.ps1." }; . $path }
 . "$PSScriptRoot/Feed.Program.ps1"; . "$PSScriptRoot/Line.Program.ps1"
 $made = $line_ ? (New-LineSteps -Groups $count -Places ($Places ? $Places : 4) -Bytes $tiles_ -Ring ([Math]::Min(4, $ring_)) -VtcmBytes $VtcmBytes) : (New-FeedSteps -Groups $count -Places $places_ -Ring $ring_ -VtcmBytes $VtcmBytes); $given = 4096 + 4096 + ($line_ ? (Get-LineStream) : (Get-FeedStream))
 $layout = [ordered]@{ Tiles = 1; InputBytes = $count * [FeedCall]::XBytes + 128; WeightBytes = $given; ParameterBytes = 4096; OutputBytes = $made.OutputBytes; VtcmBytes = $VtcmBytes; PcmOffset = 0; Samples = $made.OutputBytes / 2; ResidentPayloads = $true }
