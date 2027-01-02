@@ -39,8 +39,8 @@ function Invoke-AttentionCall([string]$Folder, [string]$Qemu, [string]$Which = '
     [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + $d)]; X = [byte[]]$all[(4096 + $d)..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $script:ranSeconds; CodeBytes = $codeBytes }
 }
 # The same for AttentionLine.Program.ps1, 128 rows a call
-function Invoke-AttentionLine([string]$Folder, [string]$Qemu, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Touch) {
-    $made = New-AttentionLineSteps -Emulate -Stall:$Stall -Late:$Late -Touch:$Touch; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, 2 * [AttentionLine]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
+function Invoke-AttentionLine([string]$Folder, [string]$Qemu, [byte[]]$Cache, [int]$Seconds = 300, [uint32]$Noise = 2463534242, [switch]$Stall, [switch]$Late, [switch]$Touch, [switch]$Deep = $script:deep_) {
+    $made = New-AttentionLineSteps -Emulate -Stall:$Stall -Late:$Late -Touch:$Touch -Deep:$Deep; $in = [IO.File]::ReadAllBytes("$Folder/check-in.bin"); $given = [IO.File]::ReadAllBytes("$Folder/check-tables.bin"); $cacheAt = 4096 * [BitConverter]::ToInt32($in, 2 * [AttentionLine]::XBytes + 12); if ($Cache) { $Cache.CopyTo($given, $cacheAt) }
     $first = Get-AttentionLineStacks 0; $all = Invoke-CallSteps $made $in $given $Folder $Qemu $first $cacheAt $Seconds $Noise; if ($all.Length -ne $first + $given.Length - $cacheAt) { throw "The program wrote $($all.Length) bytes." }; $word = { param($o) [BitConverter]::ToInt32($all, $o) }
     [pscustomobject]@{ Layer = (& $word 180); Done = (& $word 44); Quit = (& $word 176); Record = $all[0..4095]; Digests = $all[4096..(4095 + 512 * [AttentionLine]::Digests)]; X = [byte[]]$all[8192..($first - 1)]; Cache = [byte[]]$all[$first..($all.Length - 1)]; Seconds = $script:ranSeconds; CodeBytes = $script:codeBytes }
 }

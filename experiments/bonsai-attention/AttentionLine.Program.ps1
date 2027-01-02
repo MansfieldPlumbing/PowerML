@@ -13,7 +13,7 @@ class AttentionLine {
     static [int] $Ring = 4; static [int] $RingBytes = 87040; static [int] $Bytes = 8; static [int] $Places = 8; static [int] $SumBytes = 24576; static [int] $Batches = 160; static [int] $WorkBytes = 81920
     static [int] $PairBytes = 212992; static [int] $ChunkBytes = 131072; static [int] $GroupBytes = 393216; static [int] $StateBytes = 442368
     # the small tables, and behind them the jobs. Numbers, 4 bytes each: $Names, and from 128 on 32 bytes for a kept head: what 1 is worth in each of its six gates, in 1,024ths
-    static [hashtable] Small() { return @{ Numbers = 0; Gates = 128; Masks = 512; Columns = 1024; Shorts = 2048; Sigmoid = 4096; AskGains = 4608; KeyGains = 5120; Gains = 5632; Signs = 15872; End = 40960 } }
+    static [hashtable] Small() { return @{ Numbers = 0; Gates = 128; Masks = 512; Columns = 1024; Shorts = 2048; Sigmoid = 4096; AskGains = 4608; KeyGains = 5120; Gains = 5632; Signs = 15872; Signed = 40448; End = 40960 } }
     static [string[]] $Names = @('Gains', 'Share', 'Ask', 'Key', 'ValueUnit', 'ReadUnit', 'JoinedUnit'); static [int] $Stream = 40960
     static [int] RecordBytes() { return ([AttentionLine]::Stream + [AttentionLine]::First * [AttentionLine]::LongJob + ([AttentionLine]::Jobs - [AttentionLine]::First) * [AttentionLine]::PieceJob + 4095) -band -4096 }
     # Fast memory. Where things follow each other in one place: k's and v's sums and the keys as rows, then o's codes; x's codes, then o's sums; x, then q's sums, what the heads have read and the queries, and then x again.
@@ -28,7 +28,7 @@ class AttentionLine {
 function Get-AttentionLineStacks([int]$n) { 8192 + 2 * [AttentionLine]::XBytes + 8192 * $n }
 function Get-AttentionLineOutput { (Get-AttentionLineStacks 7) + 49152 }
 
-function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late, [switch]$Touch, [long]$VtcmBytes = 8388608) {
+function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late, [switch]$Touch, [switch]$Deep, [long]$VtcmBytes = 8388608) {
     $f = [AttentionLine]::Map(); $s = [AttentionLine]::Small(); if ($f.End -gt $VtcmBytes) { throw "The parts take $($f.End) bytes of fast memory." }; if ($f.X + 2 * [AttentionLine]::XBytes -gt $f.Pairs) { throw 'x reaches what the last reads need.' }
     $Groups = 2; $jobs = [AttentionLine]::Jobs; $first_ = [AttentionLine]::First; $batches_ = [AttentionLine]::Batches; $number = @{}; $at = 0; foreach ($name in [AttentionLine]::Names) { $number[$name] = $s.Numbers + 4 * $at++ }; $x_ = [AttentionLine]::XBytes
     $rooms = Get-AttentionLineStacks 7; $share = $rooms + 32768; $steps_ = $share + 4096; $worths_ = $steps_ + 4096; $standAt = Get-AttentionLineStacks 6; $longAt = Get-AttentionLineOutput
@@ -217,7 +217,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         # r24 the tile, r25 its grains, r27 its output tables, r20 a job's bytes
         Label 'making'; Clock; Keep 12 19 $h_.Began; Imm 20 ([AttentionLine]::LongJob); Imm 25 5; Imm 27 1; IfMoreThan 16 ($first_ - 1) 'make_piece'; Goto 'make_known'; Label 'make_piece'; Imm 20 ([AttentionLine]::PieceJob); Imm 25 3; Imm 27 3; Label 'make_known'
         And 1 17 ([AttentionLine]::Ring - 1); Times 24 1 ([AttentionLine]::RingBytes); Sum 24 24 18; And 1 16 1; $script:k.R3('mpyi', 1, 1, 20); Sum 24 24 1
-        Mov 0 24; Times 1 25 8192; Sum 1 1 24; And 3 16 ([AttentionLine]::Bytes - 1); Times 3 3 ([AttentionLine]::TileBytes); Put 4 18 $f.Bytes; Sum 3 3 4; Put 2 18 ($f.Small + $s.Masks); Mov 5 25; Call 'make'
+        Mov 0 24; Times 1 25 8192; Sum 1 1 24; if ($Deep) { And 3 16 ([AttentionLine]::Bytes - 2); And 2 16 1; Left 2 2 10 } else { And 3 16 ([AttentionLine]::Bytes - 1) }; Times 3 3 ([AttentionLine]::TileBytes); Put 4 18 $f.Bytes; Sum 3 3 4; if ($Deep) { Sum 3 3 2 }; Put 2 18 ($f.Small + ($Deep ? $s.Signed : $s.Masks)); Mov 5 25; Call 'make'
         # the unit's output tables, the low planes' as they come and the high planes' behind them, 8 places further down. The hands' part of the words: the rest of each output's scale, twice, and for o how much finer its numbers are
         Times 1 25 8448; Sum 1 1 24; And 2 16 ([AttentionLine]::Bytes - 1); Times 2 2 ([AttentionLine]::Tables); Put 3 18 $f.Tables; Sum 2 2 3; Imm 4 ([HalfKernels]::Above()); $script:k.R2('vsplat', 2, 4); Imm 4 31744; $script:k.R2('vsplat', 3, 4)
         $script:k.Load('vload', 0, 1, 0); $script:k.R3('vshuffo-h', 4, 0, 0); Imm 4 1023; $script:k.R2('vsplat', 5, 4); $script:k.R3('vand', 5, 0, 5); IfMoreThan 16 ($first_ - 1) 'rest_piece'; Left 3 16 7; Put 4 18 $f.Rests; Sum 3 3 4; $script:k.Store('vstore', 4, 3, 0); Goto 'rest_on'
@@ -236,18 +236,20 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         Clock; Get 13 19 $h_.Began; $script:k.R3('sub', 12, 12, 13); Get 13 22 36; Sum 12 12 13; Keep 12 22 36; Imm 1 1; $script:k.Leave()
     }
     # what stays in registers from job to job; whatever waits takes some of them
-    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 896; Imm 28 0 } }
+    function Constants { if (!$Emulate -or $Touch) { Imm 11 31; Imm 13 ($Deep ? 2047 : 896); Imm 28 0 } }
     # The matrix unit's jobs, and between them what the heads need: scores and reads come first. r16 jobs done, r19 jobs that the feeder has cleared, as last seen, r24 scores and reads done. Nothing else is looked up or worked out here.
+    # With $Deep a turn is two jobs, two tiles side by side.
+    $also = $Deep ? 1 : 0
     Part 'matrix' 'Group' {
         $script:k.Enter(); Imm 16 0; Imm 19 0; Imm 24 0; Put 1 18 ($f.Kept + 4096); Keep 1 23 $w_.Ends; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }
-        Label 'job'; Get 2 23 $w_.Queued; IfMore 2 24 'attend'; IfMore 19 16 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 16 'cleared'
-        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; IfMore 19 16 $to; Get 2 23 $w_.Queued; IfMore 2 24 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants; Goto 'job'
+        Label 'job'; Get 2 23 $w_.Queued; IfMore 2 24 'attend'; Mov 15 16 $also; IfMore 19 15 'cleared'; Get 19 23 $w_.Cleared; IfMore 19 15 'cleared'
+        Since; Call 'settle'; Get 17 23 $w_.Why; Wait { param($to) Get 19 23 $w_.Cleared; Mov 15 16 $also; IfMore 19 15 $to; Get 2 23 $w_.Queued; IfMore 2 24 $to } 'stopped'; Clock; Keep 12 23 500; Get 13 23 412; $script:k.R3('sub', 12, 12, 13); Sum 14 17 23; Get 13 14 $w_.Ticks; Sum 12 12 13; Keep 12 14 $w_.Ticks; Constants; Goto 'job'
         Label 'attend'; Since; Call 'settle'; And 1 24 7; Left 1 1 4; Put 2 26 $c_.Queue; Sum 1 1 2; Get 20 1 4; Get 22 1 8; Get 25 1 12; Get 2 1 0; IfMoreThan 2 0 'attend_read'
         foreach ($set in 0, 1) { Mov 0 20; Put 1 22 (32768 * $set); Put 2 25 (32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_score' }; Put 2 25 (32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Scored; Mov 2 2 1; Keep 2 23 $w_.Scored; Goto 'attend_done'
         Label 'attend_read'; foreach ($set in 0..3) { Mov 0 20; Put 1 22 (4096 * $set); Put 2 25 (32768 * $set); Put 3 18 ($f.Small + $s.Columns); Call 'unit_read' }; Put 2 25 (3 * 32768 + 28672); Get 3 2 0; Get 3 2 2048; Tell; Get 2 23 $w_.Read; Mov 2 2 1; Keep 2 23 $w_.Read
         Label 'attend_done'; Spent ($w_.Ticks + 24); Mov 24 24 1; Constants; if (!$Emulate) { $script:k.Op('mxclracc') }; Goto 'job'
         Label 'cleared'; And 1 16 15; Left 1 1 5; Put 2 26 $c_.Next; Sum 1 1 2; foreach ($one in @(12, 0), @(9, 4), @(27, 8), @(25, 12), @(5, 16), @(2, 20), @(0, 24), @(8, 28)) { Get $one[0] 1 $one[1] }
-        ByteTiles; Keep 9 23 $w_.Ends; Mov 16 16 1; IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
+        if ($Deep) { Get 20 1 36; DeepTiles ([AttentionLine]::Tables) } else { ByteTiles }; Keep ($Deep ? 20 : 9) 23 $w_.Ends; Mov 16 16 (1 + $also); IfMoreThan 16 ($jobs - 1) 'last'; Goto 'job'; Label 'last'; Since; Call 'settle'; Label 'stopped'; $script:k.Leave()
     }
     # Copies, the jobs that may begin, and the heads' scores and reads. r24 batches asked for, r19 batches here, r17 jobs cleared, r27 how often nothing moved
     Part 'feeder' 'Group' {
@@ -312,7 +314,7 @@ function New-AttentionLineSteps([switch]$Emulate, [switch]$Stall, [switch]$Late,
         Label 'went_again'; Get 2 23 $w_.Home; IfMoreThan 2 0 'at_home'; Put 1 23 ($w_.Descriptors + 64 * ($d_.Again + 1)); Done 2 1; IfMoreThan 2 0 'home'; Label 'at_home'; $script:k.Op('dealloc-return'); Label 'home'; Tell; Imm 1 1; Keep 1 23 $w_.Home; $script:k.Op('dealloc-return')
     }
     Add-CodesParts ($f.Small + $s.Shorts); Add-DigestParts
-    $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + [UnpackKernels]::Unpack('make') })
+    $script:parts.Add(@{ Name = 'make'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_make' }) + ($Deep ? [TightKernels]::Unpack('make', $false, $true, $true) : [UnpackKernels]::Unpack('make')) })
     foreach ($one in @('row_norm', 'RowNorm', 'Short'), @('row_short', 'RowShort', 'Short'), @('tile_codes', 'TileCodes', 'Head'), @('whole', 'Whole', 'Half'), @('units', 'Units', 'Half'), @('asks', 'Asks', 'Attend'), @('inputs', 'Inputs', 'Attend'), @('gates', 'Gates', 'Attend'), @('soften', 'Soften', 'Head'), @('mix', 'Mix', 'Head')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + ([type]"$($one[2])Kernels")::($one[1])($one[0]) }) }
     foreach ($one in @('quads', 'Quads'), @('columns32', 'Columns32'), @('less', 'Less'), @('join', 'Join')) { $script:parts.Add(@{ Name = $one[0]; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = "call_$($one[0])" }) + [PairKernels]::($one[1])($one[0]) }) }
     $script:parts.Add(@{ Name = 'add_three'; Mode = 'Group'; Steps = @(@{ Op = 'label'; Name = 'call_add_three' }) + [HalfKernels]::Add('add_three', 3, 2, 20480) })

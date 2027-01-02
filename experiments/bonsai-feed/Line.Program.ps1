@@ -46,6 +46,8 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     $w_ = @{ Ticks = 1024; Quit = 176; Layer = 180; Started = 256; Tail = 260; Head = 264; Finish = 268; Wants = 392; AskAt = 424; Ends = 440; Stood = 444; Multiplied = 512; Given = 640; Threads = 768; About = 832; Hands = 1280; Mine = 1792; Fed = 1984; Why = 448; Ahead = 272; Cleared = 704; Descriptors = 2048 }
     # counters that several threads raise, and from Next on what the unit needs for 16 jobs, 32 bytes each, $share bytes into the output: tickets for the first codes, tiles to make and answers to finish; batches that are here; sets of 16 rows with first codes; and for each place, piece or block
     $c_ = @{ First = 0; Make = 128; Finish = 256; Arrived = 512; Coded = 640; Made = 768; Places = 896; Turned = 1024; Blocks = 1152; Strips = 1280; InBlock = 2432; Next = 3072 }
+    # descriptors stand 128 bytes apart, a line of the second cache each: writing one must not write its neighbour back while the engine is about to mark that one done
+    $apart_ = 128
     $d_ = @{ Tiles = 2 * $Ring; X = 2 * $Ring; Small = 2 * $Ring + $Groups }
     $h_ = @{ Times = 0; Record = 384; General = 640; Digest = 1920; Limit = 2048; Stack = 2052; Base = 2056; Began = 2060; Look = 2068; Ahead = 2072 }; $fast_ = @{ Turned = 0; Codes = 20480 }
     $script:k = [StepList]::new('call'); $script:wired = [Collections.Generic.List[object]]::new(); $script:parts = [Collections.Generic.List[object]]::new(); $script:multiplies = 0; $script:turn = 0
@@ -190,7 +192,7 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
     # Copies, and the jobs that may begin: a job's tile must be bytes, its batch's place free, and its codes there. r24 batches asked for, r19 batches here, r17 jobs cleared, r22 the next one's word, r27 how often nothing moved
     Part 'feeder' 'Group' {
         $script:k.Enter(); Imm 24 0; Imm 19 0; Imm 17 0; Imm 27 0; Put 22 21 ([LineCall]::JobsAt)
-        Label 'tend'; Sum 25 24 19; Sum 25 25 17; Call 'pump'; Get 2 23 $w_.Given; IfMoreThan 2 0 'clear'; Put 1 23 ($w_.Descriptors + 64 * $d_.Small); Done 2 1; IfMoreThan 2 0 'give'; Goto 'clear'; Label 'give'; Tell; Imm 1 1; Keep 1 23 $w_.Given
+        Label 'tend'; Sum 25 24 19; Sum 25 25 17; Call 'pump'; Get 2 23 $w_.Given; IfMoreThan 2 0 'clear'; Put 1 23 ($w_.Descriptors + $apart_ * $d_.Small); Done 2 1; IfMoreThan 2 0 'give'; Goto 'clear'; Label 'give'; Tell; Imm 1 1; Keep 1 23 $w_.Given
         Label 'clear'; IfMoreThan 17 ($jobs - 1) 'tended'; Imm 7 4; And 1 17 15; Left 1 1 2; Put 2 26 $c_.Made; Sum 1 1 2; Get 2 1 0; IfMore 2 17 'clear_tile'; Goto 'not_yet'
         Label 'clear_tile'; Imm 7 8; Get 20 22 0; And 16 20 65535; And 2 16 ($Places - 1); Times 9 2 $f.PlaceBytes; Put 3 18 $f.Planes; Sum 9 9 3; Left 2 2 2; Put 3 26 $c_.Places; Sum 2 2 3; Get 2 2 0; Right 3 16 ([int][Math]::Log2($Places)); Times 3 3 $fours; IfMore 3 2 'not_yet'
         Imm 7 12; Left 1 16 4; Put 2 21 ([LineCall]::BatchesAt); Sum 16 1 2; Get 2 16 12; Sum 2 2 26; Get 2 2 0; IfMoreThan 2 ($fours - 1) 'clear_codes'; Goto 'not_yet'
@@ -211,8 +213,8 @@ function New-LineSteps([switch]$Emulate, [ValidateRange(1, 4)][int]$Groups = 1, 
         $script:k.Steps.Add(@{ Op = 'allocframe'; Bytes = 8 }); Label 'weigh'; IfMoreThan 24 ($jobs / 2 - 1) 'weighed'; Mov 5 24 (-$Ring); Imm 14 0; $script:k.R3('gt', 0, 14, 5); $script:k.Steps.Add(@{ Op = 'jump-p'; u = 0; Label = 'call_ask_batch' })
         Left 5 5 1; Put 4 26 $c_.Made; And 3 5 15; Left 3 3 2; Sum 3 3 4; Get 1 3 0; IfMore 1 5 'one_gone'; Goto 'weighed'; Label 'one_gone'; Get 1 3 4; Mov 5 5 1; IfMore 1 5 'ask_batch'; Goto 'weighed'
         Label 'ask_batch'; Left 5 24 3; Put 4 21 ([LineCall]::JobsAt); Sum 4 4 5; Get 4 4 0; Right 4 4 24; Imm 3 (2 * [LineCall]::JobBytes(0)); IfMoreThan 4 0 'ask_down'; Goto 'ask_known'; Label 'ask_down'; Times 3 4 (2 * [LineCall]::JobBytes(1)); Label 'ask_known'
-        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; Right 2 10 20; Mov 4 5 -1; Right 4 4 20; IfMore 4 2 'next_page'; Goto 'on_page'; Label 'next_page'; Left 4 4 20; Get 2 4 0; Label 'on_page'; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
-        Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 6; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
+        Get 10 23 $w_.AskAt; Sum 5 10 3; Keep 5 23 $w_.AskAt; Right 2 10 20; Mov 4 5 -1; Right 4 4 20; IfMore 4 2 'next_page'; Goto 'on_page'; Label 'next_page'; Left 4 4 20; Get 2 4 0; Label 'on_page'; And 5 24 ($Ring - 1); Times 11 5 $f.RingBytes; Sum 11 11 18; And 5 24 ($d_.Tiles - 1); Left 5 5 7; Put 1 23 $w_.Descriptors; Sum 1 1 5; Call 'send'; Mov 24 24 1; Goto 'weigh'
+        Label 'weighed'; IfMore 24 19 'awaited'; $script:k.Op('dealloc-return'); Label 'awaited'; And 5 19 ($d_.Tiles - 1); Left 5 5 7; Put 1 23 $w_.Descriptors; Sum 1 1 5; Done 2 1; IfMoreThan 2 0 'arrived'; $script:k.Op('dealloc-return'); Label 'arrived'; Mov 19 19 1; Tell; Keep 19 26 $c_.Arrived; Goto 'weighed'
     }
     Add-CodesParts ($f.Small + $s.Columns)
     Add-DigestParts

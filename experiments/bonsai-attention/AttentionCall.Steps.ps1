@@ -43,7 +43,7 @@ function Closing { Clock; Get 13 23 500; $script:k.R3('sub', 12, 12, 13); Keep 1
 # where a label stands, for QuRT; filled in when the library is laid out
 function Far([int]$d, [string]$to) { $script:wired.Add(@{ At = $script:k.Steps.Count; To = "call_$to" }); $script:k.Steps.Add(@{ Op = 'add-pc'; d = $d; i = 0 }); $script:k.Steps.Add(@{ Op = 'lo'; x = 15; i = 0 }); $script:k.Steps.Add(@{ Op = 'hi'; x = 15; i = 0 }); Sum $d $d 15 }
 function Lock([bool]$take) { if (!$Emulate) { Imm 0 ($take ? 1 : 3); Imm 5 0; System 0x55 } }
-function Send([int]$descriptor, [scriptblock]$from, [scriptblock]$to, [int]$bytes) { & $from; & $to; Imm 3 $bytes; Put 1 23 ($w_.Descriptors + 64 * $descriptor); Call 'send' }
+function Send([int]$descriptor, [scriptblock]$from, [scriptblock]$to, [int]$bytes) { & $from; & $to; Imm 3 $bytes; Put 1 23 ($w_.Descriptors + ($apart_ ?? 64) * $descriptor); Call 'send' }
 # a descriptor's done bit in r{d}; the line is thrown out of the cache first, because the engine writes past it
 function Done([int]$d, [int]$a) { if (!$Emulate) { $script:k.Steps.Add(@{ Op = 'dmpoll'; d = 0 }); $script:k.Steps.Add(@{ Op = 'dcinva'; s = $a }); $script:k.Op('syncht') }; Get $d $a 4; $script:k.I('lsr-i', $d, $d, 31) }
 
