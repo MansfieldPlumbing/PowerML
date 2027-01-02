@@ -66,6 +66,8 @@ try{ try{
         if([Linq.Enumerable]::SequenceEqual([int16[]]$b,[int16[]]$heart)){ throw 'The two voices are the same.' }
         Start-KokoroLive $live; Add-KokoroLiveText $live $text[0]; Add-KokoroLiveText $live $text[1] -Voice af_alloy; Add-KokoroLiveText $live $text[0]; Wait-KokoroLive $live -Stop; & $same (& $got) ([int16[]]($a+$b+$a)) 'Two voices'; & $own @($text[0],$text[1],$text[0]) @($first,$other,$first)
         if((Get-KokoroGeneratorCoefficients $live.Style (Invoke-KokoroStages $other $text[0]).Style (Get-KokoroVoiceLevels $first $live.Style 'af_alloy')) -join ',' -ceq ((Get-KokoroGeneratorCoefficients $live.Style (Invoke-KokoroStages $first $text[0]).Style (Get-KokoroVoiceLevels $first $live.Style 'Heart')) -join ',')){ throw 'Both voices have the same levels.' }
+        # The kernel refuses a level outside the generator's range, so every pack's row is worked out once.
+        foreach($name in $packs.LevelRows){ $null=Get-KokoroGeneratorCoefficients $live.Style (Invoke-KokoroStages $first $text[2]).Style (Get-KokoroVoiceLevels $first $live.Style $name) }
         "Voices Seconds=$($live.Samples/24000) LevelSets=$($live.LevelSets)" }
     if($Part -ceq 'Pieces'){
         # Passages cut into pieces, as finished speech from outside: the same sound as the passages whole, and with an interruption.

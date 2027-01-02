@@ -116,11 +116,21 @@
         # Middle pitch against Heart's 194.3 Hz, on five sentences said by the original: Emma 182.5, Adam 113.1. A voice not here speaks at Heart's height.
         Height = @{ bf_emma = 0.939; am_adam = 0.582; af_alloy = 0.717 }
         # The generator's levels for a voice: the log variance and then the mean, in deviations, of each of its 9,216 channels, in the phone's
-        # units, over five long passages with row 120 (3,968 ticks). A voice not here has Heart's.
+        # units, over five long passages with row 120 (3,968 ticks). These two have files of their own.
         Levels = @{
             Heart = 'DFE7BA6CDB9ECCD67DC03E2A6BCE47618A19DCAFA52C69493A378C11655334C4'
             af_alloy = '229E9F735AA66D61D37A4A936BD1218524B4CCF893755F13E621C79E3BCDC3E1'
         }
+        # The other packs' levels, one after another in student/voice-levels/packs.f32, each as long as one of the two above. Made at the height
+        # the voice has here: a voice given another Height needs its row made again.
+        LevelRows = @(
+            'af_aoede', 'af_bella', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam',
+            'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma',
+            'bf_isabella', 'bf_lily', 'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis', 'ef_dora', 'em_alex', 'em_santa',
+            'ff_siwis', 'hf_alpha', 'hf_beta', 'hm_omega', 'hm_psi', 'if_sara', 'im_nicola', 'jf_alpha', 'jf_gongitsune',
+            'jf_nezumi', 'jf_tebukuro', 'jm_kumo', 'pf_dora', 'pm_alex', 'pm_santa', 'zf_xiaobei', 'zf_xiaoni', 'zf_xiaoxiao',
+            'zf_xiaoyi', 'zm_yunjian', 'zm_yunxi', 'zm_yunxia', 'zm_yunyang'
+        )
         SHA256 = @{
             af_alloy = '6D877149DD8B348FBAD12E5845B7E43D975390E9F3B68A811D1D86168BEF5AA3'
             af_aoede = 'C03BD1A4C3716C2D8EAA3D50022F62D5C31CFBD6E15933A00B17FEFE13841CC4'
@@ -271,6 +281,9 @@
         LaughLong = @{ Pack = $true; In = 'Repository'; File = 'student/gestures/laugh-long.f32'; Kind = 'Voice'; SHA256 = '1C84AAB62F769B86F17C8C95189E1663A9EA02D68558DFCCCF1F6E978D21C084'
             Source = 'As LaughShort'
             Producer = 'Assets generator-reach/scripts/lol.py' }
+        PackLevels = @{ Pack = $true; In = 'Repository'; File = 'student/voice-levels/packs.f32'; Kind = 'Relationship'; SHA256 = 'AB647E3C4D83104AA57D574CC4B0638BA03DA316EB4FB27386DB58727672DF8E'
+            Source = 'The levels of the voices in VoicePacks.LevelRows. Each is Heart''s file plus what the voice''s own log variances and means differ from Heart''s over the same five long passages, row 120, with the voice''s loudness brought to Heart''s in the last three sites'
+            Producer = 'Measured and fitted outside the repository, 2026-12-25, on a copy of the CPU generator that agrees with it to 35 dB. The same steps give back af_alloy''s file to 0.02 in log variance' }
         PitchLevels = @{ Pack = $true; In = 'Repository'; File = 'student/voice-levels/pitch.f32'; Kind = 'Relationship'; SHA256 = 'C3343E85FB1BD236B24C778CE7178D0714E03C8A6C887E0D80E764DD30267B89'
             Source = 'How each level inside the Hexagon generator moves with the pitch and its spread, for the FollowPitch switch. From the CPU generator on 164 sentences in the Preferred voice'
             Producer = 'The last third of student/heart-levels.f32 at 22f0f0f. Assets hexagon-sound, Learn.ps1, Short.ps1, Fit.ps1 and Pack.ps1' }
