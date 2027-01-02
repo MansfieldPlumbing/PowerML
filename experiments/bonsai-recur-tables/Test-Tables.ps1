@@ -1,0 +1,54 @@
+#requires -Version 7.7
+<#
+.SYNOPSIS
+Runs the tables' one call in QEMU for a recurrent layer of Bonsai 2.5 27B and 64, 128 or 192 rows, and holds its rows against exact arithmetic. No phone.
+.DESCRIPTION
+The matrix unit, the copies and the threads are stand-ins (../bonsai-attention/README.md, "What stands in"). Limit, set before its first run: 1 % relative RMS for each kind of rows. Left out of the reference are both the 8-bit codes and the
+odd scales, so what differs is those and the chip. -Write puts the digests into Tables.Expected.csv, otherwise they are held against it. -Again takes the folder that an earlier run has filled. -Late and -Stall: copies that come late, or stop after 100.
+.EXAMPLE
+./experiments/bonsai-recur-tables/Test-Tables.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1 -RowGroups 1, 2
+#>
+param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [string]$Qemu = 'qemu-hexagon', [ValidateRange(0, 62)][int[]]$Layer = 0, [ValidateRange(1, 3)][int[]]$RowGroups = 1, [int]$Places = 32, [int]$Ring = 4, [int]$Tiles = 8, [int]$Slots = 4, [switch]$Write, [switch]$Late, [switch]$Stall, [switch]$Again)
+$ErrorActionPreference = 'Stop'; $root = Split-Path (Split-Path $PSScriptRoot); $psc_ = (Resolve-Path -LiteralPath $Psc).Path; $given_ = @{ Weights = (Resolve-Path -LiteralPath $Weights).Path; Values = (Resolve-Path -LiteralPath $Values).Path; Psc = $psc_ }; $tool = Split-Path $psc_
+$form = @{ Places = $Places; Ring = $Ring; Bytes = $Tiles; Slots = $Slots; Late = [bool]$Late; Stall = [bool]$Stall }; $qemu_ = $Qemu; $layers_ = $Layer; $counts_ = $RowGroups; $write_ = [bool]$Write; $again_ = [bool]$Again; $work = "$root/build/bonsai-attention"; $null = New-Item -ItemType Directory -Force $work
+$clock_ = [Diagnostics.Stopwatch]::StartNew(); function Say([string]$text) { Write-Host ('{0,6:0.0} s  {1}' -f $clock_.Elapsed.TotalSeconds, $text) }
+$lines = [IO.File]::ReadAllLines("$tool/transfer/hexagon-kernels/Test-Kernels.ps1"); $end = [array]::FindIndex($lines, [Predicate[string]] { param($x) $x.StartsWith('# Tile order') }); if ($end -lt 0) { throw 'PSC''s kernel test has changed.' }
+. ([scriptblock]::Create(($lines[0..($end - 1)] -join "`n").Replace('$PSScriptRoot', "'$tool/transfer/hexagon-kernels'"))) -Psc $psc_ -Runtime $work; . "$PSScriptRoot/Tables.Program.ps1"; . "$PSScriptRoot/../bonsai-attention/AttentionCall.Emulator.ps1"
+$csv = "$PSScriptRoot/Tables.Expected.csv"; $there = @(if (Test-Path -LiteralPath $csv) { Import-Csv $csv }); $made = [Collections.Generic.List[object]]::new(); $table = [Collections.Generic.List[object]]::new(); $bad = 0
+foreach ($now in $layers_) { $runs = @{}; foreach ($count in $counts_) {
+        $rows = 64 * $count; $folder_ = "$root/build/bonsai-recur-tables/layer$now-$count"; if (!$again_ -or !(Test-Path -LiteralPath "$folder_/check-run.txt")) { Say (& "$PSScriptRoot/New-TablesFixture.ps1" @given_ -Layer $now -RowGroups $count -Everything) }
+        $P = [Reflection.Assembly]::LoadFrom(@(Get-ChildItem "$root/build/bonsai-layer-reference/*.dll" | Sort-Object LastWriteTime)[-1].FullName).GetType('BonsaiPlain', $true)
+        $C, $T = foreach ($name in "$PSScriptRoot/../bonsai-attention/AttentionCall", "$PSScriptRoot/Tables") { $class = "$(Split-Path -Leaf $name)Plain"; [Reflection.Assembly]::LoadFrom("$work/$class-$((Get-FileHash "$name.Arithmetic.ps1").Hash.Substring(0, 16)).dll").GetType($class, $true) }
+        $steps = New-TablesSteps -Emulate -Groups $count @form; $in = [IO.File]::ReadAllBytes("$folder_/check-in.bin"); $tables = [IO.File]::ReadAllBytes("$folder_/check-tables.bin"); $valuesAt = Get-TablesOutput; $block = [TablesCall]::BlockBytes * $count
+        $all = Invoke-CallSteps $steps $in $tables $folder_ $qemu_ ($valuesAt + [TablesCall]::Blocks * $block) $tables.Length 500 (88675123 + $count); $done = [BitConverter]::ToInt32($all, 44); $quit = [BitConverter]::ToInt32($all, 176)
+        if ($form.Stall) { if ($done -eq 2) { Say "layer $now, $rows rows: the copies stopped, wait $quit gave up, all threads left" } else { $bad++; Say "the copies stopped, and done says $done" }; continue }
+        if ($done -ne 1) { throw "Layer ${now}: done says $done, wait $quit." }; Say "layer $now, $rows rows: one call, $($script:ranSeconds.ToString('0')) s in QEMU, $($steps.VtcmUsed) bytes of fast memory"
+        $read = { param($set, $name, $width) $y = [Collections.Generic.List[double]]::new(); for ($g = 0; $g -lt $count; $g++) { $b = [IO.File]::ReadAllBytes("$($given_.Values)/layer$now/block$($g -band 1)/$set/$name.f32"); $v = [float[]]::new($b.Length / 4); [Buffer]::BlockCopy($b, 0, $v, 0, $b.Length); $y.AddRange([double[]]$P::Wide($v)) }; , $y.ToArray() }
+        # columns $first to $first + $columns - 1 of rows of $width, and, for the gate, their SiLU
+        $cut = { param([double[]]$y, $width, $first, $columns) $made_ = [double[]]::new($rows * $columns); for ($r = 0; $r -lt $rows; $r++) { [Array]::Copy($y, $width * $r + $first, $made_, $columns * $r, $columns) }; , $made_ }
+        $kinds = 'queries', 'keys', 'values', 'gate', 'fade', 'rate'
+        foreach ($set in 'exact', 'coded') {
+            $bent = & $read $set 'bent' 10240; $side = & $read $set 'side' 6144; for ($i = 0; $i -lt $side.Length; $i++) { $side[$i] = $P::Silu($side[$i]) }; $off = [ordered]@{}; foreach ($kind in $kinds) { $off[$kind] = [double[]]::new(2) }
+            $take = { param($kind, $got, $want) $d = $T::Off([double[]]$got, [double[]]$want); $off[$kind][0] += $d[0]; $off[$kind][1] += $d[1] }
+            for ($h = 0; $h -lt 16; $h++) { foreach ($e in 0..7) { $kind, $from, $width, $first = switch ($e) { 0 { 'queries', $bent, 10240, (128 * $h) } 1 { 'keys', $bent, 10240, (2048 + 128 * $h) } { $_ -in 2, 3, 4 } { 'values', $bent, 10240, (4096 + 128 * (3 * $h + $e - 2)) } default { 'gate', $side, 6144, (128 * (3 * $h + $e - 5)) } }; & $take $kind ($T::Read($all, $valuesAt + $block * ($h + 1), $rows, $e, 0, 128)) (& $cut $from $width $first 128) } }
+            & $take 'fade' ($T::Read($all, $valuesAt, $rows, 7, 32, 48)) (& $read $set 'fade' 48); & $take 'rate' ($T::Read($all, $valuesAt, $rows, 7, 80, 48)) (& $read $set 'rate' 48)
+            $line = [ordered]@{ Layer = $now; Rows = $rows; Against = $set }; foreach ($kind in $kinds) { $r = [Math]::Sqrt($off[$kind][0] / $off[$kind][1]); if (!($r -le 0.01)) { $bad++ }; $line[$kind] = '{0:0.000} %' -f (100 * $r) }; $table.Add([pscustomobject]$line)
+        }
+        $runs[$count] = @($in, $tables, $all); for ($n = 0; $n -lt 18; $n++) { $made.Add([pscustomobject][ordered]@{ Layer = $now; Groups = $count; Block = $n; Digest = [Convert]::ToHexString($all, 4096 + 128 * $n, 16) }) }
+    }
+    # 64 rows, then the next 64 with the three rows that the first call gave back, have to be the same bytes as 128 together
+    if ($runs[1] -and $runs[2]) {
+        $x = [TablesCall]::XBytes; $in, $tables, $before = $runs[1]; $both = $runs[2][2]; $in = [byte[]]$in.Clone(); [Array]::Copy($runs[2][0], $x, $in, 0, $x); [Array]::Copy($before, 184, $in, $x + 16, 4); [Array]::Copy($before, 8192, $in, $x + 128, [TablesCall]::KeptBytes)
+        $steps = New-TablesSteps -Emulate -Groups 1 @form; $block = [TablesCall]::BlockBytes; $after = Invoke-CallSteps $steps $in $tables $folder_ $qemu_ ($valuesAt + [TablesCall]::Blocks * $block) $tables.Length 500 88675123; if ([BitConverter]::ToInt32($after, 44) -ne 1) { throw 'The second call didn''t end.' }
+        $one = { param($all, $rows, $first) $sha = [Security.Cryptography.IncrementalHash]::CreateHash('SHA256'); for ($b = 0; $b -lt [TablesCall]::Blocks; $b++) { for ($e = $b ? 0 : 7; $e -lt 8; $e++) { $skip = $b ? 0 : 128; for ($r = 0; $r -lt 64; $r++) { $sha.AppendData($all, $valuesAt + [TablesCall]::BlockBytes / 64 * $rows * $b + 512 * ($rows * $e + $first + $r) + $skip, 512 - $skip) } } }; [Convert]::ToHexString($sha.GetHashAndReset(), 0, 8) }
+        $pairs = @((& $one $before 64 0), (& $one $both 128 0)), @((& $one $after 64 0), (& $one $both 128 64)); $kept_ = [Convert]::ToHexString($after, 8192, [TablesCall]::KeptBytes) -ceq [Convert]::ToHexString($both, 8192, [TablesCall]::KeptBytes)
+        if ($pairs[0][0] -cne $pairs[0][1] -or $pairs[1][0] -cne $pairs[1][1] -or !$kept_) { $bad++; Say "NOT THE SAME: two calls of 64 rows and one of 128: $(($pairs | ForEach-Object { $_ -join ' ' }) -join ', '), kept rows $kept_" } else { Say "layer ${now}: two calls of 64 rows give the same bytes as one of 128, and the same three rows for the next" }
+    }
+}
+$table | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+if ($made.Count) {
+    $mine = { param($one) [int]$one.Layer -in $layers_ -and [int]$one.Groups -in $counts_ }; $text = { param($list) ($list | Sort-Object -Stable { [int]$_.Layer }, { [int]$_.Groups } | ForEach-Object { $_.psobject.Properties.Value -join ' ' }) -join "`n" }
+    if ($write_) { @($there.Where({ !(& $mine $_) })) + $made | Sort-Object -Stable { [int]$_.Layer }, { [int]$_.Groups } | Export-Csv -LiteralPath $csv -UseQuotes AsNeeded; Say "$($made.Count) digests written" }
+    elseif ((& $text $there.Where({ & $mine $_ })) -cne (& $text $made)) { $bad++; Say 'NOT THE SAME: the digests and Tables.Expected.csv' } else { Say "the same: $($made.Count) digests and Tables.Expected.csv" }
+}
+if ($bad) { throw "$bad checks failed." }; 'All checks passed. The multiply, the copies and the threads are stand-ins here; nothing ran on a phone.'
