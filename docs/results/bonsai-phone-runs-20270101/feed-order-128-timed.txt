@@ -1,0 +1,23 @@
+feedtwo 0 rc=0 done=1 wrong=0 of=18432 call=117706
+ticks 0 851,3876,32650,5479,64951,1804
+feedtwo 1 rc=0 done=1 wrong=0 of=18432 call=118249
+ticks 1 897,3588,32965,5499,65128,1975
+feedtwo 2 rc=0 done=1 wrong=0 of=18432 call=118348
+ticks 2 857,3729,33320,5495,64998,1893
+feedtwo 3 rc=0 done=1 wrong=0 of=18432 call=118512
+ticks 3 855,4329,32391,5489,65180,2002
+feedtwo 4 rc=0 done=1 wrong=0 of=18432 call=118342
+ticks 4 883,3450,33234,5504,65113,2054
+feedtwo 5 rc=0 done=1 wrong=0 of=18432 call=118029
+ticks 5 858,3621,32948,5515,64970,1898
+feedtwo 6 rc=0 done=1 wrong=0 of=18432 call=118027
+ticks 6 848,4124,32250,5488,65206,1858
+feedtwo 7 rc=0 done=1 wrong=0 of=18432 call=118568
+ticks 7 849,3297,33336,5514,65389,1999
+feedtwo 8 rc=0 done=1 wrong=0 of=18432 call=118172
+ticks 8 858,4152,32659,5535,65115,1881
+feedtwo 9 rc=0 done=1 wrong=0 of=18432 call=118149
+ticks 9 858,3813,32693,5494,65196,1929
+feedtwo 10 rc=0 done=1 wrong=0 of=18432 call=118112
+ticks 10 848,3815,32793,5493,64985,1946
+finished=check

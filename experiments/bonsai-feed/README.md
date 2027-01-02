@@ -1,7 +1,7 @@
 # The feed-forward half, with more rows for each read of the weights
 
 All 64 layers of Bonsai 2.5 27B have the same feed-forward half: a norm, `gate_proj` and `up_proj` (5,120 to 17,408), SiLU(gate) times up, and `down_proj` back to 5,120. Here it is one call for any layer and for 64, 128
-or 192 rows, a number that is chosen when the library is built. **It is exact on the OnePlus 11** in layer 3, all three sizes: 3.75 ms for 64 rows, 6.4 for 128, 9.65 for 192, so 3.2 ms for each 64 rows once it has 128 of them. The form before it, 64 rows only, is
+or 192 rows, a number that is chosen when the library is built. **It is exact on the OnePlus 11** in layer 3, all three sizes: 3.6 ms for 64 rows, 6.15 for 128 (192 in the form before: 9.65), so 3.1 ms for each 64 rows once it has 128 of them. The form before it, 64 rows only, is
 [../bonsai-attention](../bonsai-attention)'s `-Feed`: 4.4 ms.
 
 ## Why more rows
@@ -89,14 +89,20 @@ On the OnePlus 11, layer 3, 2027-01-02, by the session that holds the phone, ele
 | sums read after every 128 inputs (f2daa83a) | 3.61 ms, 2.21 us a bite | 6.16 ms, 3.77 us |
 | the line, the unit's thread looks after the copies (d1e8f7fa) | 3.85 ms, 2.36 us | 5.76 ms, 3.53 us |
 | the line with the feeder (c6f0f833) | 3.04 ms, 1.86 us | 4.85 ms, 2.97 us |
+| down's transform in 16 bits, six tiles ahead (bc6c93cf) | 2.87 ms, 1.76 us | 4.35 ms, 2.67 us |
 
-Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. The transform in 16 bits, more tiles ahead and the totals
-in 16 bits came after that and have not run on a phone yet.
+Of the 2.97 us the unit multiplies 2.00 and waits 0.77 for a tile as bytes, with two tiles kept ahead. A hand makes tiles for 0.90, finishes answers for 1.57 and waits 0.50. With four, six and eight tiles ahead bc6c93cf takes 4.38, 4.35 and 4.39 ms.
 
-## Not run on a phone yet: the unit's thread in 15 packets
+**The totals in 16 bits don't work on a phone yet.** Two builds of 2027-01-02 (c9aa8b30, 132c1b6d) gave no answer there, though they are right in QEMU:
+- 128 rows stopped at once with a read at address 0. The address of the unit's output table stood in a register that every comparison with a number overwrites; QEMU's stand-in for the unit kept it in memory and didn't notice. Fixed, and `Test-Feed.ps1 -Line -Touch`
+  now runs the phone's own steps around the unit, with loads and stores in place of its words; the old form dies there.
+- 64 rows stood still after 392 of 1,728 tiles, each time. The copy of the next two tiles never came; its source is the first that goes past 16 MiB of the weights. Why is not known.
 
-The matrix unit takes about 33.5 ns for a set of 128 inputs in this program and 23.8 in a probe where it works alone. One thing that differs: with four hands at work each thread gets fewer packets a second, and two sets
-were 26 packets of the unit's thread, half of them a step of an address. Now each step stands in the packet of the instruction that used the address, so two sets are 15. No number changes.
+## The unit's thread in 15 packets
+
+With four hands at work each thread gets fewer packets a second than alone, and two sets of 128 inputs were 26 packets of the unit's thread, half of them a step of an address. Now each step stands in the packet of the
+instruction that used the address, so two sets are 15. No number changes. Exact on the OnePlus 11 (f2daa83a with PSC at 4e0d4460, layer 3): 3.6 ms for 64 rows, from 3.75, and 6.15 for 128, from 6.4. The unit's own part
+fell from 2.18 to 1.74 ms at 64 rows; it is at work for 48 % of the call at 64 rows and 55 % at 128. Much of what it gained it now waits for the hands: 1.71 ms for a free place at 128 rows, from 1.07.
 
 ## On the phone
 

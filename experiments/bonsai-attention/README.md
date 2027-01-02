@@ -14,7 +14,7 @@ The kernels are PSC's (`transfer/hexagon-kernels/Heads.ps1` and `Folds.ps1`). Th
 ./experiments/bonsai-attention/Test-Attention.ps1 -Weights ../bonsai-gguf -Values build/bonsai-layer-reference/values -Psc ../PSC/PSC.ps1
 ```
 
-PSC needs 127. The second command takes about half a minute, and a few minutes more the first time, while PSC builds its parts. `-Pass Given -AttentionOnly` takes seconds.
+The second command takes about half a minute, and a few minutes more the first time, while PSC builds its parts. `-Pass Given -AttentionOnly` takes seconds.
 
 ## What is the chip's code and what isn't
 

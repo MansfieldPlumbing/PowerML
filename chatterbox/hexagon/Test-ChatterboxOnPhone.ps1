@@ -73,6 +73,7 @@ foreach ($passage in $passages) {
             $said = @(& "$root/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory "$job/$kind" -FixtureDirectory $passage.Folder -Soc $Soc -Adb $adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300) -join "`n"
             $found = [regex]::Match($said, '(?m)^PcmPath=(.+?)\s*$'); if (!$found.Success) { $lines.Add($said); throw 'the phone gave no answer' }
             $got = [IO.File]::ReadAllBytes($found.Groups[1].Value); $m = Get-Content -Raw "$job/$kind/layout.txt" | ConvertFrom-StringData; $threads = [int]$m.Threads; $turns = [int]$m.Turns; $layers = $m.Layers.Split(', ')
+            if ([BitConverter]::ToInt32($got, 44) -eq 2) { . "$root/src/jobs/PowerML.StepJob.ps1"; throw (Get-PowerMLStepStall $root "$job/$kind/runner.txt" $got ([IO.File]::ReadAllBytes("$($passage.Folder)/weights.bin"))) }
             if ([BitConverter]::ToInt32($got, 44) -ne 1) { throw 'the job did not reach its end' }
             # Ticks of 19.2 MHz: a row for each thread of each turn. A turn is from the first thread's start to the last one's end.
             $tick = { param($turn, $k) (0..($threads - 1)).ForEach({ [BitConverter]::ToInt64($got, [int]$m.Ticks + [int]$m.Row * ($turn * $threads + $_) + 8 * $k) / 19200.0 }) | Measure-Object -Minimum -Maximum }

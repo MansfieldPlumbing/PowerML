@@ -79,6 +79,7 @@ try {
     else {
         $got = [IO.File]::ReadAllBytes($found.Groups[1].Value); $head = [int]$job.Head
         if ($got.Length -lt $head + $program.AnswerBytes) { $verdict = "STOP: the phone sent $($got.Length) bytes, not $($head + $program.AnswerBytes)." }
+        elseif ([BitConverter]::ToInt32($got, 44) -eq 2) { $verdict = 'STOP: a thread waited a second for another, and the job gave up.'; $lines.Add($job.Runner.Explain($got, $job.Weights)) }
         elseif ([BitConverter]::ToInt32($got, 44) -ne 1) { $verdict = "STOP: the job did not run to its end (stage $([BitConverter]::ToInt32($got, 36)), $([BitConverter]::ToInt32($got, 24)) bytes of fast memory). At stage 2 the phone had no fast memory in pages of 4 MB to give." }
         else {
             $stems = [PhoneSound]::Stems($got, $head, 2 * $program.AnswerStep / $gain); $far = [PhoneSound]::Compare($stems, $want)

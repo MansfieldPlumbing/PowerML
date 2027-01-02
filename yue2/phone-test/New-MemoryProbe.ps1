@@ -11,6 +11,7 @@ What to measure is a list in weights.bin (tasks), so that one library serves eve
 param([Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][string]$PowerML,[Parameter(Mandatory)][string]$PscKernels,[switch]$Emulate)
 $ErrorActionPreference='Stop'
 . "$PowerML/Invoke-HexagonDevelopment.ps1"; . "$PowerML/src/jobs/PowerML.ResBlockRun.ps1"; . "$PowerML/src/jobs/PowerML.ResidentPayload.ps1"
+. "$PowerML/src/hexagon/PowerML.Execution.ps1"; Import-PowerMLExecution $PowerML
 foreach($part in 'Kernels','Rows','Matrix'){ . "$PscKernels/$part.ps1" }
 # ---- Where things stand in what comes back (r23)
 #   0 to 127 the runner's; 1024 128 bytes about each thread (12 done, 16 number, 20 the page, 24 join, 28 handle, 64 what QuRT is asked for); 2048 flags, each in a line of its own: vectors on, matrix on, stop, command, its answer;
