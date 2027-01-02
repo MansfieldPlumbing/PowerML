@@ -1,5 +1,7 @@
 # Handover: the recurrence of Bonsai 2.5 27B in the tables' line
 
+> **Old record.** What has and hasn't run has changed since. For where Bonsai stands now, read [docs/bonsai-status.md](../../docs/bonsai-status.md).
+
 ## READ FIRST: where it stands (2027-01-02)
 
 - The recurrence runs right on the OnePlus 11: 1.850 ms for 64 rows and 3.005 ms for 128, with the matrices before it. `out_proj` is exact there: 0.609 and 1.007 ms.

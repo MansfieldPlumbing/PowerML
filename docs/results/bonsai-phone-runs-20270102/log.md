@@ -541,3 +541,14 @@ Medians of the raw files' ticks lines, 19.2 MHz. The layers print theirs as `fro
 | `051735` | `endcall` `A1161A5F` | 4 rows, digests | 316 | 173956 | 15928 | 0 | 124373 | 794 | 0 | 56346 | 700 | 0 / 0 / 0 |
 | `051920` | `endcall` `A1161A5F` | 4 rows, timed | 238 | 174470 | 15445 | 0 | 124305 | 748 | 0 | 56117 | 706 | 0 / 0 / 0 |
 | `052103` | `endcall` `52CE3D2E` | 4 rows, timed, beside it | 214 | 63370 | 15315 | 0 | 187273 | 740 | 0 | 56918 | 716 | 0 / 0 / 0 |
+
+## Early x, tiles ahead, the gate in halves and one crew of threads, 05:29 to 05:55 on January 2 (board posts 532 to 546)
+
+Medians of the raw files' ticks lines, 19.2 MHz. The layers print theirs in their raw files.
+
+| File | Library | Case | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | an average hand's three words |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `052940` | `recurtwo` `E1AB881A` | early x | 4343 | 582 | 0 | 0 | 0 | 224 | 5014 | 20846 | 652 | 8255 / 8347 / 7617 |
+| `053057` | `recurtwo` `001C4893` | beside it | 1146 | 4322 | 0 | 0 | 0 | 229 | 5176 | 20670 | 647 | 8288 / 8362 / 7561 |
+| `054550` | `recurtwo` `90FA0CF4` | gate in halves | 4295 | 527 | 0 | 0 | 0 | 221 | 5042 | 20667 | 669 | 8369 / 8008 / 7591 |
+| `054709` | `recurtwo` `E1AB881A` | beside it | 4302 | 558 | 0 | 0 | 0 | 221 | 5009 | 20643 | 653 | 8290 / 8340 / 7532 |

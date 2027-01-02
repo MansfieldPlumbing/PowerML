@@ -30,6 +30,8 @@ generic list runner, whole-layer buffers, one token a pass, weights copied throu
 
 ## Measured on the phone
 
+These are the figures the design was made from, on December 31 and January 1. For what runs now, read [bonsai-status.md](bonsai-status.md).
+
 | What | Result | Limits |
 | --- | --- | --- |
 | Mapping all the weights | 6 GB at once across the app and two child processes, 96 of 96 digests right | Test data. One process stops near 2.4 GB |
