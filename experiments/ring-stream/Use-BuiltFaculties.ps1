@@ -1,0 +1,63 @@
+#requires -Version 7.4
+<#
+.SYNOPSIS
+Builds PSC's Hexagon faculties once for a PSC.ps1 and puts them where the phone builds look for them, so that no library and no fixture builds them again. No phone.
+.DESCRIPTION
+Experiment only. Nearly all of a phone build's time was HexagonExecution, which every library folder and the fixtures' folder built for themselves. Now it is built once for each PSC.ps1, by its SHA-256, and kept in -Store.
+Run it once after a checkout of PowerML or PSC has changed, before the fixtures and Invoke-RingStream.ps1. It works for older commits too: give their folders as -Checkout. What a checkout has already built is taken over
+and not built again, and a file that is there is never replaced, so it may run beside a build.
+.EXAMPLE
+./experiments/ring-stream/Use-BuiltFaculties.ps1 -Psc ../PSC/PSC.ps1 -Checkout ../PowerML-run
+#>
+param([Parameter(Mandatory)][string]$Psc, [string[]]$Checkout = @("$PSScriptRoot/../.."), [string]$Store = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData', 'Create')) 'PowerML/faculties'))
+$ErrorActionPreference = 'Stop'; $clock = [Diagnostics.Stopwatch]::StartNew()
+$tool = (Resolve-Path -LiteralPath $Psc).Path; [string]$hash = (Get-FileHash -LiteralPath $tool).Hash; [string[]]$names = 'NativeEncoding', 'ElfEncoding', 'PacketIssue', 'Hexagon', 'HexagonExecution'
+$null = New-Item -ItemType Directory -Force -Path $Store; $Store = (Resolve-Path -LiteralPath $Store).Path; $folder = Join-Path $Store $hash; $null = New-Item -ItemType Directory -Force -Path $folder
+[string[]]$roots = foreach ($one in $Checkout) { (Resolve-Path -LiteralPath $one).Path }
+
+# A file that is there is whole: each is written under another name first
+function Add-File([string]$From, [string]$To) {
+    if (Test-Path -LiteralPath $To) { return 0 }
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $To); Copy-Item -LiteralPath $From -Destination "$To.$PID"
+    try { [IO.File]::Move("$To.$PID", $To) } catch [IO.IOException] { Remove-Item -LiteralPath "$To.$PID"; return 0 }
+    1
+}
+# Where a checkout's scripts look: src/hexagon/PowerML.Psc.ps1, PSC's Test-Kernels.ps1 as the fixtures load it, and RingStream.Faculty.ps1 for each library
+function Get-Place([string]$Root) {
+    "$Root/build/ring-stream/base/build/psc/$hash"; "$Root/build/bonsai-attention/$($hash.Substring(0, 16))"
+    foreach ($one in @('library') + @(Get-ChildItem "$Root/experiments/ring-stream/New-*Library.ps1" | ForEach-Object { $_.BaseName.Substring(4, $_.BaseName.Length - 11).ToLowerInvariant() + 'lib' })) { "$Root/build/ring-stream/$one/HexagonExecution-$($hash.Substring(0, 8))" }
+}
+[string[]]$places = foreach ($root in $roots) { Get-Place $root }
+
+$taken = 0
+foreach ($name in $names) {
+    foreach ($place in $places) {
+        $file = "$place/$name.dll"; if ((Test-Path -LiteralPath "$folder/$name.dll") -or !(Test-Path -LiteralPath $file)) { continue }
+        # one that a build is still writing doesn't open
+        try { $null = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $file).Path) } catch { continue }
+        $taken += Add-File $file "$folder/$name.dll"
+    }
+}
+$needs = @{ NativeEncoding = @(); ElfEncoding = @(); PacketIssue = @(); Hexagon = @('NativeEncoding', 'ElfEncoding'); HexagonExecution = @('NativeEncoding', 'ElfEncoding', 'Hexagon') }
+$waiting = [Collections.Generic.List[string]]::new([string[]]@($names | Where-Object { !(Test-Path -LiteralPath "$folder/$_.dll") })); $built = $waiting.Count; $running = @{}
+try {
+    while ($waiting.Count -or $running.Count) {
+        foreach ($name in $waiting.ToArray()) {
+            if (@($needs[$name] | Where-Object { !(Test-Path -LiteralPath "$folder/$_.dll") }).Count) { continue }
+            # in a folder of its own, so that a build that stops halfway leaves nothing behind
+            $making = Join-Path $folder "making-$name-$PID"; $null = New-Item -ItemType Directory -Force -Path $making; foreach ($one in $needs[$name]) { Copy-Item -LiteralPath "$folder/$one.dll" -Destination $making }
+            $running[$name] = Start-Process -FilePath ([Environment]::ProcessPath) -PassThru -NoNewWindow -RedirectStandardOutput "$making/said.log" -RedirectStandardError "$making/wrong.log" -ArgumentList @('-NoProfile', '-File', "`"$tool`"", '-Mode', 'BuildFaculty', '-Faculty', $name, '-RuntimeDirectory', "`"$making`"")
+            $null = $running[$name].Handle; $null = $waiting.Remove($name)
+        }
+        if (!$running.Count) { throw 'A faculty is missing that the others need.' }
+        foreach ($name in @($running.Keys)) {
+            if (!$running[$name].WaitForExit(100)) { continue }
+            $making = Join-Path $folder "making-$name-$PID"; if (!(Test-Path -LiteralPath "$making/$name.dll")) { throw "PSC could not build ${name}: $(Get-Content -Raw -LiteralPath "$making/wrong.log")" }
+            $null = Add-File "$making/$name.dll" "$folder/$name.dll"; $running.Remove($name); Remove-Item -LiteralPath $making -Recurse
+        }
+    }
+} finally { foreach ($one in $running.Values) { if (!$one.HasExited) { $one.Kill($true) } } }
+
+$put = 0; foreach ($place in $places) { foreach ($name in $names) { $put += Add-File "$folder/$name.dll" "$place/$name.dll" } }
+foreach ($name in $names) { "$name SHA256=$((Get-FileHash -LiteralPath "$folder/$name.dll").Hash)" }
+[string]::Format([Globalization.CultureInfo]::InvariantCulture, 'PSC.ps1 {0}: {1} faculties built, {2} taken over, {3} files put into {4} folders of {5} checkouts, {6:0.0} s', $hash, $built, $taken, $put, $places.Length, $roots.Length, $clock.Elapsed.TotalSeconds)
