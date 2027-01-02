@@ -8,4 +8,4 @@
 param([Parameter(Mandatory)][string]$Weights, [Parameter(Mandatory)][string]$Values, [Parameter(Mandatory)][string]$Psc, [ValidateRange(0, 1)][int]$Block = 0, [switch]$Timed)
 $ErrorActionPreference = 'Stop'
 $said = & "$PSScriptRoot/../bonsai-attention/New-AttentionCallFixture.ps1" -Weights $Weights -Values $Values -Psc $Psc -Block $Block -Timed:$Timed
-$folder = ($said -split ': \d+ tiles')[0]; $run = "$folder/check-run.txt"; [IO.File]::WriteAllText($run, ([IO.File]::ReadAllText($run) -replace '^attncall ', 'attnedge ')); $said
+$folder = ($said -split ': attncall;')[0]; $run = "$folder/check-run.txt"; [IO.File]::WriteAllText($run, ([IO.File]::ReadAllText($run) -replace '^attncall ', 'attnedge ')); $said
