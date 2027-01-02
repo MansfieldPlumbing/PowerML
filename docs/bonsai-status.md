@@ -82,6 +82,7 @@ Make each call's files with `New-TablesFixture.ps1 ... -RowGroups 2 -Timed` and 
 | Order | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
 | 1 | [PSC 168](https://github.com/MansfieldPlumbing/PSC/pull/168), then [PowerML 144](https://github.com/MansfieldPlumbing/PowerML/pull/144) | The host for all 64 layers | Nothing but merging `main` in and building the folder once |
+| | [PSC 176](https://github.com/MansfieldPlumbing/PSC/pull/176), then [PowerML 155](https://github.com/MansfieldPlumbing/PowerML/pull/155) | The model's files stay on the phone (about 7 GB) and are read at start, not made, which cuts the 100 s of loading | Merge on green. Then two phone starts: the first makes and keeps the files, the second reads them and says how long it took |
 | 2 | [PSC 172](https://github.com/MansfieldPlumbing/PSC/pull/172), then [PowerML 150](https://github.com/MansfieldPlumbing/PowerML/pull/150) | Overlapping stages. It changes today's library | Its phone runs |
 | 3 | [PSC 174](https://github.com/MansfieldPlumbing/PSC/pull/174) | Attention with four pairs on their way | Its phone run |
 | 4 | [PSC 173](https://github.com/MansfieldPlumbing/PSC/pull/173) | 256 tokens in recurrent layers, work in progress | Order 2, and a first whole run in QEMU |

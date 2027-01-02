@@ -3,7 +3,7 @@
 .SYNOPSIS
 Runs the phone's host on a Linux computer: the same assembly, the same children under qemu-aarch64, the real files of some layers, and a stand-in for FastRPC. It shows that memory, file numbers, children and the order of calls are right; it multiplies nothing.
 .DESCRIPTION
-The stand-in (Arena.Stand.ps1) hands x on and adds 1 to its first number, so behind the last stretch that number says how many stretches ran. Needs qemu-aarch64 and an arm64 C library (Debian: qemu-user, libc6-arm64-cross). With -Layers 8 about a minute.
+The stand-in (Arena.Stand.ps1) hands x on and adds 1 to its first number, so behind the last stretch that number says how many stretches ran. Needs qemu-aarch64 and an arm64 C library (Debian: qemu-user, libc6-arm64-cross). With -Layers 8 about a minute. -Keep, an empty folder, also checks the kept files: three starts.
 .EXAMPLE
 ./experiments/bonsai-host/Test-BonsaiHost.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
 #>
@@ -18,7 +18,7 @@ $memory = & $bind 'memfd_create' ([int]) @([IntPtr], [int]); $length = & $bind '
 $allocate = [Func[int, uint32, int, IntPtr]] { param([int]$heap, [uint32]$flags, [int]$bytes) $fd = $memory.Invoke($text, 0); if ($fd -lt 0 -or $length.Invoke($fd, $bytes)) { return [IntPtr]::Zero }; $at = $map.Invoke([IntPtr]::Zero, $bytes, 3, 1, $fd, 0); if ([long]$at -lt 0) { return [IntPtr]::Zero }; $files[$at] = $fd; $at }
 $calls = @{ allocate = $allocate; number = [Func[IntPtr, int]] { param([IntPtr]$at) $files[$at] }; socketpair = & $bind 'socketpair' ([int]) @([int], [int], [int], [IntPtr]); dup3 = & $bind 'dup3' ([int]) @([int], [int], [int]); close = & $bind 'close' ([int]) @([int]); sendmsg = & $bind 'sendmsg' ([IntPtr]) @([int], [IntPtr], [int]); read = & $bind 'read' ([IntPtr]) @([int], [IntPtr], [IntPtr]) }
 $random = [Random]::new(7); [IO.File]::WriteAllLines("$work/tokens.txt", [string[]](1..$Tokens | ForEach-Object { $random.Next(248320) })); $said = [Collections.Generic.List[string]]::new(); $say = [Action[string]] { param([string]$line) $said.Add($line); Write-Host $line }
-$want = @{ Tokens = "$work/tokens.txt"; Layers = $Layers; Stretches = $Stretches; Threads = $Threads; Passes = 2; Driver = 'libstand.so'; Positions = 2048; Expected = "$PSScriptRoot/reference" }; if ($Keep) { $want.Keep = (New-Item -ItemType Directory -Force -Path $Keep).FullName }
+$want = @{ Tokens = "$work/tokens.txt"; Layers = $Layers; Stretches = $Stretches; Threads = $Threads; Passes = 2; Driver = 'libstand.so'; Positions = 2048; Expected = "$PSScriptRoot/reference" }; if ($Keep) { $want.Keep = (New-Item -ItemType Directory -Force -Path $Keep).FullName; [IO.File]::WriteAllText("$work/library.bin", 'one'); $want.Libraries = "$work/library.bin" }
 $model = (Resolve-Path -LiteralPath "$Weights/bonsai-2.5-27b-ptq1_0-from-gguf.safetensors").Path
 try { $ran = [BonsaiHost]::Main($work, $model, $want, [HostCalls]::new($calls), $say, 'qemu-aarch64', [string[]]@('-E', "LD_LIBRARY_PATH=$work", "$Arm64/ld-linux-aarch64.so.1", '--library-path', "${work}:$Arm64", "$out/arena"), [string[]]@()) } catch { $one = $_.Exception; while ($one.InnerException) { $one = $one.InnerException }; throw "$($one.Message) $($one.StackTrace)" }
 if (!$said[$said.Count - 1].EndsWith('finished=bonsai')) { throw 'The host did not get to its end.' }
@@ -26,4 +26,11 @@ if (!$said[$said.Count - 1].EndsWith('finished=bonsai')) { throw 'The host did n
 $all = [int[]][IO.File]::ReadAllLines("$work/tokens.txt"); $last = 128 * [Math]::Floor(($Tokens - 1) / 128); $x = $ran.Outs[$Stretches - 1]; $words = 16384 + 2621440; $rest = $Tokens - $last
 foreach ($one in @('stretches that ran', 16384, $Stretches), @('the last block''s first token', (16384 + 12288), ($all[$last] + 1)), @('positions before it', $words, $last), @('rows that count', ($words + 24), ($rest -eq 128 ? 0 : $rest))) { $is = $x.Word($one[1]); if ($is -ne $one[2]) { throw "$($one[0]): $is and not $($one[2])." } }
 foreach ($one in 0x3C00, 0xC100, 0x0001, 0x7BFF, 0x8000) { if ([BonsaiHost]::FromHalf($one) -ne [double][BitConverter]::UInt16BitsToHalf($one)) { throw "The half float $one is read wrong." } }
+# with kept files: a second start reads what the first left and has the same bytes in memory, and a changed library makes them again
+if ($Keep) {
+    function Get-Held($h) { ($h.Held | ForEach-Object { $sum = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256); for ([long]$at = 0; $at -lt $_.Bytes; $at += 16777216) { $sum.AppendData($_.Read($at, [int][Math]::Min(16777216L, $_.Bytes - $at))) }; [Convert]::ToHexString($sum.GetHashAndReset()); $sum.Dispose() }) -join ' ' }
+    function Invoke-Again([string]$library) { [IO.File]::WriteAllText("$work/library.bin", $library); [BonsaiHost]::Main($work, $model, $want, [HostCalls]::new($calls), $say, 'qemu-aarch64', [string[]]@('-E', "LD_LIBRARY_PATH=$work", "$Arm64/ld-linux-aarch64.so.1", '--library-path', "${work}:$Arm64", "$out/arena"), [string[]]@()) }
+    $first = Get-Held $ran; $parts = $Layers + 2; $want.Remove('Expected'); $again = Invoke-Again 'one'; if ($again.Built -or $again.Found -ne $parts) { throw "The second start made $($again.Built) parts and read $($again.Found) of $parts." }; if ((Get-Held $again) -cne $first) { throw 'What was read is not what was made.' }
+    $other = Invoke-Again 'two'; if ($other.Found -or $other.Built -ne $parts) { throw "With another library the host read $($other.Found) kept files." }
+}
 "All checks passed: $Stretches children, $([Math]::Ceiling($Tokens / 128)) blocks, twice. FastRPC and the chip are stand-ins; nothing was multiplied."

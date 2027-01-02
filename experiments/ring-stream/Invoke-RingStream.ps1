@@ -72,7 +72,7 @@ param(
     # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
     [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
     # The whole of Bonsai 2.5 27B from tokens to the next word: the host's arguments, such as 'Layers:8;Stretches:2;Passes:2', or 'Passes:3' for all 64 layers. Nothing is built here. -Stage is a finished folder of New-BonsaiStage.ps1
-    # (experiments/bonsai-host), whose stage.txt names every file with its SHA-256, and -StageSha256 is stage.txt's own. 'Keep:1' leaves 7.2 GB of layers' files on the phone, for the phone's owner to say.
+    # (experiments/bonsai-host), whose stage.txt names every file with its SHA-256, and -StageSha256 is stage.txt's own. The host keeps the layers' files on the phone, about 7 GB, which its owner approved; 'Keep:0' doesn't.
     [ValidatePattern('^[A-Za-z]+:[0-9]+(;[A-Za-z]+:[0-9]+)*$')][string]$Bonsai, [string]$Stage, [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$StageSha256,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,

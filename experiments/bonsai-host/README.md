@@ -15,7 +15,7 @@ From tokens to the likeliest next words: the front, 64 layers and the end, 128 t
 ./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Stage build/bonsai-stage -StageSha256 <digest> -Bonsai 'Passes:3;Threads:6' -Temps
 ```
 
-The checkpoint has to be in the app's `files/bonsai`. The phone makes its files from it each time, in shared memory. `Keep:1` leaves them in `files/bonsai/chip` (7.2 GB, only if 4 GB stay free), so that the next run only reads them; that's for the phone's owner to say. The prompts are `bonsai-tokens-0.txt`, the
+The checkpoint has to be in the app's `files/bonsai`. The first start makes the phone's files from it and keeps them in `files/bonsai/chip`; later starts only read them (see [Starting](#starting)). The prompts are `bonsai-tokens-0.txt`, the
 reference's 128 tokens, behind which token 369 is the likeliest by 1.61, and `bonsai-tokens-1.txt`, 2,048 tokens of this repository's README and docs. Each is read `Passes` times; the first is the cold one. `reference` has rows 31, 63, 95 and 127 of x behind layers 3, 15, 31, 47 and 63 in double precision, as half floats, and the host says how far off the phone's are.
 
 ## The first phone run, from cold
@@ -53,7 +53,18 @@ Asked for on January 2, 2027 and not run when this was written. It takes two che
 
    Right: **prompt 0 says token 369 first, about 1.6 ahead of the second.** x may be a few % off at the end; the simulator has 0.7 % behind layer 15 and 1.6 % behind layer 35. Prompt 1 is 2,048 tokens: pass 0 is the cold time and pass 2 the warm one, to hold against Prism's 137 tokens a second.
 
-If it stops, `files/kokoro/generator-tail/ring-stream-progress.txt` in the app says how far it got. The run has 600 s, and making the files takes most of it. Nothing stays on the phone without `Keep:1`. Each part's time is given three ways: as the host saw it, the driver's call in the child, and the chip's own ticks.
+If it stops, `files/kokoro/generator-tail/ring-stream-progress.txt` in the app says how far it got. The run has 600 s, and the first start, which makes the files, takes most of it. Each part's time is given three ways: as the host saw it, the driver's call in the child, and the chip's own ticks.
+
+## Starting
+
+Making the layers' files on the phone is nearly all of a start: on January 2, 2027 eight layers took 17 s, about 1.5 s a layer, so about 100 s for all 64. So they are made once and kept, as the phone's owner approved:
+
+- `files/bonsai/chip` holds `front.bin`, `end.bin` and `layer-0.bin` to `layer-63.bin`: each part's weights and small tables, and nothing of the room for states, keys and values. They don't depend on `Stretches` or `Positions`.
+- Beside each stands `.bin.for`: a SHA-256 over the assembly that makes the bytes, the three libraries and the checkpoint's length and time, and the file's length. A file that doesn't match is made again. So a new `layers` library costs one slow start.
+- Six threads read them straight into shared memory (`Readers:<n>`). `Keep:0` neither reads nor keeps.
+- The host says `the model is in memory after … s`, with how many parts it made, how many bytes it read and how long the reading took.
+
+**A phone hasn't read them yet.** The first start after this change is still a slow one.
 
 ## How it stands
 
