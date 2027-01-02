@@ -71,6 +71,9 @@ param(
     # How long handing 64 rows from arena to arena takes, three arenas in three processes (New-Handover.ps1, RingStream.Handover.Host.ps1): -Forms 0 a call a turn, 1 one call with a part of fast memory each, 2 one
     # call that takes all of it a turn, 3 the control, form 2 as it stopped on the phone; -Turns of each arena.
     [switch]$Handover, [ValidatePattern('^[0123]{1,4}$')][string]$Forms = '2013', [ValidateRange(2, 5000)][int]$Turns = 1000, [ValidateRange(1, 4)][int]$Hands = 3,
+    # The whole of Bonsai 2.5 27B from tokens to the next word (../bonsai-host): the host's arguments, such as 'Layers:8;Stretches:2;Passes:2', or 'Passes:3' for all 64 layers. -Prompts: files of token numbers, in their order; the
+    # reference's prompt of 128 first. -Values: New-LayerReference.ps1's folder, to hold x against.
+    [ValidatePattern('^[A-Za-z]+:[0-9]+(;[A-Za-z]+:[0-9]+)*$')][string]$Bonsai, [string[]]$Prompts, [string]$Values,
     # Log nsp0, skin and battery temperatures once a second on the phone while a run goes on (a shell loop writing /data/local/tmp, removed afterwards)
     [switch]$Temps,
     # With -Joined: the whole block in one call (RingStream.Block.Host.ps1) instead of its first stage
@@ -210,7 +213,14 @@ if ($Whole) {
     $stage['kokoro/dsp/libbg_block_skel.so'] = "$work/blocklib/libbg_block_skel.so"
     foreach ($part in 'jn-weights', 'jn-tables', 'jn-acts', 'jn-expected', 'jb-weights', 'jb-tables', 'jb-rows') { $stage["kokoro/generator-tail/$part.bin"] = "$Joined/$part.bin" }
 }
-$stage["kokoro/generator-tail/$job"] = "$PSScriptRoot/$job"
+$needs = 4096; $seconds = 300; $scripts = $PSScriptRoot
+if ($Bonsai) {
+    $job = 'Bonsai.Chip.Host.ps1'; $run = @('bonsai'); $Handles = $true; $seconds = 600; $scripts = "$PSScriptRoot/../bonsai-host"; $given = @{}; if ($Prompts) { $given.Prompts = $Prompts }; if ($Values) { $given.Values = $Values }
+    $stage = & "$scripts/New-BonsaiStage.ps1" -Psc $Psc -Out "$work/bonsai" @given
+    # weights and states in shared memory, 102 MB a layer and 0.6 GB for the two ends, and 2 GB for the host while it makes them
+    $layers = 64; if ($Bonsai -match 'Layers:(\d+)') { $layers = [int]$Matches[1] }; $needs = [Math]::Max(4096, 2700 + 104 * $layers)
+}
+$stage["kokoro/generator-tail/$job"] = "$scripts/$job"
 # The PC's arithmetic, compiled by PSC
 $plain = "$work/RingPlain-$((Get-FileHash "$PSScriptRoot/RingStream.Arithmetic.ps1").Hash.Substring(0, 8)).dll"
 if (!(Test-Path -LiteralPath $plain)) { $null = & (Resolve-Path -LiteralPath $Psc).Path -Mode Compile -SourcePath "$PSScriptRoot/RingStream.Arithmetic.ps1" -OutputPath $plain -Deterministic -ClassName RingPlain }
@@ -245,7 +255,7 @@ function Assert-Phone {
     if ($CloudPort) { $null = & $ask 'input keyevent KEYCODE_WAKEUP' }
     $s = Get-PhoneState
     if ($s.ThermalStatus -ne 0 -or $s.BatteryC -gt 41) { throw "The phone is warm: thermal status $($s.ThermalStatus), battery $($s.BatteryC) C." }
-    if ($s.AvailableMB -lt 4096) { throw "Memory is low: $($s.AvailableMB) MiB." }
+    if ($s.AvailableMB -lt $needs) { throw "Memory is low: $($s.AvailableMB) MiB, and $needs are needed." }
     if (!$s.Awake -or (!$CloudPort -and $s.IdleSeconds -lt 120)) { throw "The phone may be in use or asleep: awake $($s.Awake), idle $($s.IdleSeconds) s." }
     if (& $ask "pidof $app || true") { throw 'The app is running.' }
 }
@@ -283,10 +293,11 @@ try {
         if ($Handover) { $arguments = "Arenas:$Hands;Turns:$Turns;Bytes:1310720;Forms:$Forms" }
         if ($Hmx) { $arguments += ";Tiles:$tiles" }
         if ($Whole) { $arguments = "Warm:10;Steady:$Steady" }
+        if ($Bonsai) { $arguments = $Bonsai }
         $log = '/data/local/tmp/ring-stream-temps.txt'
-        if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt 90 ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
+        if ($Temps) { $null = & $ask "nohup sh -c 'i=0; while [ `$i -lt $($seconds - 210) ] && [ -e $log ]; do dumpsys thermalservice | grep -E mName=\(nsp0\|skin\|battery\), | sort -u >> $log; i=`$((i+1)); sleep 1; done' >/dev/null 2>&1 & touch $log" }
         try {
-            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc $Soc @named -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds 300 `
+            & "$base/tools/Invoke-GeneratorTailProbe.ps1" -EmissionDirectory $emission -FixtureDirectory $emission -Soc $Soc @named -Adb $Adb -Runs 1 -Silent -ResidentPayloads -SharedWorkspace -CapturePcm -TimeoutSeconds $seconds `
                 -HostScript $job -HostArguments $arguments -StageFiles $stage | ForEach-Object { $said.Add([string]$_) }
         }
         catch { $said.Add("The runner stopped: $($_.Exception.Message)") }
@@ -309,7 +320,7 @@ try {
         $answer = [IO.File]::ReadAllText($pcm.Groups[1].Value); [IO.File]::WriteAllText("$work/$mode-$stamp.txt", $answer); Remove-Item -LiteralPath $pcm.Groups[1].Value
         foreach ($l in $answer -split "`n") { if ($l -and !($Read -and $Passes -gt 20 -and $l -match '^call ') -and $l -notmatch '^(digest|slot)=|^parent_digest=|^child=\d d=|^engine=|^pass=|^page=|^sums=|^joined=|^block=|^results=|^decodecheck=') { "  $l" } }
         if ($Whole) { & "$PSScriptRoot/Show-BlockRun.ps1" -Answer "$work/$mode-$stamp.txt" -Joined $Joined | ForEach-Object { "  $_"; $results.Add($_) }; continue }
-        if ($Row -or $Check -or $Handover) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
+        if ($Row -or $Check -or $Handover -or $Bonsai) { Get-Content -LiteralPath "$work/$mode-$stamp.txt" | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Joined) { & "$PSScriptRoot/Show-JoinedRun.ps1" -Answer "$work/$mode-$stamp.txt" -Tiles $size.Tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Hmx) { & "$PSScriptRoot/Show-HmxRun.ps1" -Answer "$work/$mode-$stamp.txt" -Plain $reference -Tiles $tiles | ForEach-Object { "  $_"; $results.Add($_) }; continue }
         if ($Mlp) { & "$PSScriptRoot/Show-MlpRun.ps1" -Answer "$work/$mode-$stamp.txt" -Mlp $Mlp -Slice $Slice -Dma:$Dma | ForEach-Object { "  $_"; $results.Add($_) }; continue }

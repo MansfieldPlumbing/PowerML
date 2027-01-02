@@ -1,0 +1,34 @@
+# The whole of Bonsai 2.5 27B on the phone's chip
+
+From tokens to the likeliest next words: the front, 64 layers and the end, 128 tokens at a time, each part the phone library that was checked by itself ([bonsai-ends](../bonsai-ends/README.md), [bonsai-layers](../bonsai-layers/README.md)). It runs in the app's .NET and needs no new app.
+
+**No phone has run this yet.** On a computer the same assembly ran with all 64 layers' real files, four children and 2,048 tokens, twice; FastRPC and the chip were stand-ins there, so that shows memory, order and file numbers and no number of the model.
+
+## Run it
+
+```powershell
+# what runs on the phone, on a Linux computer: eight layers, about a minute the first time
+./experiments/bonsai-host/Test-BonsaiHost.ps1 -Weights ../bonsai-gguf -Psc ../PSC/PSC.ps1
+# the phone: eight layers, x held against the reference behind layer 3; then all of them
+./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Layers:8;Stretches:2;Passes:2' -Values build/bonsai-layer-reference/values
+./experiments/ring-stream/Invoke-RingStream.ps1 <the phone's settings> -Psc ../PSC/PSC.ps1 -Bonsai 'Passes:3;Keep:1' -Values build/bonsai-layer-reference/values -Temps
+```
+
+The checkpoint has to be in the app's `files/bonsai`. The phone makes its files from it, and with `Keep:1` leaves them in `files/bonsai/chip` (7.2 GB, only if 4 GB stay free), so that the next run only reads them. The prompts are `bonsai-tokens-0.txt`, the
+reference's 128 tokens, behind which token 369 is the likeliest by 1.61, and `bonsai-tokens-1.txt`, 2,048 tokens of this repository's README and docs. Each is read `Passes` times; the first is the cold one.
+
+## How it stands
+
+| What | Size |
+| --- | --- |
+| layers in one process | 16, 1.65 GB at 2,048 positions, keys and values and recurrent states among them |
+| the front's table, with layers 0 to 15 | 286 MB |
+| the end's table, with layers 48 to 63 | 339 MB |
+| x from one part to the next | 2.6 MB, copied by nobody |
+
+- **Four processes.** One process gets about 2.4 GB of the chip's addresses, and one piece of shared memory ends below 2 GiB ([ring-stream](../ring-stream/README.md)). So 64 layers take four children of 16.
+- **The child** (`Arena.Program.ps1`) is a small arm64 program from PSC's encoder. It calls the function that it's told over a socket and gives back what came out; the host tells it to open FastRPC, map memory and start a library. Nothing about Bonsai is in it.
+- **The host** (`Arena.ps1`, `Bonsai.Host.ps1`) has all memory and every decision, and is one assembly, compiled by PSC. `Bonsai.Chip.Host.ps1`, which the runner starts, loads it and binds seven C functions.
+- **x isn't copied.** A stretch leaves x at byte 16,384 of its output with the block's words and angles behind it, which is the form of the next one's input; both children have mapped it.
+
+`New-BonsaiHost.ps1` makes the host, `New-BonsaiStage.ps1` everything that goes to the phone.
